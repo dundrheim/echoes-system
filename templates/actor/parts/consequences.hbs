@@ -1,0 +1,41 @@
+<div class="echoes-consequences-bar">
+  <div class="echoes-consequences-title">
+    <span class="echoes-label-caps">{{localize "ECHOES.Header.consequences"}}</span>
+    {{#if system.downed.active}}
+      <span class="echoes-badge echoes-badge-danger">
+        {{localize "ECHOES.Header.downed"}}{{#if system.downed.lethal}} ({{localize "ECHOES.Header.lethal"}}){{/if}}
+      </span>
+    {{/if}}
+  </div>
+
+  <div class="echoes-consequence-slots">
+    {{#each consequenceSlots as |slot|}}
+      <div class="echoes-slot {{#if slot.occupied}}is-occupied is-{{slot.kind}}{{else}}is-empty{{/if}}">
+        <div class="echoes-slot-head">
+          <span class="echoes-slot-severity">{{slot.label}}</span>
+          <span class="echoes-slot-penalty">
+            {{#if slot.penalty}}{{slot.penalty}}{{else}}0{{/if}}
+          </span>
+        </div>
+        <div class="echoes-slot-body">
+          {{#if slot.occupied}}
+            <span class="echoes-slot-kind">{{slot.kindLabel}}</span>
+            <span class="echoes-slot-label">{{#if slot.title}}{{slot.title}}{{else}}{{localize "ECHOES.Consequences.unnamed"}}{{/if}}</span>
+          {{else}}
+            <span class="echoes-slot-free">{{localize "ECHOES.Consequences.empty"}}</span>
+          {{/if}}
+        </div>
+      </div>
+    {{/each}}
+
+    <button
+      type="button"
+      class="echoes-btn echoes-btn-ghost echoes-btn-compact"
+      disabled
+      title="{{localize 'ECHOES.Pending.phaseDDeathSave'}}"
+    >
+      <i class="fa-solid fa-heart-pulse" aria-hidden="true"></i>
+      <span>{{localize "ECHOES.Header.deathSave"}}</span>
+    </button>
+  </div>
+</div>

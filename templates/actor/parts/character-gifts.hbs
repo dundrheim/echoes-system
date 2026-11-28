@@ -1,0 +1,255 @@
+<section class="tab echoes-tab-panel {{tab.cssClass}}" data-group="primary" data-tab="gifts">
+  <div class="echoes-tab-toolbar">
+    <div>
+      <h2 class="echoes-section-title">{{localize "ECHOES.Gifts.title"}}</h2>
+      <p class="echoes-muted-note">{{localize "ECHOES.Gifts.subtitle"}}</p>
+    </div>
+    <button type="button" class="echoes-btn echoes-btn-primary" data-action="createItem" data-type="gift">
+      <i class="fa-solid fa-plus" aria-hidden="true"></i>
+      <span>{{localize "ECHOES.Gifts.addGift"}}</span>
+    </button>
+  </div>
+
+  {{#if gifts.length}}
+    <div class="echoes-gifts-stack">
+      {{#each gifts as |gift|}}
+        <article class="echoes-card echoes-gift-card {{#unless gift.system.active}}is-inactive{{/unless}}">
+          <header class="echoes-gift-header">
+            <img class="echoes-item-icon" src="{{gift.img}}" alt="{{gift.name}}" />
+            <div class="echoes-gift-summary">
+              <strong class="echoes-gift-name">{{gift.name}}</strong>
+              <div class="echoes-gift-badges">
+                <span class="echoes-badge">{{gift.originLabel}}</span>
+                <span class="echoes-badge">{{localize "ECHOES.Gifts.degree"}} {{gift.system.degree}}</span>
+                <span class="echoes-badge {{#if gift.pm.overBudget}}echoes-badge-danger{{/if}}">
+                  {{localize "ECHOES.Gifts.pmShort"}}: {{gift.pm.spent}} / {{gift.pm.max}}
+                  ({{localize "ECHOES.Gifts.pmFree"}}: {{gift.pm.remaining}})
+                </span>
+              </div>
+            </div>
+
+            <div class="echoes-row-actions">
+              <button
+                type="button"
+                class="echoes-icon-btn {{#if gift.system.active}}is-active{{/if}}"
+                data-action="toggleItemActive"
+                data-item-id="{{gift.id}}"
+                data-field="system.active"
+                title="{{localize 'ECHOES.Gifts.toggleActive'}}"
+              >
+                <i class="fa-solid fa-power-off" aria-hidden="true"></i>
+              </button>
+              <button
+                type="button"
+                class="echoes-icon-btn"
+                data-action="toggleGiftExpand"
+                data-item-id="{{gift.id}}"
+                title="{{localize 'ECHOES.Gifts.expandCollapse'}}"
+              >
+                <i class="fa-solid {{#if gift.expanded}}fa-chevron-up{{else}}fa-chevron-down{{/if}}" aria-hidden="true"></i>
+              </button>
+              <button
+                type="button"
+                class="echoes-icon-btn"
+                data-action="editItem"
+                data-item-id="{{gift.id}}"
+                title="{{localize 'ECHOES.Common.edit'}}"
+              >
+                <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+              </button>
+              <button
+                type="button"
+                class="echoes-icon-btn echoes-icon-danger"
+                data-action="deleteItem"
+                data-item-id="{{gift.id}}"
+                title="{{localize 'ECHOES.Common.delete'}}"
+              >
+                <i class="fa-solid fa-trash" aria-hidden="true"></i>
+              </button>
+            </div>
+          </header>
+
+          {{#if gift.expanded}}
+            <div class="echoes-gift-details">
+              <div class="echoes-form-grid echoes-cols-3">
+                <label class="echoes-field">
+                  <span>{{localize "ECHOES.Gifts.name"}}</span>
+                  <input
+                    type="text"
+                    value="{{gift.name}}"
+                    data-embedded-item-id="{{gift.id}}"
+                    data-embedded-field="name"
+                  />
+                </label>
+
+                <label class="echoes-field">
+                  <span>{{localize "ECHOES.Gifts.origin"}}</span>
+                  <select data-embedded-item-id="{{gift.id}}" data-embedded-field="system.origin">
+                    {{#each ../giftOriginOptions as |opt|}}
+                      <option value="{{opt.value}}" {{#if (echoesEq opt.value gift.system.origin)}}selected{{/if}}>
+                        {{opt.label}}
+                      </option>
+                    {{/each}}
+                  </select>
+                </label>
+
+                <label class="echoes-field">
+                  <span>{{localize "ECHOES.Gifts.degree"}} (1–5)</span>
+                  <input
+                    type="number"
+                    min="1"
+                    max="5"
+                    step="1"
+                    value="{{gift.system.degree}}"
+                    data-embedded-item-id="{{gift.id}}"
+                    data-embedded-field="system.degree"
+                  />
+                </label>
+
+                <label class="echoes-field">
+                  <span>{{localize "ECHOES.Gifts.activation"}}</span>
+                  <input
+                    type="text"
+                    value="{{gift.system.activation}}"
+                    data-embedded-item-id="{{gift.id}}"
+                    data-embedded-field="system.activation"
+                  />
+                </label>
+
+                <label class="echoes-field">
+                  <span>{{localize "ECHOES.Gifts.range"}}</span>
+                  <input
+                    type="text"
+                    value="{{gift.system.range}}"
+                    data-embedded-item-id="{{gift.id}}"
+                    data-embedded-field="system.range"
+                  />
+                </label>
+
+                <label class="echoes-field">
+                  <span>{{localize "ECHOES.Gifts.duration"}}</span>
+                  <input
+                    type="text"
+                    value="{{gift.system.duration}}"
+                    data-embedded-item-id="{{gift.id}}"
+                    data-embedded-field="system.duration"
+                  />
+                </label>
+              </div>
+
+              <div class="echoes-form-grid echoes-cols-2">
+                <label class="echoes-field">
+                  <span>{{localize "ECHOES.Gifts.concept"}}</span>
+                  <textarea rows="2" data-embedded-item-id="{{gift.id}}" data-embedded-field="system.concept">{{gift.system.concept}}</textarea>
+                </label>
+                <label class="echoes-field">
+                  <span>{{localize "ECHOES.Gifts.domain"}}</span>
+                  <textarea rows="2" data-embedded-item-id="{{gift.id}}" data-embedded-field="system.domain">{{gift.system.domain}}</textarea>
+                </label>
+                <label class="echoes-field">
+                  <span>{{localize "ECHOES.Gifts.limitations"}}</span>
+                  <textarea rows="2" data-embedded-item-id="{{gift.id}}" data-embedded-field="system.limitations">{{gift.system.limitations}}</textarea>
+                </label>
+                <label class="echoes-field">
+                  <span>{{localize "ECHOES.Gifts.price"}}</span>
+                  <textarea rows="2" data-embedded-item-id="{{gift.id}}" data-embedded-field="system.price">{{gift.system.price}}</textarea>
+                </label>
+              </div>
+
+              <div class="echoes-manifestations-block">
+                <div class="echoes-subsection-head">
+                  <h3>{{localize "ECHOES.Gifts.manifestations"}} ({{gift.manifestations.length}})</h3>
+                  <button
+                    type="button"
+                    class="echoes-btn echoes-btn-secondary echoes-btn-compact"
+                    data-action="createItem"
+                    data-type="manifestation"
+                    data-gift-id="{{gift.id}}"
+                  >
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                    <span>{{localize "ECHOES.Gifts.addManifestation"}}</span>
+                  </button>
+                </div>
+
+                {{#if gift.manifestations.length}}
+                  <ul class="echoes-item-list">
+                    {{#each gift.manifestations as |man|}}
+                      <li class="echoes-item-row {{#unless man.system.active}}is-inactive{{/unless}}">
+                        <div class="echoes-item-main">
+                          <strong>{{man.name}}</strong>
+                          <span class="echoes-item-meta">
+                            {{man.effectTypeLabel}} · {{man.intensityLabel}} · {{man.activationLabel}} · {{man.system.pmCost}} PM
+                          </span>
+                        </div>
+                        <div class="echoes-row-actions">
+                          <button
+                            type="button"
+                            class="echoes-icon-btn {{#if man.system.active}}is-active{{/if}}"
+                            data-action="toggleItemActive"
+                            data-item-id="{{man.id}}"
+                            data-field="system.active"
+                            title="{{localize 'ECHOES.Gifts.toggleActive'}}"
+                          >
+                            <i class="fa-solid fa-power-off" aria-hidden="true"></i>
+                          </button>
+                          <button
+                            type="button"
+                            class="echoes-icon-btn"
+                            data-action="editItem"
+                            data-item-id="{{man.id}}"
+                            title="{{localize 'ECHOES.Common.edit'}}"
+                          >
+                            <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+                          </button>
+                          <button
+                            type="button"
+                            class="echoes-icon-btn echoes-icon-danger"
+                            data-action="deleteItem"
+                            data-item-id="{{man.id}}"
+                            title="{{localize 'ECHOES.Common.delete'}}"
+                          >
+                            <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                          </button>
+                        </div>
+                      </li>
+                    {{/each}}
+                  </ul>
+                {{else}}
+                  <p class="echoes-empty-state">{{localize "ECHOES.Gifts.noManifestations"}}</p>
+                {{/if}}
+              </div>
+            </div>
+          {{/if}}
+        </article>
+      {{/each}}
+    </div>
+  {{else}}
+    <div class="echoes-card echoes-empty-card">
+      <p>{{localize "ECHOES.Gifts.empty"}}</p>
+    </div>
+  {{/if}}
+
+  {{#if orphanManifestations.length}}
+    <div class="echoes-card echoes-orphan-box">
+      <h3 class="echoes-section-title">{{localize "ECHOES.Gifts.orphanManifestations"}}</h3>
+      <ul class="echoes-item-list">
+        {{#each orphanManifestations as |man|}}
+          <li class="echoes-item-row">
+            <div class="echoes-item-main">
+              <strong>{{man.name}}</strong>
+              <span class="echoes-item-meta">{{man.system.pmCost}} PM</span>
+            </div>
+            <div class="echoes-row-actions">
+              <button type="button" class="echoes-icon-btn" data-action="editItem" data-item-id="{{man.id}}" title="{{localize 'ECHOES.Common.edit'}}">
+                <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+              </button>
+              <button type="button" class="echoes-icon-btn echoes-icon-danger" data-action="deleteItem" data-item-id="{{man.id}}" title="{{localize 'ECHOES.Common.delete'}}">
+                <i class="fa-solid fa-trash" aria-hidden="true"></i>
+              </button>
+            </div>
+          </li>
+        {{/each}}
+      </ul>
+    </div>
+  {{/if}}
+</section>

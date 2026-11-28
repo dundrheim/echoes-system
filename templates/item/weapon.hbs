@@ -1,0 +1,107 @@
+<div class="echoes-item-body">
+  <header class="echoes-item-header">
+    <img class="echoes-item-portrait" src="{{item.img}}" alt="{{item.name}}" data-action="editImage" data-field="img" />
+    <div class="echoes-item-title-block">
+      <span class="echoes-dossier-tag">{{typeLabel}}</span>
+      <input type="text" name="name" value="{{item.name}}" class="echoes-name-input" />
+    </div>
+  </header>
+
+  <div class="echoes-card echoes-form-grid echoes-cols-2">
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Items.category"}}</span>
+      <select name="system.category">
+        {{#each weaponCategoryOptions as |opt|}}
+          <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.category)}}selected{{/if}}>{{opt.label}}</option>
+        {{/each}}
+      </select>
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Items.range"}}</span>
+      <select name="system.range">
+        {{#each rangeOptions as |opt|}}
+          <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.range)}}selected{{/if}}>{{opt.label}}</option>
+        {{/each}}
+      </select>
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Items.attribute"}}</span>
+      <select name="system.attributeId">
+        {{#each attributeOptions as |opt|}}
+          <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.attributeId)}}selected{{/if}}>{{opt.label}}</option>
+        {{/each}}
+      </select>
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Items.skill"}}</span>
+      <select name="system.skillId">
+        {{#each skillOptions as |opt|}}
+          <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.skillId)}}selected{{/if}}>{{opt.label}}</option>
+        {{/each}}
+      </select>
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Items.damageFormula"}}</span>
+      <input type="text" name="system.damageFormula" value="{{system.damageFormula}}" placeholder="2d4" />
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Items.damageType"}}</span>
+      <select name="system.damageType">
+        {{#each damageTypeOptions as |opt|}}
+          <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.damageType)}}selected{{/if}}>{{opt.label}}</option>
+        {{/each}}
+      </select>
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Items.flatDamageBonus"}}</span>
+      <input type="number" name="system.flatDamageBonus" value="{{system.flatDamageBonus}}" step="1" />
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Items.npcAttackBonus"}}</span>
+      <input type="number" name="system.attackBonus" value="{{system.attackBonus}}" step="1" placeholder="—" />
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Common.quantity"}}</span>
+      <input type="number" name="system.quantity" value="{{system.quantity}}" min="0" step="1" />
+    </label>
+
+    <div class="echoes-field echoes-checkbox-stack">
+      <label class="echoes-checkbox-inline">
+        <input type="checkbox" name="system.equipped" {{checked system.equipped}} />
+        <span>{{localize "ECHOES.Items.equipped"}}</span>
+      </label>
+      <label class="echoes-checkbox-inline">
+        <input type="checkbox" name="system.usesAttributeInDamage" {{checked system.usesAttributeInDamage}} />
+        <span>{{localize "ECHOES.Items.usesAttributeInDamage"}}</span>
+      </label>
+    </div>
+
+    <label class="echoes-field echoes-span-2">
+      <span>{{localize "ECHOES.Items.traits"}}</span>
+      <input type="text" name="system.traitsText" value="{{traitsText}}" placeholder="{{localize 'ECHOES.Items.commaSeparated'}}" />
+    </label>
+
+    <label class="echoes-field echoes-span-2">
+      <span>{{localize "ECHOES.Items.tags"}}</span>
+      <input type="text" name="system.tagsText" value="{{tagsText}}" placeholder="{{localize 'ECHOES.Items.commaSeparated'}}" />
+    </label>
+
+    <label class="echoes-field echoes-span-2">
+      <span>{{localize "ECHOES.Common.description"}}</span>
+      <textarea name="system.description" rows="3">{{system.description}}</textarea>
+    </label>
+
+    <label class="echoes-field echoes-span-2">
+      <span>{{localize "ECHOES.Common.notes"}}</span>
+      <textarea name="system.notes" rows="2">{{system.notes}}</textarea>
+    </label>
+  </div>
+</div>

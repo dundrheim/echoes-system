@@ -1,0 +1,60 @@
+<div class="echoes-item-body">
+  <header class="echoes-item-header">
+    <img class="echoes-item-portrait" src="{{item.img}}" alt="{{item.name}}" data-action="editImage" data-field="img" />
+    <div class="echoes-item-title-block">
+      <span class="echoes-dossier-tag">{{typeLabel}}</span>
+      <input type="text" name="name" value="{{item.name}}" class="echoes-name-input" />
+    </div>
+  </header>
+
+  <div class="echoes-card echoes-form-grid echoes-cols-2">
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Items.physicalDefenseBonus"}}</span>
+      <input type="number" name="system.physicalDefenseBonus" value="{{system.physicalDefenseBonus}}" min="0" max="10" step="1" />
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Items.mentalDefenseBonus"}}</span>
+      <input type="number" name="system.mentalDefenseBonus" value="{{system.mentalDefenseBonus}}" min="0" max="10" step="1" />
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Common.quantity"}}</span>
+      <input type="number" name="system.quantity" value="{{system.quantity}}" min="0" step="1" />
+    </label>
+
+    <div class="echoes-field echoes-checkbox-stack">
+      <label class="echoes-checkbox-inline">
+        <input type="checkbox" name="system.equipped" {{checked system.equipped}} />
+        <span>{{localize "ECHOES.Items.equipped"}}</span>
+      </label>
+    </div>
+
+    <div class="echoes-field echoes-span-2">
+      <span>{{localize "ECHOES.Items.coverage"}}</span>
+      <div class="echoes-checkbox-grid">
+        {{#each armorCoverageOptions as |cov|}}
+          <label class="echoes-checkbox-inline">
+            <input type="checkbox" name="coverageChoice" value="{{cov.value}}" {{checked cov.checked}} />
+            <span>{{cov.label}}</span>
+          </label>
+        {{/each}}
+      </div>
+    </div>
+
+    <label class="echoes-field echoes-span-2">
+      <span>{{localize "ECHOES.Gifts.limitations"}}</span>
+      <textarea name="system.limitations" rows="2">{{system.limitations}}</textarea>
+    </label>
+
+    <label class="echoes-field echoes-span-2">
+      <span>{{localize "ECHOES.Items.traits"}}</span>
+      <input type="text" name="system.traitsText" value="{{traitsText}}" placeholder="{{localize 'ECHOES.Items.commaSeparated'}}" />
+    </label>
+
+    <label class="echoes-field echoes-span-2">
+      <span>{{localize "ECHOES.Common.description"}}</span>
+      <textarea name="system.description" rows="3">{{system.description}}</textarea>
+    </label>
+  </div>
+</div>

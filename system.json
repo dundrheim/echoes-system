@@ -1,0 +1,49 @@
+{
+  "id": "echoes",
+  "title": "Echoes",
+  "description": "Sistema original de investigação e ação sobrenatural MI13/C.O.P.S.",
+  "version": "0.1.0",
+  "compatibility": {
+    "minimum": "13",
+    "verified": "13"
+  },
+  "authors": [
+    {
+      "name": "Equipe Echoes"
+    }
+  ],
+  "esmodules": [
+    "module/main.mjs"
+  ],
+  "styles": [
+    "styles/variables.css",
+    "styles/base.css",
+    "styles/actor-character.css",
+    "styles/actor-npc.css",
+    "styles/items.css",
+    "styles/chat.css",
+    "styles/duel.css"
+  ],
+  "languages": [
+    {
+      "lang": "pt-BR",
+      "name": "Português (Brasil)",
+      "path": "lang/pt-BR.json"
+    }
+  ],
+  "documentTypes": {
+    "Actor": {
+      "character": {},
+      "npc": {}
+    },
+    "Item": {
+      "weapon": {},
+      "armor": {},
+      "gear": {},
+      "gift": {},
+      "manifestation": {}
+    }
+  },
+  "socket": true,
+  "initiative": "2d6 + @initiativeBonus"
+}

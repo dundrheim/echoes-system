@@ -1,0 +1,65 @@
+<section class="tab echoes-tab-panel {{tab.cssClass}}" data-group="primary" data-tab="bio">
+  <div class="echoes-panel-grid echoes-bio-grid">
+    <div class="echoes-card">
+      <h2 class="echoes-section-title">{{localize "ECHOES.Bio.dossierSection"}}</h2>
+      <div class="echoes-form-grid echoes-cols-2">
+        <label class="echoes-field">
+          <span>{{localize "ECHOES.Bio.alias"}}</span>
+          <input type="text" name="system.bio.alias" value="{{system.bio.alias}}" />
+        </label>
+        <label class="echoes-field">
+          <span>{{localize "ECHOES.Bio.age"}}</span>
+          <input type="text" name="system.bio.age" value="{{system.bio.age}}" />
+        </label>
+        <label class="echoes-field">
+          <span>{{localize "ECHOES.Bio.affiliation"}}</span>
+          <input type="text" name="system.bio.affiliation" value="{{system.bio.affiliation}}" placeholder="MI13 / C.O.P.S." />
+        </label>
+        <label class="echoes-field">
+          <span>{{localize "ECHOES.Bio.division"}}</span>
+          <input type="text" name="system.bio.division" value="{{system.bio.division}}" />
+        </label>
+        <label class="echoes-field">
+          <span>{{localize "ECHOES.Bio.rank"}}</span>
+          <input type="text" name="system.bio.rank" value="{{system.bio.rank}}" />
+        </label>
+        <label class="echoes-field">
+          <span>{{localize "ECHOES.Bio.origin"}}</span>
+          <input type="text" name="system.bio.origin" value="{{system.bio.origin}}" />
+        </label>
+        <label class="echoes-field echoes-span-2">
+          <span>{{localize "ECHOES.Bio.occupation"}}</span>
+          <input type="text" name="system.bio.occupation" value="{{system.bio.occupation}}" />
+        </label>
+        <label class="echoes-field echoes-span-2">
+          <span>{{localize "ECHOES.Bio.portraitNotes"}}</span>
+          <input type="text" name="system.bio.portraitNotes" value="{{system.bio.portraitNotes}}" />
+        </label>
+      </div>
+    </div>
+
+    <div class="echoes-card">
+      <h2 class="echoes-section-title">{{localize "ECHOES.Bio.profileSection"}}</h2>
+      <label class="echoes-field">
+        <span>{{localize "ECHOES.Bio.appearance"}}</span>
+        <textarea name="system.bio.appearance" rows="4">{{system.bio.appearance}}</textarea>
+      </label>
+      <label class="echoes-field">
+        <span>{{localize "ECHOES.Bio.personality"}}</span>
+        <textarea name="system.bio.personality" rows="4">{{system.bio.personality}}</textarea>
+      </label>
+    </div>
+
+    <div class="echoes-card echoes-span-full">
+      <h2 class="echoes-section-title">{{localize "ECHOES.Bio.historySection"}}</h2>
+      <label class="echoes-field">
+        <span>{{localize "ECHOES.Bio.history"}}</span>
+        <textarea name="system.bio.history" rows="6">{{system.bio.history}}</textarea>
+      </label>
+      <label class="echoes-field">
+        <span>{{localize "ECHOES.Bio.notes"}}</span>
+        <textarea name="system.bio.notes" rows="4">{{system.bio.notes}}</textarea>
+      </label>
+    </div>
+  </div>
+</section>

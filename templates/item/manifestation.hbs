@@ -1,0 +1,137 @@
+<div class="echoes-item-body">
+  <header class="echoes-item-header">
+    <img class="echoes-item-portrait" src="{{item.img}}" alt="{{item.name}}" data-action="editImage" data-field="img" />
+    <div class="echoes-item-title-block">
+      <span class="echoes-dossier-tag">{{typeLabel}}</span>
+      <input type="text" name="name" value="{{item.name}}" class="echoes-name-input" />
+    </div>
+  </header>
+
+  <div class="echoes-card echoes-form-grid echoes-cols-2">
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Manifestations.parentGift"}}</span>
+      {{#if availableGifts.length}}
+        <select name="system.giftId">
+          <option value="">— {{localize "ECHOES.Manifestations.unlinked"}} —</option>
+          {{#each availableGifts as |g|}}
+            <option value="{{g.value}}" {{#if (echoesEq g.value ../system.giftId)}}selected{{/if}}>{{g.label}}</option>
+          {{/each}}
+        </select>
+      {{else}}
+        <input type="text" name="system.giftId" value="{{system.giftId}}" placeholder="{{localize 'ECHOES.Manifestations.giftIdPlaceholder'}}" />
+      {{/if}}
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Manifestations.effectType"}}</span>
+      <select name="system.effectType">
+        {{#each effectTypeOptions as |opt|}}
+          <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.effectType)}}selected{{/if}}>{{opt.label}}</option>
+        {{/each}}
+      </select>
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Manifestations.intensity"}}</span>
+      <select name="system.intensity">
+        {{#each intensityOptions as |opt|}}
+          <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.intensity)}}selected{{/if}}>{{opt.label}}</option>
+        {{/each}}
+      </select>
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Manifestations.activation"}}</span>
+      <select name="system.activation">
+        {{#each activationOptions as |opt|}}
+          <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.activation)}}selected{{/if}}>{{opt.label}}</option>
+        {{/each}}
+      </select>
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Manifestations.pmCost"}}</span>
+      <input type="number" name="system.pmCost" value="{{system.pmCost}}" min="0" step="1" />
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Manifestations.bonus"}}</span>
+      <input type="number" name="system.bonus" value="{{system.bonus}}" step="1" />
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Gifts.range"}}</span>
+      <input type="text" name="system.range" value="{{system.range}}" />
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Manifestations.area"}}</span>
+      <select name="system.area">
+        {{#each areaOptions as |opt|}}
+          <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.area)}}selected{{/if}}>{{opt.label}}</option>
+        {{/each}}
+      </select>
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Gifts.duration"}}</span>
+      <input type="text" name="system.duration" value="{{system.duration}}" />
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Manifestations.control"}}</span>
+      <input type="text" name="system.control" value="{{system.control}}" />
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Manifestations.attributeScope"}}</span>
+      <select name="system.attributeScope">
+        <option value="">—</option>
+        {{#each attributeOptions as |opt|}}
+          <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.attributeScope)}}selected{{/if}}>{{opt.label}}</option>
+        {{/each}}
+      </select>
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Items.damageType"}}</span>
+      <select name="system.damageType">
+        <option value="">—</option>
+        {{#each damageTypeOptions as |opt|}}
+          <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.damageType)}}selected{{/if}}>{{opt.label}}</option>
+        {{/each}}
+      </select>
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Items.damageFormula"}}</span>
+      <input type="text" name="system.damageFormula" value="{{system.damageFormula}}" placeholder="2d6" />
+    </label>
+
+    <div class="echoes-field echoes-checkbox-stack">
+      <label class="echoes-checkbox-inline">
+        <input type="checkbox" name="system.active" {{checked system.active}} />
+        <span>{{localize "ECHOES.Gifts.active"}}</span>
+      </label>
+      <label class="echoes-checkbox-inline">
+        <input type="checkbox" name="system.isAutomated" {{checked system.isAutomated}} />
+        <span>{{localize "ECHOES.Manifestations.isAutomated"}}</span>
+      </label>
+    </div>
+
+    <label class="echoes-field echoes-span-2">
+      <span>{{localize "ECHOES.Common.description"}}</span>
+      <textarea name="system.description" rows="3">{{system.description}}</textarea>
+    </label>
+
+    <label class="echoes-field echoes-span-2">
+      <span>{{localize "ECHOES.Gifts.limitations"}}</span>
+      <textarea name="system.limitations" rows="2">{{system.limitations}}</textarea>
+    </label>
+
+    <label class="echoes-field echoes-span-2">
+      <span>{{localize "ECHOES.Gifts.price"}}</span>
+      <textarea name="system.price" rows="2">{{system.price}}</textarea>
+    </label>
+  </div>
+</div>

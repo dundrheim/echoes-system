@@ -1,0 +1,327 @@
+{
+  "TYPES": {
+    "Actor": {
+      "character": "Personagem (Agente)",
+      "npc": "NPC / Criatura"
+    },
+    "Item": {
+      "weapon": "Arma",
+      "armor": "Armadura",
+      "gear": "Equipamento",
+      "gift": "Dom",
+      "manifestation": "Manifestação"
+    }
+  },
+  "ECHOES": {
+    "Sheets": {
+      "character": "Echoes — Ficha de Agente",
+      "npc": "Echoes — Ficha de NPC",
+      "weapon": "Echoes — Arma",
+      "armor": "Echoes — Armadura",
+      "gear": "Echoes — Equipamento",
+      "gift": "Echoes — Dom Sobrenatural",
+      "manifestation": "Echoes — Manifestação"
+    },
+    "Tabs": {
+      "ariaLabel": "Abas principais da ficha",
+      "bio": "Bio",
+      "stats": "Atributos e Skills",
+      "gifts": "Dons",
+      "inventory": "Inventário"
+    },
+    "Common": {
+      "changeImage": "Clique para alterar imagem",
+      "edit": "Editar",
+      "delete": "Excluir",
+      "cancel": "Cancelar",
+      "increase": "Aumentar",
+      "decrease": "Diminuir",
+      "quantity": "Quantidade",
+      "quantityShort": "Qtd",
+      "description": "Descrição",
+      "notes": "Anotações",
+      "newItemName": "Novo(a) {type}"
+    },
+    "Pending": {
+      "phaseBRoll": "Pendente (Fase B): motor de rolagens 2d6 e cards no chat.",
+      "phaseCAttack": "Pendente (Fase C): fluxo completo de ataque, alvo e dano.",
+      "phaseDDeathSave": "Pendente (Fase D): rolagem 1d20 de Death Save e estabilização."
+    },
+    "Header": {
+      "dossierTag": "MI13 // C.O.P.S. — ARQUIVO SIGILOSO",
+      "determination": "Pontos de Determinação",
+      "determinationShort": "PD",
+      "determinationTooltip": "Clique para ajustar Pontos de Determinação (0–3)",
+      "roundEconomy": "Economia da rodada",
+      "toggleResource": "Alternar estado disponível / usado",
+      "mainAction": "Ação",
+      "movement": "Movimento",
+      "reaction": "Reação",
+      "initiative": "Iniciativa",
+      "rollInitiative": "Rolar",
+      "physicalDefense": "Defesa Física",
+      "mentalDefense": "Defesa Mental",
+      "defensePhysicalBreakdown": "Defesa Física: Base {base} + Armadura {armor}",
+      "defenseMentalBreakdown": "Defesa Mental: Base {base} + Proteção {armor}",
+      "baseLabel": "Base",
+      "armorShort": "Arm.",
+      "physicalThresholds": "Limiares Físicos (L/M/S)",
+      "mentalThresholds": "Limiares Mentais (L/M/S)",
+      "consequences": "Consequências",
+      "downed": "DOWNED",
+      "lethal": "Letal",
+      "deathSave": "Death Save"
+    },
+    "Consequences": {
+      "light": "Leve",
+      "moderate": "Moderada",
+      "severe": "Severa",
+      "empty": "Livre",
+      "unnamed": "Consequência sem título"
+    },
+    "DamageTypes": {
+      "physical": "Físico",
+      "mental": "Mental"
+    },
+    "Ranges": {
+      "immediate": "Imediata",
+      "short": "Curta",
+      "medium": "Média",
+      "long": "Longa",
+      "veryLong": "Muito Longa"
+    },
+    "Attributes": {
+      "physical": {
+        "label": "Físico",
+        "short": "FÍS",
+        "description": "Força, resistência, vigor e limiares físicos."
+      },
+      "reflexes": {
+        "label": "Reflexos",
+        "short": "REF",
+        "description": "Agilidade, coordenação, Defesa Física e iniciativa."
+      },
+      "intellect": {
+        "label": "Intelecto",
+        "short": "INT",
+        "description": "Raciocínio, análise, tecnologia, medicina e saber."
+      },
+      "presence": {
+        "label": "Presença",
+        "short": "PRE",
+        "description": "Autoridade, persuasão, enganação e postura social."
+      },
+      "spirit": {
+        "label": "Espírito",
+        "short": "ESP",
+        "description": "Força de vontade, canalização, Defesa Mental e limiares mentais."
+      }
+    },
+    "Skills": {
+      "athletics": "Atletismo",
+      "unarmed": "Combate Desarmado",
+      "melee": "Armas Brancas",
+      "ranged": "Pontaria",
+      "stealth": "Furtividade",
+      "perception": "Percepção",
+      "investigation": "Investigação",
+      "technology": "Tecnologia",
+      "medicine": "Medicina",
+      "knowledge": "Conhecimento",
+      "influence": "Influência",
+      "deception": "Subterfúgio",
+      "channeling": "Canalização",
+      "survival": "Sobrevivência",
+      "piloting": "Pilotagem"
+    },
+    "Bio": {
+      "namePlaceholder": "Nome do Agente",
+      "dossierSection": "Identificação Operacional",
+      "profileSection": "Perfil Comportamental",
+      "historySection": "Histórico e Anotações",
+      "alias": "Codinome",
+      "age": "Idade",
+      "origin": "Origem",
+      "rank": "Classe / Patente",
+      "division": "Divisão",
+      "affiliation": "Afiliação",
+      "occupation": "Ocupação",
+      "portraitNotes": "Nota de Identificação / Retrato",
+      "appearance": "Aparência",
+      "personality": "Personalidade",
+      "history": "Histórico",
+      "notes": "Notas de Campo"
+    },
+    "Stats": {
+      "creationMode": "Modo Criação (Protótipo: 7 Atributos / 18 Skills)",
+      "attributesBudget": "Atributos",
+      "skillsBudget": "Skills",
+      "attributesTitle": "Atributos (0–3)",
+      "skillsTitle": "Skills (0–5)"
+    },
+    "Gifts": {
+      "title": "Dons Sobrenaturais",
+      "subtitle": "Cada Dom possui orçamento próprio de PM (3 × Grau) e admite múltiplas Manifestações.",
+      "addGift": "Adicionar Dom",
+      "addManifestation": "Adicionar Manifestação",
+      "empty": "Nenhum Dom cadastrado. Use \"Adicionar Dom\" conforme aprovação narrativa do Mestre.",
+      "noManifestations": "Nenhuma Manifestação vinculada a este Dom.",
+      "orphanManifestations": "Manifestações sem Dom vinculado",
+      "name": "Nome",
+      "origin": "Origem",
+      "concept": "Conceito",
+      "domain": "Domínio",
+      "activation": "Ativação",
+      "range": "Alcance",
+      "duration": "Duração",
+      "limitations": "Limitações",
+      "price": "Preço",
+      "degree": "Grau",
+      "active": "Ativo",
+      "toggleActive": "Ativar / Desativar",
+      "expandCollapse": "Expandir / Recolher detalhes do Dom",
+      "pmShort": "PM",
+      "pmTotal": "PM Máximo",
+      "pmSpent": "PM Gastos",
+      "pmFree": "PM Livres",
+      "manifestations": "Manifestações"
+    },
+    "GiftOrigins": {
+      "pact": "Pacto",
+      "magic": "Magia",
+      "relic": "Relíquia",
+      "innate": "Inato",
+      "mutation": "Mutação",
+      "technology": "Tecnologia Anômala",
+      "other": "Outra"
+    },
+    "Manifestations": {
+      "parentGift": "Dom Pai",
+      "unlinked": "Sem vínculo",
+      "giftIdPlaceholder": "ID do Dom no mesmo Actor",
+      "effectType": "Tipo de Efeito",
+      "intensity": "Intensidade",
+      "activation": "Ativação",
+      "pmCost": "Custo em PM",
+      "bonus": "Bônus Numérico",
+      "area": "Área",
+      "control": "Controle",
+      "attributeScope": "Escopo de Atributo",
+      "isAutomated": "Efeito automatizável"
+    },
+    "ManifestationIntensities": {
+      "minor": "Menor (+1 / 1 PM)",
+      "major": "Maior (+2 / 3 PM)",
+      "extreme": "Extremo (+3 / 6 PM)",
+      "custom": "Personalizado"
+    },
+    "ManifestationActivations": {
+      "action": "Ação (+0 PM)",
+      "reaction": "Reação (+1 PM)",
+      "passive": "Passiva (+3 PM)",
+      "automatic": "Automática (+6 PM)",
+      "special": "Especial"
+    },
+    "ManifestationAreas": {
+      "single": "Alvo Único",
+      "small": "Área Pequena",
+      "medium": "Área Média",
+      "large": "Área Grande",
+      "zone": "Zona / Faixa",
+      "special": "Especial"
+    },
+    "ManifestationEffectTypes": {
+      "testBonus": "Bônus em Teste",
+      "attackBonus": "Bônus em Ataque",
+      "damageBonus": "Bônus em Dano",
+      "defensePhysicalBonus": "Defesa Física",
+      "defenseMentalBonus": "Defesa Mental",
+      "thresholdPhysicalBonus": "Limiar Físico",
+      "thresholdMentalBonus": "Limiar Mental",
+      "initiativeBonus": "Iniciativa",
+      "movementBonus": "Deslocamento (Faixas)",
+      "effectiveAttribute": "Atributo Efetivo",
+      "supernaturalAttack": "Ataque Sobrenatural",
+      "narrativePermission": "Permissão Narrativa",
+      "specialManual": "Efeito Especial (Manual)"
+    },
+    "Inventory": {
+      "weapons": "Armas",
+      "armors": "Armaduras",
+      "gear": "Equipamentos",
+      "addWeapon": "Adicionar Arma",
+      "addArmor": "Adicionar Armadura",
+      "addGear": "Adicionar Equipamento",
+      "noWeapons": "Nenhuma arma cadastrada.",
+      "noArmors": "Nenhuma armadura cadastrada.",
+      "noGear": "Nenhum equipamento cadastrado.",
+      "attack": "Atacar",
+      "toggleEquipped": "Equipar / Desequipar"
+    },
+    "Items": {
+      "category": "Categoria",
+      "range": "Alcance Abstrato",
+      "attribute": "Atributo",
+      "skill": "Skill",
+      "damageFormula": "Dados de Dano",
+      "damageType": "Tipo de Dano",
+      "flatDamageBonus": "Bônus Fixo de Dano",
+      "npcAttackBonus": "Bônus Pronto de Ataque (NPC)",
+      "equipped": "Equipado",
+      "usesAttributeInDamage": "Soma Atributo no dano (PC)",
+      "physicalDefenseBonus": "Bônus de Defesa Física",
+      "mentalDefenseBonus": "Bônus de Defesa Mental",
+      "coverage": "Cobertura Aplicável",
+      "weightNote": "Nota de Porte / Peso (opcional)",
+      "traits": "Traços",
+      "tags": "Tags",
+      "commaSeparated": "Separados por vírgula"
+    },
+    "WeaponCategories": {
+      "unarmed": "Desarmado",
+      "melee": "Arma Branca",
+      "firearm": "Arma de Fogo",
+      "rangedSpecial": "Distância Especial",
+      "supernatural": "Sobrenatural"
+    },
+    "ArmorCoverages": {
+      "ballistic": "Balística",
+      "melee": "Corpo a Corpo",
+      "impact": "Impacto",
+      "environmental": "Ambiental",
+      "supernatural": "Sobrenatural",
+      "mental": "Mental"
+    },
+    "NpcCategories": {
+      "extra": "Figurante",
+      "relevant": "Relevante",
+      "boss": "Chefe"
+    },
+    "Npc": {
+      "namePlaceholder": "Nome do NPC / Criatura",
+      "creatureType": "Tipo de Criatura",
+      "category": "Categoria",
+      "resistance": "Resistência (Figurante)",
+      "thresholdsTitle": "Limiares Editáveis",
+      "extraRuleNote": "Figurante: uma única consequência de grau igual ou superior a esta resistência incapacita",
+      "attacks": "Ataques",
+      "addAttack": "Adicionar Ataque",
+      "noAttacks": "Nenhum ataque cadastrado.",
+      "bonusChecks": "Testes Notáveis",
+      "addBonusCheck": "Adicionar Teste",
+      "newBonusCheck": "Percepção",
+      "checkLabelPlaceholder": "Nome do teste (ex.: Percepção)",
+      "noBonusChecks": "Nenhum teste notável cadastrado.",
+      "specialAbilities": "Habilidades Especiais e Dons",
+      "specialAbilitiesPlaceholder": "Descreva traços especiais, fases narrativas ou regras excepcionais...",
+      "publicDescription": "Descrição Pública",
+      "gmNotes": "Notas do Mestre (Somente GM)"
+    },
+    "Dialogs": {
+      "deleteGiftTitle": "Excluir Dom com Manifestações",
+      "deleteGiftMessage": "O Dom \"{name}\" possui {count} Manifestação(ões) associada(s). Como deseja proceder?",
+      "deleteGiftWithManifestations": "Excluir Dom e Manifestações",
+      "deleteGiftKeepManifestations": "Excluir Dom e desvincular Manifestações"
+    }
+  }
+}

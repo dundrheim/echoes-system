@@ -1,0 +1,151 @@
+<section class="tab echoes-tab-panel {{tab.cssClass}}" data-group="primary" data-tab="inventory">
+  <div class="echoes-inventory-stack">
+    <div class="echoes-card">
+      <div class="echoes-subsection-head">
+        <h2 class="echoes-section-title">{{localize "ECHOES.Inventory.weapons"}}</h2>
+        <button type="button" class="echoes-btn echoes-btn-primary echoes-btn-compact" data-action="createItem" data-type="weapon">
+          <i class="fa-solid fa-plus" aria-hidden="true"></i>
+          <span>{{localize "ECHOES.Inventory.addWeapon"}}</span>
+        </button>
+      </div>
+
+      {{#if weapons.length}}
+        <ul class="echoes-item-list">
+          {{#each weapons as |weapon|}}
+            <li class="echoes-item-row">
+              <img class="echoes-item-icon" src="{{weapon.img}}" alt="{{weapon.name}}" />
+              <div class="echoes-item-main">
+                <strong>{{weapon.name}}</strong>
+                <span class="echoes-item-meta">
+                  {{weapon.system.damageFormula}} · {{localize (concat "ECHOES.Ranges." weapon.system.range)}} · {{localize (concat "ECHOES.DamageTypes." weapon.system.damageType)}}
+                </span>
+              </div>
+              <div class="echoes-row-actions">
+                <button
+                  type="button"
+                  class="echoes-btn echoes-btn-secondary echoes-btn-compact"
+                  disabled
+                  title="{{localize 'ECHOES.Pending.phaseCAttack'}}"
+                >
+                  {{localize "ECHOES.Inventory.attack"}}
+                </button>
+                <button
+                  type="button"
+                  class="echoes-icon-btn {{#if weapon.system.equipped}}is-active{{/if}}"
+                  data-action="toggleItemActive"
+                  data-item-id="{{weapon.id}}"
+                  data-field="system.equipped"
+                  title="{{localize 'ECHOES.Inventory.toggleEquipped'}}"
+                >
+                  <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="echoes-icon-btn" data-action="editItem" data-item-id="{{weapon.id}}" title="{{localize 'ECHOES.Common.edit'}}">
+                  <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="echoes-icon-btn echoes-icon-danger" data-action="deleteItem" data-item-id="{{weapon.id}}" title="{{localize 'ECHOES.Common.delete'}}">
+                  <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                </button>
+              </div>
+            </li>
+          {{/each}}
+        </ul>
+      {{else}}
+        <p class="echoes-empty-state">{{localize "ECHOES.Inventory.noWeapons"}}</p>
+      {{/if}}
+    </div>
+
+    <div class="echoes-card">
+      <div class="echoes-subsection-head">
+        <h2 class="echoes-section-title">{{localize "ECHOES.Inventory.armors"}}</h2>
+        <button type="button" class="echoes-btn echoes-btn-primary echoes-btn-compact" data-action="createItem" data-type="armor">
+          <i class="fa-solid fa-plus" aria-hidden="true"></i>
+          <span>{{localize "ECHOES.Inventory.addArmor"}}</span>
+        </button>
+      </div>
+
+      {{#if armors.length}}
+        <ul class="echoes-item-list">
+          {{#each armors as |armor|}}
+            <li class="echoes-item-row">
+              <img class="echoes-item-icon" src="{{armor.img}}" alt="{{armor.name}}" />
+              <div class="echoes-item-main">
+                <strong>{{armor.name}}</strong>
+                <span class="echoes-item-meta">
+                  {{localize "ECHOES.Header.physicalDefense"}} +{{armor.system.physicalDefenseBonus}}
+                  {{#if armor.system.mentalDefenseBonus}} · {{localize "ECHOES.Header.mentalDefense"}} +{{armor.system.mentalDefenseBonus}}{{/if}}
+                </span>
+              </div>
+              <div class="echoes-row-actions">
+                <button
+                  type="button"
+                  class="echoes-icon-btn {{#if armor.system.equipped}}is-active{{/if}}"
+                  data-action="toggleItemActive"
+                  data-item-id="{{armor.id}}"
+                  data-field="system.equipped"
+                  title="{{localize 'ECHOES.Inventory.toggleEquipped'}}"
+                >
+                  <i class="fa-solid fa-vest" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="echoes-icon-btn" data-action="editItem" data-item-id="{{armor.id}}" title="{{localize 'ECHOES.Common.edit'}}">
+                  <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="echoes-icon-btn echoes-icon-danger" data-action="deleteItem" data-item-id="{{armor.id}}" title="{{localize 'ECHOES.Common.delete'}}">
+                  <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                </button>
+              </div>
+            </li>
+          {{/each}}
+        </ul>
+      {{else}}
+        <p class="echoes-empty-state">{{localize "ECHOES.Inventory.noArmors"}}</p>
+      {{/if}}
+    </div>
+
+    <div class="echoes-card">
+      <div class="echoes-subsection-head">
+        <h2 class="echoes-section-title">{{localize "ECHOES.Inventory.gear"}}</h2>
+        <button type="button" class="echoes-btn echoes-btn-primary echoes-btn-compact" data-action="createItem" data-type="gear">
+          <i class="fa-solid fa-plus" aria-hidden="true"></i>
+          <span>{{localize "ECHOES.Inventory.addGear"}}</span>
+        </button>
+      </div>
+
+      {{#if gears.length}}
+        <ul class="echoes-item-list">
+          {{#each gears as |gear|}}
+            <li class="echoes-item-row">
+              <img class="echoes-item-icon" src="{{gear.img}}" alt="{{gear.name}}" />
+              <div class="echoes-item-main">
+                <strong>{{gear.name}}</strong>
+                <span class="echoes-item-meta">
+                  {{localize "ECHOES.Common.quantityShort"}}: {{gear.system.quantity}}
+                  {{#if gear.system.category}} · {{gear.system.category}}{{/if}}
+                </span>
+              </div>
+              <div class="echoes-row-actions">
+                <button
+                  type="button"
+                  class="echoes-icon-btn {{#if gear.system.equipped}}is-active{{/if}}"
+                  data-action="toggleItemActive"
+                  data-item-id="{{gear.id}}"
+                  data-field="system.equipped"
+                  title="{{localize 'ECHOES.Inventory.toggleEquipped'}}"
+                >
+                  <i class="fa-solid fa-check" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="echoes-icon-btn" data-action="editItem" data-item-id="{{gear.id}}" title="{{localize 'ECHOES.Common.edit'}}">
+                  <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="echoes-icon-btn echoes-icon-danger" data-action="deleteItem" data-item-id="{{gear.id}}" title="{{localize 'ECHOES.Common.delete'}}">
+                  <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                </button>
+              </div>
+            </li>
+          {{/each}}
+        </ul>
+      {{else}}
+        <p class="echoes-empty-state">{{localize "ECHOES.Inventory.noGear"}}</p>
+      {{/if}}
+    </div>
+  </div>
+</section>

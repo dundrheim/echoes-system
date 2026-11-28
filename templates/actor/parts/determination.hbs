@@ -1,0 +1,18 @@
+<div class="echoes-determination" aria-label="{{localize 'ECHOES.Header.determination'}}">
+  <span class="echoes-label-caps">{{localize "ECHOES.Header.determinationShort"}}</span>
+  <div class="echoes-pd-pips">
+    {{#each determinationPips as |pip|}}
+      <button
+        type="button"
+        class="echoes-pd-pip {{#if pip.filled}}is-filled{{/if}}"
+        data-action="setDetermination"
+        data-value="{{pip.index}}"
+        title="{{localize 'ECHOES.Header.determinationTooltip'}}"
+        {{#unless ../isEditable}}disabled{{/unless}}
+      >
+        <span class="sr-only">{{pip.index}}</span>
+      </button>
+    {{/each}}
+  </div>
+  <span class="echoes-pd-count">{{system.determination.value}}/{{system.determination.max}}</span>
+</div>

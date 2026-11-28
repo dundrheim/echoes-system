@@ -1,0 +1,15 @@
+<nav class="echoes-tabs" data-group="primary" role="tablist" aria-label="{{localize 'ECHOES.Tabs.ariaLabel'}}">
+  {{#each tabs as |tab|}}
+    <a
+      class="echoes-tab-link {{tab.cssClass}}"
+      data-action="tab"
+      data-group="{{tab.group}}"
+      data-tab="{{tab.id}}"
+      role="tab"
+      aria-selected="{{#if tab.active}}true{{else}}false{{/if}}"
+    >
+      {{#if tab.icon}}<i class="{{tab.icon}}" aria-hidden="true"></i>{{/if}}
+      <span>{{localize tab.label}}</span>
+    </a>
+  {{/each}}
+</nav>

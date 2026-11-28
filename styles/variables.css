@@ -1,0 +1,27 @@
+/* ==========================================================================
+   ECHOES — Tokens de Tema (MI13 / C.O.P.S.)
+   Paleta obrigatória: preto, grafite e vermelho-sangue.
+   ========================================================================== */
+
+.echoes-sheet,
+.echoes-chat-card,
+.echoes-duel-app {
+  --e-bg: #0b0c0f;
+  --e-surface: #14161b;
+  --e-surface-raised: #1c1f26;
+  --e-surface-hover: #252a33;
+  --e-red: #b51f30;
+  --e-red-bright: #e03849;
+  --e-red-dark: #70131d;
+  --e-red-soft: rgba(181, 31, 48, 0.18);
+  --e-text: #f0edf0;
+  --e-muted: #a5a0a8;
+  --e-line: #34343a;
+  --e-line-strong: #4a4a54;
+  --e-good: #69b69a;
+  --e-warning: #d8a15f;
+  --e-radius: 4px;
+  --e-radius-lg: 6px;
+  --e-font-sans: "Signika", "Inter", system-ui, -apple-system, sans-serif;
+  --e-font-mono: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+}

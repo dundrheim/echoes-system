@@ -1,0 +1,374 @@
+/* ==========================================================================
+   ECHOES — Base Encapsulada para ApplicationV2 / ActorSheetV2 / ItemSheetV2
+   ========================================================================== */
+
+.echoes-sheet {
+  color: var(--e-text);
+  font-family: var(--e-font-sans);
+}
+
+.echoes-sheet .window-header {
+  background: linear-gradient(90deg, #0b0c0f 0%, #1c1014 100%);
+  border-bottom: 1px solid var(--e-red);
+  color: var(--e-text);
+}
+
+.echoes-sheet .window-content {
+  background: var(--e-bg);
+  color: var(--e-text);
+  padding: 0;
+}
+
+.echoes-sheet * {
+  box-sizing: border-box;
+}
+
+.echoes-sheet .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.echoes-sheet .echoes-dossier-tag {
+  display: inline-block;
+  font-family: var(--e-font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--e-red-bright);
+  margin-bottom: 2px;
+}
+
+.echoes-sheet .echoes-label-caps {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--e-muted);
+}
+
+.echoes-sheet .echoes-section-title {
+  margin: 0 0 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--e-line);
+  font-size: 0.88rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--e-text);
+}
+
+.echoes-sheet .echoes-card {
+  background: var(--e-surface);
+  border: 1px solid var(--e-line);
+  border-radius: var(--e-radius-lg);
+  padding: 10px 12px;
+}
+
+.echoes-sheet .echoes-name-input {
+  width: 100%;
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom: 1px solid var(--e-line-strong);
+  border-radius: 0;
+  color: var(--e-text);
+  font-size: 1.25rem;
+  font-weight: 700;
+  padding: 2px 4px;
+}
+
+.echoes-sheet .echoes-name-input:focus {
+  outline: none;
+  border-bottom-color: var(--e-red-bright);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.echoes-sheet .echoes-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.82rem;
+}
+
+.echoes-sheet .echoes-field > span {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--e-muted);
+}
+
+.echoes-sheet input[type="text"],
+.echoes-sheet input[type="number"],
+.echoes-sheet select,
+.echoes-sheet textarea {
+  width: 100%;
+  background: var(--e-surface-raised);
+  color: var(--e-text);
+  border: 1px solid var(--e-line);
+  border-radius: var(--e-radius);
+  padding: 5px 8px;
+  font-size: 0.86rem;
+  font-family: inherit;
+}
+
+.echoes-sheet input[type="text"]:focus,
+.echoes-sheet input[type="number"]:focus,
+.echoes-sheet select:focus,
+.echoes-sheet textarea:focus {
+  outline: none;
+  border-color: var(--e-red-bright);
+  box-shadow: 0 0 0 1px var(--e-red);
+}
+
+.echoes-sheet textarea {
+  resize: vertical;
+  line-height: 1.4;
+}
+
+.echoes-sheet .echoes-form-grid {
+  display: grid;
+  gap: 10px;
+}
+
+.echoes-sheet .echoes-cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.echoes-sheet .echoes-cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.echoes-sheet .echoes-span-2 {
+  grid-column: span 2;
+}
+
+.echoes-sheet .echoes-span-full {
+  grid-column: 1 / -1;
+}
+
+/* Botões */
+.echoes-sheet .echoes-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--e-radius);
+  border: 1px solid var(--e-line-strong);
+  background: var(--e-surface-raised);
+  color: var(--e-text);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+.echoes-sheet .echoes-btn:hover:not(:disabled) {
+  background: var(--e-surface-hover);
+  border-color: var(--e-red-bright);
+}
+
+.echoes-sheet .echoes-btn-primary {
+  background: var(--e-red);
+  border-color: var(--e-red-bright);
+  color: #ffffff;
+}
+
+.echoes-sheet .echoes-btn-primary:hover:not(:disabled) {
+  background: var(--e-red-bright);
+}
+
+.echoes-sheet .echoes-btn-secondary {
+  background: var(--e-surface-raised);
+  border-color: var(--e-line-strong);
+}
+
+.echoes-sheet .echoes-btn-ghost {
+  background: transparent;
+  border-color: var(--e-line);
+}
+
+.echoes-sheet .echoes-btn-compact {
+  padding: 4px 8px;
+  font-size: 0.76rem;
+}
+
+.echoes-sheet .echoes-btn:disabled,
+.echoes-sheet .echoes-icon-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.echoes-sheet .echoes-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--e-radius);
+  border: 1px solid var(--e-line);
+  background: var(--e-surface-raised);
+  color: var(--e-muted);
+  cursor: pointer;
+}
+
+.echoes-sheet .echoes-icon-btn:hover:not(:disabled) {
+  color: var(--e-text);
+  border-color: var(--e-red-bright);
+  background: var(--e-surface-hover);
+}
+
+.echoes-sheet .echoes-icon-btn.is-active {
+  color: var(--e-good);
+  border-color: var(--e-good);
+}
+
+.echoes-sheet .echoes-icon-btn.echoes-icon-danger:hover:not(:disabled) {
+  color: #ffffff;
+  background: var(--e-red);
+  border-color: var(--e-red-bright);
+}
+
+.echoes-sheet .echoes-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: var(--e-surface-raised);
+  border: 1px solid var(--e-line-strong);
+  color: var(--e-text);
+}
+
+.echoes-sheet .echoes-badge-danger {
+  background: var(--e-red-dark);
+  border-color: var(--e-red-bright);
+  color: #ffffff;
+}
+
+.echoes-sheet .echoes-subsection-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.echoes-sheet .echoes-subsection-head .echoes-section-title,
+.echoes-sheet .echoes-subsection-head h3 {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  font-size: 0.86rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.echoes-sheet .echoes-item-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.echoes-sheet .echoes-item-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--e-radius);
+  background: var(--e-surface-raised);
+  border: 1px solid var(--e-line);
+}
+
+.echoes-sheet .echoes-item-row.is-inactive {
+  opacity: 0.58;
+}
+
+.echoes-sheet .echoes-item-icon {
+  width: 28px;
+  height: 28px;
+  object-fit: cover;
+  border-radius: var(--e-radius);
+  border: 1px solid var(--e-line);
+  flex-shrink: 0;
+}
+
+.echoes-sheet .echoes-item-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.echoes-sheet .echoes-item-meta {
+  font-size: 0.76rem;
+  color: var(--e-muted);
+}
+
+.echoes-sheet .echoes-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.echoes-sheet .echoes-empty-state,
+.echoes-sheet .echoes-muted-note {
+  margin: 4px 0 0;
+  font-size: 0.8rem;
+  color: var(--e-muted);
+}
+
+.echoes-sheet .echoes-checkbox-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.echoes-sheet .echoes-checkbox-inline input[type="checkbox"] {
+  width: auto;
+  accent-color: var(--e-red-bright);
+}
+
+.echoes-sheet .echoes-resource-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: var(--e-radius);
+  border: 1px solid var(--e-line);
+  background: var(--e-surface-raised);
+  color: var(--e-text);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.echoes-sheet .echoes-resource-toggle .echoes-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--e-good);
+}
+
+.echoes-sheet .echoes-resource-toggle.is-used {
+  color: var(--e-muted);
+  border-color: var(--e-red-dark);
+}
+
+.echoes-sheet .echoes-resource-toggle.is-used .echoes-dot {
+  background: var(--e-red-bright);
+}

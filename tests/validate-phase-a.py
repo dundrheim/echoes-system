@@ -1,0 +1,317 @@
+#!/usr/bin/env python3
+"""
+Validador automatizado da Fase A — Echoes (Foundry VTT v13).
+Executa sem dependências externas usando apenas biblioteca padrão do Python 3.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+ERRORS: list[str] = []
+WARNINGS: list[str] = []
+PASSED: list[str] = []
+
+
+def ok(msg: str) -> None:
+    PASSED.append(msg)
+
+
+def fail(msg: str) -> None:
+    ERRORS.append(msg)
+
+
+def warn(msg: str) -> None:
+    WARNINGS.append(msg)
+
+
+def flatten_json(data: dict, prefix: str = "") -> set[str]:
+    keys: set[str] = set()
+    for k, v in data.items():
+        full = f"{prefix}.{k}" if prefix else k
+        if isinstance(v, dict):
+            keys |= flatten_json(v, full)
+        else:
+            keys.add(full)
+    return keys
+
+
+def check_required_root_files() -> None:
+    required = [
+        "Echoes_Foundry_v13_Antigravity_SPEC.md",
+        "AGENTS.md",
+        "README.md",
+        "CHANGELOG.md",
+        "system.json",
+        "package.json",
+        "lang/pt-BR.json",
+        "tests/MANUAL-SMOKE-TESTS.md",
+    ]
+    missing = [rel for rel in required if not (ROOT / rel).is_file()]
+    if missing:
+        fail(f"Arquivos obrigatórios ausentes: {', '.join(missing)}")
+    else:
+        ok("Todos os arquivos obrigatórios na raiz e docs existem")
+
+    if (ROOT / "template.json").exists():
+        fail("template.json legado detectado — Foundry v13 deve usar documentTypes + TypeDataModel")
+    else:
+        ok("Sem template.json legado")
+
+
+def check_system_manifest() -> dict | None:
+    manifest_path = ROOT / "system.json"
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        fail(f"system.json inválido: {exc}")
+        return None
+
+    if manifest.get("id") != "echoes":
+        fail(f"system.json id esperado 'echoes', encontrado {manifest.get('id')!r}")
+    else:
+        ok("system.json id === 'echoes'")
+
+    compat = manifest.get("compatibility", {})
+    if compat.get("minimum") != "13" or compat.get("verified") != "13":
+        fail(f"compatibility inválida para alvo v13: {compat}")
+    else:
+        ok("system.json compatibility minimum/verified === '13'")
+
+    for forbidden_url in ("url", "manifest", "download"):
+        if forbidden_url in manifest:
+            fail(f"system.json não deve conter URL fictícia '{forbidden_url}' antes de publicação real")
+
+    if manifest.get("socket") is not True:
+        fail("system.json deve declarar 'socket': true")
+    else:
+        ok("system.json socket === true")
+
+    if manifest.get("initiative") != "2d6 + @initiativeBonus":
+        fail(f"Fórmula de iniciativa inesperada: {manifest.get('initiative')!r}")
+    else:
+        ok("system.json initiative === '2d6 + @initiativeBonus'")
+
+    doc_types = manifest.get("documentTypes", {})
+    actor_types = set(doc_types.get("Actor", {}).keys())
+    item_types = set(doc_types.get("Item", {}).keys())
+    expected_actors = {"character", "npc"}
+    expected_items = {"weapon", "armor", "gear", "gift", "manifestation"}
+
+    if actor_types != expected_actors:
+        fail(f"Actor types incorretos: esperado {expected_actors}, encontrado {actor_types}")
+    else:
+        ok("documentTypes.Actor contém exatamente character e npc")
+
+    if item_types != expected_items:
+        fail(f"Item types incorretos: esperado {expected_items}, encontrado {item_types}")
+    else:
+        ok("documentTypes.Item contém exatamente weapon, armor, gear, gift, manifestation")
+
+    # Verifica existência de esmodules, styles e languages
+    missing_refs: list[str] = []
+    for rel in manifest.get("esmodules", []) + manifest.get("styles", []):
+        if not (ROOT / rel).is_file():
+            missing_refs.append(rel)
+    for lang in manifest.get("languages", []):
+        path = lang.get("path", "")
+        if not (ROOT / path).is_file():
+            missing_refs.append(path)
+
+    if missing_refs:
+        fail(f"Referências inexistentes no system.json: {', '.join(missing_refs)}")
+    else:
+        ok("Todos os arquivos de esmodules, styles e languages em system.json existem")
+
+    return manifest
+
+
+def check_json_files() -> set[str]:
+    for rel in ("package.json", "lang/pt-BR.json"):
+        try:
+            json.loads((ROOT / rel).read_text(encoding="utf-8"))
+            ok(f"{rel} é JSON válido")
+        except Exception as exc:
+            fail(f"{rel} inválido: {exc}")
+
+    pt_br = json.loads((ROOT / "lang/pt-BR.json").read_text(encoding="utf-8"))
+    return flatten_json(pt_br)
+
+
+def check_esm_imports_and_v13_rules() -> None:
+    mjs_files = sorted((ROOT / "module").rglob("*.mjs"))
+    if not mjs_files:
+        fail("Nenhum arquivo .mjs encontrado em module/")
+        return
+
+    import_re = re.compile(r'import\s+(?:[\s\S]*?)\s+from\s+["\'](\.[^"\']+)["\']')
+    asset_re = re.compile(r'["\'](systems/echoes/[^"\']+)["\']')
+
+    forbidden_patterns = [
+        (re.compile(r'\bextends\s+ActorSheet\b'), "Uso de ActorSheet V1 proibido (use ActorSheetV2)"),
+        (re.compile(r'\bextends\s+ItemSheet\b'), "Uso de ItemSheet V1 proibido (use ItemSheetV2)"),
+        (re.compile(r'\bFormApplication\b'), "Uso de FormApplication V1 proibido (use ApplicationV2)"),
+        (re.compile(r'\.data\.data\b'), "Uso de .data.data legado proibido"),
+        (re.compile(r'\bjQuery\b'), "Uso de jQuery proibido em v13"),
+        (re.compile(r'\beval\s*\('), "Uso de eval() proibido"),
+        (re.compile(r'\bnew\s+Function\b'), "Uso de new Function() proibido"),
+        (re.compile(r'(?<!handlebars\.)\bloadTemplates\s*\('), "Use foundry.applications.handlebars.loadTemplates em v13"),
+    ]
+
+    for file_path in mjs_files:
+        text = file_path.read_text(encoding="utf-8")
+        rel = file_path.relative_to(ROOT)
+
+        for target in import_re.findall(text):
+            resolved = (file_path.parent / target).resolve()
+            if not resolved.is_file():
+                fail(f"{rel}: import relativo não encontrado -> {target}")
+
+        for asset in asset_re.findall(text):
+            local_rel = asset.removeprefix("systems/echoes/")
+            if not (ROOT / local_rel).is_file():
+                fail(f"{rel}: caminho de asset/template inexistente -> {asset}")
+
+        for pat, message in forbidden_patterns:
+            if pat.search(text):
+                fail(f"{rel}: {message}")
+
+    ok(f"Verificados {len(mjs_files)} módulos .mjs: imports relativos, referências e regras v13")
+
+
+def check_character_tabs_and_gift_fields() -> None:
+    char_sheet = (ROOT / "module/sheets/character-sheet.mjs").read_text(encoding="utf-8")
+    tab_ids = re.findall(r'\{\s*id:\s*"([^"]+)",\s*label:\s*"ECHOES\.Tabs\.[^"]+"', char_sheet)
+    expected_tabs = ["bio", "stats", "gifts", "inventory"]
+    if tab_ids != expected_tabs:
+        fail(f"Abas da ficha PC devem ser exatamente {expected_tabs}, encontrado {tab_ids}")
+    else:
+        ok("Ficha PC declara exatamente 4 abas na ordem obrigatória (bio, stats, gifts, inventory)")
+
+    # Verifica todos os campos obrigatórios de Dom em character-gifts.hbs e item/gift.hbs
+    required_gift_fields = [
+        "name",
+        "system.origin",
+        "system.concept",
+        "system.domain",
+        "system.activation",
+        "system.range",
+        "system.duration",
+        "system.limitations",
+        "system.price",
+        "system.degree",
+    ]
+    gifts_tab = (ROOT / "templates/actor/parts/character-gifts.hbs").read_text(encoding="utf-8")
+    gift_item = (ROOT / "templates/item/gift.hbs").read_text(encoding="utf-8")
+
+    missing_tab = [f for f in required_gift_fields if f not in gifts_tab]
+    missing_item = [f for f in required_gift_fields if f not in gift_item]
+    if missing_tab:
+        fail(f"character-gifts.hbs omitiu campos obrigatórios de Dom: {missing_tab}")
+    if missing_item:
+        fail(f"templates/item/gift.hbs omitiu campos obrigatórios de Dom: {missing_item}")
+    if not missing_tab and not missing_item:
+        ok("Todos os campos obrigatórios de Dom estão presentes na aba Dons e na ItemSheetV2")
+
+
+def check_templates_and_localization(lang_keys: set[str]) -> None:
+    hbs_files = sorted((ROOT / "templates").rglob("*.hbs"))
+    if not hbs_files:
+        fail("Nenhum template .hbs encontrado em templates/")
+        return
+
+    main_text = (ROOT / "module/main.mjs").read_text(encoding="utf-8")
+    partial_re = re.compile(r'\{\{>\s*["\'](systems/echoes/[^"\']+)["\']')
+    loc_key_re = re.compile(r'["\']((?:ECHOES|TYPES)\.[A-Za-z0-9_.]+)["\']')
+
+    missing_keys: set[str] = set()
+
+    for hbs in hbs_files:
+        text = hbs.read_text(encoding="utf-8")
+        rel = hbs.relative_to(ROOT)
+
+        # Balanceamento básico de blocos Handlebars
+        for block in ("if", "each", "unless"):
+            opens = len(re.findall(rf'\{{\{{#{block}\b', text))
+            closes = len(re.findall(rf'\{{\{{/{block}\b', text))
+            if opens != closes:
+                fail(f"{rel}: bloco Handlebars desbalanceado (#{block}={opens}, /{block}={closes})")
+
+        # Verifica parciais e pré-carregamento no main.mjs
+        for partial in partial_re.findall(text):
+            local_rel = partial.removeprefix("systems/echoes/")
+            if not (ROOT / local_rel).is_file():
+                fail(f"{rel}: partial inexistente -> {partial}")
+            if partial not in main_text:
+                fail(f"{rel}: partial não pré-carregado em module/main.mjs -> {partial}")
+
+        # Verifica chaves de localização literais
+        for key in loc_key_re.findall(text):
+            if key.endswith("."):
+                continue
+            if key not in lang_keys:
+                missing_keys.add(f"{rel} -> {key}")
+
+    # Verifica também chaves ECHOES.* usadas nos arquivos .mjs
+    for mjs in sorted((ROOT / "module").rglob("*.mjs")):
+        text = mjs.read_text(encoding="utf-8")
+        rel = mjs.relative_to(ROOT)
+        for key in loc_key_re.findall(text):
+            if key.endswith("."):
+                continue
+            if key not in lang_keys:
+                missing_keys.add(f"{rel} -> {key}")
+
+    if missing_keys:
+        fail("Chaves de localização ausentes em lang/pt-BR.json:\n  - " + "\n  - ".join(sorted(missing_keys)))
+    else:
+        ok(f"Verificados {len(hbs_files)} templates .hbs: blocos balanceados, parciais e 100% das chaves pt-BR")
+
+
+def check_canonical_ids(lang_keys: set[str]) -> None:
+    expected_attrs = ["physical", "reflexes", "intellect", "presence", "spirit"]
+    expected_skills = [
+        "athletics", "unarmed", "melee", "ranged", "stealth",
+        "perception", "investigation", "technology", "medicine", "knowledge",
+        "influence", "deception", "channeling", "survival", "piloting",
+    ]
+    missing = []
+    for attr in expected_attrs:
+        if f"ECHOES.Attributes.{attr}.label" not in lang_keys:
+            missing.append(attr)
+    for skill in expected_skills:
+        if f"ECHOES.Skills.{skill}" not in lang_keys:
+            missing.append(skill)
+    if missing:
+        fail(f"IDs canônicos sem tradução em lang/pt-BR.json: {missing}")
+    else:
+        ok("Todos os 5 atributos e 15 skills canônicos estão localizados em pt-BR")
+
+
+def main() -> int:
+    print("=== Echoes — Validação Automatizada da Fase A ===\n")
+    check_required_root_files()
+    check_system_manifest()
+    lang_keys = check_json_files()
+    check_esm_imports_and_v13_rules()
+    check_character_tabs_and_gift_fields()
+    check_templates_and_localization(lang_keys)
+    check_canonical_ids(lang_keys)
+
+    for msg in PASSED:
+        print(f"[PASS] {msg}")
+    for msg in WARNINGS:
+        print(f"[WARN] {msg}")
+    for msg in ERRORS:
+        print(f"[FAIL] {msg}")
+
+    print(f"\nResumo: {len(PASSED)} PASS, {len(WARNINGS)} WARN, {len(ERRORS)} FAIL")
+    return 1 if ERRORS else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

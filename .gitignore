@@ -1,0 +1,17 @@
+# Dependências e artefatos de build
+node_modules/
+dist/
+*.zip
+*.tgz
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Sistema operacional e editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo

@@ -1,0 +1,13 @@
+{
+  "name": "echoes",
+  "version": "0.1.0",
+  "description": "Sistema nativo Echoes (MI13 / C.O.P.S.) para Foundry VTT v13",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "validate": "python3 tests/validate-phase-a.py",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "author": "Equipe Echoes",
+  "license": "UNLICENSED"
+}

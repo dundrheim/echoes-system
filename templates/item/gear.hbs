@@ -1,0 +1,48 @@
+<div class="echoes-item-body">
+  <header class="echoes-item-header">
+    <img class="echoes-item-portrait" src="{{item.img}}" alt="{{item.name}}" data-action="editImage" data-field="img" />
+    <div class="echoes-item-title-block">
+      <span class="echoes-dossier-tag">{{typeLabel}}</span>
+      <input type="text" name="name" value="{{item.name}}" class="echoes-name-input" />
+    </div>
+  </header>
+
+  <div class="echoes-card echoes-form-grid echoes-cols-2">
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Items.category"}}</span>
+      <input type="text" name="system.category" value="{{system.category}}" />
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Common.quantity"}}</span>
+      <input type="number" name="system.quantity" value="{{system.quantity}}" min="0" step="1" />
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Items.weightNote"}}</span>
+      <input type="text" name="system.weightNote" value="{{system.weightNote}}" />
+    </label>
+
+    <div class="echoes-field echoes-checkbox-stack">
+      <label class="echoes-checkbox-inline">
+        <input type="checkbox" name="system.equipped" {{checked system.equipped}} />
+        <span>{{localize "ECHOES.Items.equipped"}}</span>
+      </label>
+    </div>
+
+    <label class="echoes-field echoes-span-2">
+      <span>{{localize "ECHOES.Items.traits"}}</span>
+      <input type="text" name="system.traitsText" value="{{traitsText}}" placeholder="{{localize 'ECHOES.Items.commaSeparated'}}" />
+    </label>
+
+    <label class="echoes-field echoes-span-2">
+      <span>{{localize "ECHOES.Common.description"}}</span>
+      <textarea name="system.description" rows="3">{{system.description}}</textarea>
+    </label>
+
+    <label class="echoes-field echoes-span-2">
+      <span>{{localize "ECHOES.Common.notes"}}</span>
+      <textarea name="system.notes" rows="2">{{system.notes}}</textarea>
+    </label>
+  </div>
+</div>

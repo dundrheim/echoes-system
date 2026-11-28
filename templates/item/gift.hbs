@@ -1,0 +1,96 @@
+<div class="echoes-item-body">
+  <header class="echoes-item-header">
+    <img class="echoes-item-portrait" src="{{item.img}}" alt="{{item.name}}" data-action="editImage" data-field="img" />
+    <div class="echoes-item-title-block">
+      <span class="echoes-dossier-tag">{{typeLabel}}</span>
+      <input type="text" name="name" value="{{item.name}}" class="echoes-name-input" />
+    </div>
+  </header>
+
+  <div class="echoes-card echoes-pm-banner {{#if pmSummary.overBudget}}is-over{{/if}}">
+    <span>{{localize "ECHOES.Gifts.pmTotal"}}: <strong>{{pmSummary.max}}</strong></span>
+    <span>{{localize "ECHOES.Gifts.pmSpent"}}: <strong>{{pmSummary.spent}}</strong></span>
+    <span>{{localize "ECHOES.Gifts.pmFree"}}: <strong>{{pmSummary.remaining}}</strong></span>
+  </div>
+
+  <div class="echoes-card echoes-form-grid echoes-cols-2">
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Gifts.origin"}}</span>
+      <select name="system.origin">
+        {{#each giftOriginOptions as |opt|}}
+          <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.origin)}}selected{{/if}}>{{opt.label}}</option>
+        {{/each}}
+      </select>
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Gifts.degree"}} (1–5)</span>
+      <input type="number" name="system.degree" value="{{system.degree}}" min="1" max="5" step="1" />
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Gifts.activation"}}</span>
+      <input type="text" name="system.activation" value="{{system.activation}}" />
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Gifts.range"}}</span>
+      <input type="text" name="system.range" value="{{system.range}}" />
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Gifts.duration"}}</span>
+      <input type="text" name="system.duration" value="{{system.duration}}" />
+    </label>
+
+    <div class="echoes-field echoes-checkbox-stack">
+      <label class="echoes-checkbox-inline">
+        <input type="checkbox" name="system.active" {{checked system.active}} />
+        <span>{{localize "ECHOES.Gifts.active"}}</span>
+      </label>
+    </div>
+
+    <label class="echoes-field echoes-span-2">
+      <span>{{localize "ECHOES.Gifts.concept"}}</span>
+      <textarea name="system.concept" rows="3">{{system.concept}}</textarea>
+    </label>
+
+    <label class="echoes-field echoes-span-2">
+      <span>{{localize "ECHOES.Gifts.domain"}}</span>
+      <textarea name="system.domain" rows="3">{{system.domain}}</textarea>
+    </label>
+
+    <label class="echoes-field echoes-span-2">
+      <span>{{localize "ECHOES.Gifts.limitations"}}</span>
+      <textarea name="system.limitations" rows="3">{{system.limitations}}</textarea>
+    </label>
+
+    <label class="echoes-field echoes-span-2">
+      <span>{{localize "ECHOES.Gifts.price"}}</span>
+      <textarea name="system.price" rows="3">{{system.price}}</textarea>
+    </label>
+
+    <label class="echoes-field echoes-span-2">
+      <span>{{localize "ECHOES.Common.notes"}}</span>
+      <textarea name="system.notes" rows="2">{{system.notes}}</textarea>
+    </label>
+  </div>
+
+  <div class="echoes-card">
+    <h3 class="echoes-section-title">{{localize "ECHOES.Gifts.manifestations"}} ({{linkedManifestations.length}})</h3>
+    {{#if linkedManifestations.length}}
+      <ul class="echoes-item-list">
+        {{#each linkedManifestations as |man|}}
+          <li class="echoes-item-row">
+            <div class="echoes-item-main">
+              <strong>{{man.name}}</strong>
+              <span class="echoes-item-meta">{{man.system.pmCost}} PM</span>
+            </div>
+          </li>
+        {{/each}}
+      </ul>
+    {{else}}
+      <p class="echoes-empty-state">{{localize "ECHOES.Gifts.noManifestations"}}</p>
+    {{/if}}
+  </div>
+</div>

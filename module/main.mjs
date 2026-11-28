@@ -1,0 +1,109 @@
+import { SYSTEM_ID } from "./constants.mjs";
+import { ECHOES_CONFIG } from "./config.mjs";
+import { CharacterData } from "./data/actor-character.mjs";
+import { NpcData } from "./data/actor-npc.mjs";
+import { WeaponData } from "./data/item-weapon.mjs";
+import { ArmorData } from "./data/item-armor.mjs";
+import { GearData } from "./data/item-gear.mjs";
+import { GiftData } from "./data/item-gift.mjs";
+import { ManifestationData } from "./data/item-manifestation.mjs";
+import { EchoesActor } from "./documents/echoes-actor.mjs";
+import { EchoesItem } from "./documents/echoes-item.mjs";
+import { EchoesCharacterSheet } from "./sheets/character-sheet.mjs";
+import { EchoesNpcSheet } from "./sheets/npc-sheet.mjs";
+import {
+  EchoesWeaponSheet,
+  EchoesArmorSheet,
+  EchoesGearSheet,
+  EchoesGiftSheet,
+  EchoesManifestationSheet
+} from "./sheets/item-sheet.mjs";
+
+const PARTIAL_TEMPLATES = [
+  "systems/echoes/templates/actor/parts/consequences.hbs",
+  "systems/echoes/templates/actor/parts/determination.hbs"
+];
+
+Hooks.once("init", async () => {
+  console.info("Echoes | Inicializando sistema nativo para Foundry VTT v13");
+
+  CONFIG.ECHOES = ECHOES_CONFIG;
+
+  // Classes de Documento
+  CONFIG.Actor.documentClass = EchoesActor;
+  CONFIG.Item.documentClass = EchoesItem;
+
+  // Registro de TypeDataModels v13
+  CONFIG.Actor.dataModels = {
+    character: CharacterData,
+    npc: NpcData
+  };
+
+  CONFIG.Item.dataModels = {
+    weapon: WeaponData,
+    armor: ArmorData,
+    gear: GearData,
+    gift: GiftData,
+    manifestation: ManifestationData
+  };
+
+  // Registro de ActorSheetV2 e ItemSheetV2 via DocumentSheetConfig v13
+  const { DocumentSheetConfig } = foundry.applications.apps;
+
+  DocumentSheetConfig.registerSheet(foundry.documents.Actor, SYSTEM_ID, EchoesCharacterSheet, {
+    types: ["character"],
+    label: "ECHOES.Sheets.character",
+    makeDefault: true
+  });
+
+  DocumentSheetConfig.registerSheet(foundry.documents.Actor, SYSTEM_ID, EchoesNpcSheet, {
+    types: ["npc"],
+    label: "ECHOES.Sheets.npc",
+    makeDefault: true
+  });
+
+  DocumentSheetConfig.registerSheet(foundry.documents.Item, SYSTEM_ID, EchoesWeaponSheet, {
+    types: ["weapon"],
+    label: "ECHOES.Sheets.weapon",
+    makeDefault: true
+  });
+
+  DocumentSheetConfig.registerSheet(foundry.documents.Item, SYSTEM_ID, EchoesArmorSheet, {
+    types: ["armor"],
+    label: "ECHOES.Sheets.armor",
+    makeDefault: true
+  });
+
+  DocumentSheetConfig.registerSheet(foundry.documents.Item, SYSTEM_ID, EchoesGearSheet, {
+    types: ["gear"],
+    label: "ECHOES.Sheets.gear",
+    makeDefault: true
+  });
+
+  DocumentSheetConfig.registerSheet(foundry.documents.Item, SYSTEM_ID, EchoesGiftSheet, {
+    types: ["gift"],
+    label: "ECHOES.Sheets.gift",
+    makeDefault: true
+  });
+
+  DocumentSheetConfig.registerSheet(foundry.documents.Item, SYSTEM_ID, EchoesManifestationSheet, {
+    types: ["manifestation"],
+    label: "ECHOES.Sheets.manifestation",
+    makeDefault: true
+  });
+
+  // Helpers Handlebars mínimos e seguros
+  Handlebars.registerHelper("echoesSigned", (value) => {
+    const num = Number(value) || 0;
+    return num >= 0 ? `+${num}` : `${num}`;
+  });
+
+  Handlebars.registerHelper("echoesEq", (a, b) => a === b);
+
+  // Preload de parciais com a API namespaced de v13
+  await foundry.applications.handlebars.loadTemplates(PARTIAL_TEMPLATES);
+});
+
+Hooks.once("ready", () => {
+  console.info("Echoes | Sistema pronto (Fase A — Esqueleto Executável v13)");
+});

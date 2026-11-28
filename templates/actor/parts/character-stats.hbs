@@ -1,0 +1,126 @@
+<section class="tab echoes-tab-panel {{tab.cssClass}}" data-group="primary" data-tab="stats">
+  <div class="echoes-creation-bar">
+    <label class="echoes-checkbox-inline">
+      <input type="checkbox" name="system.characterCreation.creationMode" {{checked system.characterCreation.creationMode}} />
+      <span>{{localize "ECHOES.Stats.creationMode"}}</span>
+    </label>
+    <div class="echoes-budget-pills">
+      <span class="echoes-pill {{#if (echoesEq derived.creation.remainingAttributePoints 0)}}is-good{{/if}}">
+        {{localize "ECHOES.Stats.attributesBudget"}}:
+        <strong>{{derived.creation.spentAttributePoints}} / {{derived.creation.attributeBudget}}</strong>
+      </span>
+      <span class="echoes-pill {{#if (echoesEq derived.creation.remainingSkillPoints 0)}}is-good{{/if}}">
+        {{localize "ECHOES.Stats.skillsBudget"}}:
+        <strong>{{derived.creation.spentSkillPoints}} / {{derived.creation.skillBudget}}</strong>
+      </span>
+    </div>
+  </div>
+
+  <div class="echoes-stats-layout">
+    <div class="echoes-card">
+      <h2 class="echoes-section-title">{{localize "ECHOES.Stats.attributesTitle"}}</h2>
+      <div class="echoes-attributes-list">
+        {{#each attributeList as |attr|}}
+          <div class="echoes-attr-card">
+            <div class="echoes-attr-info">
+              <strong class="echoes-attr-name">{{attr.label}}</strong>
+              <span class="echoes-attr-desc">{{attr.description}}</span>
+            </div>
+            <div class="echoes-stepper">
+              <button
+                type="button"
+                class="echoes-step-btn"
+                data-action="stepStat"
+                data-path="system.attributes.{{attr.id}}"
+                data-delta="-1"
+                data-min="{{attr.min}}"
+                data-max="{{attr.max}}"
+                aria-label="{{localize 'ECHOES.Common.decrease'}}"
+              >−</button>
+              <input
+                type="number"
+                name="system.attributes.{{attr.id}}"
+                value="{{attr.value}}"
+                min="{{attr.min}}"
+                max="{{attr.max}}"
+                step="1"
+                class="echoes-num-input"
+              />
+              <button
+                type="button"
+                class="echoes-step-btn"
+                data-action="stepStat"
+                data-path="system.attributes.{{attr.id}}"
+                data-delta="1"
+                data-min="{{attr.min}}"
+                data-max="{{attr.max}}"
+                aria-label="{{localize 'ECHOES.Common.increase'}}"
+              >+</button>
+            </div>
+            <button
+              type="button"
+              class="echoes-icon-btn"
+              disabled
+              title="{{localize 'ECHOES.Pending.phaseBRoll'}}"
+            >
+              <i class="fa-solid fa-dice-d6" aria-hidden="true"></i>
+            </button>
+          </div>
+        {{/each}}
+      </div>
+    </div>
+
+    <div class="echoes-card">
+      <h2 class="echoes-section-title">{{localize "ECHOES.Stats.skillsTitle"}}</h2>
+      <div class="echoes-skills-list">
+        {{#each skillList as |skill|}}
+          <div class="echoes-skill-row">
+            <div class="echoes-skill-name-wrap">
+              <span class="echoes-skill-name">{{skill.label}}</span>
+              <span class="echoes-skill-attr-tag">{{skill.defaultAttributeLabel}}</span>
+            </div>
+            <div class="echoes-stepper">
+              <button
+                type="button"
+                class="echoes-step-btn"
+                data-action="stepStat"
+                data-path="system.skills.{{skill.id}}"
+                data-delta="-1"
+                data-min="{{skill.min}}"
+                data-max="{{skill.max}}"
+                aria-label="{{localize 'ECHOES.Common.decrease'}}"
+              >−</button>
+              <input
+                type="number"
+                name="system.skills.{{skill.id}}"
+                value="{{skill.value}}"
+                min="{{skill.min}}"
+                max="{{skill.max}}"
+                step="1"
+                class="echoes-num-input"
+              />
+              <button
+                type="button"
+                class="echoes-step-btn"
+                data-action="stepStat"
+                data-path="system.skills.{{skill.id}}"
+                data-delta="1"
+                data-min="{{skill.min}}"
+                data-max="{{skill.max}}"
+                aria-label="{{localize 'ECHOES.Common.increase'}}"
+              >+</button>
+            </div>
+            <button
+              type="button"
+              class="echoes-icon-btn"
+              disabled
+              title="{{localize 'ECHOES.Pending.phaseBRoll'}}"
+            >
+              <i class="fa-solid fa-dice" aria-hidden="true"></i>
+            </button>
+          </div>
+        {{/each}}
+      </div>
+    </div>
+  </div>
+</section>

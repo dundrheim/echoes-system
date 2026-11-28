@@ -1,0 +1,16 @@
+/* ==========================================================================
+   ECHOES — Base Visual para Arena de Duelos (Fase G)
+   ========================================================================== */
+
+.echoes-duel-app .window-content {
+  background: var(--e-bg);
+  color: var(--e-text);
+  font-family: var(--e-font-sans);
+}
+
+.echoes-duel-grid {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 12px;
+  padding: 12px;
+}

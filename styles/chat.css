@@ -1,0 +1,23 @@
+/* ==========================================================================
+   ECHOES — Base Visual para Cards de Chat (Fases B–G)
+   ========================================================================== */
+
+.echoes-chat-card {
+  background: var(--e-surface);
+  color: var(--e-text);
+  border: 1px solid var(--e-line);
+  border-left: 3px solid var(--e-red);
+  border-radius: var(--e-radius-lg);
+  padding: 8px 10px;
+  font-family: var(--e-font-sans);
+}
+
+.echoes-chat-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--e-line);
+  padding-bottom: 5px;
+  margin-bottom: 6px;
+  font-weight: 700;
+}
