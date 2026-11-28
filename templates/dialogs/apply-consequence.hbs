@@ -1,0 +1,59 @@
+<div class="echoes-dialog-form" data-testid="apply-consequence-dialog">
+  <div class="echoes-card">
+    <strong>{{targetName}}</strong>
+    <div class="echoes-item-meta">
+      {{localize "ECHOES.Combat.damageLabel"}}: <strong>{{damageTotal}}</strong> ({{damageTypeLabel}})
+      {{#if source}} · {{source}}{{/if}}
+      {{#if isExtra}} · {{localize "ECHOES.NpcCategories.extra"}} ({{extraResistanceLabel}}){{/if}}
+    </div>
+  </div>
+
+  <div class="echoes-form-grid echoes-cols-2">
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.PhaseD.severityLabel"}}</span>
+      <select name="severity" data-testid="apply-severity-select" {{#unless isGM}}disabled{{/unless}}>
+        {{#each severityOptions as |opt|}}
+          <option value="{{opt.value}}" {{#if opt.selected}}selected{{/if}}>{{opt.label}}</option>
+        {{/each}}
+      </select>
+    </label>
+
+    <div class="echoes-field echoes-checkbox-stack">
+      <label class="echoes-checkbox-inline">
+        <input type="checkbox" name="lethal" {{checked defaultLethal}} data-testid="apply-lethal-checkbox" />
+        <span>{{localize "ECHOES.PhaseD.lethalEffect"}}</span>
+      </label>
+    </div>
+  </div>
+
+  {{#unless isExtra}}
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.PhaseD.injuryDescriptionLabel"}}</span>
+      <input
+        type="text"
+        name="description"
+        data-testid="apply-description-input"
+        placeholder="{{localize 'ECHOES.PhaseD.injuryDescriptionPlaceholder'}}"
+      />
+    </label>
+  {{/unless}}
+
+  {{#if canMitigate}}
+    <div class="echoes-card echoes-pd-mitigate-box">
+      <label class="echoes-checkbox-inline">
+        <input type="checkbox" name="mitigateWithPd" data-testid="apply-mitigate-pd" />
+        <span>
+          <strong>{{localize "ECHOES.PhaseD.mitigateWithPdOption" cost=mitigateCost}}</strong>
+          ({{localize "ECHOES.Header.determinationShort"}}: {{currentPd}})
+        </span>
+      </label>
+    </div>
+  {{/if}}
+
+  <div class="echoes-roll-preview-box">
+    <div class="echoes-roll-preview-meta">
+      <span class="echoes-label-caps">{{localize "ECHOES.PhaseD.beforeAfterPreview"}}</span>
+      <strong data-consequence-preview data-testid="apply-consequence-preview"></strong>
+    </div>
+  </div>
+</div>

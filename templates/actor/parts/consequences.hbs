@@ -1,10 +1,32 @@
 <div class="echoes-consequences-bar" data-testid="consequences-bar">
   <div class="echoes-consequences-title">
     <span class="echoes-label-caps">{{localize "ECHOES.Header.consequences"}}</span>
-    {{#if system.downed.active}}
-      <span class="echoes-badge echoes-badge-danger">
-        {{localize "ECHOES.Header.downed"}}{{#if system.downed.lethal}} ({{localize "ECHOES.Header.lethal"}}){{/if}}
+    {{#if system.deathSaves.dead}}
+      <span class="echoes-badge echoes-badge-danger" data-testid="status-dead-badge">
+        {{localize "ECHOES.PhaseD.deadBadge"}}
       </span>
+    {{else if system.deathSaves.stabilized}}
+      <span class="echoes-badge is-good" data-testid="status-stabilized-badge">
+        {{localize "ECHOES.PhaseD.stabilizedBadge"}}
+      </span>
+    {{else if system.downed.active}}
+      <span class="echoes-badge echoes-badge-danger" data-testid="status-downed-badge">
+        {{localize "ECHOES.Header.downed"}}{{#if system.downed.lethal}} ({{localize "ECHOES.Header.lethal"}}){{else}} ({{localize "ECHOES.PhaseD.nonLethal"}}){{/if}}
+      </span>
+    {{/if}}
+    {{#if isEditable}}
+      {{#if hasOccupiedConsequence}}
+        <button
+          type="button"
+          class="echoes-btn echoes-btn-ghost echoes-btn-xs echoes-recover-all-btn"
+          data-action="recoverAllConsequences"
+          data-testid="consequence-recover-all"
+          title="{{localize 'ECHOES.PhaseD.recoverAllTooltip'}}"
+        >
+          <i class="fa-solid fa-kit-medical" aria-hidden="true"></i>
+          <span>{{localize "ECHOES.PhaseD.recoverAllBtn"}}</span>
+        </button>
+      {{/if}}
     {{/if}}
   </div>
 
@@ -49,6 +71,16 @@
           />
           {{#if ../isEditable}}
             {{#if slot.occupied}}
+              <button
+                type="button"
+                class="echoes-slot-clear-btn echoes-slot-recover-btn"
+                data-action="recoverConsequence"
+                data-slot="{{slot.id}}"
+                data-testid="consequence-recover-{{slot.id}}"
+                title="{{localize 'ECHOES.PhaseD.recoverSlotTooltip'}}"
+              >
+                <i class="fa-solid fa-bandage" aria-hidden="true"></i>
+              </button>
               {{#if slot.hasDescription}}
                 <button
                   type="button"
@@ -69,12 +101,43 @@
 
     <button
       type="button"
-      class="echoes-btn echoes-btn-ghost echoes-btn-compact"
-      disabled
-      title="{{localize 'ECHOES.Pending.phaseDDeathSave'}}"
+      class="echoes-btn {{#if system.downed.active}}echoes-btn-primary{{else}}echoes-btn-secondary{{/if}} echoes-btn-compact echoes-death-save-trigger"
+      data-action="openDeathSave"
+      data-testid="open-death-save"
+      title="{{localize 'ECHOES.PhaseD.openDeathSaveTooltip'}}"
     >
       <i class="fa-solid fa-heart-pulse" aria-hidden="true"></i>
       <span>{{localize "ECHOES.Header.deathSave"}}</span>
+      {{#if hasDeathSaveMarks}}
+        <span class="echoes-ds-mini-count">{{system.deathSaves.successes}}S/{{system.deathSaves.failures}}F</span>
+      {{/if}}
     </button>
   </div>
+
+  {{#if pendingCriticalInjuries.length}}
+    <div class="echoes-critical-pending-bar" data-testid="critical-injuries-bar">
+      <span class="echoes-label-caps">
+        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+        {{localize "ECHOES.PhaseD.pendingPermanentInjuries"}} ({{pendingCriticalInjuries.length}})
+      </span>
+      <div class="echoes-critical-pending-list">
+        {{#each pendingCriticalInjuries as |inj|}}
+          <span class="echoes-critical-pending-chip">
+            <span>{{localize (concat "ECHOES.DamageTypes." inj.kind)}} ({{inj.damage}})</span>
+            {{#if ../isGM}}
+              <button
+                type="button"
+                class="echoes-btn echoes-btn-ghost echoes-btn-xs"
+                data-action="resolveCriticalInjury"
+                data-injury-id="{{inj.id}}"
+                data-testid="resolve-critical-injury-{{inj.id}}"
+              >
+                {{localize "ECHOES.PhaseD.resolveBtn"}}
+              </button>
+            {{/if}}
+          </span>
+        {{/each}}
+      </div>
+    </div>
+  {{/if}}
 </div>

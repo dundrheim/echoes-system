@@ -809,6 +809,11 @@ export async function rollWeaponAttack(
   const consequenceLabel = consequencePreview?.severity
     ? game.i18n.localize(`ECHOES.Consequences.${consequencePreview.severity}`)
     : null;
+  const canApplyConsequence = Boolean(
+    targetActor
+    && consequencePreview?.severity
+    && (!consequencePreview.isExtra || consequencePreview.incapacitatesExtra)
+  );
 
   const activeMessageMode = messageMode || rollMode || getCurrentMessageMode();
   const content = await foundry.applications.handlebars.renderTemplate(
@@ -844,6 +849,7 @@ export async function rollWeaponAttack(
       damageBreakdown,
       consequencePreview,
       consequenceLabel,
+      canApplyConsequence,
       extraResistanceLabel: consequencePreview?.extraResistance
         ? game.i18n.localize(`ECHOES.Consequences.${consequencePreview.extraResistance}`)
         : null
@@ -860,6 +866,8 @@ export async function rollWeaponAttack(
           cardType: "attack",
           actorId: actor.id,
           weaponId: weapon.id,
+          weaponName: weapon.name,
+          targetActorId: targetActor?.id ?? null,
           targetActorUuid: targetActor?.uuid ?? null,
           targetTokenUuid: targetToken?.uuid ?? null,
           hit: hitInfo.hit,

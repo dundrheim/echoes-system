@@ -14,5 +14,16 @@
       </button>
     {{/each}}
   </div>
-  <span class="echoes-pd-count">{{system.determination.value}}/{{system.determination.max}}</span>
+  <span class="echoes-pd-count" data-testid="pd-count">{{system.determination.value}}/{{system.determination.max}}</span>
+  {{#if isEditable}}
+    <button
+      type="button"
+      class="echoes-icon-btn echoes-pd-panel-btn"
+      data-action="openDetermination"
+      data-testid="open-determination"
+      title="{{localize 'ECHOES.PhaseD.openDeterminationTooltip'}}"
+    >
+      <i class="fa-solid fa-bolt" aria-hidden="true"></i>
+    </button>
+  {{/if}}
 </div>

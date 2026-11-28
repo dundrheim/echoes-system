@@ -1,0 +1,46 @@
+<div class="echoes-chat-card echoes-death-save-card" data-testid="chat-death-save-card">
+  <header class="echoes-chat-card-header">
+    <div class="echoes-chat-actor">
+      {{#if actorImg}}
+        <img class="echoes-chat-portrait" src="{{actorImg}}" alt="{{actorName}}" />
+      {{/if}}
+      <div class="echoes-chat-titles">
+        <span class="echoes-chat-subtitle">{{localize "ECHOES.PhaseD.deathSaveCardSubtitle"}}</span>
+        <strong class="echoes-chat-title">{{actorName}}</strong>
+      </div>
+    </div>
+    {{#if rerolledWithPd}}
+      <span class="echoes-chat-tag">{{localize "ECHOES.PhaseD.rerolledWithPdTag"}}</span>
+    {{/if}}
+  </header>
+
+  <div class="echoes-chat-roll-body">
+    <div class="echoes-chat-dice-row">
+      <div class="echoes-chat-faces">
+        <span class="echoes-die-face is-d20">{{dieResult}}</span>
+      </div>
+      <div class="echoes-chat-total-box {{#if (echoesEq outcome 'success')}}is-success{{else if (echoesEq outcome 'critSuccess')}}is-success{{else}}is-failure{{/if}}">
+        <span class="echoes-chat-total-label">1d20</span>
+        <strong class="echoes-chat-total-value">{{dieResult}}</strong>
+      </div>
+    </div>
+
+    <div class="echoes-chat-outcome">
+      <strong>{{outcomeLabel}}</strong>
+      <span class="echoes-chat-muted-result">
+        {{localize "ECHOES.PhaseD.successes"}}: <strong>{{successes}}/3</strong> ·
+        {{localize "ECHOES.PhaseD.failures"}}: <strong>{{failures}}/3</strong>
+      </span>
+    </div>
+
+    {{#if dead}}
+      <div class="echoes-chat-outcome">
+        <span class="echoes-outcome-badge is-failure">{{localize "ECHOES.PhaseD.deadBadge"}}</span>
+      </div>
+    {{else if stabilized}}
+      <div class="echoes-chat-outcome">
+        <span class="echoes-outcome-badge is-success">{{localize "ECHOES.PhaseD.stabilizedBadge"}}</span>
+      </div>
+    {{/if}}
+  </div>
+</div>

@@ -132,15 +132,16 @@
             {{/if}}
           </div>
 
-          {{#if consequenceLabel}}
+          {{#if canApplyConsequence}}
             <button
               type="button"
-              class="echoes-chat-apply-btn"
-              disabled
-              title="{{localize 'ECHOES.Pending.phaseDApplyConsequence'}}"
+              class="echoes-chat-apply-btn is-active"
+              data-action="applyAttackConsequence"
+              data-testid="chat-apply-consequence"
+              title="{{localize 'ECHOES.PhaseD.applyConsequenceTooltip'}}"
             >
               <i class="fa-solid fa-burst" aria-hidden="true"></i>
-              <span>{{localize "ECHOES.Combat.applyConsequencePending"}}</span>
+              <span>{{localize "ECHOES.PhaseD.applyConsequenceBtn"}}</span>
             </button>
           {{/if}}
         </footer>

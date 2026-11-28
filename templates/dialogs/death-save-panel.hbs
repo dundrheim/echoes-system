@@ -1,0 +1,55 @@
+<div class="echoes-dialog-form" data-testid="death-save-panel">
+  <div class="echoes-card echoes-ds-status-card">
+    <div class="echoes-ds-header-row">
+      <strong>{{actor.name}}</strong>
+      {{#if saves.dead}}
+        <span class="echoes-badge echoes-badge-danger">{{localize "ECHOES.PhaseD.deadBadge"}}</span>
+      {{else if saves.stabilized}}
+        <span class="echoes-badge is-good">{{localize "ECHOES.PhaseD.stabilizedBadge"}}</span>
+      {{else if downed.active}}
+        <span class="echoes-badge echoes-badge-danger">
+          {{localize "ECHOES.Header.downed"}}{{#if downed.lethal}} ({{localize "ECHOES.Header.lethal"}}){{else}} ({{localize "ECHOES.PhaseD.nonLethal"}}){{/if}}
+        </span>
+      {{else}}
+        <span class="echoes-badge">{{localize "ECHOES.PhaseD.consciousBadge"}}</span>
+      {{/if}}
+    </div>
+
+    <div class="echoes-ds-counters">
+      <div class="echoes-ds-track">
+        <span class="echoes-label-caps">{{localize "ECHOES.PhaseD.successes"}} ({{saves.successes}}/3)</span>
+        <div class="echoes-ds-pips">
+          {{#each successPips as |pip|}}
+            <span class="echoes-ds-pip is-success {{#if pip.filled}}is-filled{{/if}}"></span>
+          {{/each}}
+        </div>
+      </div>
+      <div class="echoes-ds-track">
+        <span class="echoes-label-caps">{{localize "ECHOES.PhaseD.failures"}} ({{saves.failures}}/3)</span>
+        <div class="echoes-ds-pips">
+          {{#each failurePips as |pip|}}
+            <span class="echoes-ds-pip is-failure {{#if pip.filled}}is-filled{{/if}}"></span>
+          {{/each}}
+        </div>
+      </div>
+    </div>
+
+    <p class="echoes-muted-note">{{localize "ECHOES.PhaseD.deathSaveRulesHint"}}</p>
+  </div>
+
+  {{#if pendingInjuries.length}}
+    <div class="echoes-card">
+      <span class="echoes-label-caps">{{localize "ECHOES.PhaseD.pendingPermanentInjuries"}} ({{pendingInjuries.length}})</span>
+      <ul class="echoes-item-list">
+        {{#each pendingInjuries as |inj|}}
+          <li class="echoes-item-row">
+            <div class="echoes-item-main">
+              <strong>{{localize (concat "ECHOES.DamageTypes." inj.kind)}} · {{localize "ECHOES.Combat.damageLabel"}} {{inj.damage}}</strong>
+              {{#if inj.source}}<span class="echoes-item-meta">{{inj.source}}</span>{{/if}}
+            </div>
+          </li>
+        {{/each}}
+      </ul>
+    </div>
+  {{/if}}
+</div>

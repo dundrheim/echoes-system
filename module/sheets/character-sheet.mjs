@@ -18,6 +18,12 @@ import {
   getEffectDefinition,
   resolveInstanceAutomationStatus
 } from "../services/effects-catalog.mjs";
+import {
+  buildRecoverSlotUpdate,
+  openResolveCriticalInjuryDialog
+} from "../services/consequences.mjs";
+import { openDeathSavePanel } from "../services/death-saves.mjs";
+import { openDeterminationDialog } from "../services/determination.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
@@ -77,9 +83,14 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       rollSkill: EchoesCharacterSheet.#onRollSkill,
       stepStat: EchoesCharacterSheet.#onStepStat,
       setDetermination: EchoesCharacterSheet.#onSetDetermination,
+      openDetermination: EchoesCharacterSheet.#onOpenDetermination,
       toggleResource: EchoesCharacterSheet.#onToggleResource,
       toggleConsequence: EchoesCharacterSheet.#onToggleConsequence,
       clearConsequenceDescription: EchoesCharacterSheet.#onClearConsequenceDescription,
+      recoverConsequence: EchoesCharacterSheet.#onRecoverConsequence,
+      recoverAllConsequences: EchoesCharacterSheet.#onRecoverAllConsequences,
+      openDeathSave: EchoesCharacterSheet.#onOpenDeathSave,
+      resolveCriticalInjury: EchoesCharacterSheet.#onResolveCriticalInjury,
       toggleGiftExpand: EchoesCharacterSheet.#onToggleGiftExpand,
       openEffectPicker: EchoesCharacterSheet.#onOpenEffectPicker,
       removeEffectInstance: EchoesCharacterSheet.#onRemoveEffectInstance,
@@ -206,6 +217,16 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
         hasDescription: desc.trim().length > 0
       };
     });
+
+    context.hasOccupiedConsequence = context.consequenceSlots.some((s) => s.occupied);
+    context.hasDeathSaveMarks = Boolean(
+      system.downed?.active
+      || (Number(system.deathSaves?.successes) || 0) > 0
+      || (Number(system.deathSaves?.failures) || 0) > 0
+    );
+    context.pendingCriticalInjuries = Array.isArray(system.criticalInjuriesPending)
+      ? system.criticalInjuriesPending.filter((inj) => !inj.resolved)
+      : [];
 
     // Atributos preparados (sem clamp no GM; não-GM preserva valor excepcional sem elevar)
     context.attributeList = ATTRIBUTE_IDS.map((id) => {
@@ -693,6 +714,56 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     if (!confirmed) return;
 
     await this.document.update({ [`system.wounds.${slotId}.description`]: "" });
+  }
+
+  static async #onOpenDetermination() {
+    if (!this.isEditable || this.document.limited) return;
+    await openDeterminationDialog(this.document);
+  }
+
+  static async #onRecoverConsequence(event, target) {
+    if (!this.isEditable) return;
+    const slotId = target.dataset.slot;
+    if (!CONSEQUENCE_SLOTS.includes(slotId)) return;
+    const slot = this.document.system.wounds?.[slotId];
+    if (!slot?.occupied) return;
+
+    const update = buildRecoverSlotUpdate(slotId, slot);
+    await this.document.update(update);
+  }
+
+  static async #onRecoverAllConsequences() {
+    if (!this.isEditable) return;
+    const occupiedSlots = CONSEQUENCE_SLOTS.filter((id) => this.document.system.wounds?.[id]?.occupied);
+    if (occupiedSlots.length === 0) return;
+
+    const confirmed = await foundry.applications.api.DialogV2.confirm({
+      window: { title: game.i18n.localize("ECHOES.PhaseD.recoverAllTitle") },
+      content: `<p>${game.i18n.format("ECHOES.PhaseD.recoverAllConfirm", {
+        name: foundry.utils.escapeHTML(this.document.name),
+        count: occupiedSlots.length
+      })}</p>`,
+      rejectClose: false
+    });
+    if (!confirmed) return;
+
+    const merged = {};
+    for (const slotId of occupiedSlots) {
+      Object.assign(merged, buildRecoverSlotUpdate(slotId, this.document.system.wounds?.[slotId]));
+    }
+    await this.document.update(merged);
+  }
+
+  static async #onOpenDeathSave() {
+    if (this.document.limited) return;
+    await openDeathSavePanel(this.document);
+  }
+
+  static async #onResolveCriticalInjury(event, target) {
+    if (!game.user.isGM) return;
+    const injuryId = target.dataset.injuryId;
+    if (!injuryId) return;
+    await openResolveCriticalInjuryDialog(this.document, injuryId);
   }
 
   static #onToggleGiftExpand(event, target) {

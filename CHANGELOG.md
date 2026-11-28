@@ -2,6 +2,24 @@
 
 Todas as alterações notáveis no sistema **Echoes** para Foundry VTT serão documentadas neste arquivo.
 
+## [Unreleased] — Fase D (Consequências, Agravamento em Cadeia, Downed, Determinação e Death Saves)
+
+### Adicionado
+- **Motor determinístico de Consequências e Agravamento em Cadeia (`module/services/consequences.mjs`):**
+  - Aplicação atômica nos exatamente **3 slots compartilhados** (`Leve`, `Moderada`, `Severa`), promovendo consequências ocupadas de cima para baixo preservando `kind`, `description`, `source` e `id`, liberando o slot original sem duplicar ferimentos.
+  - **Downed automático** por overflow acima de `Severa` (sem mutação parcial), por ocupação de todos os 3 slots (`allSlots`), por **Limiar Crítico** (`critical`, gerando pendência idempotente de ferimento permanente por `attackId`) ou incapacitação de **Figurante NPC**.
+  - **Mitigação por 2 PD** antes de alterar qualquer slot (`Crítico → Severa → Moderada → Leve → Nenhuma`) com dedução atômica e prévia ao vivo Antes → Depois (`templates/dialogs/apply-consequence.hbs`).
+  - **Recuperação narrativa controlada** (`[Recuperar]` individual e `Recuperar todas`) preservando descrições anteriores em `archivedDescription`, garantindo que novos ferimentos não herdem texto curado.
+  - **Resolução manual pelo GM** de pendências de Ferimento Permanente após Crítico diretamente na ficha PC/NPC.
+- **Pontos de Determinação — PD (`module/services/determination.mjs`):**
+  - Botão **Rerrolar (1 PD)** nos cards de teste 2d6 de PC no chat (máx. 1x por teste com flag idempotente `pdRerolled`, somente dono ou GM).
+  - Painel de Determinação acessível pelo cabeçalho permanente: gastar **1 PD** para Detalhe Narrativo Favorável, conceder **+1 PD** por complicação narrativa (GM) e **Nova Sessão** restaurando PD ao máximo em todos os PCs com confirmação (GM), gerando card dedicado (`templates/chat/determination-card.hbs`).
+- **Death Saves `1d20` e Medicina `Dif. 13` (`module/services/death-saves.mjs`):**
+  - Painel interativo de Death Save (`templates/dialogs/death-save-panel.hbs`) acessível nas fichas PC e NPC: rola `1d20` puro (`1` = +2 falhas, `2–10` = +1 falha, `11–19` = +1 sucesso, `20` = +2 sucessos, clamp em 3), exibe prévia antes de gravar marcas com opção de rerrolar por **1 PD**, gera card dedicado (`templates/chat/death-save-card.hbs`) e permite ao GM limpar Downed/resetar saves.
+  - Diálogo de **Medicina** (`2d6 + Intelecto + Medicina`, penalidade opcional `−2` sem kit, `Dif. 13`): estabiliza em sucesso e nunca adiciona falha em erro.
+- **Integração nativa de Chat Foundry v14 (`module/main.mjs`):** hook `renderChatMessageHTML` (DOM nativo `HTMLElement`, zero jQuery) conectando os botões **Aplicar Consequência** (com idempotência via flag `consequenceApplied`) e **Rerrolar (1 PD)** diretamente nos cards de chat.
+- **Testes automatizados da Fase D:** 14 novos testes unitários Vitest (`tests/unit/phase-d-consequences-pd-deathsaves.test.mjs`, total **52/52 PASS**) e 2 novos fluxos E2E Playwright contra Foundry VTT `14.371` (`tests/e2e/06-phase-d-consequences-pd-deathsaves.spec.mjs`, total **10/10 PASS**).
+
 ## [0.3.0] — Revisão de Combate v0.3, GM Extraordinário, Consequências com Texto, 30 Efeitos e 7 Dimensões
 
 ### Alterado (Revisão de Combate v0.3 — Parte I)

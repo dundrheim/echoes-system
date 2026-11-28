@@ -447,7 +447,8 @@ export async function rollCharacterCheck(
       difficulty: evaluation.difficulty,
       difficultyLabel: game.i18n.localize(diffMeta.labelKey),
       success: evaluation.success,
-      shifts: evaluation.shifts
+      shifts: evaluation.shifts,
+      canRerollWithPd: true
     }
   );
 
@@ -460,6 +461,7 @@ export async function rollCharacterCheck(
         echoes: {
           cardType: "check",
           actorId: actor.id,
+          actorUuid: actor.uuid,
           attributeId,
           skillId,
           difficulty: evaluation.difficulty,

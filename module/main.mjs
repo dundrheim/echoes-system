@@ -21,6 +21,20 @@ import {
 import { EFFECT_CATALOG } from "./services/effects-catalog.mjs";
 import { DEFAULT_WEAPON_PRESETS, getWeaponPresetData } from "./services/ranges.mjs";
 import { migrateWorldToV03 } from "./services/migrations.mjs";
+import {
+  openApplyConsequenceDialog,
+  openResolveCriticalInjuryDialog
+} from "./services/consequences.mjs";
+import {
+  openDeathSavePanel,
+  openMedicineStabilizeDialog,
+  runInteractiveDeathSave
+} from "./services/death-saves.mjs";
+import {
+  openDeterminationDialog,
+  rerollCheckWithDetermination,
+  restoreDeterminationNewSession
+} from "./services/determination.mjs";
 
 const PARTIAL_TEMPLATES = [
   "systems/echoes/templates/actor/parts/consequences.hbs",
@@ -28,9 +42,14 @@ const PARTIAL_TEMPLATES = [
   "systems/echoes/templates/dialogs/roll-test.hbs",
   "systems/echoes/templates/dialogs/attack.hbs",
   "systems/echoes/templates/dialogs/effect-picker.hbs",
+  "systems/echoes/templates/dialogs/apply-consequence.hbs",
+  "systems/echoes/templates/dialogs/death-save-panel.hbs",
   "systems/echoes/templates/chat/roll-card.hbs",
   "systems/echoes/templates/chat/attack-card.hbs",
-  "systems/echoes/templates/chat/damage-card.hbs"
+  "systems/echoes/templates/chat/damage-card.hbs",
+  "systems/echoes/templates/chat/consequence-card.hbs",
+  "systems/echoes/templates/chat/death-save-card.hbs",
+  "systems/echoes/templates/chat/determination-card.hbs"
 ];
 
 Hooks.once("init", async () => {
@@ -134,7 +153,15 @@ Hooks.once("init", async () => {
     effectCatalog: EFFECT_CATALOG,
     weaponPresets: DEFAULT_WEAPON_PRESETS,
     getWeaponPresetData,
-    migrateWorldToV03
+    migrateWorldToV03,
+    openApplyConsequenceDialog,
+    openResolveCriticalInjuryDialog,
+    openDeathSavePanel,
+    runInteractiveDeathSave,
+    openMedicineStabilizeDialog,
+    openDeterminationDialog,
+    rerollCheckWithDetermination,
+    restoreDeterminationNewSession
   };
 
   // Preload de parciais com a API namespaced de v14
@@ -162,5 +189,107 @@ Hooks.once("ready", async () => {
   if (game.user?.isGM) {
     await migrateWorldToV03();
   }
-  console.info(`Echoes | Sistema pronto v${SYSTEM_VERSION} (Foundry VTT v14 — Revisão v0.3)`);
+  console.info(`Echoes | Sistema pronto v${SYSTEM_VERSION} (Foundry VTT v14 — Fase D)`);
+});
+
+/**
+ * Resolve o Actor alvo a partir das flags de uma ChatMessage de ataque (Token sintético ou Actor vinculado).
+ */
+async function resolveTargetActorFromFlags(flags) {
+  if (!flags) return null;
+  if (flags.targetTokenUuid) {
+    try {
+      const tokenDoc = await fromUuid(flags.targetTokenUuid);
+      if (tokenDoc?.actor) return tokenDoc.actor;
+    } catch {
+      // fallback abaixo
+    }
+  }
+  if (flags.targetActorUuid) {
+    try {
+      const doc = await fromUuid(flags.targetActorUuid);
+      if (doc?.actor) return doc.actor;
+      if (doc) return doc;
+    } catch {
+      // fallback abaixo
+    }
+  }
+  if (flags.targetActorId) {
+    return game.actors.get(flags.targetActorId) ?? null;
+  }
+  return null;
+}
+
+/**
+ * Interações nativas nos cards de chat (Foundry VTT v14: renderChatMessageHTML recebe HTMLElement nativo).
+ */
+Hooks.on("renderChatMessageHTML", (message, html) => {
+  if (!(html instanceof HTMLElement)) return;
+  const flags = message.flags?.echoes;
+  if (!flags) return;
+
+  // 1. Botão "Aplicar Consequência" em cards de ataque
+  const applyBtn = html.querySelector('[data-action="applyAttackConsequence"]');
+  if (applyBtn) {
+    if (message.getFlag("echoes", "consequenceApplied")) {
+      applyBtn.disabled = true;
+      applyBtn.classList.remove("is-active");
+      applyBtn.classList.add("is-applied");
+      const span = applyBtn.querySelector("span");
+      if (span) span.textContent = game.i18n.localize("ECHOES.PhaseD.alreadyAppliedShort");
+    } else {
+      applyBtn.addEventListener("click", async (event) => {
+        event.preventDefault();
+        if (applyBtn.disabled) return;
+        applyBtn.disabled = true;
+        try {
+          const targetActor = await resolveTargetActorFromFlags(flags);
+          const result = await openApplyConsequenceDialog({
+            targetActor,
+            attackMessage: message,
+            predictedSeverity: flags.predictedSeverity || "light",
+            damageTotal: Number(flags.damageTotal) || 0,
+            damageType: flags.damageType || "physical",
+            source: flags.weaponName || "",
+            attackId: message.id
+          });
+          if (!result && !message.getFlag("echoes", "consequenceApplied")) {
+            applyBtn.disabled = false;
+          }
+        } catch (err) {
+          console.error("Echoes | Erro ao aplicar consequência pelo chat:", err);
+          ui.notifications.error(err.message);
+          applyBtn.disabled = false;
+        }
+      });
+    }
+  }
+
+  // 2. Botão "Rerrolar (1 PD)" em cards de teste 2d6 de PC
+  const rerollBtn = html.querySelector('[data-action="rerollWithPD"]');
+  if (rerollBtn) {
+    if (message.getFlag("echoes", "pdRerolled")) {
+      rerollBtn.disabled = true;
+      rerollBtn.classList.remove("is-secondary");
+      rerollBtn.classList.add("is-applied");
+      const span = rerollBtn.querySelector("span");
+      if (span) span.textContent = game.i18n.localize("ECHOES.PhaseD.alreadyRerolledShort");
+    } else {
+      rerollBtn.addEventListener("click", async (event) => {
+        event.preventDefault();
+        if (rerollBtn.disabled) return;
+        rerollBtn.disabled = true;
+        try {
+          const res = await rerollCheckWithDetermination(message);
+          if (!res && !message.getFlag("echoes", "pdRerolled")) {
+            rerollBtn.disabled = false;
+          }
+        } catch (err) {
+          console.error("Echoes | Erro ao rerrolar com PD:", err);
+          ui.notifications.error(err.message);
+          rerollBtn.disabled = false;
+        }
+      });
+    }
+  }
 });
