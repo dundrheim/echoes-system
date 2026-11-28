@@ -320,8 +320,12 @@ def check_phase_b_components() -> None:
         "module/ui/dialogs.mjs",
         "templates/dialogs/roll-test.hbs",
         "templates/chat/roll-card.hbs",
-        "tests/rolls.test.mjs",
-        "tests/v14-migration.test.mjs",
+        "tests/unit/rolls-and-difficulties.test.mjs",
+        "tests/unit/defenses-thresholds-initiative.test.mjs",
+        "tests/unit/data-normalization-v14.test.mjs",
+        "scripts/check-foundry.mjs",
+        "scripts/run-e2e.mjs",
+        "scripts/run-all-tests.mjs",
     ]
     missing = [rel for rel in required_phase_b if not (ROOT / rel).is_file()]
     if missing:
@@ -371,7 +375,11 @@ def check_phase_c_components() -> None:
         "templates/dialogs/attack.hbs",
         "templates/chat/attack-card.hbs",
         "templates/chat/damage-card.hbs",
-        "tests/attacks.test.mjs",
+        "tests/unit/combat-weapons-damage.test.mjs",
+        "tests/e2e/01-system-and-sheets.spec.mjs",
+        "tests/e2e/02-inventory-rolls-and-combat.spec.mjs",
+        "tests/e2e/03-visual-regression.spec.mjs",
+        "tests/e2e/04-player-limited-permissions.spec.mjs",
     ]
     missing = [rel for rel in required_phase_c if not (ROOT / rel).is_file()]
     if missing:

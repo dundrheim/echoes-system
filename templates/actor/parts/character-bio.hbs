@@ -1,11 +1,11 @@
-<section class="tab echoes-tab-panel {{tab.cssClass}}" data-group="primary" data-tab="bio">
+<section class="tab echoes-tab-panel {{tab.cssClass}}" data-group="primary" data-tab="bio" data-testid="pc-panel-bio">
   <div class="echoes-panel-grid echoes-bio-grid">
     <div class="echoes-card">
       <h2 class="echoes-section-title">{{localize "ECHOES.Bio.dossierSection"}}</h2>
       <div class="echoes-form-grid echoes-cols-2">
         <label class="echoes-field">
           <span>{{localize "ECHOES.Bio.alias"}}</span>
-          <input type="text" name="system.bio.alias" value="{{system.bio.alias}}" />
+          <input type="text" name="system.bio.alias" value="{{system.bio.alias}}" data-testid="pc-bio-alias" />
         </label>
         <label class="echoes-field">
           <span>{{localize "ECHOES.Bio.age"}}</span>

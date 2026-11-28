@@ -1,10 +1,11 @@
-<nav class="sheet-tabs tabs echoes-tabs" data-group="primary" role="tablist" aria-label="{{localize 'ECHOES.Tabs.ariaLabel'}}">
+<nav class="sheet-tabs tabs echoes-tabs" data-group="primary" data-testid="pc-tabs" role="tablist" aria-label="{{localize 'ECHOES.Tabs.ariaLabel'}}">
   {{#each tabs as |tab|}}
     <a
       class="item echoes-tab-link {{tab.cssClass}}"
       data-action="tab"
       data-group="primary"
       data-tab="{{tab.id}}"
+      data-testid="pc-tab-{{tab.id}}"
       role="tab"
       aria-selected="{{#if tab.active}}true{{else}}false{{/if}}"
     >

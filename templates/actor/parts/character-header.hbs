@@ -1,4 +1,4 @@
-<header class="echoes-char-header">
+<header class="echoes-char-header" data-testid="pc-header">
   <div class="echoes-header-top">
     <div class="echoes-portrait-wrap">
       <img
@@ -20,6 +20,7 @@
             name="name"
             value="{{actor.name}}"
             class="echoes-name-input"
+            data-testid="pc-name-input"
             placeholder="{{localize 'ECHOES.Bio.namePlaceholder'}}"
           />
         </div>
@@ -83,6 +84,7 @@
               type="button"
               class="echoes-btn echoes-btn-secondary echoes-btn-compact"
               data-action="quickTest"
+              data-testid="pc-quick-test"
               title="{{localize 'ECHOES.Header.quickTestTooltip'}}"
             >
               <i class="fa-solid fa-dice-d6" aria-hidden="true"></i>
@@ -91,11 +93,12 @@
 
             <div class="echoes-initiative-box">
               <span class="echoes-label-caps">{{localize "ECHOES.Header.initiative"}}</span>
-              <span class="echoes-init-value">{{echoesSigned derived.initiativeBonus}}</span>
+              <span class="echoes-init-value" data-testid="pc-init-value">{{echoesSigned derived.initiativeBonus}}</span>
               <button
                 type="button"
                 class="echoes-btn echoes-btn-primary echoes-btn-compact"
                 data-action="rollInitiative"
+                data-testid="pc-roll-initiative"
                 title="{{localize 'ECHOES.Header.rollInitiativeTooltip'}}"
               >
                 <i class="fa-solid fa-dice" aria-hidden="true"></i>
@@ -112,10 +115,11 @@
     <div class="echoes-header-metrics">
       <div
         class="echoes-metric-card"
+        data-testid="pc-defense-physical"
         title="{{localize 'ECHOES.Header.defensePhysicalBreakdown' base=derived.defenses.physical.base armor=derived.defenses.physical.armor}}"
       >
         <span class="echoes-label-caps">{{localize "ECHOES.Header.physicalDefense"}}</span>
-        <span class="echoes-metric-value">{{derived.defenses.physical.total}}</span>
+        <span class="echoes-metric-value" data-testid="pc-defense-physical-value">{{derived.defenses.physical.total}}</span>
         <span class="echoes-metric-sub">
           {{localize "ECHOES.Header.baseLabel"}} {{derived.defenses.physical.base}}
           {{#if derived.defenses.physical.armor}} + {{derived.defenses.physical.armor}} {{localize "ECHOES.Header.armorShort"}}{{/if}}
@@ -124,17 +128,18 @@
 
       <div
         class="echoes-metric-card"
+        data-testid="pc-defense-mental"
         title="{{localize 'ECHOES.Header.defenseMentalBreakdown' base=derived.defenses.mental.base armor=derived.defenses.mental.armor}}"
       >
         <span class="echoes-label-caps">{{localize "ECHOES.Header.mentalDefense"}}</span>
-        <span class="echoes-metric-value">{{derived.defenses.mental.total}}</span>
+        <span class="echoes-metric-value" data-testid="pc-defense-mental-value">{{derived.defenses.mental.total}}</span>
         <span class="echoes-metric-sub">
           {{localize "ECHOES.Header.baseLabel"}} {{derived.defenses.mental.base}}
           {{#if derived.defenses.mental.armor}} + {{derived.defenses.mental.armor}} {{localize "ECHOES.Header.armorShort"}}{{/if}}
         </span>
       </div>
 
-      <div class="echoes-metric-card echoes-thresholds-card">
+      <div class="echoes-metric-card echoes-thresholds-card" data-testid="pc-thresholds-physical">
         <span class="echoes-label-caps">{{localize "ECHOES.Header.physicalThresholds"}}</span>
         <div class="echoes-threshold-triple">
           <span><em>L</em> {{derived.thresholds.physical.light}}</span>
@@ -143,7 +148,7 @@
         </div>
       </div>
 
-      <div class="echoes-metric-card echoes-thresholds-card">
+      <div class="echoes-metric-card echoes-thresholds-card" data-testid="pc-thresholds-mental">
         <span class="echoes-label-caps">{{localize "ECHOES.Header.mentalThresholds"}}</span>
         <div class="echoes-threshold-triple">
           <span><em>L</em> {{derived.thresholds.mental.light}}</span>

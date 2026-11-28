@@ -4,6 +4,17 @@ dist/
 *.zip
 *.tgz
 
+# Credenciais / ambiente local (NUNCA versionar)
+.env
+.env.local
+.env.*.local
+
+# Relatórios e artefatos efêmeros de testes
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
 # Python
 __pycache__/
 *.py[cod]

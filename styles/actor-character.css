@@ -85,10 +85,16 @@
 .echoes-character-sheet .echoes-pd-pip {
   width: 14px;
   height: 14px;
+  min-width: 14px;
+  min-height: 14px;
+  flex: 0 0 14px;
+  box-sizing: border-box;
   border-radius: 50%;
   border: 2px solid var(--e-red-bright);
   background: transparent;
   padding: 0;
+  margin: 0;
+  line-height: 1;
   cursor: pointer;
 }
 

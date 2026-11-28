@@ -1,4 +1,4 @@
-<section class="tab echoes-tab-panel {{tab.cssClass}}" data-group="primary" data-tab="stats">
+<section class="tab echoes-tab-panel {{tab.cssClass}}" data-group="primary" data-tab="stats" data-testid="pc-panel-stats">
   <div class="echoes-creation-bar {{#if system.characterCreation.creationMode}}is-active{{/if}}">
     <div class="echoes-creation-top">
       <label class="echoes-checkbox-inline">
@@ -82,6 +82,7 @@
                 max="{{attr.max}}"
                 step="1"
                 class="echoes-num-input"
+                data-testid="pc-attr-input-{{attr.id}}"
               />
               <button
                 type="button"
@@ -91,6 +92,7 @@
                 data-delta="1"
                 data-min="{{attr.min}}"
                 data-max="{{attr.max}}"
+                data-testid="pc-attr-inc-{{attr.id}}"
                 aria-label="{{localize 'ECHOES.Common.increase'}}"
               >+</button>
             </div>
@@ -99,6 +101,7 @@
               class="echoes-icon-btn echoes-roll-btn"
               data-action="rollAttribute"
               data-attribute="{{attr.id}}"
+              data-testid="pc-attr-roll-{{attr.id}}"
               title="{{localize 'ECHOES.Rolls.clickToRollAttribute'}}"
             >
               <i class="fa-solid fa-dice-d6" aria-hidden="true"></i>
@@ -136,6 +139,7 @@
                 max="{{skill.max}}"
                 step="1"
                 class="echoes-num-input"
+                data-testid="pc-skill-input-{{skill.id}}"
               />
               <button
                 type="button"
@@ -145,6 +149,7 @@
                 data-delta="1"
                 data-min="{{skill.min}}"
                 data-max="{{skill.max}}"
+                data-testid="pc-skill-inc-{{skill.id}}"
                 aria-label="{{localize 'ECHOES.Common.increase'}}"
               >+</button>
             </div>
@@ -153,6 +158,7 @@
               class="echoes-icon-btn echoes-roll-btn"
               data-action="rollSkill"
               data-skill="{{skill.id}}"
+              data-testid="pc-skill-roll-{{skill.id}}"
               title="{{localize 'ECHOES.Rolls.clickToRollSkill'}}"
             >
               <i class="fa-solid fa-dice" aria-hidden="true"></i>

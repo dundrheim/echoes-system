@@ -26,6 +26,11 @@
   ],
   "languages": [
     {
+      "lang": "en",
+      "name": "English (Português Fallback)",
+      "path": "lang/pt-BR.json"
+    },
+    {
       "lang": "pt-BR",
       "name": "Português (Brasil)",
       "path": "lang/pt-BR.json"

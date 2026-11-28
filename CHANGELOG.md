@@ -15,7 +15,16 @@ Todas as alterações notáveis no sistema **Echoes** para Foundry VTT serão do
 - Atualizado o ciclo de vida `_onRender` em `EchoesCharacterSheet` e `EchoesNpcSheet` para `async _onRender(context, options)` com `await super._onRender(...)`.
 - Verificada compatibilidade sem conflitos com Active Effects V2 e Template Regions (ausência de `MeasuredTemplate` legado e de `keepId: true` restrito na `14.371`).
 - Preservados integralmente todos os DataModels, regras das Fases A–C, tema preto/grafite/vermelho, 4 abas do PC e ficha compacta de NPC (zero migração destrutiva de dados).
-- Adicionada suíte unitária `tests/v14-migration.test.mjs`, regras estáticas v14 no validador e checklist `V14-1..V14-8` em `tests/MANUAL-SMOKE-TESTS.md`.
+- Adicionada infraestrutura permanente de testes automatizados:
+  - **Vitest** (`vitest.config.mjs`, `tests/unit/*.test.mjs`, `npm run test:unit`): 26 testes unitários cobrindo motor 2d6, dificuldades, shifts, criação 7/18, defesas, limiares, iniciativa, armas, armaduras, alcance abstrato, dano e normalização v14.
+  - **Playwright E2E + Visuais** (`playwright.config.mjs`, `tests/e2e/*.spec.mjs`, `npm run test:e2e`): 6 testes reais contra Foundry VTT `14.371` (`echoes-test` com `TestBotGM` e `TestBotPlayer`), incluindo persistência pós-F5, recálculo de Defesa com armadura, rolagens/ataques no chat, screenshots de referência do tema preto/vermelho e teste multiplayer de permissão `LIMITED`.
+  - Scripts de orquestração (`scripts/check-foundry.mjs`, `scripts/run-e2e.mjs`, `scripts/run-all-tests.mjs`, `npm run test:all`) com trava de segurança de mundo (`FOUNDRY_WORLD=echoes-test`) e `.env.example`.
+  - Atributos semânticos `data-testid` adicionados aos templates Handlebars sem alteração de regras ou visual.
+
+### Corrigido (Bugs detectados nos testes E2E / Visuais no Foundry v14)
+- **Fallback de localização `pt-BR` em clientes/mundos padrão `en`:** adicionado registro `en` apontando para `lang/pt-BR.json` em `system.json` + garantia em runtime (`ensureEchoesTranslations` em `module/main.mjs`), eliminando exibição de chaves cruas `ECHOES.*` quando o idioma do cliente Foundry está em inglês.
+- **Pips de Determinação (PD) distorcidos no Foundry v14:** adicionados `min-width: 14px; min-height: 14px; flex: 0 0 14px` em `.echoes-pd-pip` (`styles/actor-character.css`) para sobrepor o `min-height` padrão de `<button>` do core v14.
+- **Cabeçalho duplicado de Consequências na ficha NPC:** removido o `<h2>` duplicado na seção de consequências para NPCs `relevant`/`boss` em `templates/actor/npc.hbs` (mantido apenas para Figurantes).
 
 ## [0.1.0-alpha.3] — Fase C (NPC, Inventário, Ataques, Dano, Armaduras e Alcance Abstrato)
 

@@ -13,7 +13,7 @@
 | **Fase A** | Esqueleto executável (`system.json`, DataModels, Documents, ActorSheetV2 PC/NPC, ItemSheetV2, templates, CSS, testes de validação) | **Concluída e validada (`A1–A10 PASS`)** |
 | **Fase B** | Rolagens 2d6, dificuldades, modo criação (7/18), cards de teste, permissão `LIMITED` | **Concluída (`B1–B8 PASS`, `B9` implementado)** |
 | **Fase C** | Fluxo completo de ataques PC/NPC, dano, armaduras, alcance abstrato, Drag & Drop | **Implementada (regras preservadas na migração v14)** |
-| **Migração v13 → v14 (14.371)** | Atualização para API pública v14 (`CONFIG.ChatMessage.modes`, `core.messageMode`, `ChatMessage#applyMode`, `author`, namespaces `foundry.*`, `async _onRender`) | **Implementada (validação manual no Foundry 14.371 pendente — `V14-1..V14-8`)** |
+| **Migração v13 → v14 (14.371)** | Atualização para API pública v14 (`CONFIG.ChatMessage.modes`, `core.messageMode`, `ChatMessage#applyMode`, `author`, namespaces `foundry.*`, `async _onRender`) + suíte permanente **Vitest + Playwright E2E** | **Validada no Foundry VTT `14.371` (`echoes-test`: 27 estáticos + 26 Vitest + 6 Playwright E2E/Visuais/Multiplayer PASS)** |
 | **Fase D** | Agravamento de consequências, Downed, PD, Death Saves 1d20, Medicina | Aguardando validação da migração v14 |
 | **Fase E** | Sistema completo de Dons, PM, efeitos automáticos e narrativos | Pendente |
 | **Fase F** | Combat Tracker, economia de ações, reações, AoO, engajamento e flanco | Pendente |
@@ -130,20 +130,31 @@ echoes/
 
 ## Execução de Testes e Validação
 
-### Validação automatizada da Fase A (sem Foundry)
+### Instalação de dependências de teste (uma única vez)
 
 ```bash
-python3 tests/validate-phase-a.py
+npm install
+npx playwright install chromium
+cp .env.example .env   # ajuste FOUNDRY_URL, FOUNDRY_WORLD e FOUNDRY_USER (nunca versione senhas)
 ```
 
-O script verifica:
-- Validade de `system.json`, `package.json` e `lang/pt-BR.json`.
-- Correspondência exata de todos os arquivos declarados em `esmodules`, `styles` e `languages`.
-- Presença de todos os DataModels (`character`, `npc`, `weapon`, `armor`, `gear`, `gift`, `manifestation`), templates e parciais referenciados.
-- Conformidade com as regras v13 (ausência de `ActorSheet` V1, `FormApplication`, `template.json`, `data.data`, jQuery e `eval`).
-- Verificação das exatamente 4 abas da ficha PC (`bio`, `stats`, `gifts`, `inventory`) e de todos os 12 campos obrigatórios de `gift`.
-- Cobertura de todas as chaves de localização `ECHOES.*` usadas nos templates e módulos.
+### Comandos disponíveis
 
-### Smoke tests no Foundry VTT v13
+| Comando | O que executa |
+|---|---|
+| `npm run validate` | Validação estática v14 (`system.json`, imports ESM, regras v14, templates Handlebars, chaves `pt-BR`) |
+| `npm run test:unit` | Testes unitários **Vitest** (`tests/unit/*.test.mjs`: 2d6, shifts, defesas, limiares, iniciativa, armas, armaduras, dano, normalização v14) |
+| `npm run test:e2e:check` | Verifica conectividade com o servidor Foundry v14 e a trava de segurança `FOUNDRY_WORLD` |
+| `npm run test:e2e` | Suíte **Playwright** E2E + visual contra a instância real do Foundry VTT v14 (cria e limpa apenas documentos `[E2E]`) |
+| `npm run test:all` | Executa validação estática + Vitest + Playwright E2E com resumo consolidado e código de saída rigoroso |
 
-Siga o checklist passo a passo em [`tests/MANUAL-SMOKE-TESTS.md`](./tests/MANUAL-SMOKE-TESTS.md) em uma instância real do Foundry VTT v13.
+### Pré-requisitos para rodar os testes E2E no Foundry VTT v14
+
+1. O servidor Foundry VTT v14 deve estar ativo em `FOUNDRY_URL` (padrão `http://localhost:30000`) com o **mundo exclusivo de testes** ativo (padrão `FOUNDRY_WORLD=echoes-test`). A trava de segurança em `scripts/check-foundry.mjs` aborta automaticamente caso outro mundo esteja ativo, protegendo mundos de campanha.
+2. Os usuários dedicados de teste padrão são `TestBotGM` (GM) e `TestBotPlayer` (Player), configuráveis via `FOUNDRY_USER` e `FOUNDRY_PLAYER_USER` no `.env` local (nunca versionado). Eles precisam estar desconectados durante a execução do Playwright.
+3. Para testar alterações locais imediatamente no Foundry sem reinstalar o ZIP, use um link simbólico de `Data/systems/echoes` apontando para este repositório.
+4. Em caso de falha E2E, screenshots, vídeos e rastros (`trace.zip`) são gravados automaticamente em `test-results/` e o relatório HTML em `playwright-report/`. Screenshots de referência visual ficam em `tests/e2e/screenshots/`.
+
+### Smoke tests manuais no Foundry VTT v14
+
+Consulte também o checklist completo em [`tests/MANUAL-SMOKE-TESTS.md`](./tests/MANUAL-SMOKE-TESTS.md).

@@ -1,4 +1,4 @@
-<div class="echoes-npc-body">
+<div class="echoes-npc-body" data-testid="npc-sheet-body">
   <header class="echoes-npc-header">
     <img
       class="echoes-portrait echoes-npc-portrait"
@@ -15,6 +15,7 @@
         name="name"
         value="{{actor.name}}"
         class="echoes-name-input"
+        data-testid="npc-name-input"
         placeholder="{{localize 'ECHOES.Npc.namePlaceholder'}}"
       />
       <div class="echoes-form-grid echoes-cols-3">
@@ -143,8 +144,8 @@
   </section>
 
   <section class="echoes-card">
-    <h2 class="echoes-section-title">{{localize "ECHOES.Header.consequences"}}</h2>
     {{#if isExtra}}
+      <h2 class="echoes-section-title">{{localize "ECHOES.Header.consequences"}}</h2>
       <p class="echoes-extra-note">
         {{localize "ECHOES.Npc.extraRuleNote"}}:
         <strong>{{localize (concat "ECHOES.Consequences." system.npc.resistance)}}</strong>

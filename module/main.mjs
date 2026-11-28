@@ -129,6 +129,23 @@ Hooks.once("init", async () => {
   await foundry.applications.handlebars.loadTemplates(PARTIAL_TEMPLATES);
 });
 
-Hooks.once("ready", () => {
+async function ensureEchoesTranslations() {
+  if (game.i18n?.translations?.ECHOES) return;
+  try {
+    const response = await fetch("systems/echoes/lang/pt-BR.json");
+    if (!response.ok) return;
+    const ptBr = await response.json();
+    foundry.utils.mergeObject(game.i18n.translations, ptBr, { inplace: true, overwrite: false });
+  } catch (err) {
+    console.warn("Echoes | Falha ao carregar fallback pt-BR:", err);
+  }
+}
+
+Hooks.once("i18nInit", () => {
+  void ensureEchoesTranslations();
+});
+
+Hooks.once("ready", async () => {
+  await ensureEchoesTranslations();
   console.info("Echoes | Sistema pronto (Foundry VTT v14 — Fase C concluída)");
 });

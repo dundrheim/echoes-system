@@ -1,9 +1,9 @@
-<section class="tab echoes-tab-panel {{tab.cssClass}}" data-group="primary" data-tab="inventory">
+<section class="tab echoes-tab-panel {{tab.cssClass}}" data-group="primary" data-tab="inventory" data-testid="pc-panel-inventory">
   <div class="echoes-inventory-stack">
     <div class="echoes-card">
       <div class="echoes-subsection-head">
         <h2 class="echoes-section-title">{{localize "ECHOES.Inventory.weapons"}}</h2>
-        <button type="button" class="echoes-btn echoes-btn-primary echoes-btn-compact" data-action="createItem" data-type="weapon">
+        <button type="button" class="echoes-btn echoes-btn-primary echoes-btn-compact" data-action="createItem" data-type="weapon" data-testid="pc-add-weapon">
           <i class="fa-solid fa-plus" aria-hidden="true"></i>
           <span>{{localize "ECHOES.Inventory.addWeapon"}}</span>
         </button>
@@ -74,7 +74,7 @@
     <div class="echoes-card">
       <div class="echoes-subsection-head">
         <h2 class="echoes-section-title">{{localize "ECHOES.Inventory.armors"}}</h2>
-        <button type="button" class="echoes-btn echoes-btn-primary echoes-btn-compact" data-action="createItem" data-type="armor">
+        <button type="button" class="echoes-btn echoes-btn-primary echoes-btn-compact" data-action="createItem" data-type="armor" data-testid="pc-add-armor">
           <i class="fa-solid fa-plus" aria-hidden="true"></i>
           <span>{{localize "ECHOES.Inventory.addArmor"}}</span>
         </button>
@@ -124,7 +124,7 @@
     <div class="echoes-card">
       <div class="echoes-subsection-head">
         <h2 class="echoes-section-title">{{localize "ECHOES.Inventory.gear"}}</h2>
-        <button type="button" class="echoes-btn echoes-btn-primary echoes-btn-compact" data-action="createItem" data-type="gear">
+        <button type="button" class="echoes-btn echoes-btn-primary echoes-btn-compact" data-action="createItem" data-type="gear" data-testid="pc-add-gear">
           <i class="fa-solid fa-plus" aria-hidden="true"></i>
           <span>{{localize "ECHOES.Inventory.addGear"}}</span>
         </button>
