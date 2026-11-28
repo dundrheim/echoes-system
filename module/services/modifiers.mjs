@@ -23,6 +23,7 @@ const LEGACY_TO_CANONICAL_REQUEST = Object.freeze({
   thresholdPhysicalBonus: "thresholdPhysicalBonus",
   thresholdMentalBonus: "thresholdMentalBonus",
   initiativeBonus: "initiativeBonus",
+  mobilityBonus: "mobilityBonus",
   effectiveAttribute: "effectiveAttribute",
   // Aliases v0.3.0
   amplifyTest: "testBonus",
@@ -31,7 +32,8 @@ const LEGACY_TO_CANONICAL_REQUEST = Object.freeze({
   amplifyDefenseMental: "defenseMentalBonus",
   strengthenThresholdsPhysical: "thresholdPhysicalBonus",
   strengthenThresholdsMental: "thresholdMentalBonus",
-  amplifyInitiative: "initiativeBonus"
+  amplifyInitiative: "initiativeBonus",
+  enhancedMobility: "mobilityBonus"
 });
 
 function normalizeRequestedEffectTypes(effectTypes = []) {
@@ -90,7 +92,9 @@ export function collectActiveManifestationModifiers(
       for (const inst of instances) {
         if (!inst || inst.enabled === false) continue;
         const cfg = inst.config ?? {};
-        const bonus = resolveEffectIntensityBonus(cfg);
+        const bonus = inst.type === "enhancedMobility"
+          ? Math.max(0, Math.trunc(Number(cfg.rangeBands) || 0))
+          : resolveEffectIntensityBonus(cfg);
         if (bonus === 0) continue;
 
         const baseLabel = sys.label || item.name || "Manifestação";
@@ -105,7 +109,8 @@ export function collectActiveManifestationModifiers(
             value: bonus,
             effectType: defKind,
             giftId: sys.giftId ?? "",
-            giftName
+            giftName,
+            gmAllowStack: Boolean(cfg.gmAllowStack)
           });
           continue;
         }
@@ -119,7 +124,8 @@ export function collectActiveManifestationModifiers(
             value: bonus,
             effectType: thrKind,
             giftId: sys.giftId ?? "",
-            giftName
+            giftName,
+            gmAllowStack: Boolean(cfg.gmAllowStack)
           });
           continue;
         }
@@ -132,7 +138,8 @@ export function collectActiveManifestationModifiers(
             value: bonus,
             effectType: "initiativeBonus",
             giftId: sys.giftId ?? "",
-            giftName
+            giftName,
+            gmAllowStack: Boolean(cfg.gmAllowStack)
           });
           continue;
         }
@@ -147,7 +154,8 @@ export function collectActiveManifestationModifiers(
             value: bonus,
             effectType: "damageBonus",
             giftId: sys.giftId ?? "",
-            giftName
+            giftName,
+            gmAllowStack: Boolean(cfg.gmAllowStack)
           });
           continue;
         }
@@ -166,7 +174,8 @@ export function collectActiveManifestationModifiers(
             value: bonus,
             effectType: allowedTypes.has("attackBonus") && !allowedTypes.has("testBonus") ? "attackBonus" : "testBonus",
             giftId: sys.giftId ?? "",
-            giftName
+            giftName,
+            gmAllowStack: Boolean(cfg.gmAllowStack)
           });
           continue;
         }
@@ -182,7 +191,24 @@ export function collectActiveManifestationModifiers(
             value: bonus,
             effectType: "effectiveAttribute",
             giftId: sys.giftId ?? "",
-            giftName
+            giftName,
+            gmAllowStack: Boolean(cfg.gmAllowStack)
+          });
+          continue;
+        }
+
+        if (inst.type === "enhancedMobility") {
+          if (!allowedTypes.has("mobilityBonus")) continue;
+          const bands = Math.max(0, Math.trunc(Number(cfg.rangeBands) || 0));
+          if (bands === 0) continue;
+          modifiers.push({
+            sourceId,
+            label: baseLabel,
+            value: bands,
+            effectType: "mobilityBonus",
+            giftId: sys.giftId ?? "",
+            giftName,
+            gmAllowStack: Boolean(cfg.gmAllowStack)
           });
         }
       }
@@ -244,7 +270,11 @@ export function resolveStackedModifiers(modifiers = []) {
     list.sort((a, b) => b.value - a.value);
     applied.push(list[0]);
     for (let i = 1; i < list.length; i++) {
-      suppressed.push(list[i]);
+      if (list[i].gmAllowStack) {
+        applied.push(list[i]);
+      } else {
+        suppressed.push(list[i]);
+      }
     }
   }
 

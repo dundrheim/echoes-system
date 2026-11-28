@@ -773,6 +773,26 @@
       "newSessionConfirm": "Restaurar Pontos de Determinação ao máximo em todos os {count} personagem(ns) jogadores?",
       "newSessionDone": "Pontos de Determinação restaurados ao máximo em {count} agente(s)."
     },
+    "PhaseE": {
+      "activeEffectsSummary": "Efeitos Quantitativos Ativos (Dons)",
+      "mobilityBandsLabel": "Mobilidade (Faixas)",
+      "suppressedDuplicatesLabel": "Bônus equivalentes suprimidos (maior prevalece)",
+      "activationMode": "Ativação da Manifestação",
+      "usesPerScene": "Usos por Cena (opcional)",
+      "usesRemaining": "Usos Restantes",
+      "usesShort": "Usos",
+      "useBtn": "Usar",
+      "useManifestationTooltip": "Acionar esta Manifestação (ataque sobrenatural ou card narrativo/reativo no chat)",
+      "resetUsesTooltip": "Restaurar usos por cena desta Manifestação",
+      "consumedTag": "Consumiu",
+      "errors": {
+        "parentGiftInactive": "O Dom pai desta Manifestação está desativado.",
+        "manifestationInactive": "Esta Manifestação está desativada.",
+        "reactionUnavailable": "Reação indisponível nesta rodada para acionar esta Manifestação reativa.",
+        "noUsesRemaining": "Sem usos restantes nesta cena para esta Manifestação.",
+        "cannotUse": "Não foi possível acionar esta Manifestação."
+      }
+    },
     "Settings": {
       "maxShiftDamageBonus": {
         "name": "Bônus máximo de dano por Shifts",

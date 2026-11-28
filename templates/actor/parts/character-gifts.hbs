@@ -10,6 +10,30 @@
     </button>
   </div>
 
+  {{#if giftModifiersSummary.hasAny}}
+    <div class="echoes-card echoes-gifts-summary-bar" data-testid="gifts-active-summary">
+      <div class="echoes-gifts-summary-row">
+        <span class="echoes-label-caps">{{localize "ECHOES.PhaseE.activeEffectsSummary"}}</span>
+        <div class="echoes-tags-row">
+          {{#each giftModifiersSummary.activeBonusPills as |pill|}}
+            <span class="echoes-badge is-good" title="{{pill.sources}}" data-testid="gift-summary-{{pill.key}}">
+              {{pill.label}} <strong>{{pill.signed}}</strong>
+            </span>
+          {{/each}}
+        </div>
+      </div>
+      {{#if giftModifiersSummary.suppressedPills.length}}
+        <p class="echoes-suppressed-strip" data-testid="gifts-suppressed-summary">
+          <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
+          <span>{{localize "ECHOES.PhaseE.suppressedDuplicatesLabel"}}:</span>
+          {{#each giftModifiersSummary.suppressedPills as |sup|}}
+            <span>{{sup.label}} ({{sup.signed}})</span>
+          {{/each}}
+        </p>
+      {{/if}}
+    </div>
+  {{/if}}
+
   {{#if gifts.length}}
     <div class="echoes-gifts-stack">
       {{#each gifts as |gift|}}
@@ -48,6 +72,16 @@
                 title="{{localize 'ECHOES.Gifts.expandCollapse'}}"
               >
                 <i class="fa-solid {{#if gift.expanded}}fa-chevron-up{{else}}fa-chevron-down{{/if}}" aria-hidden="true"></i>
+              </button>
+              <button
+                type="button"
+                class="echoes-icon-btn"
+                data-action="duplicateItem"
+                data-item-id="{{gift.id}}"
+                data-testid="gift-duplicate-{{gift.id}}"
+                title="{{localize 'ECHOES.Common.duplicate'}}"
+              >
+                <i class="fa-solid fa-copy" aria-hidden="true"></i>
               </button>
               <button
                 type="button"
@@ -181,6 +215,14 @@
                           <div class="echoes-man-title-row">
                             <strong>{{man.name}}</strong>
                             <span class="echoes-badge">{{man.system.pmCost}} PM</span>
+                            <span class="echoes-badge echoes-man-activation-badge is-{{man.activationCategory}}">
+                              {{man.activationLabel}}
+                            </span>
+                            {{#if man.hasUses}}
+                              <span class="echoes-badge" data-testid="gift-man-uses-{{man.id}}">
+                                {{localize "ECHOES.PhaseE.usesShort"}}: {{man.usesRemaining}}/{{man.usesPerScene}}
+                              </span>
+                            {{/if}}
                           </div>
                           {{#if man.system.description}}
                             <span class="echoes-item-meta">{{man.system.description}}</span>
@@ -232,6 +274,31 @@
                         </div>
 
                         <div class="echoes-row-actions">
+                          <button
+                            type="button"
+                            class="echoes-btn {{#if man.isSupernaturalAttack}}echoes-btn-primary{{else}}echoes-btn-secondary{{/if}} echoes-btn-compact"
+                            data-action="useManifestation"
+                            data-item-id="{{man.id}}"
+                            data-testid="gift-man-use-{{man.id}}"
+                            title="{{localize 'ECHOES.PhaseE.useManifestationTooltip'}}"
+                            {{#unless man.system.active}}disabled{{/unless}}
+                          >
+                            <i class="fa-solid {{#if man.isSupernaturalAttack}}fa-crosshairs{{else}}fa-sparkles{{/if}}" aria-hidden="true"></i>
+                            <span>{{#if man.isSupernaturalAttack}}{{localize "ECHOES.Inventory.attack"}}{{else}}{{localize "ECHOES.PhaseE.useBtn"}}{{/if}}</span>
+                          </button>
+                          {{#if man.hasUses}}
+                            {{#if ../isEditable}}
+                              <button
+                                type="button"
+                                class="echoes-icon-btn"
+                                data-action="resetManifestationUses"
+                                data-item-id="{{man.id}}"
+                                title="{{localize 'ECHOES.PhaseE.resetUsesTooltip'}}"
+                              >
+                                <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
+                              </button>
+                            {{/if}}
+                          {{/if}}
                           <button
                             type="button"
                             class="echoes-icon-btn {{#if man.system.active}}is-active{{/if}}"

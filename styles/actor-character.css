@@ -1019,3 +1019,46 @@
   border-color: var(--e-red);
   background: var(--e-red-soft);
 }
+
+/* ==========================================================================
+   ECHOES — Fase E: Resumo de Efeitos Ativos dos Dons & Ativação de Manifestações
+   ========================================================================== */
+.echoes-gifts-summary-bar {
+  margin-bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-left: 3px solid var(--e-red);
+}
+
+.echoes-gifts-summary-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.echoes-suppressed-strip {
+  margin: 0;
+  font-size: 0.74rem;
+  color: var(--e-warning);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.echoes-man-activation-badge.is-passive {
+  border-color: var(--e-good);
+  color: var(--e-good);
+}
+
+.echoes-man-activation-badge.is-reactive {
+  border-color: var(--e-warning);
+  color: var(--e-warning);
+}
+
+.echoes-man-activation-badge.is-active {
+  border-color: var(--e-red-bright);
+  color: var(--e-red-bright);
+}

@@ -35,6 +35,10 @@ import {
   rerollCheckWithDetermination,
   restoreDeterminationNewSession
 } from "./services/determination.mjs";
+import {
+  summarizeActorGiftModifiers,
+  triggerManifestationUse
+} from "./services/gifts.mjs";
 
 const PARTIAL_TEMPLATES = [
   "systems/echoes/templates/actor/parts/consequences.hbs",
@@ -49,7 +53,8 @@ const PARTIAL_TEMPLATES = [
   "systems/echoes/templates/chat/damage-card.hbs",
   "systems/echoes/templates/chat/consequence-card.hbs",
   "systems/echoes/templates/chat/death-save-card.hbs",
-  "systems/echoes/templates/chat/determination-card.hbs"
+  "systems/echoes/templates/chat/determination-card.hbs",
+  "systems/echoes/templates/chat/manifestation-card.hbs"
 ];
 
 Hooks.once("init", async () => {
@@ -161,7 +166,9 @@ Hooks.once("init", async () => {
     openMedicineStabilizeDialog,
     openDeterminationDialog,
     rerollCheckWithDetermination,
-    restoreDeterminationNewSession
+    restoreDeterminationNewSession,
+    summarizeActorGiftModifiers,
+    triggerManifestationUse
   };
 
   // Preload de parciais com a API namespaced de v14

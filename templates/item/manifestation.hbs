@@ -34,6 +34,25 @@
       </label>
     </div>
 
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.PhaseE.activationMode"}}</span>
+      <select name="system.activation" data-testid="man-activation-select">
+        {{#each activationOptions as |opt|}}
+          <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.activation)}}selected{{/if}}>{{opt.label}}</option>
+        {{/each}}
+      </select>
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.PhaseE.usesPerScene"}}</span>
+      <input type="number" name="system.usesPerScene" value="{{system.usesPerScene}}" min="0" step="1" placeholder="∞" data-testid="man-uses-per-scene" />
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.PhaseE.usesRemaining"}}</span>
+      <input type="number" name="system.usesRemaining" value="{{system.usesRemaining}}" min="0" step="1" placeholder="∞" data-testid="man-uses-remaining" />
+    </label>
+
     <label class="echoes-field echoes-span-3">
       <span>{{localize "ECHOES.Common.description"}}</span>
       <textarea name="system.description" rows="2">{{system.description}}</textarea>

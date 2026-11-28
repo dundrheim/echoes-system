@@ -149,6 +149,9 @@ export function calculateCharacterDerived(system, items = []) {
   const initMods = resolveStackedModifiers(
     collectActiveManifestationModifiers(items, { effectTypes: ["initiativeBonus"] })
   );
+  const mobilityMods = resolveStackedModifiers(
+    collectActiveManifestationModifiers(items, { effectTypes: ["mobilityBonus"] })
+  );
 
   const initiativeBase = calculateCharacterInitiativeBonus(reflexes, perception, 0);
   const initiativeBonus = initiativeBase + initMods.total;
@@ -210,6 +213,7 @@ export function calculateCharacterDerived(system, items = []) {
     initiativeBonus,
     initiativeBase,
     initiativeManifestation: initMods.total,
+    mobilityBonusBands: mobilityMods.total,
     defenses: {
       physical: {
         base: physicalDefenseBase,

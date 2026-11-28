@@ -24,6 +24,12 @@ import {
 } from "../services/consequences.mjs";
 import { openDeathSavePanel } from "../services/death-saves.mjs";
 import { openDeterminationDialog } from "../services/determination.mjs";
+import {
+  classifyManifestationActivation,
+  findSupernaturalAttackInstance,
+  summarizeActorGiftModifiers,
+  triggerManifestationUse
+} from "../services/gifts.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
@@ -94,6 +100,8 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       toggleGiftExpand: EchoesCharacterSheet.#onToggleGiftExpand,
       openEffectPicker: EchoesCharacterSheet.#onOpenEffectPicker,
       removeEffectInstance: EchoesCharacterSheet.#onRemoveEffectInstance,
+      useManifestation: EchoesCharacterSheet.#onUseManifestation,
+      resetManifestationUses: EchoesCharacterSheet.#onResetManifestationUses,
       createItem: EchoesCharacterSheet.#onCreateItem,
       editItem: EchoesCharacterSheet.#onEditItem,
       duplicateItem: EchoesCharacterSheet.#onDuplicateItem,
@@ -327,13 +335,30 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
         });
       }
 
+      const activationInfo = classifyManifestationActivation(m.system);
+      const activationLabel = ECHOES_CONFIG.manifestationActivations[activationInfo.raw]
+        ? game.i18n.localize(ECHOES_CONFIG.manifestationActivations[activationInfo.raw])
+        : activationInfo.raw;
+      const isSupernaturalAttack = Boolean(findSupernaturalAttackInstance(m));
+      const usesPerScene = m.system.usesPerScene;
+      const hasUses = usesPerScene !== null && usesPerScene !== undefined && usesPerScene > 0;
+      const usesRemaining = hasUses
+        ? (m.system.usesRemaining !== null && m.system.usesRemaining !== undefined ? m.system.usesRemaining : usesPerScene)
+        : null;
+
       return {
         item: m,
         id: m.id,
         name: m.name,
         system: m.system,
         effectTags,
-        dimensionChips
+        dimensionChips,
+        activationCategory: activationInfo.category,
+        activationLabel,
+        isSupernaturalAttack,
+        hasUses,
+        usesPerScene,
+        usesRemaining
       };
     };
 
@@ -352,6 +377,38 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
         manifestations: linked.map(buildManifestationSummary)
       };
     });
+
+    // Resumo auditável de modificadores ativos dos Dons (Fase E: sem empilhar duplicados)
+    const rawGiftSummary = summarizeActorGiftModifiers(allItems);
+    const activeBonusPills = [];
+    const pillSpecs = [
+      { key: "defensePhysical", labelKey: "ECHOES.Header.physicalDefense", suffix: "" },
+      { key: "defenseMental", labelKey: "ECHOES.Header.mentalDefense", suffix: "" },
+      { key: "thresholdPhysical", labelKey: "ECHOES.Header.physicalThresholds", suffix: "" },
+      { key: "thresholdMental", labelKey: "ECHOES.Header.mentalThresholds", suffix: "" },
+      { key: "initiative", labelKey: "ECHOES.Header.initiative", suffix: "" },
+      { key: "mobility", labelKey: "ECHOES.PhaseE.mobilityBandsLabel", suffix: "" }
+    ];
+    for (const spec of pillSpecs) {
+      const cat = rawGiftSummary.categories[spec.key];
+      if (!cat || cat.total === 0) continue;
+      const sourceNames = cat.applied.map((m) => m.giftName ? `${m.label} (${m.giftName})` : m.label).join(", ");
+      activeBonusPills.push({
+        key: spec.key,
+        label: game.i18n.localize(spec.labelKey),
+        signed: cat.total > 0 ? `+${cat.total}` : `${cat.total}`,
+        sources: sourceNames
+      });
+    }
+    const suppressedPills = rawGiftSummary.suppressed.map((sup) => ({
+      label: sup.giftName ? `${sup.label} (${sup.giftName})` : sup.label,
+      signed: sup.value > 0 ? `+${sup.value}` : `${sup.value}`
+    }));
+    context.giftModifiersSummary = {
+      hasAny: activeBonusPills.length > 0 || suppressedPills.length > 0,
+      activeBonusPills,
+      suppressedPills
+    };
 
     context.orphanManifestations = manifestationItems
       .filter((m) => !m.system.giftId || !giftIds.has(m.system.giftId))
@@ -809,6 +866,27 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     if (!confirmed) return;
 
     await item.update({ "system.effectInstances": current.filter((inst) => inst.id !== instanceId) });
+  }
+
+  static async #onUseManifestation(event, target) {
+    if (this.document.limited) return;
+    const item = this.document.items.get(target.dataset.itemId);
+    if (!item || item.type !== "manifestation") return;
+    try {
+      await triggerManifestationUse(this.document, item);
+    } catch (err) {
+      console.error("Echoes | Erro ao acionar Manifestação:", err);
+      ui.notifications.error(err.message);
+    }
+  }
+
+  static async #onResetManifestationUses(event, target) {
+    if (!this.isEditable) return;
+    const item = this.document.items.get(target.dataset.itemId);
+    if (!item || item.type !== "manifestation") return;
+    const max = item.system.usesPerScene;
+    if (max === null || max === undefined || max <= 0) return;
+    await item.update({ "system.usesRemaining": max });
   }
 
   static async #onCreateItem(event, target) {

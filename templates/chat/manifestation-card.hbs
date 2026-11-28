@@ -1,0 +1,50 @@
+<div class="echoes-chat-card echoes-manifestation-chat-card" data-testid="chat-manifestation-card">
+  <header class="echoes-chat-card-header">
+    <div class="echoes-chat-actor">
+      {{#if actorImg}}
+        <img class="echoes-chat-portrait" src="{{actorImg}}" alt="{{actorName}}" />
+      {{/if}}
+      <div class="echoes-chat-titles">
+        <span class="echoes-chat-subtitle">{{giftName}}</span>
+        <strong class="echoes-chat-title">{{manifestationName}}</strong>
+      </div>
+    </div>
+    <div class="echoes-chat-meta-tags">
+      <span class="echoes-chat-tag">{{activationLabel}}</span>
+      <span class="echoes-chat-tag">{{pmCost}} PM</span>
+      {{#if resourceConsumedLabel}}
+        <span class="echoes-chat-tag is-alert">{{localize "ECHOES.PhaseE.consumedTag"}}: {{resourceConsumedLabel}}</span>
+      {{/if}}
+      {{#if hasUses}}
+        <span class="echoes-chat-tag">{{localize "ECHOES.PhaseE.usesShort"}}: {{usesRemaining}}/{{usesPerScene}}</span>
+      {{/if}}
+    </div>
+  </header>
+
+  <div class="echoes-chat-roll-body">
+    {{#if description}}
+      <p class="echoes-chat-detail-line">{{description}}</p>
+    {{/if}}
+
+    {{#if effectTags.length}}
+      <div class="echoes-chat-meta-tags">
+        {{#each effectTags as |tag|}}
+          <span class="echoes-chat-tag">
+            {{tag.label}}{{#if tag.scope}} ({{tag.scope}}){{/if}} · {{tag.automationLabel}}
+          </span>
+        {{/each}}
+      </div>
+    {{/if}}
+
+    {{#if limitations}}
+      <p class="echoes-chat-muted-result">
+        <strong>{{localize "ECHOES.Gifts.limitations"}}:</strong> {{limitations}}
+      </p>
+    {{/if}}
+    {{#if price}}
+      <p class="echoes-chat-muted-result">
+        <strong>{{localize "ECHOES.Gifts.price"}}:</strong> {{price}}
+      </p>
+    {{/if}}
+  </div>
+</div>
