@@ -1,6 +1,21 @@
 # Changelog
 
-Todas as alterações notáveis no sistema **Echoes** para Foundry VTT v13 serão documentadas neste arquivo.
+Todas as alterações notáveis no sistema **Echoes** para Foundry VTT serão documentadas neste arquivo.
+
+## [0.1.0-alpha.4] — Migração Foundry VTT v13 → v14 (14.371)
+
+### Alterado (Compatibilidade Foundry VTT v14)
+- Atualizado `system.json` para `compatibility: { minimum: "14", verified: "14" }`.
+- Criado serviço centralizado de chat v14 (`module/services/chat.mjs`):
+  - Substituído `CONFIG.Dice.rollModes` por `CONFIG.ChatMessage.modes` (`public`, `gm`, `blind`, `self`).
+  - Substituído `game.settings.get("core", "rollMode")` por `game.settings.get("core", "messageMode")`.
+  - Substituído `ChatMessage.applyRollMode(...)` pelo método de instância `ChatMessage#applyMode(mode)`.
+  - Substituído o campo removido `ChatMessage.user` por `author: game.user.id`.
+- Migradas as classes de documento e utilitários para namespaces oficiais v14: `foundry.documents.Actor`, `foundry.documents.Item`, `foundry.dice.Roll`, `foundry.documents.ChatMessage` e `foundry.applications.apps.FilePicker.implementation`.
+- Atualizado o ciclo de vida `_onRender` em `EchoesCharacterSheet` e `EchoesNpcSheet` para `async _onRender(context, options)` com `await super._onRender(...)`.
+- Verificada compatibilidade sem conflitos com Active Effects V2 e Template Regions (ausência de `MeasuredTemplate` legado e de `keepId: true` restrito na `14.371`).
+- Preservados integralmente todos os DataModels, regras das Fases A–C, tema preto/grafite/vermelho, 4 abas do PC e ficha compacta de NPC (zero migração destrutiva de dados).
+- Adicionada suíte unitária `tests/v14-migration.test.mjs`, regras estáticas v14 no validador e checklist `V14-1..V14-8` em `tests/MANUAL-SMOKE-TESTS.md`.
 
 ## [0.1.0-alpha.3] — Fase C (NPC, Inventário, Ataques, Dano, Armaduras e Alcance Abstrato)
 

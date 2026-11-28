@@ -5,6 +5,7 @@ import {
   resolveStackedModifiers,
   getConsequencePenalty
 } from "./modifiers.mjs";
+import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
 
 /**
  * Serviço de rolagens 2d6, dificuldades, regras de criação 7/18 e cards de chat.
@@ -270,7 +271,7 @@ export function buildBreakdownEntries({
 }
 
 /* ============================================================================
- * Adapters Foundry VTT v13 (Roll real + ChatMessage com RollMode preservado)
+ * Adapters Foundry VTT v14 (foundry.dice.Roll + ChatMessage#applyMode)
  * ============================================================================ */
 
 function extractDieFaces(roll) {
@@ -286,8 +287,8 @@ function extractDieFaces(roll) {
 }
 
 /**
- * Executa um teste de Personagem Jogador usando `Roll` real do Foundry v13
- * e publica o card formatado no chat preservando o modo de rolagem.
+ * Executa um teste de Personagem Jogador usando `foundry.dice.Roll` do Foundry v14
+ * e publica o card formatado no chat preservando o modo de visibilidade (`messageMode`).
  */
 export async function rollCharacterCheck(
   actor,
@@ -298,6 +299,7 @@ export async function rollCharacterCheck(
     situationalBonus = 0,
     applyConsequencePenalty = false,
     includeManifestations = true,
+    messageMode = null,
     rollMode = null
   } = {}
 ) {
@@ -333,7 +335,7 @@ export async function rollCharacterCheck(
   const sitBonus = Number.isFinite(Number(situationalBonus)) ? Math.trunc(Number(situationalBonus)) : 0;
   const formula = buildCheckFormula([attrValue, skillValue, stacked.total, consequencePenalty, sitBonus]);
 
-  const roll = new Roll(formula);
+  const roll = new foundry.dice.Roll(formula);
   await roll.evaluate();
 
   const faces = extractDieFaces(roll);
@@ -357,7 +359,7 @@ export async function rollCharacterCheck(
     situationalLabel: game.i18n.localize("ECHOES.Rolls.situationalBonus")
   });
 
-  const activeRollMode = rollMode || game.settings.get("core", "rollMode");
+  const activeMessageMode = messageMode || rollMode || getCurrentMessageMode();
   const content = await foundry.applications.handlebars.renderTemplate(
     "systems/echoes/templates/chat/roll-card.hbs",
     {
@@ -378,27 +380,27 @@ export async function rollCharacterCheck(
     }
   );
 
-  const chatData = {
-    user: game.user.id,
-    speaker: ChatMessage.getSpeaker({ actor }),
-    rolls: [roll],
-    content,
-    flags: {
-      echoes: {
-        cardType: "check",
-        actorId: actor.id,
-        attributeId,
-        skillId,
-        difficulty: evaluation.difficulty,
-        total: roll.total,
-        success: evaluation.success,
-        shifts: evaluation.shifts
+  const message = await createEchoesChatMessage(
+    {
+      speaker: foundry.documents.ChatMessage.getSpeaker({ actor }),
+      rolls: [roll],
+      content,
+      flags: {
+        echoes: {
+          cardType: "check",
+          actorId: actor.id,
+          attributeId,
+          skillId,
+          difficulty: evaluation.difficulty,
+          total: roll.total,
+          success: evaluation.success,
+          shifts: evaluation.shifts
+        }
       }
-    }
-  };
+    },
+    activeMessageMode
+  );
 
-  ChatMessage.applyRollMode(chatData, activeRollMode);
-  const message = await ChatMessage.create(chatData);
   return { roll, evaluation, message };
 }
 
@@ -412,6 +414,7 @@ export async function rollNpcBonusCheck(
     bonus = 0,
     difficulty = 10,
     situationalBonus = 0,
+    messageMode = null,
     rollMode = null
   } = {}
 ) {
@@ -423,7 +426,7 @@ export async function rollNpcBonusCheck(
   const sitBonus = Math.trunc(Number(situationalBonus) || 0);
   const formula = buildCheckFormula([flatBonus, sitBonus]);
 
-  const roll = new Roll(formula);
+  const roll = new foundry.dice.Roll(formula);
   await roll.evaluate();
 
   const faces = extractDieFaces(roll);
@@ -438,7 +441,7 @@ export async function rollNpcBonusCheck(
     situationalLabel: game.i18n.localize("ECHOES.Rolls.situationalBonus")
   });
 
-  const activeRollMode = rollMode || game.settings.get("core", "rollMode");
+  const activeMessageMode = messageMode || rollMode || getCurrentMessageMode();
   const content = await foundry.applications.handlebars.renderTemplate(
     "systems/echoes/templates/chat/roll-card.hbs",
     {
@@ -459,32 +462,32 @@ export async function rollNpcBonusCheck(
     }
   );
 
-  const chatData = {
-    user: game.user.id,
-    speaker: ChatMessage.getSpeaker({ actor }),
-    rolls: [roll],
-    content,
-    flags: {
-      echoes: {
-        cardType: "npcCheck",
-        actorId: actor.id,
-        difficulty: evaluation.difficulty,
-        total: roll.total,
-        success: evaluation.success,
-        shifts: evaluation.shifts
+  const message = await createEchoesChatMessage(
+    {
+      speaker: foundry.documents.ChatMessage.getSpeaker({ actor }),
+      rolls: [roll],
+      content,
+      flags: {
+        echoes: {
+          cardType: "npcCheck",
+          actorId: actor.id,
+          difficulty: evaluation.difficulty,
+          total: roll.total,
+          success: evaluation.success,
+          shifts: evaluation.shifts
+        }
       }
-    }
-  };
+    },
+    activeMessageMode
+  );
 
-  ChatMessage.applyRollMode(chatData, activeRollMode);
-  const message = await ChatMessage.create(chatData);
   return { roll, evaluation, message };
 }
 
 /**
  * Rola iniciativa do ator:
- * - Se houver Combat ativo com o ator/token participante, integra com o Combat Tracker v13.
- * - Caso contrário, rola 2d6 + initiativeBonus com `Roll` real e envia card ao chat.
+ * - Se houver Combat ativo com o ator/token participante, integra com o Combat Tracker v14.
+ * - Caso contrário, rola 2d6 + initiativeBonus com `foundry.dice.Roll` e envia card ao chat.
  */
 export async function rollActorInitiative(actor) {
   if (!actor) return null;
@@ -503,7 +506,7 @@ export async function rollActorInitiative(actor) {
 
   const initBonus = Number(actor.getRollData()?.initiativeBonus) || 0;
   const formula = buildCheckFormula([initBonus]);
-  const roll = new Roll(formula);
+  const roll = new foundry.dice.Roll(formula);
   await roll.evaluate();
 
   const faces = extractDieFaces(roll);
@@ -528,7 +531,7 @@ export async function rollActorInitiative(actor) {
         }
       ];
 
-  const activeRollMode = game.settings.get("core", "rollMode");
+  const activeMessageMode = getCurrentMessageMode();
   const content = await foundry.applications.handlebars.renderTemplate(
     "systems/echoes/templates/chat/roll-card.hbs",
     {
@@ -549,21 +552,21 @@ export async function rollActorInitiative(actor) {
     }
   );
 
-  const chatData = {
-    user: game.user.id,
-    speaker: ChatMessage.getSpeaker({ actor }),
-    rolls: [roll],
-    content,
-    flags: {
-      echoes: {
-        cardType: "initiative",
-        actorId: actor.id,
-        total: roll.total
+  const message = await createEchoesChatMessage(
+    {
+      speaker: foundry.documents.ChatMessage.getSpeaker({ actor }),
+      rolls: [roll],
+      content,
+      flags: {
+        echoes: {
+          cardType: "initiative",
+          actorId: actor.id,
+          total: roll.total
+        }
       }
-    }
-  };
+    },
+    activeMessageMode
+  );
 
-  ChatMessage.applyRollMode(chatData, activeRollMode);
-  const message = await ChatMessage.create(chatData);
   return { roll, message };
 }

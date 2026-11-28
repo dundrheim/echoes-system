@@ -8,7 +8,7 @@ const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ItemSheetV2 } = foundry.applications.sheets;
 
 /**
- * Classe base ItemSheetV2 (Foundry VTT v13) para os 5 tipos de Item do Echoes.
+ * Classe base ItemSheetV2 (Foundry VTT v14) para os 5 tipos de Item do Echoes.
  */
 export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
   /** @override */
@@ -171,7 +171,7 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
     if (!this.isEditable) return;
     const field = target.dataset.field || "img";
     const current = foundry.utils.getProperty(this.document, field);
-    const PickerClass = foundry.applications?.apps?.FilePicker?.implementation ?? FilePicker;
+    const PickerClass = foundry.applications.apps.FilePicker.implementation;
     const fp = new PickerClass({
       type: "image",
       current,

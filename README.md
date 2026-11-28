@@ -1,19 +1,20 @@
-# Echoes — Sistema Nativo para Foundry VTT v13
+# Echoes — Sistema Nativo para Foundry VTT v14
 
-**Echoes** (`id: echoes`) é um Game System nativo para **Foundry Virtual Tabletop v13** em Português do Brasil, construído para investigação e ação sobrenatural com estética de agência classificada (**MI13 / C.O.P.S.**).
+**Echoes** (`id: echoes`) é um Game System nativo para **Foundry Virtual Tabletop v14 (alvo 14.371)** em Português do Brasil, construído para investigação e ação sobrenatural com estética de agência classificada (**MI13 / C.O.P.S.**).
 
-> **Especificação oficial:** [`Echoes_Foundry_v13_Antigravity_SPEC.md`](./Echoes_Foundry_v13_Antigravity_SPEC.md)
+> **Especificação original:** [`Echoes_Foundry_v13_Antigravity_SPEC.md`](./Echoes_Foundry_v13_Antigravity_SPEC.md) *(base funcional das Fases A–C migrada para a API pública do Foundry VTT v14)*
 
 ---
 
 ## Status Atual do Projeto
 
-| Fase | Escopo | Status |
+| Fase / Marco | Escopo | Status |
 |---|---|---|
-| **Fase A** | Esqueleto executável v13 (`system.json`, DataModels, Documents, ActorSheetV2 PC/NPC, ItemSheetV2, templates, CSS, testes de validação) | **Concluída e validada no Foundry v13 (`A1–A10 PASS`)** |
-| **Fase B** | Rolagens 2d6, dificuldades, modo criação (7/18), cards de teste | **Validada no Foundry v13 (`B1–B8 PASS`; permissão `LIMITED` corrigida em `B9`)** |
-| **Fase C** | Fluxo completo de ataques PC/NPC, dano, armaduras, alcance abstrato | **Implementada (validação manual no Foundry v13 pendente — `C1–C8`)** |
-| **Fase D** | Agravamento de consequências, Downed, PD, Death Saves 1d20, Medicina | Pendente |
+| **Fase A** | Esqueleto executável (`system.json`, DataModels, Documents, ActorSheetV2 PC/NPC, ItemSheetV2, templates, CSS, testes de validação) | **Concluída e validada (`A1–A10 PASS`)** |
+| **Fase B** | Rolagens 2d6, dificuldades, modo criação (7/18), cards de teste, permissão `LIMITED` | **Concluída (`B1–B8 PASS`, `B9` implementado)** |
+| **Fase C** | Fluxo completo de ataques PC/NPC, dano, armaduras, alcance abstrato, Drag & Drop | **Implementada (regras preservadas na migração v14)** |
+| **Migração v13 → v14 (14.371)** | Atualização para API pública v14 (`CONFIG.ChatMessage.modes`, `core.messageMode`, `ChatMessage#applyMode`, `author`, namespaces `foundry.*`, `async _onRender`) | **Implementada (validação manual no Foundry 14.371 pendente — `V14-1..V14-8`)** |
+| **Fase D** | Agravamento de consequências, Downed, PD, Death Saves 1d20, Medicina | Aguardando validação da migração v14 |
 | **Fase E** | Sistema completo de Dons, PM, efeitos automáticos e narrativos | Pendente |
 | **Fase F** | Combat Tracker, economia de ações, reações, AoO, engajamento e flanco | Pendente |
 | **Fase G** | Janela dedicada de Duelos 1.0 (escolhas secretas, autoridade GM) | Pendente |
@@ -23,10 +24,10 @@
 
 ## Requisitos
 
-- **Foundry Virtual Tabletop v13** (não compatível com v12 ou v14).
+- **Foundry Virtual Tabletop v14 (testado/alvo 14.371).**
 - Para desenvolvimento e validação local fora do Foundry:
-  - **Python 3.10+** (usado pelo validador estático da Fase A em ambientes sem Node.js).
-  - **Node.js 20+** (opcional na Fase A; recomendado para o `node --test` das fases B–G).
+  - **Node.js 22+** (`npm test` via `node --test`).
+  - **Python 3.10+** (`python3 tests/validate-phase-a.py`).
 
 ---
 

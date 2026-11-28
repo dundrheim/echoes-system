@@ -87,8 +87,8 @@
 
   <label class="echoes-field">
     <span>{{localize "ECHOES.Rolls.rollMode"}}</span>
-    <select name="rollMode">
-      {{#each rollModeOptions as |opt|}}
+    <select name="messageMode">
+      {{#each messageModeOptions as |opt|}}
         <option value="{{opt.value}}" {{#if opt.selected}}selected{{/if}}>{{opt.label}}</option>
       {{/each}}
     </select>

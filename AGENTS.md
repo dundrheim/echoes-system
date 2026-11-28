@@ -1,16 +1,18 @@
-# AGENTS.md — Diretrizes de Engenharia para Echoes (Foundry VTT v13)
+# AGENTS.md — Diretrizes de Engenharia para Echoes (Foundry VTT v14)
 
 ## Fonte de Verdade
-- O documento obrigatório de requisitos, regras, interface, modelos e fases A–H é [`Echoes_Foundry_v13_Antigravity_SPEC.md`](./Echoes_Foundry_v13_Antigravity_SPEC.md) na raiz do repositório.
+- O documento de requisitos, regras, interface, modelos e fases A–H é [`Echoes_Foundry_v13_Antigravity_SPEC.md`](./Echoes_Foundry_v13_Antigravity_SPEC.md) na raiz do repositório, **com plataforma técnica migrada para Foundry VTT v14 (14.371)** após a conclusão da Fase C.
 - Em caso de conflito entre um parâmetro experimental de protótipo e uma decisão confirmada de design (seção 23 da SPEC), priorizar a decisão confirmada e registrar qualquer divergência em `module/constants.mjs` ou `TODO: DESIGN`.
 
-## Alvo Técnico Obrigatório: Foundry VTT v13
-- **Somente Foundry VTT v13.** Não usar APIs de v12 ou v14.
+## Alvo Técnico Obrigatório: Foundry VTT v14 (14.371)
+- **Foundry VTT v14.** Não usar APIs removidas/obsoletas de v12 ou v13 (`CONFIG.Dice.rollModes`, `core.rollMode`, `ChatMessage.applyRollMode`, `ChatMessage.user`, `MeasuredTemplate` legado, `keepId: true` sobre documentos existentes).
 - **Sistema nativo (`id: "echoes"`):** nunca transformar em módulo de outro sistema, macro ou protótipo HTML isolado.
-- **Manifest:** `system.json` na raiz usando `documentTypes` (sem `template.json` legado), `esmodules`, `styles`, `languages`, `socket: true` e `initiative`.
+- **Manifest:** `system.json` na raiz usando `compatibility: { minimum: "14", verified: "14" }`, `documentTypes` (sem `template.json` legado), `esmodules`, `styles`, `languages`, `socket: true` e `initiative`.
 - **DataModels:** estender `foundry.abstract.TypeDataModel` com `foundry.data.fields` e registrar em `CONFIG.Actor.dataModels` e `CONFIG.Item.dataModels` no hook `init`. Não usar `ObjectField` indiscriminadamente.
-- **Document classes:** `EchoesActor` e `EchoesItem` registradas em `CONFIG.Actor.documentClass` e `CONFIG.Item.documentClass`.
-- **Sheets e Apps:** usar `foundry.applications.api.HandlebarsApplicationMixin` sobre `foundry.applications.sheets.ActorSheetV2`, `foundry.applications.sheets.ItemSheetV2` e `foundry.applications.api.ApplicationV2`.
+- **Document classes:** `EchoesActor extends foundry.documents.Actor` e `EchoesItem extends foundry.documents.Item` registradas em `CONFIG.Actor.documentClass` e `CONFIG.Item.documentClass`.
+- **Rolagens e Chat v14:** usar `foundry.dice.Roll`, `CONFIG.ChatMessage.modes`, `game.settings.get("core", "messageMode")`, `ChatMessage#applyMode(mode)` e `author: game.user.id` (centralizados em `module/services/chat.mjs`).
+- **Sheets e Apps:** usar `foundry.applications.api.HandlebarsApplicationMixin` sobre `foundry.applications.sheets.ActorSheetV2`, `foundry.applications.sheets.ItemSheetV2` e `foundry.applications.api.ApplicationV2`, com `async _onRender(context, options)` e `foundry.applications.apps.FilePicker.implementation`.
+- **Active Effects V2 e Template Regions:** compatível com Active Effects V2; não usar `MeasuredTemplate` legado (usar Template Regions / Scene Regions quando recursos espaciais forem necessários).
 - **Registro de sheets:** usar `foundry.applications.apps.DocumentSheetConfig.registerSheet` (e `unregisterSheet` para desregistrar folhas core padrão quando apropriado).
 - **Templates:** usar `PARTS` declarativo + `foundry.applications.handlebars.loadTemplates` para parciais. Não usar `loadTemplates` global legado.
 - **DOM e Eventos:** usar DOM nativo (`HTMLElement`, `querySelector`) e `DEFAULT_OPTIONS.actions` com `data-action`. Nunca usar jQuery, `ActorSheet` V1, `FormApplication` ou `data.data`.

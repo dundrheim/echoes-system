@@ -3,6 +3,7 @@ import { calculateDefenseBase, calculateThresholds } from "./calculations.mjs";
 import { collectActiveManifestationModifiers, resolveStackedModifiers } from "./modifiers.mjs";
 import { evaluateRange } from "./ranges.mjs";
 import { buildCheckFormula, formatSigned } from "./rolls.mjs";
+import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
 
 /**
  * Serviços puros de combate (Defesa com armaduras aplicáveis, acerto/shifts,
@@ -326,7 +327,7 @@ export function computeWeaponPreview(actor, weapon) {
 }
 
 /* ============================================================================
- * Adapters Foundry VTT v13 (Roll real + Cards de Ataque e Dano)
+ * Adapters Foundry VTT v14 (foundry.dice.Roll + ChatMessage#applyMode)
  * ============================================================================ */
 
 function getConfiguredMaxShiftBonus() {
@@ -372,6 +373,7 @@ export async function rollWeaponAttack(
     situationalAttackBonus = 0,
     situationalDamageBonus = 0,
     rollDamageOnNoTarget = true,
+    messageMode = null,
     rollMode = null
   } = {}
 ) {
@@ -431,7 +433,7 @@ export async function rollWeaponAttack(
       ];
 
   const attackFormula = buildCheckFormula(attackTerms);
-  const attackRoll = new Roll(attackFormula);
+  const attackRoll = new foundry.dice.Roll(attackFormula);
   await attackRoll.evaluate();
   const attackFaces = extractDieFaces(attackRoll);
 
@@ -506,7 +508,7 @@ export async function rollWeaponAttack(
   const shouldRollDamage = hitInfo.hit === true || (!hitInfo.hasTarget && rollDamageOnNoTarget);
   if (shouldRollDamage) {
     const diceFormula = (sys.damageFormula || "1d4").trim();
-    damageRoll = new Roll(diceFormula);
+    damageRoll = new foundry.dice.Roll(diceFormula);
     await damageRoll.evaluate();
     damageFaces = extractDieFaces(damageRoll);
 
@@ -582,7 +584,7 @@ export async function rollWeaponAttack(
     ? game.i18n.localize(`ECHOES.Consequences.${consequencePreview.severity}`)
     : null;
 
-  const activeRollMode = rollMode || game.settings.get("core", "rollMode");
+  const activeMessageMode = messageMode || rollMode || getCurrentMessageMode();
   const content = await foundry.applications.handlebars.renderTemplate(
     "systems/echoes/templates/chat/attack-card.hbs",
     {
@@ -619,29 +621,29 @@ export async function rollWeaponAttack(
     }
   );
 
-  const chatData = {
-    user: game.user.id,
-    speaker: ChatMessage.getSpeaker({ actor }),
-    rolls: damageRoll ? [attackRoll, damageRoll] : [attackRoll],
-    content,
-    flags: {
-      echoes: {
-        cardType: "attack",
-        actorId: actor.id,
-        weaponId: weapon.id,
-        targetActorUuid: targetActor?.uuid ?? null,
-        targetTokenUuid: targetToken?.uuid ?? null,
-        hit: hitInfo.hit,
-        shifts: hitInfo.shifts,
-        damageTotal: damageCalc?.total ?? null,
-        damageType: sys.damageType,
-        predictedSeverity: consequencePreview?.severity ?? null
+  const message = await createEchoesChatMessage(
+    {
+      speaker: foundry.documents.ChatMessage.getSpeaker({ actor }),
+      rolls: damageRoll ? [attackRoll, damageRoll] : [attackRoll],
+      content,
+      flags: {
+        echoes: {
+          cardType: "attack",
+          actorId: actor.id,
+          weaponId: weapon.id,
+          targetActorUuid: targetActor?.uuid ?? null,
+          targetTokenUuid: targetToken?.uuid ?? null,
+          hit: hitInfo.hit,
+          shifts: hitInfo.shifts,
+          damageTotal: damageCalc?.total ?? null,
+          damageType: sys.damageType,
+          predictedSeverity: consequencePreview?.severity ?? null
+        }
       }
-    }
-  };
+    },
+    activeMessageMode
+  );
 
-  ChatMessage.applyRollMode(chatData, activeRollMode);
-  const message = await ChatMessage.create(chatData);
   return { attackRoll, damageRoll, hitInfo, damageCalc, consequencePreview, message };
 }
 
@@ -655,6 +657,7 @@ export async function rollWeaponDamageManual(
     shifts = 0,
     surprise = false,
     situationalDamageBonus = 0,
+    messageMode = null,
     rollMode = null
   } = {}
 ) {
@@ -665,7 +668,7 @@ export async function rollWeaponDamageManual(
   const maxShiftBonus = getConfiguredMaxShiftBonus();
 
   const diceFormula = (sys.damageFormula || "1d4").trim();
-  const damageRoll = new Roll(diceFormula);
+  const damageRoll = new foundry.dice.Roll(diceFormula);
   await damageRoll.evaluate();
   const damageFaces = extractDieFaces(damageRoll);
 
@@ -720,7 +723,7 @@ export async function rollWeaponDamageManual(
     });
   }
 
-  const activeRollMode = rollMode || game.settings.get("core", "rollMode");
+  const activeMessageMode = messageMode || rollMode || getCurrentMessageMode();
   const content = await foundry.applications.handlebars.renderTemplate(
     "systems/echoes/templates/chat/damage-card.hbs",
     {
@@ -735,23 +738,23 @@ export async function rollWeaponDamageManual(
     }
   );
 
-  const chatData = {
-    user: game.user.id,
-    speaker: ChatMessage.getSpeaker({ actor }),
-    rolls: [damageRoll],
-    content,
-    flags: {
-      echoes: {
-        cardType: "damageManual",
-        actorId: actor.id,
-        weaponId: weapon.id,
-        damageTotal: damageCalc.total,
-        damageType: sys.damageType
+  const message = await createEchoesChatMessage(
+    {
+      speaker: foundry.documents.ChatMessage.getSpeaker({ actor }),
+      rolls: [damageRoll],
+      content,
+      flags: {
+        echoes: {
+          cardType: "damageManual",
+          actorId: actor.id,
+          weaponId: weapon.id,
+          damageTotal: damageCalc.total,
+          damageType: sys.damageType
+        }
       }
-    }
-  };
+    },
+    activeMessageMode
+  );
 
-  ChatMessage.applyRollMode(chatData, activeRollMode);
-  const message = await ChatMessage.create(chatData);
   return { damageRoll, damageCalc, message };
 }

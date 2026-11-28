@@ -17,7 +17,7 @@ const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
 
 /**
- * Ficha do Personagem Jogador (Actor.type === "character") em ActorSheetV2 (Foundry VTT v13).
+ * Ficha do Personagem Jogador (Actor.type === "character") em ActorSheetV2 (Foundry VTT v14).
  * Possui cabeçalho permanente e EXATAMENTE 4 abas principais:
  * Bio | Atributos e Skills | Dons | Inventário.
  */
@@ -284,10 +284,10 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
   }
 
   /** @override */
-  _onRender(context, options) {
-    super._onRender(context, options);
+  async _onRender(context, options) {
+    await super._onRender(context, options);
 
-    // Drag-and-drop de itens embutidos entre fichas / Compêndios (Foundry v13)
+    // Drag-and-drop de itens embutidos entre fichas / Compêndios (Foundry v14)
     for (const row of this.element.querySelectorAll(".draggable[data-item-id]")) {
       row.addEventListener("dragstart", (event) => {
         const item = this.document.items.get(row.dataset.itemId);
@@ -363,7 +363,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     if (!this.isEditable) return;
     const field = target.dataset.field || "img";
     const current = foundry.utils.getProperty(this.document, field);
-    const PickerClass = foundry.applications?.apps?.FilePicker?.implementation ?? FilePicker;
+    const PickerClass = foundry.applications.apps.FilePicker.implementation;
     const fp = new PickerClass({
       type: "image",
       current,

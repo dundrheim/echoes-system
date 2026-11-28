@@ -77,10 +77,10 @@ def check_system_manifest() -> dict | None:
         ok("system.json id === 'echoes'")
 
     compat = manifest.get("compatibility", {})
-    if compat.get("minimum") != "13" or compat.get("verified") != "13":
-        fail(f"compatibility inválida para alvo v13: {compat}")
+    if compat.get("minimum") != "14" or compat.get("verified") != "14":
+        fail(f"compatibility inválida para alvo v14: {compat}")
     else:
-        ok("system.json compatibility minimum/verified === '13'")
+        ok("system.json compatibility minimum/verified === '14'")
 
     for url_field in ("url", "manifest", "download"):
         if url_field in manifest:
@@ -158,14 +158,22 @@ def check_esm_imports_and_v13_rules() -> None:
     forbidden_patterns = [
         (re.compile(r'\bextends\s+ActorSheet\b'), "Uso de ActorSheet V1 proibido (use ActorSheetV2)"),
         (re.compile(r'\bextends\s+ItemSheet\b'), "Uso de ItemSheet V1 proibido (use ItemSheetV2)"),
+        (re.compile(r'\bextends\s+Actor\b'), "Use foundry.documents.Actor em v14"),
+        (re.compile(r'\bextends\s+Item\b'), "Use foundry.documents.Item em v14"),
         (re.compile(r'\bFormApplication\b'), "Uso de FormApplication V1 proibido (use ApplicationV2)"),
         (re.compile(r'\.data\.data\b'), "Uso de .data.data legado proibido"),
-        (re.compile(r'\bjQuery\b'), "Uso de jQuery proibido em v13"),
+        (re.compile(r'\bjQuery\b'), "Uso de jQuery proibido em v14"),
         (re.compile(r'\beval\s*\('), "Uso de eval() proibido"),
         (re.compile(r'\bnew\s+Function\b'), "Uso de new Function() proibido"),
-        (re.compile(r'(?<!handlebars\.)\bloadTemplates\s*\('), "Use foundry.applications.handlebars.loadTemplates em v13"),
-        (re.compile(r'(?<!handlebars\.)\brenderTemplate\s*\('), "Use foundry.applications.handlebars.renderTemplate em v13"),
-        (re.compile(r'\bMath\.random\s*\('), "Nunca usar Math.random() para dados de jogo (use Roll do Foundry)"),
+        (re.compile(r'(?<!handlebars\.)\bloadTemplates\s*\('), "Use foundry.applications.handlebars.loadTemplates em v14"),
+        (re.compile(r'(?<!handlebars\.)\brenderTemplate\s*\('), "Use foundry.applications.handlebars.renderTemplate em v14"),
+        (re.compile(r'\bMath\.random\s*\('), "Nunca usar Math.random() para dados de jogo (use foundry.dice.Roll)"),
+        (re.compile(r'(?<!dice\.)\bnew\s+Roll\s*\('), "Use new foundry.dice.Roll(...) em v14"),
+        (re.compile(r'CONFIG\.Dice\.rollModes'), "CONFIG.Dice.rollModes obsoleto na v14 (use CONFIG.ChatMessage.modes)"),
+        (re.compile(r'ChatMessage\.applyRollMode'), "ChatMessage.applyRollMode obsoleto na v14 (use ChatMessage#applyMode)"),
+        (re.compile(r'settings\.get\(\s*["\']core["\']\s*,\s*["\']rollMode["\']\s*\)'), "core.rollMode removido na v14 (use core.messageMode)"),
+        (re.compile(r'\bMeasuredTemplate\b'), "MeasuredTemplate substituído por Template Regions na v14"),
+        (re.compile(r'\bkeepId\s*:\s*true\b'), "keepId: true restrito na v14.371"),
     ]
 
     for file_path in mjs_files:
@@ -306,40 +314,54 @@ def check_canonical_ids(lang_keys: set[str]) -> None:
 
 def check_phase_b_components() -> None:
     required_phase_b = [
+        "module/services/chat.mjs",
         "module/services/rolls.mjs",
         "module/services/modifiers.mjs",
         "module/ui/dialogs.mjs",
         "templates/dialogs/roll-test.hbs",
         "templates/chat/roll-card.hbs",
         "tests/rolls.test.mjs",
+        "tests/v14-migration.test.mjs",
     ]
     missing = [rel for rel in required_phase_b if not (ROOT / rel).is_file()]
     if missing:
-        fail(f"Arquivos obrigatórios da Fase B ausentes: {', '.join(missing)}")
+        fail(f"Arquivos obrigatórios da Fase B / v14 ausentes: {', '.join(missing)}")
         return
 
-    rolls_src = (ROOT / "module/services/rolls.mjs").read_text(encoding="utf-8")
-    if "new Roll(" not in rolls_src or "ChatMessage.applyRollMode" not in rolls_src:
-        fail("module/services/rolls.mjs deve usar Roll real do Foundry e ChatMessage.applyRollMode")
+    chat_src = (ROOT / "module/services/chat.mjs").read_text(encoding="utf-8")
+    if (
+        "CONFIG.ChatMessage?.modes" not in chat_src
+        or '"messageMode"' not in chat_src
+        or ".applyMode(" not in chat_src
+        or "author: game.user.id" not in chat_src
+    ):
+        fail("module/services/chat.mjs deve usar CONFIG.ChatMessage.modes, core.messageMode, ChatMessage#applyMode e author")
     else:
-        ok("Fase B: rolls.mjs utiliza Roll real do Foundry v13 e preserva RollMode")
+        ok("v14: chat.mjs utiliza CONFIG.ChatMessage.modes, core.messageMode, ChatMessage#applyMode e author")
+
+    rolls_src = (ROOT / "module/services/rolls.mjs").read_text(encoding="utf-8")
+    if "new foundry.dice.Roll(" not in rolls_src or "createEchoesChatMessage(" not in rolls_src:
+        fail("module/services/rolls.mjs deve usar foundry.dice.Roll e createEchoesChatMessage")
+    else:
+        ok("Fase B / v14: rolls.mjs utiliza foundry.dice.Roll e createEchoesChatMessage")
 
     dialogs_src = (ROOT / "module/ui/dialogs.mjs").read_text(encoding="utf-8")
-    if "foundry.applications.api.DialogV2" not in dialogs_src:
-        fail("module/ui/dialogs.mjs deve usar foundry.applications.api.DialogV2")
+    if "foundry.applications.api.DialogV2" not in dialogs_src or "getMessageModeOptions" not in dialogs_src:
+        fail("module/ui/dialogs.mjs deve usar foundry.applications.api.DialogV2 e getMessageModeOptions")
     else:
-        ok("Fase B: dialogs.mjs utiliza DialogV2 nativo v13")
-
-    if "entry?.label" not in dialogs_src:
-        fail("module/ui/dialogs.mjs deve ler entry.label de CONFIG.Dice.rollModes (objeto no v13)")
-    else:
-        ok("Fase B: dialogs.mjs trata objetos { label, icon } de CONFIG.Dice.rollModes no v13")
+        ok("Fase B / v14: dialogs.mjs utiliza DialogV2 nativo e modos de mensagem v14")
 
     char_sheet_src = (ROOT / "module/sheets/character-sheet.mjs").read_text(encoding="utf-8")
+    npc_sheet_src = (ROOT / "module/sheets/npc-sheet.mjs").read_text(encoding="utf-8")
     if "this.document.limited" not in char_sheet_src or "_configureRenderParts" not in char_sheet_src:
         fail("EchoesCharacterSheet deve restringir permissão LIMITED apenas à aba Bio via _configureRenderParts")
     else:
         ok("Fase B: EchoesCharacterSheet restringe permissão LIMITED apenas à aba Bio")
+
+    if "async _onRender(" not in char_sheet_src or "async _onRender(" not in npc_sheet_src:
+        fail("ActorSheetV2 v14 deve declarar async _onRender(context, options) com await super._onRender")
+    else:
+        ok("v14: EchoesCharacterSheet e EchoesNpcSheet usam async _onRender")
 
 
 def check_phase_c_components() -> None:
@@ -357,10 +379,10 @@ def check_phase_c_components() -> None:
         return
 
     combat_src = (ROOT / "module/services/combat.mjs").read_text(encoding="utf-8")
-    if "new Roll(" not in combat_src or "ChatMessage.applyRollMode" not in combat_src:
-        fail("module/services/combat.mjs deve usar Roll real e ChatMessage.applyRollMode")
+    if "new foundry.dice.Roll(" not in combat_src or "createEchoesChatMessage(" not in combat_src:
+        fail("module/services/combat.mjs deve usar foundry.dice.Roll e createEchoesChatMessage")
     else:
-        ok("Fase C: combat.mjs utiliza Roll real do Foundry v13 e preserva RollMode")
+        ok("Fase C / v14: combat.mjs utiliza foundry.dice.Roll e createEchoesChatMessage")
 
     if "testUserPermission" not in combat_src:
         fail("module/services/combat.mjs deve verificar permissão antes de revelar Defesa/Limiares de NPC")
@@ -369,7 +391,7 @@ def check_phase_c_components() -> None:
 
 
 def main() -> int:
-    print("=== Echoes — Validação Automatizada (Fases A–C) ===\n")
+    print("=== Echoes — Validação Automatizada (Fases A–C | Foundry VTT v14) ===\n")
     check_required_root_files()
     check_system_manifest()
     lang_keys = check_json_files()

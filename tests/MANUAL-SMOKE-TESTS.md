@@ -52,7 +52,22 @@
 
 ---
 
-## Parte 4 — Registro de Ambiente
+## Parte 4 — Validação da Migração Foundry VTT v14 (Build 14.371)
+
+| # | Cenário de Teste (Foundry VTT 14.371) | Resultado Esperado | Status |
+|---|---|---|---|
+| V14-1 | Instalar/atualizar sistema `echoes` no Foundry VTT `14.371` e abrir/criar mundo | Carrega sem avisos de compatibilidade de manifest e sem deprecation warnings no Console (F12); log `Echoes \| Sistema pronto (Foundry VTT v14 — Fase C concluída)` | PENDENTE |
+| V14-2 | Abrir PC existente (ou criar novo), conferir tema preto/vermelho, cabeçalho permanente e as 4 abas (`Bio`, `Atributos e Skills`, `Dons`, `Inventário`); editar e dar F5 | Todas as 4 abas alternam normalmente; dados e Dons/Manifestações persistem sem perda após F5 | PENDENTE |
+| V14-3 | Abrir NPC existente (ou criar Figurante/Relevante/Chefe), editar defesas, limiares, testes notáveis e ataques; dar F5 | Ficha compacta renderiza e persiste integralmente sem erro de console | PENDENTE |
+| V14-4 | Executar teste 2d6 de Atributo, Skill, Teste Rápido e Iniciativa nos modos `Público`, `Privado (GM)`, `Cego (Blind)` e `Pessoal (Self)` | Dialog exibe opções de `CONFIG.ChatMessage.modes` sem aviso de depreciação; `ChatMessage#applyMode` e `author` aplicam visibilidade corretamente e o card renderiza sem cortes | PENDENTE |
+| V14-5 | Executar ataque PC → NPC e NPC → PC (com alvo marcado, armadura aplicável/não aplicável, Surpresa `+4` no dano e alcance abstrato) + Rolar Dano Manual | `foundry.dice.Roll` executa dados de ataque e dano; armadura soma na Defesa e não reduz dano; card respeita privacidade de NPC secreto | PENDENTE |
+| V14-6 | Criar, editar, duplicar, ajustar quantidade e arrastar (Drag & Drop) Arma, Armadura, Equipamento e Dom entre fichas | Todas as operações CRUD e Drag & Drop funcionam e persistem após F5 | PENDENTE |
+| V14-7 | Testar permissão `LIMITED` com conta de Jogador em outro PC e em NPC | PC exibe somente cabeçalho público + aba **Bio**; NPC exibe somente retrato, nome, tipo e descrição pública | PENDENTE |
+| V14-8 | Abrir aba de **Active Effects** / adicionar efeito padrão do Foundry em um Actor + verificar Console (F12) | Compatível com Active Effects V2 sem erros de schema ou conflitos com `EchoesActor` | PENDENTE |
+
+---
+
+## Parte 5 — Registro de Ambiente
 
 - **Versão do Foundry VTT testada:** Foundry VTT v13 (instalação via Manifest URL)
 - **Erros no Console (F12):** nenhum após correção de abas (`17d8530`)

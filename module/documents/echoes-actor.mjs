@@ -1,9 +1,9 @@
 import { ECHOES_CONFIG } from "../config.mjs";
 
 /**
- * Classe de documento Actor do sistema Echoes (Foundry VTT v13).
+ * Classe de documento Actor do sistema Echoes (Foundry VTT v14).
  */
-export class EchoesActor extends Actor {
+export class EchoesActor extends foundry.documents.Actor {
   /** @override */
   async _preCreate(data, options, user) {
     const allowed = await super._preCreate(data, options, user);

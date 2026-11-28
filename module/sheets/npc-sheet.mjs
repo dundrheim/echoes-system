@@ -11,7 +11,7 @@ const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
 
 /**
- * Ficha simplificada e compacta para NPC / Monstro (Actor.type === "npc") em ActorSheetV2 (Foundry VTT v13).
+ * Ficha simplificada e compacta para NPC / Monstro (Actor.type === "npc") em ActorSheetV2 (Foundry VTT v14).
  * Não exige cadastrar 5 Atributos ou 15 Skills.
  */
 export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
@@ -99,8 +99,8 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   }
 
   /** @override */
-  _onRender(context, options) {
-    super._onRender(context, options);
+  async _onRender(context, options) {
+    await super._onRender(context, options);
     for (const row of this.element.querySelectorAll(".draggable[data-item-id]")) {
       row.addEventListener("dragstart", (event) => {
         const item = this.document.items.get(row.dataset.itemId);
@@ -128,7 +128,7 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     if (!this.isEditable) return;
     const field = target.dataset.field || "img";
     const current = foundry.utils.getProperty(this.document, field);
-    const PickerClass = foundry.applications?.apps?.FilePicker?.implementation ?? FilePicker;
+    const PickerClass = foundry.applications.apps.FilePicker.implementation;
     const fp = new PickerClass({
       type: "image",
       current,

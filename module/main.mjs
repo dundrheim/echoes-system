@@ -30,7 +30,7 @@ const PARTIAL_TEMPLATES = [
 ];
 
 Hooks.once("init", async () => {
-  console.info("Echoes | Inicializando sistema nativo para Foundry VTT v13");
+  console.info("Echoes | Inicializando sistema nativo para Foundry VTT v14");
 
   CONFIG.ECHOES = ECHOES_CONFIG;
 
@@ -38,7 +38,7 @@ Hooks.once("init", async () => {
   CONFIG.Actor.documentClass = EchoesActor;
   CONFIG.Item.documentClass = EchoesItem;
 
-  // Registro de TypeDataModels v13
+  // Registro de TypeDataModels v14
   CONFIG.Actor.dataModels = {
     character: CharacterData,
     npc: NpcData
@@ -52,7 +52,7 @@ Hooks.once("init", async () => {
     manifestation: ManifestationData
   };
 
-  // Registro de ActorSheetV2 e ItemSheetV2 via DocumentSheetConfig v13
+  // Registro de ActorSheetV2 e ItemSheetV2 via DocumentSheetConfig v14
   const { DocumentSheetConfig } = foundry.applications.apps;
 
   DocumentSheetConfig.registerSheet(foundry.documents.Actor, SYSTEM_ID, EchoesCharacterSheet, {
@@ -125,10 +125,10 @@ Hooks.once("init", async () => {
 
   Handlebars.registerHelper("echoesEq", (a, b) => a === b);
 
-  // Preload de parciais com a API namespaced de v13
+  // Preload de parciais com a API namespaced de v14
   await foundry.applications.handlebars.loadTemplates(PARTIAL_TEMPLATES);
 });
 
 Hooks.once("ready", () => {
-  console.info("Echoes | Sistema pronto (Fase C — NPC, Inventário, Ataques, Dano, Armaduras e Alcance)");
+  console.info("Echoes | Sistema pronto (Foundry VTT v14 — Fase C concluída)");
 });

@@ -1,9 +1,9 @@
 import { ECHOES_CONFIG } from "../config.mjs";
 
 /**
- * Classe de documento Item do sistema Echoes (Foundry VTT v13).
+ * Classe de documento Item do sistema Echoes (Foundry VTT v14).
  */
-export class EchoesItem extends Item {
+export class EchoesItem extends foundry.documents.Item {
   /** @override */
   async _preCreate(data, options, user) {
     const allowed = await super._preCreate(data, options, user);

@@ -17,18 +17,7 @@ import {
   rollWeaponAttack,
   rollWeaponDamageManual
 } from "../services/combat.mjs";
-
-function getRollModeOptions() {
-  const current = game.settings.get("core", "rollMode");
-  return Object.entries(CONFIG.Dice.rollModes).map(([value, entry]) => {
-    const labelKey = typeof entry === "string" ? entry : (entry?.label ?? value);
-    return {
-      value,
-      label: game.i18n.localize(labelKey),
-      selected: value === current
-    };
-  });
-}
+import { getMessageModeOptions, getCurrentMessageMode } from "../services/chat.mjs";
 
 function getDifficultyOptions(defaultDifficulty = 10) {
   return [
@@ -107,7 +96,7 @@ export async function openCharacterCheckDialog(
       skillOptions,
       difficultyOptions: getDifficultyOptions(difficulty),
       customDifficulty: 10,
-      rollModeOptions: getRollModeOptions(),
+      messageModeOptions: getMessageModeOptions(),
       hasConsequencePenalty: woundData.penalty < 0,
       consequencePenalty: woundData.penalty,
       consequenceAutoChecked: woundData.autoRecommended,
@@ -222,7 +211,7 @@ export async function openCharacterCheckDialog(
             situationalBonus: Number.isFinite(rawSit) ? Math.max(-20, Math.min(20, Math.trunc(rawSit))) : 0,
             applyConsequencePenalty: fd.get("applyConsequencePenalty") === "on",
             includeManifestations: fd.get("includeManifestations") === "on",
-            rollMode: fd.get("rollMode") || game.settings.get("core", "rollMode")
+            messageMode: fd.get("messageMode") || getCurrentMessageMode()
           };
         }
       },
@@ -258,7 +247,7 @@ export async function openNpcCheckDialog(
       npcFlatBonusSigned: formatSigned(flatBonus),
       difficultyOptions: getDifficultyOptions(difficulty),
       customDifficulty: 10,
-      rollModeOptions: getRollModeOptions(),
+      messageModeOptions: getMessageModeOptions(),
       initialPreview: buildCheckFormula([flatBonus])
     }
   );
@@ -317,7 +306,7 @@ export async function openNpcCheckDialog(
             bonus: flatBonus,
             difficulty: parseDifficultyFromForm(fd.get("difficultyPreset"), fd.get("customDifficulty")),
             situationalBonus: Number.isFinite(rawSit) ? Math.max(-20, Math.min(20, Math.trunc(rawSit))) : 0,
-            rollMode: fd.get("rollMode") || game.settings.get("core", "rollMode")
+            messageMode: fd.get("messageMode") || getCurrentMessageMode()
           };
         }
       },
@@ -400,7 +389,7 @@ export async function openAttackDialog(actor, weapon) {
       isMeleeWeapon,
       targetOptions,
       rangeOptions,
-      rollModeOptions: getRollModeOptions(),
+      messageModeOptions: getMessageModeOptions(),
       damageTypeLabel: game.i18n.localize(`ECHOES.DamageTypes.${sys.damageType}`),
       weaponRangeLabel: game.i18n.localize(`ECHOES.Ranges.${effectiveRange}`),
       initialAttackPreview: preview.attackFormula,
@@ -502,7 +491,7 @@ export async function openAttackDialog(actor, weapon) {
             defenseOverride: rawDefOverride !== null && rawDefOverride !== "" ? Number(rawDefOverride) : null,
             situationalAttackBonus: Math.trunc(Number(fd.get("situationalAttackBonus") ?? 0)),
             situationalDamageBonus: Math.trunc(Number(fd.get("situationalDamageBonus") ?? 0)),
-            rollMode: fd.get("rollMode") || game.settings.get("core", "rollMode")
+            messageMode: fd.get("messageMode") || getCurrentMessageMode()
           };
         }
       },
@@ -525,8 +514,8 @@ export async function openManualDamageDialog(actor, weapon) {
   if (!actor || !weapon) return null;
 
   const preview = computeWeaponPreview(actor, weapon);
-  const rollModeOptions = getRollModeOptions();
-  const optionsHtml = rollModeOptions
+  const messageModeOptions = getMessageModeOptions();
+  const optionsHtml = messageModeOptions
     .map(
       (opt) =>
         `<option value="${opt.value}" ${opt.selected ? "selected" : ""}>${opt.label}</option>`
@@ -555,7 +544,7 @@ export async function openManualDamageDialog(actor, weapon) {
       </label>
       <label class="echoes-field">
         <span>${game.i18n.localize("ECHOES.Rolls.rollMode")}</span>
-        <select name="rollMode">${optionsHtml}</select>
+        <select name="messageMode">${optionsHtml}</select>
       </label>
     </div>
   `;
@@ -582,7 +571,7 @@ export async function openManualDamageDialog(actor, weapon) {
             shifts: Math.max(0, Math.trunc(Number(fd.get("shifts") ?? 0))),
             surprise: fd.get("surprise") === "on",
             situationalDamageBonus: Math.trunc(Number(fd.get("situationalDamageBonus") ?? 0)),
-            rollMode: fd.get("rollMode") || game.settings.get("core", "rollMode")
+            messageMode: fd.get("messageMode") || getCurrentMessageMode()
           };
         }
       },
