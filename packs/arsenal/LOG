@@ -1,5 +1,5 @@
-2026/11/28-15:30:49.602312 7c2ed93eb6c0 Recovering log #3
-2026/11/28-15:30:49.602338 7c2ed93eb6c0 Level-0 table #5: started
-2026/11/28-15:30:49.606398 7c2ed93eb6c0 Level-0 table #5: 3040 bytes OK
-2026/11/28-15:30:49.618534 7c2ed93eb6c0 Delete type=3 #2
-2026/11/28-15:30:49.618576 7c2ed93eb6c0 Delete type=0 #3
+2026/11/28-16:05:03.974896 7c2eda3ed6c0 Recovering log #3
+2026/11/28-16:05:03.974935 7c2eda3ed6c0 Level-0 table #5: started
+2026/11/28-16:05:03.975717 7c2eda3ed6c0 Level-0 table #5: 3040 bytes OK
+2026/11/28-16:05:03.977657 7c2eda3ed6c0 Delete type=3 #2
+2026/11/28-16:05:03.977700 7c2eda3ed6c0 Delete type=0 #3

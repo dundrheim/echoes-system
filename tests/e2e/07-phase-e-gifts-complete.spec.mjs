@@ -29,7 +29,7 @@ test.describe("Echoes Fase E (Foundry v14) — Dons Completos (Múltiplos Dons, 
       // Cria 2 Dons independentes + 4 Manifestações (passiva, duplicada menor, reativa/narrativa e ataque sobrenatural)
       const ids = await page.evaluate(async (actorId) => {
         const actor = game.actors.get(actorId);
-        const [giftSpeed, giftStrength] = await actor.createEmbeddedDocuments("Item", [
+        const createdGifts = await actor.createEmbeddedDocuments("Item", [
           {
             name: "Supervelocidade",
             type: "gift",
@@ -63,8 +63,10 @@ test.describe("Echoes Fase E (Foundry v14) — Dons Completos (Múltiplos Dons, 
             }
           }
         ]);
+        const giftSpeed = createdGifts.find((g) => g.name === "Supervelocidade");
+        const giftStrength = createdGifts.find((g) => g.name === "Superforça");
 
-        const [mDodge, mReflexReact, mDupDef, mBlast] = await actor.createEmbeddedDocuments("Item", [
+        const createdMans = await actor.createEmbeddedDocuments("Item", [
           {
             name: "Esquiva Sobrenatural",
             type: "manifestation",
@@ -134,6 +136,11 @@ test.describe("Echoes Fase E (Foundry v14) — Dons Completos (Múltiplos Dons, 
             }
           }
         ]);
+
+        const mDodge = createdMans.find((m) => m.name === "Esquiva Sobrenatural");
+        const mReflexReact = createdMans.find((m) => m.name === "Desvio Instantâneo");
+        const mDupDef = createdMans.find((m) => m.name === "Postura Blindada");
+        const mBlast = createdMans.find((m) => m.name === "Onda de Choque");
 
         return {
           giftSpeedId: giftSpeed.id,

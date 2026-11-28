@@ -18,8 +18,8 @@
 | **Fase D** | Agravamento em cadeia nos 3 slots, Downed (overflow / 3 slots / Crítico / Figurante), mitigação 2 PD, recuperação narrativa, reroll 1 PD no chat, painel PD + Nova Sessão, Death Saves `1d20`, Medicina `Dif. 13` e pendências de ferimento permanente | **Concluída e validada (`a5cc55e`)** |
 | **Fase E** | Dons múltiplos independentes completos, ativações Passivo/Ativo/Reativo, Ataque Sobrenatural integrado ao combate v0.3, usos/cena, Mobilidade Aprimorada e auditoria de bônus ativos/suprimidos | **Concluída e validada (`188e734`)** |
 | **Fase F** | Combat Tracker v14, economia de ações (A/M/R + reset de turno), Engajamento explícito, Flanqueamento (+1/+2), Corrida, Recuo Cuidadoso, Ataques de Oportunidade e 5 faixas abstratas | **Concluída e validada (`fdf44a4`)** |
-| **Fase G** | Arena dedicada de Duelos 1.0 (`ApplicationV2`), Jokenpô, apostas secretas via `CONFIG.queries` v14 (zero vazamento), Momentum/Tensão, reconexão pós-F5 e Golpe Decisivo integrado ao combate v0.3 | **Concluída e validada no Foundry VTT `14.371` (`27` estáticos + `68` Vitest + `13` Playwright E2E/Multiplayer PASS)** |
-| **Fase H** | Estabilização, migração de dados, compêndios iniciais e pacote ZIP Alpha/Release | Pendente |
+| **Fase G** | Arena dedicada de Duelos 1.0 (`ApplicationV2`), Jokenpô, apostas secretas via `CONFIG.queries` v14 (zero vazamento), Momentum/Tensão, reconexão pós-F5 e Golpe Decisivo integrado ao combate v0.3 | **Concluída e validada (`e8ae954`)** |
+| **Fase H** | Estabilização Alpha (`v0.4.0-alpha.1`): 3 compêndios oficiais LevelDB (`Arsenal`, `Armaduras`, `Equipamentos`), Skills em ordem alfabética `pt-BR`, obediência a `core.messageMode`, propagação ao vivo de renomeação, Níveis de Agente 1–10, Death Save reroll por 2 PD, melhorias de Duelos (popups por Troca, espectador `Mostrar p/ Todos`, toggle de chat e histórico narrativo) e ZIP instalável validado | **Concluída e validada no Foundry VTT `14.371` (`v0.4.0-alpha.1`)** |
 
 ---
 
@@ -59,13 +59,14 @@ ln -s "/home/crw/Documentos/Echoes System" "$HOME/.local/share/FoundryVTT/Data/s
 4. Na tela **Game Systems**, verifique se **Echoes** aparece listado sem erros.
 5. Em **Game Worlds → Create World**, selecione **Echoes** como sistema e inicie o mundo.
 
-### Opção 3 — Empacotamento ZIP oficial (`npm run build:release`)
+### Opção 3 — Compilação de Compêndios e Empacotamento ZIP oficial (`npm run build:release`)
 
 ```bash
+npm run build:packs
 npm run build:release
 ```
 
-Gera e valida automaticamente `dist/echoes-v0.3.0.zip`, `dist/system.json` e `dist/RELEASE_NOTES_v0.3.0.md` sem incluir `node_modules`, testes ou segredos. Extraia o ZIP dentro de `Data/systems/echoes/` e reinicie o Foundry VTT v14.
+Compila os 3 compêndios oficiais LevelDB (`packs/arsenal`, `packs/armors`, `packs/gear`) a partir de `packs-src/*.json`, e gera/valida automaticamente `dist/echoes-v0.4.0-alpha.1.zip`, `dist/system.json` e `dist/RELEASE_NOTES_v0.4.0-alpha.1.md` sem incluir `node_modules`, testes ou segredos. Extraia o ZIP dentro de `Data/systems/echoes/` e reinicie o Foundry VTT v14.
 
 ---
 

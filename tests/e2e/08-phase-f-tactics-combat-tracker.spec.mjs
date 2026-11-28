@@ -87,13 +87,18 @@ test.describe("Echoes Fase F (Foundry v14) — Tática, Combat Tracker, Flanco (
           await combat.rollAll();
           await combat.startCombat();
 
+          const c1 = combatants.find((c) => c.actorId === p1);
+          const c2 = combatants.find((c) => c.actorId === p2);
+          const c3 = combatants.find((c) => c.actorId === p3);
+          const cMob = combatants.find((c) => c.actorId === mob);
+
           return {
             combatId: combat.id,
             swordId: sword.id,
-            c1: combatants[0].id,
-            c2: combatants[1].id,
-            c3: combatants[2].id,
-            cMob: combatants[3].id
+            c1: c1.id,
+            c2: c2.id,
+            c3: c3.id,
+            cMob: cMob.id
           };
         },
         { p1: pc1.id, p2: pc2.id, p3: pc3.id, mob: monster.id }

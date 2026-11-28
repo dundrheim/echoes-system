@@ -4,7 +4,7 @@
  */
 
 export const SYSTEM_ID = "echoes";
-export const SYSTEM_VERSION = "0.3.0";
+export const SYSTEM_VERSION = "0.4.0-alpha.1";
 export const SCHEMA_VERSION = 2;
 
 export const ACTOR_TYPES = Object.freeze(["character", "npc"]);

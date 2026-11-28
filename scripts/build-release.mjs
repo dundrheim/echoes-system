@@ -106,6 +106,13 @@ function main() {
       }
     }
 
+    for (const pack of extractedManifest.packs ?? []) {
+      const packCurrent = path.join(tmpDir, pack.path, "CURRENT");
+      if (!fs.existsSync(packCurrent)) {
+        throw new Error(`Compêndio LevelDB '${pack.name}' ausente ou incompleto no ZIP: ${pack.path}/CURRENT`);
+      }
+    }
+
     for (const forbidden of FORBIDDEN_ENTRIES) {
       if (fs.existsSync(path.join(tmpDir, forbidden))) {
         throw new Error(`Entrada proibida encontrada dentro do ZIP de distribuição: ${forbidden}`);
@@ -115,34 +122,38 @@ function main() {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 
-  const releaseNotes = `# Echoes v${version} (Foundry VTT v14)
+  const releaseNotes = `# Echoes v${version} — Alpha Consolidado (Foundry VTT v14)
 
-Nova release do sistema nativo **Echoes** para **Foundry VTT v14** (verificado na \`${manifest.compatibility.verified}\`).
+Versão candidata Alpha do sistema nativo **Echoes** para **Foundry VTT v14** (verificado na \`${manifest.compatibility.verified}\`), consolidando todas as Fases A–H e a revisão v0.3.
 
-## Principais novidades
+## Principais novidades (Fases D–H)
 
-### 1. Revisão do Combate v0.3
-- **Armaduras nos Limiares:** armaduras equipadas aumentam os 4 Limiares Físicos (\`L / M / S / C\`) conforme cobertura, **nunca** a Defesa e sem empilhar múltiplos coletes.
-- **Dano sem Atributo direto:** \`danoTotal = Roll(dados) + fixo + min(3, shifts) + surpresa(+4) + mods\`. O campo legado \`usesAttributeInDamage\` é ignorado e migrado para \`false\`.
-- **Nova tabela oficial de 7 presets de armas v0.3:** Soco/Chute (\`1d6+1\`), Faca de Combate (\`2d4+2\`), Espada Longa/Machado (\`2d6+1\`), Pistola de Serviço (\`2d8\`), Rifle de Assalto (\`3d6\`), Escopeta (\`3d6+2\`), Rifle Antimaterial (\`4d6+2\`).
-- **Disparos enquanto Engajado:** penalidade contextual no acerto (\`-1\` arma curta / \`-2\` arma longa) via marcação manual explícita \`Estou Engajado\` no diálogo de ataque (distância Imediata não dispara automaticamente).
-- **Limiar Crítico (\`Severa + 3\`):** exibido como 4º limiar (\`C\`) nas fichas PC/NPC e prévia de ataque/chat, mantendo **exatamente 3 slots** de Consequências.
+### 1. Compêndios Oficiais LevelDB e Inventário (H1)
+- 3 compêndios oficiais montados no Foundry v14: **Arsenal — Echoes** (8 armas v0.3), **Armaduras — Echoes** (4 armaduras nos Limiares) e **Equipamentos — Echoes** (8 itens de campo).
+- Arrastar e soltar no Inventário cria cópia independente editável sem alterar o compêndio; criação manual de armas personalizadas preservada (sem dropdown de presets).
 
-### 2. Liberdade Excepcional do GM em Atributos e Skills
-- Removido teto rígido do DataModel: o GM pode gravar inteiros não negativos acima dos limites convencionais (\`0–3\` / \`0–5\`), com badge discreta \`EXTRAORDINÁRIO\`.
-- Jogadores visualizam, rolam e preservam valores extraordinários existentes ao editar outros campos, sem poder elevá-los acima do limite convencional pela interface.
+### 2. Usabilidade e Fidelidade Foundry v14 (H1)
+- **15 Skills ordenadas alfabeticamente em pt-BR** na ficha e nos diálogos, mantendo 100% dos IDs canônicos internos intactos.
+- **Modo de rolagem nativo do chat (\`core.messageMode\`):** removido seletor redundante dos diálogos Echoes; todas as rolagens obedecem ao modo nativo ativo no chat v14 (\`public\`, \`gm\`, \`blind\`, \`self\`).
+- **Propagação ao vivo de renomeação:** renomear Actors ou Tokens atualiza imediatamente janelas/diálogos abertos (ataque, rolagem, consequência, Death Save, Medicina, Painel Tático e Arena de Duelos) sem perder dados preenchidos nem alterar cards históricos no chat.
 
-### 3. Descrições Individuais nos 3 Slots de Consequências
-- Cada bolinha (\`Leve\`, \`Moderada\`, \`Severa\`) habilita seu campo de texto individual quando marcada e desabilita quando desmarcada, **sem apagar** o texto persistido silenciosamente.
+### 3. Níveis de Experiência de Agente 1–10 e Death Save = 2 PD (H2)
+- Progressão de **Nível de Agente (1–10)** independente da Classe/Patente MI13, com orçamentos automáticos (\`7/18\` no Nível 1 até \`11/36\` no Nível 10), liberação de Skill 5 a partir do Nível 2, redução de nível não destrutiva com alerta de orçamento excedido e liberdade total para valores extraordinários do GM.
+- **Rerrolagem de Death Save atualizada para 2 PD** (com bloqueio em 0 ou 1 PD, confirmação atômica e proteção anti-duplo-gasto); demais custos de PD preservados (\`1 PD\` teste 2d6 / detalhe narrativo; \`2 PD\` mitigação de consequência).
 
-### 4. Biblioteca Modular de 30 Efeitos e 7 Dimensões nos Dons
-- Catálogo pesquisável (tolerante a acentos) com exatamente **30 tipos canônicos** em **4 categorias** (\`8 + 8 + 6 + 8\`) + opção de Aplicação Personalizada (Manual).
-- Seleção múltipla como tags editáveis/removíveis por Manifestação, com status real de automação (\`Automatizado\` / \`Parcial\` / \`Manual\`) e **7 Dimensões independentes** opcionais (\`Intensidade\`, \`Alcance\`, \`Área\`, \`Duração\`, \`Controle\`, \`Ativação\`, \`Versatilidade\`).
-- Migração idempotente automática (\`schemaVersion 1 → 2\`) preservando homebrew, descrições e vínculos \`giftId\`.
+### 4. Duelos 1.0 Multiplayer — Espectadores, Popups e Histórico Narrativo (G + H3)
+- Arena dedicada (\`ApplicationV2\`) com escolhas secretas ponto-a-ponto via \`CONFIG.queries\` (zero vazamento antes da revelação simultânea).
+- **Popup/Toast dedicado por Troca** (deduplicado por \`exchangeId\`, não reaparece após F5).
+- **Modo Espectador (\`Mostrar Duelo para Todos\`):** controle do GM que abre e sincroniza o duelo em modo somente leitura para todos os clientes conectados sem vazar escolhas secretas.
+- **Controle de Chat por Troca (\`Publicar resumos das Trocas no Chat\`):** toggle do GM com idempotência garantida (máx. 1 card autoritativo por Troca).
+- **Histórico narrativo determinístico em português** destacando vencedor, totais, margens, bônus de postura/aposta, Momentum e Tensão.
 
-## Limitações conhecidas (escopo v0.3.0)
-- **Fase D não iniciada:** aplicação transacional automática de Consequências, agravamento em cadeia, mitigação de \`2 PD\`, \`Downed\` e \`Death Saves\` 1d20 continuam marcados como pendentes da Fase D (prévia e lógica pura já testadas).
-- **Automação de efeitos complexos:** \`amplifyDefense\`, \`strengthenThresholds\`, \`amplifyInitiative\`, \`amplifyDamage\` e \`amplifyTest\` (com escopo) atuam automaticamente; efeitos narrativos complexos (Voo, Ilusão, Invocação, Teletransporte, etc.) são cadastrados e identificados honestamente como \`Manual\`.
+### 5. Combate v0.3, Consequências, Dons e Tática (A–F)
+- Armaduras nos 4 Limiares (\`L/M/S/C\`), dano sem Atributo, tiros Engajados (\`-1\`/\`-2\`), agravamento em cadeia nos 3 slots compartilhados, Downed, Medicina (\`Dif. 13\`), 30 efeitos modulares + 7 Dimensões em múltiplos Dons independentes e Painel Tático integrado ao Combat Tracker v14.
+
+## Limitações conhecidas
+- **Efeitos sobrenaturais narrativos:** efeitos puramente narrativos da biblioteca de 30 efeitos (Voo, Ilusão, Teletransporte, Invocação, etc.) são cadastrados com transparência como \`Manual\`, sem automação fictícia.
+- **Migração de mundos existentes:** migrações automáticas são idempotentes e não destrutivas (adicionam \`level: 1\` em PCs legados sem tocar atributos, skills, Dons ou itens homebrew). Faça backup antes de atualizar mundos de campanha.
 
 ## Instalação no Foundry VTT v14
 - **Manifest URL:** \`${manifest.manifest}\`

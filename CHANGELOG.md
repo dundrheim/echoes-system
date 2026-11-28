@@ -2,7 +2,29 @@
 
 Todas as alterações notáveis no sistema **Echoes** para Foundry VTT serão documentadas neste arquivo.
 
-## [Unreleased] — Fases D, E, F e G (Foundry VTT v14)
+## [0.4.0-alpha.1] — Fase H Consolidada (Estabilização Alpha + Fases D, E, F, G e H | Foundry VTT v14)
+
+### Adicionado e Alterado — Fase H (H1, H2, H3 e H4)
+- **H1.1 Compêndios oficiais LevelDB (`packs-src/*.json`, `scripts/build-packs.mjs`, `packs/{arsenal,armors,gear}`):**
+  - Substituído o seletor de presets na criação de armas por 3 compêndios oficiais reais em Foundry v14: **Arsenal — Echoes** (8 armas v0.3), **Armaduras — Echoes** (4 armaduras nos Limiares `+0/+1/+2/+3`) e **Equipamentos — Echoes** (8 itens de campo).
+  - Arrastar e soltar dos compêndios no Inventário PC/NPC cria cópia independente editável sem modificar o compêndio; criação manual de armas personalizadas preservada.
+- **H1.2 Ordenação alfabética `pt-BR` das 15 Skills (`module/services/rename-sync.mjs`):**
+  - Exibição ordenada com `Intl.Collator("pt-BR")` na ficha PC, diálogos de teste, ficha de arma e Arena de Duelos, preservando 100% dos IDs internos canônicos.
+- **H1.3 Obediência ao modo nativo de chat v14 (`core.messageMode`):**
+  - Removido o dropdown próprio de visibilidade dos diálogos de rolagem, ataque e dano manual; todas as rolagens leem ao vivo `game.settings.get("core", "messageMode")` (`public`, `gm`, `blind`, `self`).
+- **H1.4 Propagação ao vivo de renomeação (`module/services/rename-sync.mjs`, `module/ui/dialogs.mjs`, `module/main.mjs`):**
+  - Renomear Actors ou Tokens atualiza imediatamente janelas/diálogos já abertos (ataque, teste, consequência, Death Save, Medicina, Determinação, Painel Tático e Arena de Duelos) preservando inputs preenchidos e sem alterar mensagens históricas do chat.
+- **H2.1 Níveis de Experiência de Agente 1–10 (`module/constants.mjs`, `module/data/actor-character.mjs`, `module/services/calculations.mjs`, `templates/actor/parts/character-stats.hbs`):**
+  - Tabela oficial L1 (`7/18`) a L10 (`11/36`), `+2` Skills por nível, `+1` Atributo nos níveis `3/5/7/9`, liberação de Skill 5 a partir do Nível 2, controle compacto na aba Atributos e Skills (mantendo exatamente 4 abas), independência total da Classe/Patente MI13 (`bio.rank`), redução de nível não destrutiva com alerta de orçamento excedido, liberdade total para GM (`>10` e stats extraordinários `>3`/`>5`) e migração idempotente (`level: 1` para PCs legados).
+- **H2.2 Custo de Rerrolagem de Death Save alterado para 2 PD (`module/services/death-saves.mjs`):**
+  - Alterado exclusivamente o custo de rerrolar Death Save de `1 PD` para `2 PD` com bloqueio claro em `0` ou `1 PD`, proteção anti-duplo-gasto e limite de 1 intervenção por Death Save. Demais gastos de PD inalterados (`1 PD` teste 2d6 / detalhe narrativo; `2 PD` mitigação de consequência).
+- **H3 Melhorias de Interface e Sincronização dos Duelos (`module/services/duel-engine.mjs`, `module/services/duel-controller.mjs`, `module/ui/duel-app.mjs`, `templates/dialogs/duel-arena.hbs`, `templates/chat/duel-card.hbs`, `styles/duel.css`):**
+  - **Popup/Toast de vencedor por Troca** (distinto da vitória final, deduplicado por `exchangeId` via `sessionStorage` para não repetir após F5).
+  - **Toggle GM "Mostrar Duelo para Todos":** abre e sincroniza o duelo automaticamente em **Modo Espectador (Somente leitura)** para todos os clientes conectados sem vazar nenhuma escolha secreta antes da revelação simultânea.
+  - **Toggle GM "Publicar resumos das Trocas no Chat":** controla publicação de cards de Troca no chat com idempotência por `exchangeId` (máx. 1 card autoritativo por Troca).
+  - **Histórico narrativo determinístico em português** (`buildExchangeNarrativeSummary`) com destaque visual acessível de vencedor, totais, margens, bônus de postura/aposta, Momentum e Tensão.
+- **H4 Estabilização e Empacotamento Alpha (`scripts/build-release.mjs`):**
+  - Validação completa de pacotes LevelDB dentro do ZIP `dist/echoes-v0.4.0-alpha.1.zip` e suíte integral (`27` estáticos + `86` Vitest + `16` Playwright E2E/Multiplayer no Foundry VTT `14.371`).
 
 ### Adicionado — Fase G (Sistema de Duelos 1.0 Multiplayer)
 - **Engine pura de Duelos 1.0 (`module/services/duel-engine.mjs`):** Momentum `0..5` (marco `3` = `+2` na próxima Troca uma única vez; `5` = vitória verificada antes de punir Tensão `6`), Tensão `0..6` (`+1` natural/troca + aposta `0/1/2`), Jokenpô (`aggressive > technical > defensive > aggressive`, `+2`), Apostas (`0`: `+0`, `1`: `+1T/+1Init/+2Roll`, `2`: `+2T/+2Init/+4Roll`), Prioridade (`+1` apenas na 1ª Troca; desempates nas demais), margens (`1..2 = +1`, `3..4 = +2`, `5+ = +3`), exposição simples/dupla com tiebreaker e validação anti-duplicação por `stateVersion`.
