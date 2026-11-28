@@ -31,6 +31,32 @@ export function resolveLiveDisplayName({ actor = null, token = null, fallback = 
 }
 
 /**
+ * Sincroniza `prototypeToken.name` quando o nome de um Actor do mundo é alterado,
+ * garantindo que os PRÓXIMOS tokens arrastados para a cena herdem o novo nome
+ * SEM alterar tokens que já estejam posicionados em cenas nem sobrescrever alterações
+ * explícitas de `prototypeToken.name` na mesma atualização.
+ */
+export function syncPrototypeTokenNameOnRename(changed, { currentName = "", isToken = false } = {}) {
+  if (isToken || !changed || typeof changed !== "object") return false;
+  if (typeof changed.name !== "string") return false;
+  const nextName = changed.name.trim();
+  if (!nextName || changed.name === currentName) return false;
+
+  const hasExplicitProtoName =
+    Object.prototype.hasOwnProperty.call(changed, "prototypeToken.name") ||
+    (changed.prototypeToken &&
+      typeof changed.prototypeToken === "object" &&
+      Object.prototype.hasOwnProperty.call(changed.prototypeToken, "name"));
+  if (hasExplicitProtoName) return false;
+
+  changed.prototypeToken = {
+    ...(changed.prototypeToken && typeof changed.prototypeToken === "object" ? changed.prototypeToken : {}),
+    name: changed.name
+  };
+  return true;
+}
+
+/**
  * Resolve um Actor vivo no Foundry v14 a partir de ID/UUID (suportando Actors vinculados e Tokens sintéticos).
  */
 export function resolveLiveActorSync({ actorId = null, actorUuid = null, tokenUuid = null } = {}) {

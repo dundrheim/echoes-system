@@ -1,6 +1,7 @@
 import { ECHOES_CONFIG } from "../config.mjs";
 import { ATTRIBUTE_IDS, SKILL_IDS } from "../constants.mjs";
 import { enforceStatChangePolicy } from "../services/rolls.mjs";
+import { syncPrototypeTokenNameOnRename } from "../services/rename-sync.mjs";
 
 /**
  * Classe de documento Actor do sistema Echoes (Foundry VTT v14 — v0.3.0).
@@ -37,12 +38,20 @@ export class EchoesActor extends foundry.documents.Actor {
     const allowed = await super._preUpdate(changed, options, user);
     if (allowed === false) return false;
 
+    // Ao renomear o Actor do mundo, atualiza prototypeToken.name para futuros tokens (sem mexer em tokens já na cena)
+    syncPrototypeTokenNameOnRename(changed, {
+      currentName: this.name,
+      isToken: Boolean(this.isToken)
+    });
+
     if (this.type === "character" && changed?.system) {
       const isGM = Boolean(user?.isGM);
       const creationMode = Boolean(this.system?.characterCreation?.creationMode);
+      const prog = this.system?.derived?.progression;
       const budgets = {
-        attributeBudget: this.system?.characterCreation?.attributeBudget,
-        skillBudget: this.system?.characterCreation?.skillBudget
+        level: Number(changed.system.level ?? this.system?.level ?? 1) || 1,
+        attributeBudget: prog?.attributeBudget ?? this.system?.characterCreation?.attributeBudget,
+        skillBudget: prog?.skillBudget ?? this.system?.characterCreation?.skillBudget
       };
 
       if (changed.system.attributes) {

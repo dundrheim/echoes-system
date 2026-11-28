@@ -228,17 +228,38 @@ test.describe("Echoes Fase H1 (Foundry v14) — Compêndios, Skills Alfabéticas
       // Renomeia o Actor atacante e o Token alvo enquanto o diálogo permanece aberto
       const newAttackerName = `${E2E_PREFIX} Agente H1 Renomeado`;
       const newTargetTokenName = `${E2E_PREFIX} Alvo Token Renomeado`;
-      await page.evaluate(async ({ pcId, sceneId, tokenId, newAttackerName, newTargetTokenName }) => {
-        await game.actors.get(pcId).update({ name: newAttackerName });
+      const protoTokenCheck = await page.evaluate(async ({ pcId, npcId, sceneId, tokenId, newAttackerName, newTargetTokenName }) => {
+        const pcActor = game.actors.get(pcId);
+        await pcActor.update({ name: newAttackerName });
         const scene = game.scenes.get(sceneId);
         await scene.updateEmbeddedDocuments("Token", [{ _id: tokenId, name: newTargetTokenName }]);
+
+        // Também renomeia o Actor do NPC: prototypeToken.name atualiza para PRÓXIMOS tokens,
+        // mas o Token já posicionado na cena preserva seu nome!
+        const npcActor = game.actors.get(npcId);
+        await npcActor.update({ name: "[E2E] NPC Futuro Renomeado" });
+        const existingSceneTokenName = scene.tokens.get(tokenId)?.name ?? null;
+        const nextTokenDoc = await npcActor.getTokenDocument({ x: 400, y: 400 });
+
+        return {
+          pcPrototypeName: pcActor.prototypeToken.name,
+          npcPrototypeName: npcActor.prototypeToken.name,
+          nextTokenName: nextTokenDoc.name,
+          existingSceneTokenName
+        };
       }, {
         pcId: pc.id,
+        npcId: targetNpc.id,
         sceneId: tokenSetup.sceneId,
         tokenId: tokenSetup.tokenId,
         newAttackerName,
         newTargetTokenName
       });
+
+      expect(protoTokenCheck.pcPrototypeName).toBe(newAttackerName);
+      expect(protoTokenCheck.npcPrototypeName).toBe("[E2E] NPC Futuro Renomeado");
+      expect(protoTokenCheck.nextTokenName).toBe("[E2E] NPC Futuro Renomeado");
+      expect(protoTokenCheck.existingSceneTokenName).toBe(newTargetTokenName);
 
       await expect(attackDialog.locator(".window-title")).toContainText(newAttackerName);
       await expect(attackDialog.locator(`[name="targetKey"] option[value="${tokenSetup.tokenId}"]`)).toContainText(newTargetTokenName);

@@ -4,7 +4,8 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { SKILL_IDS } from "../../module/constants.mjs";
 import {
   sortLocalizedEntries,
-  resolveLiveDisplayName
+  resolveLiveDisplayName,
+  syncPrototypeTokenNameOnRename
 } from "../../module/services/rename-sync.mjs";
 import {
   getCurrentMessageMode,
@@ -241,5 +242,21 @@ describe("Fase H1 — Resolução de nome vivo para propagação de renomeação
         fallback: "Fallback"
       })
     ).toBe("Fallback");
+  });
+
+  it("sincroniza prototypeToken.name ao renomear Actor do mundo sem afetar tokens sintéticos nem overrides explícitos", () => {
+    const changed = { name: "Agente Ômega" };
+    expect(syncPrototypeTokenNameOnRename(changed, { currentName: "Agente Alfa", isToken: false })).toBe(true);
+    expect(changed.prototypeToken?.name).toBe("Agente Ômega");
+
+    // Token sintético na cena NÃO deve ter prototypeToken alterado
+    const syntheticChange = { name: "Guarda Ferido" };
+    expect(syncPrototypeTokenNameOnRename(syntheticChange, { currentName: "Guarda", isToken: true })).toBe(false);
+    expect(syntheticChange.prototypeToken).toBeUndefined();
+
+    // Alteração explícita de prototypeToken.name no mesmo update é preservada
+    const explicit = { name: "Agente Ômega", prototypeToken: { name: "Codinome X" } };
+    expect(syncPrototypeTokenNameOnRename(explicit, { currentName: "Agente Alfa", isToken: false })).toBe(false);
+    expect(explicit.prototypeToken.name).toBe("Codinome X");
   });
 });
