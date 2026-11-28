@@ -32,7 +32,19 @@
 
 ## Instalação no Foundry VTT v13
 
-### Opção 1 — Link simbólico (recomendado para desenvolvimento no Linux/macOS)
+### Opção 1 — Instalação via Manifest URL (direto no Foundry v13)
+
+1. Abra o Foundry VTT v13 → **Game Systems** → **Install System**.
+2. No campo **Manifest URL**, cole:
+
+```text
+https://raw.githubusercontent.com/dundrheim/echoes-system/main/system.json
+```
+
+3. Clique em **Install** *(o repositório `dundrheim/echoes-system` precisa estar público no GitHub)*.
+4. Em **Game Worlds → Create World**, selecione **Echoes** como sistema e inicie o mundo.
+
+### Opção 2 — Link simbólico (recomendado para desenvolvimento no Linux/macOS)
 
 1. Localize o diretório `Data/systems/` do seu Foundry VTT v13 (normalmente `~/.local/share/FoundryVTT/Data/systems` no Linux).
 2. Crie um link simbólico apontando este repositório para `echoes`:
@@ -45,7 +57,7 @@ ln -s "/home/crw/Documentos/Echoes System" "$HOME/.local/share/FoundryVTT/Data/s
 4. Na tela **Game Systems**, verifique se **Echoes** aparece listado sem erros.
 5. Em **Game Worlds → Create World**, selecione **Echoes** como sistema e inicie o mundo.
 
-### Opção 2 — Cópia manual ou pacote ZIP
+### Opção 3 — Cópia manual ou pacote ZIP
 
 1. Copie o conteúdo deste repositório para `Data/systems/echoes/` (certificando-se de que `Data/systems/echoes/system.json` existe diretamente dentro da pasta `echoes`).
 2. Para gerar um pacote `.zip` instalável:

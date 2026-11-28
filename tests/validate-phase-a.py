@@ -82,9 +82,13 @@ def check_system_manifest() -> dict | None:
     else:
         ok("system.json compatibility minimum/verified === '13'")
 
-    for forbidden_url in ("url", "manifest", "download"):
-        if forbidden_url in manifest:
-            fail(f"system.json não deve conter URL fictícia '{forbidden_url}' antes de publicação real")
+    for url_field in ("url", "manifest", "download"):
+        if url_field in manifest:
+            val = manifest[url_field]
+            if not isinstance(val, str) or not val.startswith("https://") or "example.com" in val or "seu-usuario" in val:
+                fail(f"system.json '{url_field}' contém URL inválida ou placeholder: {val!r}")
+            else:
+                ok(f"system.json '{url_field}' configurado com URL HTTPS válida")
 
     if manifest.get("socket") is not True:
         fail("system.json deve declarar 'socket': true")
