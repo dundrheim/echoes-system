@@ -436,9 +436,30 @@
 
 .echoes-dialog .form-footer {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  align-items: stretch;
   gap: 8px;
   margin-top: 10px;
+}
+
+.echoes-dialog .form-footer button {
+  flex: 1 1 160px;
+  height: auto;
+  min-height: 36px;
+  padding: 7px 12px;
+  line-height: 1.25;
+  white-space: normal;
+  word-break: break-word;
+  text-align: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.echoes-dialog .form-footer button i {
+  flex: 0 0 auto;
 }
 
 .echoes-sheet .echoes-roll-btn {

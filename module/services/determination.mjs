@@ -277,7 +277,7 @@ export async function openDeterminationDialog(actor) {
   const choice = await foundry.applications.api.DialogV2.wait({
     classes: ["echoes-sheet", "echoes-dialog"],
     window: { title: `${game.i18n.localize("ECHOES.Header.determination")} — ${actor.name}` },
-    position: { width: 470 },
+    position: { width: 520 },
     content,
     rejectClose: false,
     buttons

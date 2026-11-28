@@ -456,7 +456,7 @@ export async function openDeathSavePanel(actor) {
   const action = await foundry.applications.api.DialogV2.wait({
     classes: ["echoes-sheet", "echoes-dialog"],
     window: { title: `${game.i18n.localize("ECHOES.Header.deathSave")} — ${actor.name}` },
-    position: { width: 460 },
+    position: { width: 520 },
     content,
     rejectClose: false,
     buttons: [

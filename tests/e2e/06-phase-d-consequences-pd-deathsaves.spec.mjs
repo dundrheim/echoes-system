@@ -208,6 +208,18 @@ test.describe("Echoes Fase D (Foundry v14) — Consequências, Agravamento, PD, 
       await sheet.locator('[data-testid="open-determination"]').click();
       let pdDialog = page.locator(".echoes-dialog").last();
       await expect(pdDialog.locator('[data-testid="determination-dialog"]')).toBeVisible();
+      // Valida enquadramento dos botões no footer do DialogV2 (zero vazamento de texto)
+      const pdBtnOverflows = await pdDialog.locator(".form-footer button").evaluateAll((btns) =>
+        btns.map((b) => ({
+          text: b.textContent.trim(),
+          overflowY: b.scrollHeight - b.clientHeight,
+          overflowX: b.scrollWidth - b.clientWidth
+        }))
+      );
+      for (const b of pdBtnOverflows) {
+        expect(b.overflowY, `Texto vazando verticalmente no botão "${b.text}"`).toBeLessThanOrEqual(2);
+        expect(b.overflowX, `Texto vazando horizontalmente no botão "${b.text}"`).toBeLessThanOrEqual(2);
+      }
       await pdDialog.locator('textarea[name="narrativeDetail"]').fill("Porta de serviço destrancada");
       await pdDialog.locator('button[data-action="narrative"]').click();
       await expect(sheet.locator('[data-testid="pd-count"]')).toHaveText("1/3");
@@ -249,6 +261,17 @@ test.describe("Echoes Fase D (Foundry v14) — Consequências, Agravamento, PD, 
       await sheet.locator('[data-testid="open-death-save"]').click();
       const dsPanel = page.locator(".echoes-dialog").last();
       await expect(dsPanel.locator('[data-testid="death-save-panel"]')).toBeVisible();
+      const dsBtnOverflows = await dsPanel.locator(".form-footer button").evaluateAll((btns) =>
+        btns.map((b) => ({
+          text: b.textContent.trim(),
+          overflowY: b.scrollHeight - b.clientHeight,
+          overflowX: b.scrollWidth - b.clientWidth
+        }))
+      );
+      for (const b of dsBtnOverflows) {
+        expect(b.overflowY, `Texto vazando verticalmente no botão "${b.text}"`).toBeLessThanOrEqual(2);
+        expect(b.overflowX, `Texto vazando horizontalmente no botão "${b.text}"`).toBeLessThanOrEqual(2);
+      }
       await dsPanel.locator('button[data-action="rollSave"]').click();
 
       const dsConfirm = page.locator(".echoes-dialog").last();
