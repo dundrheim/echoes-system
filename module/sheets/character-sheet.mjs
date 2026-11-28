@@ -95,11 +95,25 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
   };
 
   /** @override */
+  _configureRenderParts(options) {
+    const parts = super._configureRenderParts(options);
+    if (this.document.limited) {
+      return {
+        header: parts.header,
+        tabs: parts.tabs,
+        bio: parts.bio
+      };
+    }
+    return parts;
+  }
+
+  /** @override */
   async _prepareContext(options) {
     const context = await super._prepareContext(options);
     const actor = this.document;
     const system = actor.system;
     const derived = system.derived ?? {};
+    const isLimited = Boolean(actor.limited);
 
     context.actor = actor;
     context.system = system;
@@ -109,7 +123,21 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     context.rules = RULES;
     context.isEditable = this.isEditable;
     context.isGM = game.user.isGM;
-    context.tabs = this._prepareTabs("primary");
+    context.isLimited = isLimited;
+
+    const preparedTabs = this._prepareTabs("primary");
+    if (isLimited) {
+      this.tabGroups.primary = "bio";
+      context.tabs = {
+        bio: {
+          ...preparedTabs.bio,
+          active: true,
+          cssClass: "active"
+        }
+      };
+    } else {
+      context.tabs = preparedTabs;
+    }
 
     // Pontos de Determinação (pips 1..max)
     const pdMax = Math.max(0, Number(system.determination.max) || RULES.determinationMax);
@@ -364,6 +392,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
   }
 
   static async #onRollInitiative() {
+    if (this.document.limited) return;
     try {
       await rollActorInitiative(this.document);
     } catch (err) {
@@ -373,6 +402,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
   }
 
   static async #onQuickTest() {
+    if (this.document.limited) return;
     try {
       await openCharacterCheckDialog(this.document);
     } catch (err) {
@@ -382,6 +412,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
   }
 
   static async #onRollAttribute(event, target) {
+    if (this.document.limited) return;
     const attributeId = target.dataset.attribute;
     if (!attributeId) return;
     try {
@@ -393,6 +424,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
   }
 
   static async #onRollSkill(event, target) {
+    if (this.document.limited) return;
     const skillId = target.dataset.skill;
     if (!skillId) return;
     try {

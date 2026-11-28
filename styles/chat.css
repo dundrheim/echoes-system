@@ -1,25 +1,34 @@
 /* ==========================================================================
    ECHOES — Cards de Chat (MI13 / C.O.P.S.)
+   Adaptado à largura real da barra lateral de chat do Foundry (~245–280px).
    ========================================================================== */
 
 .echoes-chat-card {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   background: var(--e-surface);
   color: var(--e-text);
   border: 1px solid var(--e-line);
   border-left: 3px solid var(--e-red);
   border-radius: var(--e-radius-lg);
-  padding: 10px 12px;
+  padding: 9px 10px;
   font-family: var(--e-font-sans);
   display: flex;
   flex-direction: column;
   gap: 8px;
+  overflow: visible;
+}
+
+.echoes-chat-card * {
+  box-sizing: border-box;
 }
 
 .echoes-chat-card-header {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
   border-bottom: 1px solid var(--e-line);
   padding-bottom: 6px;
 }
@@ -32,8 +41,8 @@
 }
 
 .echoes-chat-portrait {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   object-fit: cover;
   border-radius: var(--e-radius);
   border: 1px solid var(--e-red);
@@ -44,31 +53,40 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  flex: 1;
 }
 
 .echoes-chat-subtitle {
   font-family: var(--e-font-mono);
   font-size: 0.65rem;
-  letter-spacing: 0.08em;
+  line-height: 1.2;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
   color: var(--e-red-bright);
 }
 
 .echoes-chat-title {
-  font-size: 0.92rem;
+  font-size: 0.9rem;
+  line-height: 1.25;
   font-weight: 700;
   color: var(--e-text);
+  overflow-wrap: anywhere;
 }
 
 .echoes-chat-formula {
+  display: inline-block;
+  align-self: flex-start;
+  max-width: 100%;
   font-family: var(--e-font-mono);
   font-size: 0.74rem;
+  line-height: 1.3;
   padding: 2px 6px;
   border-radius: var(--e-radius);
   background: var(--e-bg);
   border: 1px solid var(--e-line);
   color: var(--e-muted);
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .echoes-chat-roll-body {
@@ -79,13 +97,16 @@
 
 .echoes-chat-dice-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 
 .echoes-chat-faces {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
 }
 
@@ -93,25 +114,30 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
   border-radius: var(--e-radius);
   background: var(--e-surface-raised);
   border: 1px solid var(--e-red);
   font-family: var(--e-font-mono);
-  font-size: 1.05rem;
+  font-size: 0.98rem;
+  line-height: 1;
   font-weight: 700;
   color: var(--e-text);
+  flex-shrink: 0;
 }
 
 .echoes-chat-total-box {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding: 4px 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
   border-radius: var(--e-radius);
   background: var(--e-bg);
   border: 1px solid var(--e-line-strong);
+  flex-shrink: 0;
+  max-width: 100%;
 }
 
 .echoes-chat-total-box.is-success {
@@ -123,17 +149,21 @@
 }
 
 .echoes-chat-total-label {
-  font-size: 0.7rem;
+  font-size: 0.68rem;
+  line-height: 1.2;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   color: var(--e-muted);
+  white-space: nowrap;
 }
 
 .echoes-chat-total-value {
   font-family: var(--e-font-mono);
-  font-size: 1.35rem;
+  font-size: 1.25rem;
+  line-height: 1.15;
   font-weight: 700;
   color: var(--e-text);
+  white-space: nowrap;
 }
 
 .echoes-chat-breakdown {
@@ -145,50 +175,63 @@
   border: 1px solid var(--e-line);
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   font-size: 0.78rem;
+  line-height: 1.3;
 }
 
 .echoes-breakdown-item {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
   gap: 8px;
   color: var(--e-muted);
 }
 
-.echoes-breakdown-item strong {
-  font-family: var(--e-font-mono);
-  color: var(--e-text);
+.echoes-breakdown-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-.echoes-breakdown-item.is-penalty strong {
+.echoes-breakdown-val {
+  font-family: var(--e-font-mono);
+  color: var(--e-text);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.echoes-breakdown-item.is-penalty .echoes-breakdown-val {
   color: var(--e-red-bright);
 }
 
-.echoes-breakdown-item.is-gift strong {
+.echoes-breakdown-item.is-gift .echoes-breakdown-val {
   color: var(--e-good);
 }
 
 .echoes-chat-suppressed {
   margin: 0;
   font-size: 0.72rem;
+  line-height: 1.3;
   color: var(--e-muted);
   font-style: italic;
+  overflow-wrap: anywhere;
 }
 
 .echoes-chat-footer {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  flex-direction: column;
+  gap: 6px;
   padding-top: 6px;
   border-top: 1px solid var(--e-line);
   font-size: 0.78rem;
+  line-height: 1.3;
 }
 
 .echoes-chat-diff {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
   color: var(--e-muted);
 }
 
@@ -198,17 +241,22 @@
 
 .echoes-chat-outcome {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
 
 .echoes-outcome-badge {
+  display: inline-flex;
+  align-items: center;
   padding: 3px 8px;
   border-radius: var(--e-radius);
   font-size: 0.74rem;
+  line-height: 1.2;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .echoes-outcome-badge.is-success {
@@ -224,11 +272,16 @@
 }
 
 .echoes-shifts-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   padding: 3px 8px;
   border-radius: var(--e-radius);
   background: var(--e-bg);
   border: 1px solid var(--e-line-strong);
   font-family: var(--e-font-mono);
   font-size: 0.76rem;
+  line-height: 1.2;
   color: var(--e-text);
+  white-space: nowrap;
 }

@@ -272,11 +272,12 @@
   text-transform: uppercase;
 }
 
-/* Barra de Exatamente 4 Abas */
+/* Barra de Exatamente 4 Abas (ou apenas Bio em permissão LIMITED) */
 .echoes-character-sheet .echoes-tabs {
   flex: 0 0 auto;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 0;
   margin: 0;
   padding: 0;

@@ -335,6 +335,12 @@ def check_phase_b_components() -> None:
     else:
         ok("Fase B: dialogs.mjs trata objetos { label, icon } de CONFIG.Dice.rollModes no v13")
 
+    char_sheet_src = (ROOT / "module/sheets/character-sheet.mjs").read_text(encoding="utf-8")
+    if "this.document.limited" not in char_sheet_src or "_configureRenderParts" not in char_sheet_src:
+        fail("EchoesCharacterSheet deve restringir permissão LIMITED apenas à aba Bio via _configureRenderParts")
+    else:
+        ok("Fase B: EchoesCharacterSheet restringe permissão LIMITED apenas à aba Bio")
+
 
 def main() -> int:
     print("=== Echoes — Validação Automatizada (Fases A–B) ===\n")

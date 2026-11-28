@@ -23,7 +23,9 @@
             placeholder="{{localize 'ECHOES.Bio.namePlaceholder'}}"
           />
         </div>
-        {{> "systems/echoes/templates/actor/parts/determination.hbs"}}
+        {{#unless isLimited}}
+          {{> "systems/echoes/templates/actor/parts/determination.hbs"}}
+        {{/unless}}
       </div>
 
       <div class="echoes-meta-strip">
@@ -41,112 +43,116 @@
         </span>
       </div>
 
-      <div class="echoes-economy-row">
-        <div class="echoes-economy-group" role="group" aria-label="{{localize 'ECHOES.Header.roundEconomy'}}">
-          <button
-            type="button"
-            class="echoes-resource-toggle {{#if system.combatResources.mainActionUsed}}is-used{{/if}}"
-            data-action="toggleResource"
-            data-resource="mainActionUsed"
-            title="{{localize 'ECHOES.Header.toggleResource'}}"
-          >
-            <span class="echoes-dot"></span>
-            <span>{{localize "ECHOES.Header.mainAction"}}</span>
-          </button>
-          <button
-            type="button"
-            class="echoes-resource-toggle {{#if system.combatResources.movementUsed}}is-used{{/if}}"
-            data-action="toggleResource"
-            data-resource="movementUsed"
-            title="{{localize 'ECHOES.Header.toggleResource'}}"
-          >
-            <span class="echoes-dot"></span>
-            <span>{{localize "ECHOES.Header.movement"}}</span>
-          </button>
-          <button
-            type="button"
-            class="echoes-resource-toggle {{#if system.combatResources.reactionUsed}}is-used{{/if}}"
-            data-action="toggleResource"
-            data-resource="reactionUsed"
-            title="{{localize 'ECHOES.Header.toggleResource'}}"
-          >
-            <span class="echoes-dot"></span>
-            <span>{{localize "ECHOES.Header.reaction"}}</span>
-          </button>
-        </div>
-
-        <div class="echoes-header-roll-actions">
-          <button
-            type="button"
-            class="echoes-btn echoes-btn-secondary echoes-btn-compact"
-            data-action="quickTest"
-            title="{{localize 'ECHOES.Header.quickTestTooltip'}}"
-          >
-            <i class="fa-solid fa-dice-d6" aria-hidden="true"></i>
-            <span>{{localize "ECHOES.Header.quickTest"}}</span>
-          </button>
-
-          <div class="echoes-initiative-box">
-            <span class="echoes-label-caps">{{localize "ECHOES.Header.initiative"}}</span>
-            <span class="echoes-init-value">{{echoesSigned derived.initiativeBonus}}</span>
+      {{#unless isLimited}}
+        <div class="echoes-economy-row">
+          <div class="echoes-economy-group" role="group" aria-label="{{localize 'ECHOES.Header.roundEconomy'}}">
             <button
               type="button"
-              class="echoes-btn echoes-btn-primary echoes-btn-compact"
-              data-action="rollInitiative"
-              title="{{localize 'ECHOES.Header.rollInitiativeTooltip'}}"
+              class="echoes-resource-toggle {{#if system.combatResources.mainActionUsed}}is-used{{/if}}"
+              data-action="toggleResource"
+              data-resource="mainActionUsed"
+              title="{{localize 'ECHOES.Header.toggleResource'}}"
             >
-              <i class="fa-solid fa-dice" aria-hidden="true"></i>
-              <span>{{localize "ECHOES.Header.rollInitiative"}}</span>
+              <span class="echoes-dot"></span>
+              <span>{{localize "ECHOES.Header.mainAction"}}</span>
+            </button>
+            <button
+              type="button"
+              class="echoes-resource-toggle {{#if system.combatResources.movementUsed}}is-used{{/if}}"
+              data-action="toggleResource"
+              data-resource="movementUsed"
+              title="{{localize 'ECHOES.Header.toggleResource'}}"
+            >
+              <span class="echoes-dot"></span>
+              <span>{{localize "ECHOES.Header.movement"}}</span>
+            </button>
+            <button
+              type="button"
+              class="echoes-resource-toggle {{#if system.combatResources.reactionUsed}}is-used{{/if}}"
+              data-action="toggleResource"
+              data-resource="reactionUsed"
+              title="{{localize 'ECHOES.Header.toggleResource'}}"
+            >
+              <span class="echoes-dot"></span>
+              <span>{{localize "ECHOES.Header.reaction"}}</span>
             </button>
           </div>
+
+          <div class="echoes-header-roll-actions">
+            <button
+              type="button"
+              class="echoes-btn echoes-btn-secondary echoes-btn-compact"
+              data-action="quickTest"
+              title="{{localize 'ECHOES.Header.quickTestTooltip'}}"
+            >
+              <i class="fa-solid fa-dice-d6" aria-hidden="true"></i>
+              <span>{{localize "ECHOES.Header.quickTest"}}</span>
+            </button>
+
+            <div class="echoes-initiative-box">
+              <span class="echoes-label-caps">{{localize "ECHOES.Header.initiative"}}</span>
+              <span class="echoes-init-value">{{echoesSigned derived.initiativeBonus}}</span>
+              <button
+                type="button"
+                class="echoes-btn echoes-btn-primary echoes-btn-compact"
+                data-action="rollInitiative"
+                title="{{localize 'ECHOES.Header.rollInitiativeTooltip'}}"
+              >
+                <i class="fa-solid fa-dice" aria-hidden="true"></i>
+                <span>{{localize "ECHOES.Header.rollInitiative"}}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      {{/unless}}
+    </div>
+  </div>
+
+  {{#unless isLimited}}
+    <div class="echoes-header-metrics">
+      <div
+        class="echoes-metric-card"
+        title="{{localize 'ECHOES.Header.defensePhysicalBreakdown' base=derived.defenses.physical.base armor=derived.defenses.physical.armor}}"
+      >
+        <span class="echoes-label-caps">{{localize "ECHOES.Header.physicalDefense"}}</span>
+        <span class="echoes-metric-value">{{derived.defenses.physical.total}}</span>
+        <span class="echoes-metric-sub">
+          {{localize "ECHOES.Header.baseLabel"}} {{derived.defenses.physical.base}}
+          {{#if derived.defenses.physical.armor}} + {{derived.defenses.physical.armor}} {{localize "ECHOES.Header.armorShort"}}{{/if}}
+        </span>
+      </div>
+
+      <div
+        class="echoes-metric-card"
+        title="{{localize 'ECHOES.Header.defenseMentalBreakdown' base=derived.defenses.mental.base armor=derived.defenses.mental.armor}}"
+      >
+        <span class="echoes-label-caps">{{localize "ECHOES.Header.mentalDefense"}}</span>
+        <span class="echoes-metric-value">{{derived.defenses.mental.total}}</span>
+        <span class="echoes-metric-sub">
+          {{localize "ECHOES.Header.baseLabel"}} {{derived.defenses.mental.base}}
+          {{#if derived.defenses.mental.armor}} + {{derived.defenses.mental.armor}} {{localize "ECHOES.Header.armorShort"}}{{/if}}
+        </span>
+      </div>
+
+      <div class="echoes-metric-card echoes-thresholds-card">
+        <span class="echoes-label-caps">{{localize "ECHOES.Header.physicalThresholds"}}</span>
+        <div class="echoes-threshold-triple">
+          <span><em>L</em> {{derived.thresholds.physical.light}}</span>
+          <span><em>M</em> {{derived.thresholds.physical.moderate}}</span>
+          <span><em>S</em> {{derived.thresholds.physical.severe}}</span>
+        </div>
+      </div>
+
+      <div class="echoes-metric-card echoes-thresholds-card">
+        <span class="echoes-label-caps">{{localize "ECHOES.Header.mentalThresholds"}}</span>
+        <div class="echoes-threshold-triple">
+          <span><em>L</em> {{derived.thresholds.mental.light}}</span>
+          <span><em>M</em> {{derived.thresholds.mental.moderate}}</span>
+          <span><em>S</em> {{derived.thresholds.mental.severe}}</span>
         </div>
       </div>
     </div>
-  </div>
 
-  <div class="echoes-header-metrics">
-    <div
-      class="echoes-metric-card"
-      title="{{localize 'ECHOES.Header.defensePhysicalBreakdown' base=derived.defenses.physical.base armor=derived.defenses.physical.armor}}"
-    >
-      <span class="echoes-label-caps">{{localize "ECHOES.Header.physicalDefense"}}</span>
-      <span class="echoes-metric-value">{{derived.defenses.physical.total}}</span>
-      <span class="echoes-metric-sub">
-        {{localize "ECHOES.Header.baseLabel"}} {{derived.defenses.physical.base}}
-        {{#if derived.defenses.physical.armor}} + {{derived.defenses.physical.armor}} {{localize "ECHOES.Header.armorShort"}}{{/if}}
-      </span>
-    </div>
-
-    <div
-      class="echoes-metric-card"
-      title="{{localize 'ECHOES.Header.defenseMentalBreakdown' base=derived.defenses.mental.base armor=derived.defenses.mental.armor}}"
-    >
-      <span class="echoes-label-caps">{{localize "ECHOES.Header.mentalDefense"}}</span>
-      <span class="echoes-metric-value">{{derived.defenses.mental.total}}</span>
-      <span class="echoes-metric-sub">
-        {{localize "ECHOES.Header.baseLabel"}} {{derived.defenses.mental.base}}
-        {{#if derived.defenses.mental.armor}} + {{derived.defenses.mental.armor}} {{localize "ECHOES.Header.armorShort"}}{{/if}}
-      </span>
-    </div>
-
-    <div class="echoes-metric-card echoes-thresholds-card">
-      <span class="echoes-label-caps">{{localize "ECHOES.Header.physicalThresholds"}}</span>
-      <div class="echoes-threshold-triple">
-        <span><em>L</em> {{derived.thresholds.physical.light}}</span>
-        <span><em>M</em> {{derived.thresholds.physical.moderate}}</span>
-        <span><em>S</em> {{derived.thresholds.physical.severe}}</span>
-      </div>
-    </div>
-
-    <div class="echoes-metric-card echoes-thresholds-card">
-      <span class="echoes-label-caps">{{localize "ECHOES.Header.mentalThresholds"}}</span>
-      <div class="echoes-threshold-triple">
-        <span><em>L</em> {{derived.thresholds.mental.light}}</span>
-        <span><em>M</em> {{derived.thresholds.mental.moderate}}</span>
-        <span><em>S</em> {{derived.thresholds.mental.severe}}</span>
-      </div>
-    </div>
-  </div>
-
-  {{> "systems/echoes/templates/actor/parts/consequences.hbs"}}
+    {{> "systems/echoes/templates/actor/parts/consequences.hbs"}}
+  {{/unless}}
 </header>

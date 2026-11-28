@@ -22,30 +22,33 @@
           <span>{{localize "ECHOES.Npc.creatureType"}}</span>
           <input type="text" name="system.npc.creatureType" value="{{system.npc.creatureType}}" />
         </label>
-        <label class="echoes-field">
-          <span>{{localize "ECHOES.Npc.category"}}</span>
-          <select name="system.npc.category">
-            {{#each categoryOptions as |opt|}}
-              <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.npc.category)}}selected{{/if}}>
-                {{opt.label}}
-              </option>
-            {{/each}}
-          </select>
-        </label>
-        <label class="echoes-field">
-          <span>{{localize "ECHOES.Npc.resistance"}}</span>
-          <select name="system.npc.resistance">
-            {{#each resistanceOptions as |opt|}}
-              <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.npc.resistance)}}selected{{/if}}>
-                {{opt.label}}
-              </option>
-            {{/each}}
-          </select>
-        </label>
+        {{#unless isLimited}}
+          <label class="echoes-field">
+            <span>{{localize "ECHOES.Npc.category"}}</span>
+            <select name="system.npc.category">
+              {{#each categoryOptions as |opt|}}
+                <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.npc.category)}}selected{{/if}}>
+                  {{opt.label}}
+                </option>
+              {{/each}}
+            </select>
+          </label>
+          <label class="echoes-field">
+            <span>{{localize "ECHOES.Npc.resistance"}}</span>
+            <select name="system.npc.resistance">
+              {{#each resistanceOptions as |opt|}}
+                <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.npc.resistance)}}selected{{/if}}>
+                  {{opt.label}}
+                </option>
+              {{/each}}
+            </select>
+          </label>
+        {{/unless}}
       </div>
     </div>
   </header>
 
+  {{#unless isLimited}}
   <section class="echoes-card echoes-npc-stats-grid">
     <div class="echoes-field">
       <span>{{localize "ECHOES.Header.initiative"}}</span>
@@ -257,6 +260,7 @@
       </ul>
     {{/if}}
   </section>
+  {{/unless}}
 
   <section class="echoes-card">
     <label class="echoes-field">

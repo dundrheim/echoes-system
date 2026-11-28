@@ -57,6 +57,7 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     context.config = ECHOES_CONFIG;
     context.isEditable = this.isEditable;
     context.isGM = game.user.isGM;
+    context.isLimited = Boolean(actor.limited);
     context.isExtra = system.npc.category === "extra";
 
     context.categoryOptions = Object.entries(ECHOES_CONFIG.npcCategories).map(([value, key]) => ({

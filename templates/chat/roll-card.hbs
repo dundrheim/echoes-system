@@ -29,8 +29,8 @@
       <ul class="echoes-chat-breakdown">
         {{#each breakdown as |entry|}}
           <li class="echoes-breakdown-item {{#if entry.isPenalty}}is-penalty{{/if}} {{#if entry.isGift}}is-gift{{/if}}">
-            <span>{{entry.label}}</span>
-            <strong>{{entry.signed}}</strong>
+            <span class="echoes-breakdown-label">{{entry.label}}</span>
+            <strong class="echoes-breakdown-val">{{entry.signed}}</strong>
           </li>
         {{/each}}
       </ul>
@@ -49,7 +49,7 @@
   {{#if hasDifficulty}}
     <footer class="echoes-chat-footer">
       <div class="echoes-chat-diff">
-        <span>{{localize "ECHOES.Rolls.difficulty"}}</span>
+        <span>{{localize "ECHOES.Rolls.difficulty"}}:</span>
         <strong>{{difficulty}} ({{difficultyLabel}})</strong>
       </div>
 

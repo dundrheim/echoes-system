@@ -13,6 +13,11 @@ Todas as alterações notáveis no sistema **Echoes** para Foundry VTT v13 serã
 - Botão **Teste rápido** no cabeçalho permanente da ficha PC e ativação dos botões de rolagem de Iniciativa, Atributos, Skills e testes notáveis de NPC.
 - Suíte unitária `tests/rolls.test.mjs`, extensões no validador automatizado (`tests/validate-phase-a.py`) e checklist `B1–B8` em `tests/MANUAL-SMOKE-TESTS.md`.
 
+### Corrigido (Validação Foundry VTT v13 — Fase B)
+- Corrigida leitura de objetos `{ label, icon }` em `CONFIG.Dice.rollModes` no Foundry v13 (`module/ui/dialogs.mjs`).
+- Restringida visualização de jogadores com permissão `LIMITED` para exibir apenas a aba **Bio** e identificação pública em fichas PC (e apenas identificação + descrição pública em NPCs), sem renderizar dados mecânicos no DOM.
+- Ajustado layout responsivo do card de chat (`styles/chat.css`, `templates/chat/roll-card.hbs`) para a largura da barra lateral do Foundry (~245px) sem cortar números ou badges.
+
 ## [0.1.0-alpha.1] — Fase A (Esqueleto Executável)
 
 ### Adicionado
