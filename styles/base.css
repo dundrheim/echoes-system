@@ -451,3 +451,190 @@
   color: #ffffff;
   border-color: var(--e-red-bright);
 }
+
+
+/* ==========================================================================
+   ECHOES v0.3.0 — Grids auxiliares, badges de automação e seletor de 30 Efeitos
+   ========================================================================== */
+.echoes-sheet .echoes-cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.echoes-sheet .echoes-span-3 {
+  grid-column: 1 / -1;
+}
+
+.echoes-sheet .echoes-field-critical > span {
+  color: var(--e-red-bright);
+}
+
+.echoes-sheet .echoes-field-critical input {
+  border-color: var(--e-red);
+}
+
+.echoes-sheet .echoes-inline-action-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.echoes-sheet .echoes-inline-action-row select {
+  flex: 1 1 auto;
+}
+
+.echoes-sheet .echoes-auto-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border: 1px solid var(--e-line-strong);
+  white-space: nowrap;
+}
+
+.echoes-sheet .echoes-auto-badge.is-automated {
+  color: #7ee787;
+  border-color: #2ea043;
+  background: rgba(46, 160, 67, 0.14);
+}
+
+.echoes-sheet .echoes-auto-badge.is-partial {
+  color: #f0b429;
+  border-color: #b7791f;
+  background: rgba(240, 180, 41, 0.14);
+}
+
+.echoes-sheet .echoes-auto-badge.is-manual {
+  color: var(--e-muted);
+  border-color: var(--e-line-strong);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+/* Seletor de Biblioteca de 30 Efeitos (DialogV2) */
+.echoes-effect-picker-dialog .window-content {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 12px 14px;
+}
+
+.echoes-effect-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  min-height: 0;
+}
+
+.echoes-effect-picker-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.echoes-effect-search-wrap {
+  position: relative;
+  flex: 1 1 260px;
+  display: flex;
+  align-items: center;
+}
+
+.echoes-effect-search-wrap i {
+  position: absolute;
+  left: 9px;
+  color: var(--e-muted);
+  pointer-events: none;
+}
+
+.echoes-effect-search-wrap input {
+  padding-left: 28px;
+}
+
+.echoes-effect-picker-counters {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.echoes-effect-picker-scroll {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  max-height: 430px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-right: 4px;
+}
+
+.echoes-effect-category-group {
+  background: var(--e-surface);
+  border: 1px solid var(--e-line);
+  border-radius: var(--e-radius-lg);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.echoes-effect-category-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--e-line);
+  padding-bottom: 4px;
+}
+
+.echoes-effect-category-head h3 {
+  margin: 0;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--e-red-bright);
+}
+
+.echoes-effect-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.echoes-effect-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: var(--e-radius);
+  background: var(--e-surface-raised);
+  border: 1px solid var(--e-line);
+  cursor: pointer;
+}
+
+.echoes-effect-option:hover {
+  border-color: var(--e-red);
+}
+
+.echoes-effect-option-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.echoes-effect-option-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.echoes-effect-option-desc {
+  font-size: 0.74rem;
+  color: var(--e-muted);
+  line-height: 1.25;
+}

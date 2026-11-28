@@ -1,13 +1,20 @@
 import { CONSEQUENCE_SLOTS, RULES, SYSTEM_ID } from "../constants.mjs";
-import { calculateDefenseBase, calculateThresholds } from "./calculations.mjs";
+import {
+  calculateDefenseBase,
+  calculateThresholds,
+  getArmorThresholdBonusValue
+} from "./calculations.mjs";
 import { collectActiveManifestationModifiers, resolveStackedModifiers } from "./modifiers.mjs";
 import { evaluateRange } from "./ranges.mjs";
 import { buildCheckFormula, formatSigned } from "./rolls.mjs";
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
 
 /**
- * Serviços puros de combate (Defesa com armaduras aplicáveis, acerto/shifts,
- * cálculo de dano, classificação de consequência) e adapters Foundry v13.
+ * Serviços puros de combate Echoes v0.3.0 (Foundry VTT v14):
+ * - Armadura aumenta LIMIARES contextuais, JAMAIS a Defesa e JAMAIS reduz dano.
+ * - Dano NÃO soma Atributos diretamente (`usesAttributeInDamage` legado é ignorado).
+ * - Disparos enquanto Engajado: curta -1, longa -2 (apenas no acerto; Engajamento != Imediata).
+ * - Limiar Crítico = Severa + 3 (classificação/limiar, jamais 4º slot).
  */
 
 const CATEGORY_TO_COVERAGES = Object.freeze({
@@ -18,9 +25,46 @@ const CATEGORY_TO_COVERAGES = Object.freeze({
   supernatural: ["supernatural", "ballistic", "melee", "impact"]
 });
 
+const SHORT_FIREARM_TRAITS = new Set(["sidearm", "pistol", "short", "arma curta"]);
+const LONG_FIREARM_TRAITS = new Set(["longgun", "long", "rifle", "shotgun", "smg", "arma longa"]);
+
 /**
- * Verifica se uma armadura equipada se aplica ao ataque considerando tipo de dano e cobertura.
- * Armadura balística não se soma à Defesa Mental nem contra ataques incompatíveis (SPEC seção 5).
+ * Resolve o porte de arma de fogo a partir do campo tipado `firearmSize` ou traits canônicas.
+ * Nunca adivinha a partir do nome visível da arma (Parte I, seção 1.5).
+ * @returns {"short"|"long"|null}
+ */
+export function resolveFirearmSize(weapon) {
+  const sys = weapon?.system ?? weapon ?? {};
+  if (sys.firearmSize === "short" || sys.firearmSize === "long") {
+    return sys.firearmSize;
+  }
+  if (sys.category !== "firearm") return null;
+
+  const traits = Array.isArray(sys.traits) ? sys.traits : [];
+  for (const raw of traits) {
+    const t = String(raw ?? "").trim().toLowerCase();
+    if (SHORT_FIREARM_TRAITS.has(t)) return "short";
+    if (LONG_FIREARM_TRAITS.has(t)) return "long";
+  }
+  return null;
+}
+
+/**
+ * Calcula penalidade de disparo enquanto Engajado (Parte I, seção 1.5):
+ * - Somente no acerto (nunca no dano).
+ * - Somente quando `engaged === true` (Engajamento ≠ distância Imediata automaticamente).
+ * - Arma de fogo curta: -1; arma de fogo longa: -2; demais armas: 0.
+ */
+export function getEngagedFirearmPenalty(weapon, { engaged = false } = {}) {
+  if (!engaged) return 0;
+  const size = resolveFirearmSize(weapon);
+  if (!size) return 0;
+  return RULES.engagedFirearmPenalties[size] ?? 0;
+}
+
+/**
+ * Verifica se uma armadura equipada se aplica aos LIMIARES contra o ataque
+ * considerando tipo de dano e cobertura. Coletes comuns não dão proteção mental.
  */
 export function isArmorApplicableToAttack(
   armorItem,
@@ -31,36 +75,32 @@ export function isArmorApplicableToAttack(
   }
 
   const coverage = Array.isArray(armorItem.system.coverage) ? armorItem.system.coverage : [];
+  const bonus = getArmorThresholdBonusValue(armorItem, damageType);
+  if (bonus <= 0) return false;
 
   if (damageType === "mental") {
-    const bonus = Number(armorItem.system.mentalDefenseBonus) || 0;
-    if (bonus <= 0) return false;
     if (coverage.length === 0) return true;
     return coverage.includes("mental") || coverage.includes("supernatural");
   }
 
-  const bonus = Number(armorItem.system.physicalDefenseBonus) || 0;
-  if (bonus <= 0) return false;
   if (coverage.length === 0) return true;
-
   const accepted = CATEGORY_TO_COVERAGES[weaponCategory] ?? ["ballistic", "melee", "impact", "supernatural"];
   return coverage.some((cov) => accepted.includes(cov));
 }
 
 /**
- * Seleciona a maior armadura equipada aplicável (não empilha múltiplos coletes por padrão).
+ * Seleciona o maior bônus de LIMIAR de armadura equipada aplicável (não empilha múltiplos coletes).
  */
 export function getBestApplicableArmor(
   items = [],
   { damageType = "physical", weaponCategory = "firearm" } = {}
 ) {
-  const field = damageType === "mental" ? "mentalDefenseBonus" : "physicalDefenseBonus";
   let bestBonus = 0;
   let bestSource = null;
 
   for (const item of items) {
     if (!isArmorApplicableToAttack(item, { damageType, weaponCategory })) continue;
-    const bonus = Number(item.system?.[field]) || 0;
+    const bonus = getArmorThresholdBonusValue(item, damageType);
     if (bonus > bestBonus) {
       bestBonus = bonus;
       bestSource = item.name ?? null;
@@ -71,23 +111,23 @@ export function getBestApplicableArmor(
 }
 
 /**
- * Resolve a Defesa do alvo (Física ou Mental) para um ataque específico,
- * com breakdown completo e suporte a forçar aplicabilidade da armadura pelo Mestre.
+ * Resolve a Defesa do alvo (Física ou Mental) na v0.3.0:
+ * - Armadura NÃO modifica Defesa (`armorBonus` sempre 0).
+ * - Manifestações `amplifyDefense` e overrides do GM continuam aplicáveis.
  */
 export function resolveTargetDefense(
   targetActor,
   {
     damageType = "physical",
-    weaponCategory = "firearm",
-    armorApplicable = true,
     defenseOverride = null
   } = {}
 ) {
   if (!targetActor) return null;
 
+  const isOverridden = defenseOverride !== null && defenseOverride !== undefined && defenseOverride !== "";
+
   if (targetActor.type === "npc") {
     const base = Number(targetActor.system?.defenses?.[damageType]) || RULES.defenseBase;
-    const isOverridden = defenseOverride !== null && defenseOverride !== undefined && defenseOverride !== "";
     const total = isOverridden ? Math.trunc(Number(defenseOverride)) : base;
     return {
       total,
@@ -109,26 +149,83 @@ export function resolveTargetDefense(
     ? (overrides.mentalDefense ?? calculateDefenseBase(attrs.spirit ?? 0))
     : (overrides.physicalDefense ?? calculateDefenseBase(attrs.reflexes ?? 0));
 
-  const armor = armorApplicable
-    ? getBestApplicableArmor(items, { damageType, weaponCategory })
-    : { bonus: 0, sourceName: null };
-
   const defenseEffectType = damageType === "mental" ? "defenseMentalBonus" : "defensePhysicalBonus";
   const defMods = resolveStackedModifiers(
     collectActiveManifestationModifiers(items, { effectTypes: [defenseEffectType] })
   );
 
-  const isOverridden = defenseOverride !== null && defenseOverride !== undefined && defenseOverride !== "";
-  const total = isOverridden ? Math.trunc(Number(defenseOverride)) : base + armor.bonus + defMods.total;
+  const total = isOverridden ? Math.trunc(Number(defenseOverride)) : base + defMods.total;
 
   return {
     total,
     base,
-    armorBonus: armor.bonus,
-    armorSource: armor.sourceName,
+    armorBonus: 0,
+    armorSource: null,
     manifestationBonus: defMods.total,
     appliedDefenseMods: defMods.applied,
     isOverridden
+  };
+}
+
+/**
+ * Resolve os 4 Limiares contextuais (L/M/S/C) do alvo para um ataque específico:
+ * - Soma maior armadura equipada aplicável ao tipo/cobertura do ataque (se `armorApplicable`).
+ * - Soma Manifestações `strengthenThresholds` (se houver).
+ * - Para NPCs com limiares customizados, soma proteção contextual após o valor customizado,
+ *   garantindo `critical = customCritical ?? (severe + 3)`.
+ */
+export function resolveTargetThresholds(
+  targetActor,
+  {
+    damageType = "physical",
+    weaponCategory = "firearm",
+    armorApplicable = true
+  } = {}
+) {
+  if (!targetActor) return null;
+
+  const items = Array.from(targetActor.items ?? []);
+  const armor = armorApplicable
+    ? getBestApplicableArmor(items, { damageType, weaponCategory })
+    : { bonus: 0, sourceName: null };
+
+  const thresholdEffectType = damageType === "mental" ? "thresholdMentalBonus" : "thresholdPhysicalBonus";
+  const thrMods = resolveStackedModifiers(
+    collectActiveManifestationModifiers(items, { effectTypes: [thresholdEffectType] })
+  );
+
+  let baseThresholds;
+  if (targetActor.type === "npc") {
+    const raw = targetActor.system?.thresholds?.[damageType] ?? {};
+    const light = Number(raw.light ?? RULES.thresholdBases.light);
+    const moderate = Number(raw.moderate ?? RULES.thresholdBases.moderate);
+    const severe = Number(raw.severe ?? RULES.thresholdBases.severe);
+    const critical = raw.critical !== null && raw.critical !== undefined
+      ? Number(raw.critical)
+      : severe + RULES.criticalThresholdStep;
+    baseThresholds = { light, moderate, severe, critical };
+  } else {
+    const sys = targetActor.system ?? {};
+    const attrVal = damageType === "mental"
+      ? (sys.attributes?.spirit ?? 0)
+      : (sys.attributes?.physical ?? 0);
+    const overrides = damageType === "mental"
+      ? sys.overrides?.mentalThresholds
+      : sys.overrides?.physicalThresholds;
+    baseThresholds = calculateThresholds(attrVal, { bonus: 0, overrides });
+  }
+
+  const totalBonus = armor.bonus + thrMods.total;
+  return {
+    light: baseThresholds.light + totalBonus,
+    moderate: baseThresholds.moderate + totalBonus,
+    severe: baseThresholds.severe + totalBonus,
+    critical: baseThresholds.critical + totalBonus,
+    base: baseThresholds,
+    armorBonus: armor.bonus,
+    armorSource: armor.sourceName,
+    manifestationBonus: thrMods.total,
+    appliedThresholdMods: thrMods.applied
   };
 }
 
@@ -167,17 +264,14 @@ export function calculateHit({
 }
 
 /**
- * Calcula dano total conforme SPEC seção 11:
+ * Calcula dano total conforme revisão v0.3.0 (Parte I, seção 1.3):
+ * - NENHUM Atributo é somado diretamente ao dano (mesmo que `usesAttributeInDamage: true` legado seja passado).
  * - Armadura JAMAIS é subtraída do dano.
  * - Surpresa adiciona exatamente +4 ao DANO (nunca ao ataque).
- * - Dano mental não recebe automaticamente Físico ou Reflexos.
+ * - Shifts limitados a `maxShiftDamageBonus` (padrão +3).
  */
 export function calculateDamage({
   weaponRollTotal = 0,
-  offensiveAttributeValue = 0,
-  usesAttributeInDamage = true,
-  damageType = "physical",
-  attributeId = null,
   flatDamageBonus = 0,
   shifts = 0,
   maxShiftDamageBonus = RULES.maxShiftDamageBonus,
@@ -186,16 +280,6 @@ export function calculateDamage({
   situationalDamageBonus = 0
 } = {}) {
   const diceTotal = Number(weaponRollTotal) || 0;
-
-  let attributeBonus = 0;
-  if (usesAttributeInDamage) {
-    const blockedMentalPhysicalAttr =
-      damageType === "mental" && (attributeId === "physical" || attributeId === "reflexes");
-    if (!blockedMentalPhysicalAttr) {
-      attributeBonus = Number(offensiveAttributeValue) || 0;
-    }
-  }
-
   const flatBonus = Number(flatDamageBonus) || 0;
   const shiftBonus = Math.min(
     Math.max(0, Number(shifts) || 0),
@@ -207,13 +291,13 @@ export function calculateDamage({
 
   const total = Math.max(
     0,
-    diceTotal + attributeBonus + flatBonus + shiftBonus + surpriseBonus + manBonus + sitBonus
+    diceTotal + flatBonus + shiftBonus + surpriseBonus + manBonus + sitBonus
   );
 
   return {
     total,
     weaponRollTotal: diceTotal,
-    attributeBonus,
+    attributeBonus: 0,
     flatDamageBonus: flatBonus,
     shiftBonus,
     surpriseBonus,
@@ -223,105 +307,235 @@ export function calculateDamage({
 }
 
 /**
- * Classifica o dano total na maior consequência alcançada pelos limiares do alvo.
- * Um golpe não preenche consequências intermediárias; dano < Leve => null.
+ * Classifica o dano total na maior faixa alcançada pelos 4 limiares do alvo:
+ * `critical` (>= Crítico) → `severe` → `moderate` → `light` → `null`.
  */
 export function classifyConsequence(damageTotal, thresholds) {
   const dmg = Number(damageTotal) || 0;
-  const light = Number(thresholds?.light ?? 6);
-  const moderate = Number(thresholds?.moderate ?? 9);
-  const severe = Number(thresholds?.severe ?? 12);
+  const light = Number(thresholds?.light ?? RULES.thresholdBases.light);
+  const moderate = Number(thresholds?.moderate ?? RULES.thresholdBases.moderate);
+  const severe = Number(thresholds?.severe ?? RULES.thresholdBases.severe);
+  const critical = thresholds?.critical !== null && thresholds?.critical !== undefined
+    ? Number(thresholds.critical)
+    : severe + RULES.criticalThresholdStep;
 
   if (dmg < light) return null;
+  if (dmg >= critical) return "critical";
   if (dmg >= severe) return "severe";
   if (dmg >= moderate) return "moderate";
   return "light";
 }
 
 /**
- * Gera a prévia de consequência no alvo (incluindo regra especial de Figurantes NPC).
+ * Gera a prévia contextual de consequência no alvo (com armadura nos Limiares, Crítico e Figurante NPC).
  */
-export function evaluateTargetConsequencePreview(targetActor, damageTotal, damageType = "physical") {
+export function evaluateTargetConsequencePreview(
+  targetActor,
+  damageTotal,
+  options = "physical"
+) {
   if (!targetActor) return null;
 
-  let thresholds;
-  if (targetActor.type === "npc") {
-    thresholds = targetActor.system?.thresholds?.[damageType] ?? { light: 6, moderate: 9, severe: 12 };
-  } else {
-    const derivedThresholds = targetActor.system?.derived?.thresholds?.[damageType];
-    if (derivedThresholds) {
-      thresholds = derivedThresholds;
-    } else {
-      const attrVal = damageType === "mental"
-        ? (targetActor.system?.attributes?.spirit ?? 0)
-        : (targetActor.system?.attributes?.physical ?? 0);
-      thresholds = calculateThresholds(attrVal);
-    }
-  }
+  const opts = typeof options === "string" ? { damageType: options } : (options ?? {});
+  const damageType = opts.damageType ?? "physical";
+  const weaponCategory = opts.weaponCategory ?? "firearm";
+  const armorApplicable = opts.armorApplicable !== false;
+
+  const thresholds = resolveTargetThresholds(targetActor, {
+    damageType,
+    weaponCategory,
+    armorApplicable
+  });
 
   const severity = classifyConsequence(damageTotal, thresholds);
+  const isCritical = severity === "critical";
   const isExtra = targetActor.type === "npc" && targetActor.system?.npc?.category === "extra";
 
   if (isExtra) {
     const resistance = targetActor.system?.npc?.resistance ?? "moderate";
-    const sevIdx = severity ? CONSEQUENCE_SLOTS.indexOf(severity) : -1;
     const resIdx = CONSEQUENCE_SLOTS.indexOf(resistance);
-    const incapacitatesExtra = sevIdx >= 0 && sevIdx >= resIdx;
+    const sevIdx = severity === "critical" ? CONSEQUENCE_SLOTS.length : CONSEQUENCE_SLOTS.indexOf(severity);
+    const incapacitatesExtra = isCritical || (sevIdx >= 0 && sevIdx >= resIdx);
     return {
       severity,
+      isCritical,
       thresholds,
       isExtra: true,
       extraResistance: resistance,
-      incapacitatesExtra
+      incapacitatesExtra,
+      triggersImmediateDowned: incapacitatesExtra,
+      canMitigateWithDetermination: false
     };
   }
 
+  const currentPd = Number(targetActor.system?.determination?.value ?? 0);
   return {
     severity,
+    isCritical,
     thresholds,
     isExtra: false,
     extraResistance: null,
-    incapacitatesExtra: false
+    incapacitatesExtra: false,
+    triggersImmediateDowned: isCritical,
+    canMitigateWithDetermination: isCritical && currentPd >= RULES.determinationMitigateCost
   };
 }
 
 /**
- * Calcula prévia do bônus de ataque e fórmula de dano de uma arma pertencente a um ator.
+ * Resolução pura determinística de resultado Crítico / Downed / 2 PD / Pendência de Ferimento Permanente
+ * (Parte I, seção 1.7 e testes da seção 4).
+ *
+ * Não muta documentos do Foundry diretamente — retorna o próximo estado calculado para testes puros
+ * e para futura integração transacional completa na Fase D.
+ */
+export function evaluateCriticalOutcome({
+  actorState,
+  damageType = "physical",
+  lethal = true,
+  source = "",
+  damage = 0,
+  attackId = "",
+  useDetermination = false
+} = {}) {
+  const state = structuredClone(actorState ?? {});
+  state.wounds = state.wounds ?? {
+    light: { occupied: false, kind: "physical", description: "" },
+    moderate: { occupied: false, kind: "physical", description: "" },
+    severe: { occupied: false, kind: "physical", description: "" }
+  };
+  state.downed = state.downed ?? { active: false, lethal: false, reason: "" };
+  state.determination = state.determination ?? { value: 0, max: RULES.determinationMax };
+  state.criticalInjuriesPending = Array.isArray(state.criticalInjuriesPending) ? state.criticalInjuriesPending : [];
+  state.appliedAttackIds = Array.isArray(state.appliedAttackIds) ? state.appliedAttackIds : [];
+
+  // Idempotência por attackId: reaplicar o mesmo ataque não duplica consequência, PD nem pendência
+  if (attackId && state.appliedAttackIds.includes(attackId)) {
+    return {
+      applied: false,
+      duplicate: true,
+      mitigatedToSevere: false,
+      pdSpent: 0,
+      state
+    };
+  }
+
+  if (attackId) {
+    state.appliedAttackIds.push(attackId);
+  }
+
+  // Mitigação por Determinação (2 PD reduzem Crítico -> Severa ANTES da aplicação; máx. 1 por ataque)
+  if (useDetermination) {
+    const currentPd = Number(state.determination.value) || 0;
+    if (currentPd < RULES.determinationMitigateCost) {
+      throw new RangeError(`PD insuficiente para mitigar Crítico (necessário ${RULES.determinationMitigateCost} PD).`);
+    }
+    state.determination.value = currentPd - RULES.determinationMitigateCost;
+
+    // Severa existente -> agravamento leva a Downed (sem gerar pendência de ferimento permanente de Crítico)
+    if (state.wounds.severe?.occupied) {
+      state.downed = {
+        active: true,
+        lethal: Boolean(lethal),
+        reason: "severeEscalation"
+      };
+    } else {
+      state.wounds.severe = {
+        ...state.wounds.severe,
+        occupied: true,
+        kind: damageType,
+        source: source || state.wounds.severe?.source || ""
+      };
+    }
+
+    return {
+      applied: true,
+      duplicate: false,
+      mitigatedToSevere: true,
+      pdSpent: RULES.determinationMitigateCost,
+      resultingSeverity: "severe",
+      state
+    };
+  }
+
+  // Sem mitigação: Crítico -> Downed imediato sem criar 4º slot
+  state.downed = {
+    active: true,
+    lethal: Boolean(lethal),
+    reason: "critical"
+  };
+
+  // Preenche Severa se vazia; se já ocupada, preserva a consequência existente
+  if (!state.wounds.severe?.occupied) {
+    state.wounds.severe = {
+      ...state.wounds.severe,
+      occupied: true,
+      kind: damageType,
+      source: source || state.wounds.severe?.source || ""
+    };
+  }
+
+  // Pendência de ferimento permanente (evita duplicação pelo mesmo attackId)
+  const alreadyPending = attackId && state.criticalInjuriesPending.some((p) => p.attackId === attackId);
+  if (!alreadyPending) {
+    state.criticalInjuriesPending.push({
+      id: attackId ? `crit_${attackId}` : `crit_${Date.now()}`,
+      attackId: attackId || "",
+      kind: damageType,
+      source: source || "",
+      damage: Number(damage) || 0,
+      resolved: false,
+      resolutionNote: ""
+    });
+  }
+
+  return {
+    applied: true,
+    duplicate: false,
+    mitigatedToSevere: false,
+    pdSpent: 0,
+    resultingSeverity: "critical",
+    deathSavesEnabled: Boolean(lethal),
+    state
+  };
+}
+
+/**
+ * Calcula prévia do bônus de ataque e fórmula de dano de uma arma pertencente a um ator (v0.3.0).
+ * - PC: ataque = Atributo + Skill (suporta valores excepcionais do GM).
+ * - NPC: ataque = `weapon.system.attackBonus` (jamais soma Atributo/Skill duas vezes).
+ * - Dano: `damageFormula + flatDamageBonus` (JAMAIS soma Atributo; evita duplicar `+N` se já constar na fórmula).
  */
 export function computeWeaponPreview(actor, weapon) {
   const sys = weapon?.system ?? {};
   const isNpc = actor?.type === "npc";
 
   let attackBonus = 0;
-  let offensiveAttributeValue = 0;
-  let usesAttributeInDamage = Boolean(sys.usesAttributeInDamage);
-
   if (isNpc) {
     attackBonus = Number(sys.attackBonus ?? 0) || 0;
-    usesAttributeInDamage = false;
   } else if (actor?.type === "character") {
     const attrVal = Number(actor.system?.attributes?.[sys.attributeId] ?? 0) || 0;
     const skillVal = Number(actor.system?.skills?.[sys.skillId] ?? 0) || 0;
     attackBonus = attrVal + skillVal;
-    offensiveAttributeValue = attrVal;
-    if (sys.damageType === "mental" && (sys.attributeId === "physical" || sys.attributeId === "reflexes")) {
-      usesAttributeInDamage = false;
-    }
   }
 
-  const damageFlat = (usesAttributeInDamage ? offensiveAttributeValue : 0) + (Number(sys.flatDamageBonus) || 0);
-  const dice = (sys.damageFormula || "1d4").trim();
-  const damagePreview = damageFlat === 0
+  const dice = (sys.damageFormula || "1d6").trim();
+  const flatBonus = Number(sys.flatDamageBonus) || 0;
+
+  // Evita exibir "+ 2 + 2" caso o usuário tenha digitado manualmente "+2" na própria string de fórmula
+  const formulaHasExplicitModifier = /[+-]\s*\d+\s*$/.test(dice);
+  const effectiveFlat = formulaHasExplicitModifier ? 0 : flatBonus;
+  const damagePreview = effectiveFlat === 0
     ? dice
-    : `${dice} ${damageFlat > 0 ? `+ ${damageFlat}` : `- ${Math.abs(damageFlat)}`}`;
+    : `${dice} ${effectiveFlat > 0 ? `+ ${effectiveFlat}` : `- ${Math.abs(effectiveFlat)}`}`;
 
   return {
     attackBonus,
     attackFormula: buildCheckFormula([attackBonus]),
-    offensiveAttributeValue,
-    usesAttributeInDamage,
+    offensiveAttributeValue: 0,
+    usesAttributeInDamage: false,
+    firearmSize: resolveFirearmSize(weapon),
     damageDice: dice,
-    damageFlat,
+    damageFlat: effectiveFlat,
     damagePreview
   };
 }
@@ -351,12 +565,12 @@ function extractDieFaces(roll) {
 }
 
 /**
- * Executa o fluxo completo de ataque da Fase C:
+ * Executa o fluxo completo de ataque v0.3.0 no Foundry v14:
  * 1. Valida alcance abstrato;
- * 2. Calcula Defesa do alvo (com armadura aplicável e manifestações defensivas);
- * 3. Rola ataque 2d6 com `Roll` real do Foundry;
- * 4. Se acertou (ou modo sem alvo com rolagem de dano), rola dados de dano com `Roll` real;
- * 5. Classifica consequência prevista e publica card adaptado ao chat respeitando privacidade de NPC.
+ * 2. Aplica penalidade de tiro Engajado (curta -1 / longa -2) apenas quando marcado `engaged`;
+ * 3. Resolve Defesa do alvo (SEM armadura) e Limiares contextuais (COM armadura aplicável + Crítico);
+ * 4. Rola ataque 2d6 e, se acertou, rola dados de dano sem Atributo no dano;
+ * 5. Classifica consequência prevista (inclusive `critical`) e publica card adaptado ao chat.
  */
 export async function rollWeaponAttack(
   actor,
@@ -366,6 +580,7 @@ export async function rollWeaponAttack(
     targetToken = null,
     targetRange = null,
     gmRangeOverride = false,
+    engaged = false,
     armorApplicable = true,
     defenseOverride = null,
     surprise = false,
@@ -393,14 +608,15 @@ export async function rollWeaponAttack(
 
   const isNpc = actor.type === "npc";
   const preview = computeWeaponPreview(actor, weapon);
+  const engagedPenalty = getEngagedFirearmPenalty(weapon, { engaged: Boolean(engaged) });
 
-  // Modificadores ativos de Manifestações de ataque e dano (apenas PC por padrão; NPC usa bônus prontos)
+  // Modificadores ativos de Manifestações (apenas PC por padrão; NPC usa bônus prontos)
   const items = Array.from(actor.items ?? []);
   const attackMods = isNpc
     ? { total: 0, applied: [], suppressed: [] }
     : resolveStackedModifiers(
         collectActiveManifestationModifiers(items, {
-          effectTypes: ["attackBonus"],
+          effectTypes: ["attackBonus", "testBonus"],
           attributeId: sys.attributeId,
           skillId: sys.skillId
         })
@@ -412,7 +628,9 @@ export async function rollWeaponAttack(
         collectActiveManifestationModifiers(items, {
           effectTypes: ["damageBonus"],
           attributeId: sys.attributeId,
-          skillId: sys.skillId
+          skillId: sys.skillId,
+          damageType: sys.damageType,
+          weaponCategory: sys.category
         })
       );
 
@@ -422,11 +640,12 @@ export async function rollWeaponAttack(
 
   // Monta fórmula de ataque
   const attackTerms = isNpc
-    ? [preview.attackBonus, rangeEval.penalty, clampedFlank, sitAtk]
+    ? [preview.attackBonus, rangeEval.penalty, engagedPenalty, clampedFlank, sitAtk]
     : [
         Number(actor.system.attributes[sys.attributeId] ?? 0),
         Number(actor.system.skills[sys.skillId] ?? 0),
         rangeEval.penalty,
+        engagedPenalty,
         clampedFlank,
         attackMods.total,
         sitAtk
@@ -437,14 +656,20 @@ export async function rollWeaponAttack(
   await attackRoll.evaluate();
   const attackFaces = extractDieFaces(attackRoll);
 
-  // Defesa do alvo e acerto
+  // Defesa do alvo (SEM armadura) e acerto
   const maxShiftBonus = getConfiguredMaxShiftBonus();
   const targetDefenseInfo = targetActor
     ? resolveTargetDefense(targetActor, {
         damageType: sys.damageType,
-        weaponCategory: sys.category,
-        armorApplicable,
         defenseOverride
+      })
+    : null;
+
+  const targetThresholdsInfo = targetActor
+    ? resolveTargetThresholds(targetActor, {
+        damageType: sys.damageType,
+        weaponCategory: sys.category,
+        armorApplicable
       })
     : null;
 
@@ -478,6 +703,13 @@ export async function rollWeaponAttack(
       isPenalty: true
     });
   }
+  if (engagedPenalty) {
+    attackBreakdown.push({
+      label: game.i18n.localize("ECHOES.Combat.engagedFirearmPenalty"),
+      signed: formatSigned(engagedPenalty),
+      isPenalty: true
+    });
+  }
   if (clampedFlank > 0) {
     attackBreakdown.push({
       label: game.i18n.localize("ECHOES.Combat.flankBonus"),
@@ -498,7 +730,7 @@ export async function rollWeaponAttack(
     });
   }
 
-  // Rola dano se acertou (ou se rolagem sem alvo com dano habilitado)
+  // Rola dano se acertou (ou modo sem alvo com rolagem de dano habilitada)
   let damageRoll = null;
   let damageFaces = [];
   let damageCalc = null;
@@ -507,18 +739,14 @@ export async function rollWeaponAttack(
 
   const shouldRollDamage = hitInfo.hit === true || (!hitInfo.hasTarget && rollDamageOnNoTarget);
   if (shouldRollDamage) {
-    const diceFormula = (sys.damageFormula || "1d4").trim();
+    const diceFormula = (sys.damageFormula || "1d6").trim();
     damageRoll = new foundry.dice.Roll(diceFormula);
     await damageRoll.evaluate();
     damageFaces = extractDieFaces(damageRoll);
 
     damageCalc = calculateDamage({
       weaponRollTotal: damageRoll.total,
-      offensiveAttributeValue: preview.offensiveAttributeValue,
-      usesAttributeInDamage: preview.usesAttributeInDamage,
-      damageType: sys.damageType,
-      attributeId: sys.attributeId,
-      flatDamageBonus: sys.flatDamageBonus,
+      flatDamageBonus: preview.damageFlat,
       shifts: hitInfo.shifts,
       maxShiftDamageBonus: maxShiftBonus,
       surprise,
@@ -530,12 +758,6 @@ export async function rollWeaponAttack(
       label: `${game.i18n.localize("ECHOES.Combat.weaponDice")} (${diceFormula})`,
       signed: `${damageCalc.weaponRollTotal}`
     });
-    if (damageCalc.attributeBonus !== 0) {
-      damageBreakdown.push({
-        label: game.i18n.localize(`ECHOES.Attributes.${sys.attributeId}.label`),
-        signed: formatSigned(damageCalc.attributeBonus)
-      });
-    }
     if (damageCalc.flatDamageBonus !== 0) {
       damageBreakdown.push({
         label: game.i18n.localize("ECHOES.Items.flatDamageBonus"),
@@ -570,7 +792,11 @@ export async function rollWeaponAttack(
     }
 
     if (targetActor) {
-      consequencePreview = evaluateTargetConsequencePreview(targetActor, damageCalc.total, sys.damageType);
+      consequencePreview = evaluateTargetConsequencePreview(targetActor, damageCalc.total, {
+        damageType: sys.damageType,
+        weaponCategory: sys.category,
+        armorApplicable
+      });
     }
   }
 
@@ -596,6 +822,8 @@ export async function rollWeaponAttack(
       damageTypeLabel: game.i18n.localize(`ECHOES.DamageTypes.${sys.damageType}`),
       targetRangeLabel: game.i18n.localize(`ECHOES.Ranges.${chosenRange}`),
       weaponRangeLabel: game.i18n.localize(`ECHOES.Ranges.${effectiveRange}`),
+      engaged: Boolean(engaged),
+      engagedPenalty,
       hasTarget: Boolean(targetActor),
       targetName,
       canRevealTargetStats,
@@ -603,6 +831,7 @@ export async function rollWeaponAttack(
         sys.damageType === "mental" ? "ECHOES.Header.mentalDefense" : "ECHOES.Header.physicalDefense"
       ),
       targetDefenseInfo,
+      targetThresholdsInfo,
       attackFormula,
       attackFaces,
       attackTotal: attackRoll.total,
@@ -635,20 +864,23 @@ export async function rollWeaponAttack(
           targetTokenUuid: targetToken?.uuid ?? null,
           hit: hitInfo.hit,
           shifts: hitInfo.shifts,
+          engaged: Boolean(engaged),
+          engagedPenalty,
           damageTotal: damageCalc?.total ?? null,
           damageType: sys.damageType,
-          predictedSeverity: consequencePreview?.severity ?? null
+          predictedSeverity: consequencePreview?.severity ?? null,
+          isCritical: Boolean(consequencePreview?.isCritical)
         }
       }
     },
     activeMessageMode
   );
 
-  return { attackRoll, damageRoll, hitInfo, damageCalc, consequencePreview, message };
+  return { attackRoll, damageRoll, hitInfo, damageCalc, consequencePreview, targetThresholdsInfo, message };
 }
 
 /**
- * Rola dano manual de uma arma (SPEC seção 6.6 e 18: botão "Rolar dano" para uso manual).
+ * Rola dano manual de uma arma (v0.3.0: sem Atributo no dano).
  */
 export async function rollWeaponDamageManual(
   actor,
@@ -667,18 +899,14 @@ export async function rollWeaponDamageManual(
   const preview = computeWeaponPreview(actor, weapon);
   const maxShiftBonus = getConfiguredMaxShiftBonus();
 
-  const diceFormula = (sys.damageFormula || "1d4").trim();
+  const diceFormula = (sys.damageFormula || "1d6").trim();
   const damageRoll = new foundry.dice.Roll(diceFormula);
   await damageRoll.evaluate();
   const damageFaces = extractDieFaces(damageRoll);
 
   const damageCalc = calculateDamage({
     weaponRollTotal: damageRoll.total,
-    offensiveAttributeValue: preview.offensiveAttributeValue,
-    usesAttributeInDamage: preview.usesAttributeInDamage,
-    damageType: sys.damageType,
-    attributeId: sys.attributeId,
-    flatDamageBonus: sys.flatDamageBonus,
+    flatDamageBonus: preview.damageFlat,
     shifts,
     maxShiftDamageBonus: maxShiftBonus,
     surprise,
@@ -691,12 +919,6 @@ export async function rollWeaponDamageManual(
       signed: `${damageCalc.weaponRollTotal}`
     }
   ];
-  if (damageCalc.attributeBonus !== 0) {
-    damageBreakdown.push({
-      label: game.i18n.localize(`ECHOES.Attributes.${sys.attributeId}.label`),
-      signed: formatSigned(damageCalc.attributeBonus)
-    });
-  }
   if (damageCalc.flatDamageBonus !== 0) {
     damageBreakdown.push({
       label: game.i18n.localize("ECHOES.Items.flatDamageBonus"),

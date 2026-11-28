@@ -2,21 +2,28 @@ import { ECHOES_CONFIG } from "../config.mjs";
 import { ATTRIBUTE_IDS, SKILL_IDS, RULES } from "../constants.mjs";
 import { calculateGiftPmSummary } from "../services/calculations.mjs";
 import { computeWeaponPreview } from "../services/combat.mjs";
+import { DEFAULT_WEAPON_PRESETS, getWeaponPresetData } from "../services/ranges.mjs";
+import {
+  getEffectDefinition,
+  resolveEffectIntensityBonus,
+  resolveInstanceAutomationStatus
+} from "../services/effects-catalog.mjs";
 import { openAttackDialog, openManualDamageDialog } from "../ui/dialogs.mjs";
+import { openEffectPickerDialog } from "../ui/effect-picker.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ItemSheetV2 } = foundry.applications.sheets;
 
 /**
- * Classe base ItemSheetV2 (Foundry VTT v14) para os 5 tipos de Item do Echoes.
+ * Classe base ItemSheetV2 (Foundry VTT v14 — Echoes v0.3.0) para os 5 tipos de Item.
  */
 export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
   /** @override */
   static DEFAULT_OPTIONS = {
     classes: ["echoes-sheet", "echoes-item-sheet"],
     position: {
-      width: 580,
-      height: 540
+      width: 600,
+      height: 560
     },
     window: {
       resizable: true
@@ -28,7 +35,10 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
     actions: {
       editImage: EchoesItemSheet.#onEditImage,
       attackWeapon: EchoesItemSheet.#onAttackWeapon,
-      rollDamage: EchoesItemSheet.#onRollDamage
+      rollDamage: EchoesItemSheet.#onRollDamage,
+      applyWeaponPreset: EchoesItemSheet.#onApplyWeaponPreset,
+      openEffectPicker: EchoesItemSheet.#onOpenEffectPicker,
+      removeEffectInstance: EchoesItemSheet.#onRemoveEffectInstance
     }
   };
 
@@ -59,6 +69,14 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       value,
       label: game.i18n.localize(key)
     }));
+    context.manifestationRangeOptions = Object.entries(ECHOES_CONFIG.manifestationRanges).map(([value, key]) => ({
+      value,
+      label: game.i18n.localize(key)
+    }));
+    context.manifestationDurationOptions = Object.entries(ECHOES_CONFIG.manifestationDurations).map(([value, key]) => ({
+      value,
+      label: game.i18n.localize(key)
+    }));
     context.damageTypeOptions = Object.entries(ECHOES_CONFIG.damageTypes).map(([value, key]) => ({
       value,
       label: game.i18n.localize(key)
@@ -66,6 +84,14 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
     context.weaponCategoryOptions = Object.entries(ECHOES_CONFIG.weaponCategories).map(([value, key]) => ({
       value,
       label: game.i18n.localize(key)
+    }));
+    context.firearmSizeOptions = Object.entries(ECHOES_CONFIG.firearmSizes).map(([value, key]) => ({
+      value,
+      label: game.i18n.localize(key)
+    }));
+    context.weaponPresetOptions = Object.values(DEFAULT_WEAPON_PRESETS).map((p) => ({
+      value: p.id,
+      label: `${p.name} (${p.damageFormula}${p.flatDamageBonus ? ` + ${p.flatDamageBonus}` : ""})`
     }));
     context.armorCoverageOptions = Object.entries(ECHOES_CONFIG.armorCoverages).map(([value, key]) => ({
       value,
@@ -88,12 +114,7 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       value,
       label: game.i18n.localize(key)
     }));
-    context.effectTypeOptions = Object.entries(ECHOES_CONFIG.manifestationEffectTypes).map(([value, key]) => ({
-      value,
-      label: game.i18n.localize(key)
-    }));
 
-    // Campos de texto auxiliares para arrays simples (traits / tags)
     if (Array.isArray(system.traits)) {
       context.traitsText = system.traits.join(", ");
     }
@@ -101,13 +122,11 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       context.tagsText = system.tags.join(", ");
     }
 
-    // Prévia de fórmula de ataque/dano quando Item é arma (SPEC seção 5)
     if (item.type === "weapon") {
       context.isOwned = Boolean(item.actor);
       context.weaponPreview = computeWeaponPreview(item.actor, item);
     }
 
-    // Resumo de PM e Manifestações quando aberto diretamente um Item.gift pertencente a um Actor
     if (item.type === "gift") {
       const linked = item.actor
         ? item.actor.items.filter((i) => i.type === "manifestation" && i.system.giftId === item.id)
@@ -116,14 +135,109 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       context.pmSummary = calculateGiftPmSummary(system.degree, linked);
     }
 
-    // Dons disponíveis no mesmo Actor para vincular uma Manifestação
     if (item.type === "manifestation") {
       context.availableGifts = item.actor
         ? item.actor.items.filter((i) => i.type === "gift").map((g) => ({ value: g.id, label: g.name }))
         : [];
+
+      const rawInstances = Array.isArray(system.effectInstances) ? system.effectInstances : [];
+      context.effectInstancesView = rawInstances.map((inst) => {
+        const def = getEffectDefinition(inst.type);
+        const fields = new Set(def?.configFields ?? ["scope", "notes"]);
+        const automationStatus = resolveInstanceAutomationStatus(inst);
+        const cfg = inst.config ?? {};
+        const label = inst.type === "custom"
+          ? (inst.customName || game.i18n.localize("ECHOES.Effects.customLabel"))
+          : (def && game.i18n.has(def.labelKey) ? game.i18n.localize(def.labelKey) : (def?.label ?? inst.type));
+        const description = def && game.i18n.has(def.descriptionKey)
+          ? game.i18n.localize(def.descriptionKey)
+          : (def?.description ?? "");
+
+        return {
+          id: inst.id,
+          type: inst.type,
+          isCustom: inst.type === "custom",
+          enabled: inst.enabled !== false,
+          customName: inst.customName ?? "",
+          label,
+          description,
+          automationStatus,
+          automationLabel: game.i18n.localize(`ECHOES.Effects.Automation.${automationStatus}`),
+          config: cfg,
+          resolvedBonus: resolveEffectIntensityBonus(cfg),
+          showIntensity: fields.has("intensity"),
+          showDefense: fields.has("defense"),
+          showThresholdKind: fields.has("thresholdKind"),
+          showAttribute: fields.has("attributeId"),
+          showSkill: fields.has("skillId"),
+          showDamageType: fields.has("damageType"),
+          showWeaponCategory: fields.has("weaponCategory"),
+          showDamageFormula: fields.has("damageFormula"),
+          showRange: fields.has("range"),
+          showLethal: fields.has("lethal"),
+          showRangeBands: fields.has("rangeBands"),
+          showDuration: fields.has("duration"),
+          showConditionName: fields.has("conditionName"),
+          showEscapeCondition: fields.has("escapeCondition"),
+          showTargetScope: fields.has("targetScope"),
+          showThreatCategory: fields.has("threatCategory"),
+          showPenaltyValue: fields.has("penaltyValue"),
+          showScope: fields.has("scope")
+        };
+      });
     }
 
     return context;
+  }
+
+  /** @override */
+  async _onRender(context, options) {
+    await super._onRender(context, options);
+    if (!this.isEditable) return;
+
+    if (this.document.type === "manifestation") {
+      const inputs = this.element.querySelectorAll("[data-effect-instance-id][data-effect-field]");
+      for (const el of inputs) {
+        el.addEventListener("change", this.#onEffectInstanceFieldChange.bind(this));
+      }
+    }
+  }
+
+  async #onEffectInstanceFieldChange(event) {
+    event.stopPropagation();
+    const el = event.currentTarget;
+    const instanceId = el.dataset.effectInstanceId;
+    const field = el.dataset.effectField;
+    if (!instanceId || !field) return;
+
+    const current = Array.isArray(this.document.system.effectInstances)
+      ? foundry.utils.deepClone(this.document.system.effectInstances)
+      : [];
+    const target = current.find((inst) => inst.id === instanceId);
+    if (!target) return;
+
+    let value;
+    if (el.type === "checkbox") {
+      value = el.checked;
+    } else if (el.type === "number") {
+      const parsed = Number(el.value);
+      value = Number.isFinite(parsed) ? Math.trunc(parsed) : 0;
+    } else {
+      value = el.value;
+    }
+
+    if (field === "enabled" || field === "customName") {
+      target[field] = value;
+    } else if (field.startsWith("config.")) {
+      const key = field.slice("config.".length);
+      target.config = target.config ?? {};
+      target.config[key] = value;
+      if (key === "intensity" && value !== "custom" && RULES.intensityBonuses[value] !== undefined) {
+        target.config.bonus = RULES.intensityBonuses[value];
+      }
+    }
+
+    await this.document.update({ "system.effectInstances": current });
   }
 
   /** @override */
@@ -132,7 +246,6 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
     const sys = submitData.system;
     if (!sys) return submitData;
 
-    // Normaliza strings separadas por vírgula para ArrayField
     if (typeof sys.traitsText === "string") {
       sys.traits = sys.traitsText
         .split(",")
@@ -148,7 +261,6 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       delete sys.tagsText;
     }
 
-    // Normaliza checkboxes múltiplos de cobertura de armadura
     if (this.document.type === "armor") {
       const checked = Array.from(form.querySelectorAll('input[name="coverageChoice"]:checked')).map(
         (el) => el.value
@@ -158,9 +270,17 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
     }
 
     // Normaliza campos opcionais nullable ("" -> null)
-    for (const nullableKey of ["attackBonus", "damageType", "usesPerScene", "usesRemaining"]) {
+    for (const nullableKey of ["attackBonus", "damageType", "firearmSize", "usesPerScene", "usesRemaining"]) {
       if (sys[nullableKey] === "") {
         sys[nullableKey] = null;
+      }
+    }
+
+    if (sys.dimensions && typeof sys.dimensions === "object") {
+      for (const dimKey of ["intensity", "range", "area", "duration", "control", "activation", "versatility"]) {
+        if (sys.dimensions[dimKey] === "") {
+          sys.dimensions[dimKey] = null;
+        }
       }
     }
 
@@ -198,6 +318,52 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       console.error("Echoes | Erro ao rolar dano pela ficha da arma:", err);
       ui.notifications.error(err.message);
     }
+  }
+
+  static async #onApplyWeaponPreset() {
+    if (!this.isEditable || this.document.type !== "weapon") return;
+    const select = this.element.querySelector("[data-weapon-preset-select]");
+    const presetId = select?.value;
+    if (!presetId) return;
+    const presetData = getWeaponPresetData(presetId);
+    if (!presetData) return;
+
+    await this.document.update({
+      name: presetData.name,
+      system: presetData.system
+    });
+  }
+
+  static async #onOpenEffectPicker() {
+    if (!this.isEditable || this.document.type !== "manifestation") return;
+    await openEffectPickerDialog(this.document);
+  }
+
+  static async #onRemoveEffectInstance(event, target) {
+    if (!this.isEditable || this.document.type !== "manifestation") return;
+    const instanceId = target.dataset.instanceId;
+    if (!instanceId) return;
+
+    const current = Array.isArray(this.document.system.effectInstances)
+      ? foundry.utils.deepClone(this.document.system.effectInstances)
+      : [];
+    const found = current.find((inst) => inst.id === instanceId);
+    if (!found) return;
+
+    const def = getEffectDefinition(found.type);
+    const label = found.type === "custom"
+      ? (found.customName || game.i18n.localize("ECHOES.Effects.customLabel"))
+      : (def?.label ?? found.type);
+
+    const confirmed = await foundry.applications.api.DialogV2.confirm({
+      window: { title: game.i18n.localize("ECHOES.Effects.removeEffectTitle") },
+      content: `<p>${game.i18n.format("ECHOES.Effects.removeEffectConfirm", { name: foundry.utils.escapeHTML(label) })}</p>`,
+      rejectClose: false
+    });
+    if (!confirmed) return;
+
+    const next = current.filter((inst) => inst.id !== instanceId);
+    await this.document.update({ "system.effectInstances": next });
   }
 }
 
@@ -247,8 +413,8 @@ export class EchoesGiftSheet extends EchoesItemSheet {
 export class EchoesManifestationSheet extends EchoesItemSheet {
   static DEFAULT_OPTIONS = {
     position: {
-      width: 620,
-      height: 640
+      width: 680,
+      height: 620
     }
   };
 

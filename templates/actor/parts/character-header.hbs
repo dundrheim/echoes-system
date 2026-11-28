@@ -116,45 +116,61 @@
       <div
         class="echoes-metric-card"
         data-testid="pc-defense-physical"
-        title="{{localize 'ECHOES.Header.defensePhysicalBreakdown' base=derived.defenses.physical.base armor=derived.defenses.physical.armor}}"
+        title="{{localize 'ECHOES.Header.defensePhysicalBreakdown' base=derived.defenses.physical.base gift=derived.defenses.physical.manifestation}}"
       >
         <span class="echoes-label-caps">{{localize "ECHOES.Header.physicalDefense"}}</span>
         <span class="echoes-metric-value" data-testid="pc-defense-physical-value">{{derived.defenses.physical.total}}</span>
         <span class="echoes-metric-sub">
           {{localize "ECHOES.Header.baseLabel"}} {{derived.defenses.physical.base}}
-          {{#if derived.defenses.physical.armor}} + {{derived.defenses.physical.armor}} {{localize "ECHOES.Header.armorShort"}}{{/if}}
+          {{#if derived.defenses.physical.manifestation}} + {{derived.defenses.physical.manifestation}} {{localize "ECHOES.Header.giftShort"}}{{/if}}
         </span>
       </div>
 
       <div
         class="echoes-metric-card"
         data-testid="pc-defense-mental"
-        title="{{localize 'ECHOES.Header.defenseMentalBreakdown' base=derived.defenses.mental.base armor=derived.defenses.mental.armor}}"
+        title="{{localize 'ECHOES.Header.defenseMentalBreakdown' base=derived.defenses.mental.base gift=derived.defenses.mental.manifestation}}"
       >
         <span class="echoes-label-caps">{{localize "ECHOES.Header.mentalDefense"}}</span>
         <span class="echoes-metric-value" data-testid="pc-defense-mental-value">{{derived.defenses.mental.total}}</span>
         <span class="echoes-metric-sub">
           {{localize "ECHOES.Header.baseLabel"}} {{derived.defenses.mental.base}}
-          {{#if derived.defenses.mental.armor}} + {{derived.defenses.mental.armor}} {{localize "ECHOES.Header.armorShort"}}{{/if}}
+          {{#if derived.defenses.mental.manifestation}} + {{derived.defenses.mental.manifestation}} {{localize "ECHOES.Header.giftShort"}}{{/if}}
         </span>
       </div>
 
       <div class="echoes-metric-card echoes-thresholds-card" data-testid="pc-thresholds-physical">
         <span class="echoes-label-caps">{{localize "ECHOES.Header.physicalThresholds"}}</span>
-        <div class="echoes-threshold-triple">
+        <div class="echoes-threshold-quad">
           <span><em>L</em> {{derived.thresholds.physical.light}}</span>
           <span><em>M</em> {{derived.thresholds.physical.moderate}}</span>
           <span><em>S</em> {{derived.thresholds.physical.severe}}</span>
+          <span class="echoes-threshold-critical" title="{{localize 'ECHOES.Header.criticalThresholdTooltip'}}">
+            <em>C</em> {{derived.thresholds.physical.critical}}
+          </span>
         </div>
+        <span class="echoes-metric-sub">
+          {{#if derived.thresholds.physical.armor}}+{{derived.thresholds.physical.armor}} {{localize "ECHOES.Header.armorShort"}}{{/if}}
+          {{#if derived.thresholds.physical.manifestation}} +{{derived.thresholds.physical.manifestation}} {{localize "ECHOES.Header.giftShort"}}{{/if}}
+          {{#unless derived.thresholds.physical.armor}}{{#unless derived.thresholds.physical.manifestation}}{{localize "ECHOES.Header.criticalShortHint"}}{{/unless}}{{/unless}}
+        </span>
       </div>
 
       <div class="echoes-metric-card echoes-thresholds-card" data-testid="pc-thresholds-mental">
         <span class="echoes-label-caps">{{localize "ECHOES.Header.mentalThresholds"}}</span>
-        <div class="echoes-threshold-triple">
+        <div class="echoes-threshold-quad">
           <span><em>L</em> {{derived.thresholds.mental.light}}</span>
           <span><em>M</em> {{derived.thresholds.mental.moderate}}</span>
           <span><em>S</em> {{derived.thresholds.mental.severe}}</span>
+          <span class="echoes-threshold-critical" title="{{localize 'ECHOES.Header.criticalThresholdTooltip'}}">
+            <em>C</em> {{derived.thresholds.mental.critical}}
+          </span>
         </div>
+        <span class="echoes-metric-sub">
+          {{#if derived.thresholds.mental.armor}}+{{derived.thresholds.mental.armor}} {{localize "ECHOES.Header.armorShort"}}{{/if}}
+          {{#if derived.thresholds.mental.manifestation}} +{{derived.thresholds.mental.manifestation}} {{localize "ECHOES.Header.giftShort"}}{{/if}}
+          {{#unless derived.thresholds.mental.armor}}{{#unless derived.thresholds.mental.manifestation}}{{localize "ECHOES.Header.criticalShortHint"}}{{/unless}}{{/unless}}
+        </span>
       </div>
     </div>
 

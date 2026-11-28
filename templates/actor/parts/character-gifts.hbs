@@ -13,7 +13,7 @@
   {{#if gifts.length}}
     <div class="echoes-gifts-stack">
       {{#each gifts as |gift|}}
-        <article class="echoes-card echoes-gift-card {{#unless gift.system.active}}is-inactive{{/unless}}">
+        <article class="echoes-card echoes-gift-card {{#unless gift.system.active}}is-inactive{{/unless}}" data-gift-id="{{gift.id}}">
           <header class="echoes-gift-header">
             <img class="echoes-item-icon" src="{{gift.img}}" alt="{{gift.name}}" />
             <div class="echoes-gift-summary">
@@ -44,6 +44,7 @@
                 class="echoes-icon-btn"
                 data-action="toggleGiftExpand"
                 data-item-id="{{gift.id}}"
+                data-testid="gift-expand-{{gift.id}}"
                 title="{{localize 'ECHOES.Gifts.expandCollapse'}}"
               >
                 <i class="fa-solid {{#if gift.expanded}}fa-chevron-up{{else}}fa-chevron-down{{/if}}" aria-hidden="true"></i>
@@ -165,6 +166,7 @@
                     data-action="createItem"
                     data-type="manifestation"
                     data-gift-id="{{gift.id}}"
+                    data-testid="gift-add-manifestation-{{gift.id}}"
                   >
                     <i class="fa-solid fa-plus" aria-hidden="true"></i>
                     <span>{{localize "ECHOES.Gifts.addManifestation"}}</span>
@@ -174,13 +176,61 @@
                 {{#if gift.manifestations.length}}
                   <ul class="echoes-item-list">
                     {{#each gift.manifestations as |man|}}
-                      <li class="echoes-item-row {{#unless man.system.active}}is-inactive{{/unless}}">
+                      <li class="echoes-item-row echoes-manifestation-card {{#unless man.system.active}}is-inactive{{/unless}}" data-item-id="{{man.id}}">
                         <div class="echoes-item-main">
-                          <strong>{{man.name}}</strong>
-                          <span class="echoes-item-meta">
-                            {{man.effectTypeLabel}} · {{man.intensityLabel}} · {{man.activationLabel}} · {{man.system.pmCost}} PM
-                          </span>
+                          <div class="echoes-man-title-row">
+                            <strong>{{man.name}}</strong>
+                            <span class="echoes-badge">{{man.system.pmCost}} PM</span>
+                          </div>
+                          {{#if man.system.description}}
+                            <span class="echoes-item-meta">{{man.system.description}}</span>
+                          {{/if}}
+
+                          <div class="echoes-tags-row" aria-label="{{localize 'ECHOES.Effects.sectionTitle'}}">
+                            {{#each man.effectTags as |tag|}}
+                              <span
+                                class="echoes-effect-tag-chip is-{{tag.automationStatus}} {{#unless tag.enabled}}is-disabled{{/unless}}"
+                                title="{{tag.description}} ({{tag.automationLabel}})"
+                                data-testid="gift-man-tag-{{tag.type}}"
+                              >
+                                <span>{{tag.label}}</span>
+                                {{#if ../../isEditable}}
+                                  <button
+                                    type="button"
+                                    class="echoes-chip-remove"
+                                    data-action="removeEffectInstance"
+                                    data-item-id="{{man.id}}"
+                                    data-instance-id="{{tag.id}}"
+                                    aria-label="{{localize 'ECHOES.Common.delete'}}"
+                                  >×</button>
+                                {{/if}}
+                              </span>
+                            {{/each}}
+                            {{#if ../isEditable}}
+                              <button
+                                type="button"
+                                class="echoes-chip-add-btn"
+                                data-action="openEffectPicker"
+                                data-item-id="{{man.id}}"
+                                data-testid="gift-man-add-effect-{{man.id}}"
+                              >
+                                <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                                <span>{{localize "ECHOES.Effects.addEffect"}}</span>
+                              </button>
+                            {{/if}}
+                          </div>
+
+                          {{#if man.dimensionChips.length}}
+                            <div class="echoes-dimensions-row" aria-label="{{localize 'ECHOES.Dimensions.sectionTitle'}}">
+                              {{#each man.dimensionChips as |dim|}}
+                                <span class="echoes-dimension-chip" data-testid="gift-man-dim-{{dim.key}}">
+                                  <em>{{dim.label}}:</em> {{dim.value}}
+                                </span>
+                              {{/each}}
+                            </div>
+                          {{/if}}
                         </div>
+
                         <div class="echoes-row-actions">
                           <button
                             type="button"

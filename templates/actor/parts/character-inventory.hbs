@@ -21,6 +21,7 @@
                   {{weapon.preview.damagePreview}} ·
                   {{localize (concat "ECHOES.Ranges." weapon.system.range)}} ·
                   {{localize (concat "ECHOES.DamageTypes." weapon.system.damageType)}}
+                  {{#if weapon.firearmSizeLabel}} · {{weapon.firearmSizeLabel}}{{/if}}
                 </span>
               </div>
               <div class="echoes-row-actions">
@@ -88,8 +89,8 @@
               <div class="echoes-item-main">
                 <strong>{{armor.name}}</strong>
                 <span class="echoes-item-meta">
-                  {{localize "ECHOES.Header.physicalDefense"}} +{{armor.system.physicalDefenseBonus}}
-                  {{#if armor.system.mentalDefenseBonus}} · {{localize "ECHOES.Header.mentalDefense"}} +{{armor.system.mentalDefenseBonus}}{{/if}}
+                  {{localize "ECHOES.Items.physicalThresholdShort"}} +{{armor.system.physicalThresholdBonus}}
+                  {{#if armor.system.mentalThresholdBonus}} · {{localize "ECHOES.Items.mentalThresholdShort"}} +{{armor.system.mentalThresholdBonus}}{{/if}}
                 </span>
               </div>
               <div class="echoes-row-actions">

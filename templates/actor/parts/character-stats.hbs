@@ -52,7 +52,7 @@
       <h2 class="echoes-section-title">{{localize "ECHOES.Stats.attributesTitle"}}</h2>
       <div class="echoes-attributes-list">
         {{#each attributeList as |attr|}}
-          <div class="echoes-attr-card">
+          <div class="echoes-attr-card {{#if attr.isExtraordinary}}is-extraordinary{{/if}}">
             <button
               type="button"
               class="echoes-attr-trigger"
@@ -60,7 +60,18 @@
               data-attribute="{{attr.id}}"
               title="{{localize 'ECHOES.Rolls.clickToRollAttribute'}}"
             >
-              <strong class="echoes-attr-name">{{attr.label}}</strong>
+              <span class="echoes-attr-title-line">
+                <strong class="echoes-attr-name">{{attr.label}}</strong>
+                {{#if attr.isExtraordinary}}
+                  <span
+                    class="echoes-extraordinary-badge"
+                    data-testid="pc-attr-extraordinary-{{attr.id}}"
+                    title="{{localize 'ECHOES.Stats.extraordinaryTooltip' max=attr.conventionalMax}}"
+                  >
+                    {{localize "ECHOES.Stats.extraordinary"}}
+                  </span>
+                {{/if}}
+              </span>
               <span class="echoes-attr-desc">{{attr.description}}</span>
             </button>
             <div class="echoes-stepper">
@@ -70,8 +81,6 @@
                 data-action="stepStat"
                 data-path="system.attributes.{{attr.id}}"
                 data-delta="-1"
-                data-min="{{attr.min}}"
-                data-max="{{attr.max}}"
                 aria-label="{{localize 'ECHOES.Common.decrease'}}"
               >−</button>
               <input
@@ -79,7 +88,7 @@
                 name="system.attributes.{{attr.id}}"
                 value="{{attr.value}}"
                 min="{{attr.min}}"
-                max="{{attr.max}}"
+                {{#unless ../isGM}}max="{{attr.inputMax}}"{{/unless}}
                 step="1"
                 class="echoes-num-input"
                 data-testid="pc-attr-input-{{attr.id}}"
@@ -90,9 +99,8 @@
                 data-action="stepStat"
                 data-path="system.attributes.{{attr.id}}"
                 data-delta="1"
-                data-min="{{attr.min}}"
-                data-max="{{attr.max}}"
                 data-testid="pc-attr-inc-{{attr.id}}"
+                {{#unless attr.canIncrease}}disabled title="{{localize 'ECHOES.Stats.conventionalCapTooltip' max=attr.conventionalMax}}"{{/unless}}
                 aria-label="{{localize 'ECHOES.Common.increase'}}"
               >+</button>
             </div>
@@ -115,10 +123,19 @@
       <h2 class="echoes-section-title">{{localize "ECHOES.Stats.skillsTitle"}}</h2>
       <div class="echoes-skills-list">
         {{#each skillList as |skill|}}
-          <div class="echoes-skill-row">
+          <div class="echoes-skill-row {{#if skill.isExtraordinary}}is-extraordinary{{/if}}">
             <div class="echoes-skill-name-wrap">
               <span class="echoes-skill-name">{{skill.label}}</span>
               <span class="echoes-skill-attr-tag">{{skill.defaultAttributeLabel}}</span>
+              {{#if skill.isExtraordinary}}
+                <span
+                  class="echoes-extraordinary-badge"
+                  data-testid="pc-skill-extraordinary-{{skill.id}}"
+                  title="{{localize 'ECHOES.Stats.extraordinaryTooltip' max=skill.conventionalMax}}"
+                >
+                  {{localize "ECHOES.Stats.extraordinary"}}
+                </span>
+              {{/if}}
             </div>
             <div class="echoes-stepper">
               <button
@@ -127,8 +144,6 @@
                 data-action="stepStat"
                 data-path="system.skills.{{skill.id}}"
                 data-delta="-1"
-                data-min="{{skill.min}}"
-                data-max="{{skill.max}}"
                 aria-label="{{localize 'ECHOES.Common.decrease'}}"
               >−</button>
               <input
@@ -136,7 +151,7 @@
                 name="system.skills.{{skill.id}}"
                 value="{{skill.value}}"
                 min="{{skill.min}}"
-                max="{{skill.max}}"
+                {{#unless ../isGM}}max="{{skill.inputMax}}"{{/unless}}
                 step="1"
                 class="echoes-num-input"
                 data-testid="pc-skill-input-{{skill.id}}"
@@ -147,9 +162,8 @@
                 data-action="stepStat"
                 data-path="system.skills.{{skill.id}}"
                 data-delta="1"
-                data-min="{{skill.min}}"
-                data-max="{{skill.max}}"
                 data-testid="pc-skill-inc-{{skill.id}}"
+                {{#unless skill.canIncrease}}disabled title="{{localize 'ECHOES.Stats.conventionalCapTooltip' max=skill.conventionalMax}}"{{/unless}}
                 aria-label="{{localize 'ECHOES.Common.increase'}}"
               >+</button>
             </div>

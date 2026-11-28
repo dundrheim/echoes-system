@@ -26,3 +26,6 @@ Thumbs.db
 .idea/
 *.swp
 *.swo
+
+# Artefatos locais de empacotamento de release
+dist/

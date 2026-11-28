@@ -1,7 +1,9 @@
 import { ECHOES_CONFIG } from "../config.mjs";
+import { ATTRIBUTE_IDS, SKILL_IDS } from "../constants.mjs";
+import { enforceStatChangePolicy } from "../services/rolls.mjs";
 
 /**
- * Classe de documento Actor do sistema Echoes (Foundry VTT v14).
+ * Classe de documento Actor do sistema Echoes (Foundry VTT v14 — v0.3.0).
  */
 export class EchoesActor extends foundry.documents.Actor {
   /** @override */
@@ -26,6 +28,67 @@ export class EchoesActor extends foundry.documents.Actor {
     }
   }
 
+  /**
+   * Guarda de validação para impedir elevação acima do convencional por não-GM
+   * e jamais truncar valores excepcionais preexistentes ao salvar outros campos.
+   * @override
+   */
+  async _preUpdate(changed, options, user) {
+    const allowed = await super._preUpdate(changed, options, user);
+    if (allowed === false) return false;
+
+    if (this.type === "character" && changed?.system) {
+      const isGM = Boolean(user?.isGM);
+      const creationMode = Boolean(this.system?.characterCreation?.creationMode);
+      const budgets = {
+        attributeBudget: this.system?.characterCreation?.attributeBudget,
+        skillBudget: this.system?.characterCreation?.skillBudget
+      };
+
+      if (changed.system.attributes) {
+        for (const id of ATTRIBUTE_IDS) {
+          if (!(id in changed.system.attributes)) continue;
+          const currentValue = this._source.system.attributes[id];
+          const res = enforceStatChangePolicy({
+            currentValue,
+            nextValue: changed.system.attributes[id],
+            kind: "attribute",
+            statId: id,
+            isGM,
+            creationMode,
+            attributes: this._source.system.attributes,
+            skills: this._source.system.skills,
+            budgets
+          });
+          if (!res.allowed) {
+            changed.system.attributes[id] = res.sanitizedValue;
+          }
+        }
+      }
+
+      if (changed.system.skills) {
+        for (const id of SKILL_IDS) {
+          if (!(id in changed.system.skills)) continue;
+          const currentValue = this._source.system.skills[id];
+          const res = enforceStatChangePolicy({
+            currentValue,
+            nextValue: changed.system.skills[id],
+            kind: "skill",
+            statId: id,
+            isGM,
+            creationMode,
+            attributes: this._source.system.attributes,
+            skills: this._source.system.skills,
+            budgets
+          });
+          if (!res.allowed) {
+            changed.system.skills[id] = res.sanitizedValue;
+          }
+        }
+      }
+    }
+  }
+
   /** @override */
   getRollData() {
     const data = super.getRollData();
@@ -37,8 +100,8 @@ export class EchoesActor extends foundry.documents.Actor {
         mental: { total: 9 }
       };
       data.thresholds = this.system.derived?.thresholds ?? {
-        physical: { light: 6, moderate: 9, severe: 12 },
-        mental: { light: 6, moderate: 9, severe: 12 }
+        physical: { light: 6, moderate: 9, severe: 12, critical: 15 },
+        mental: { light: 6, moderate: 9, severe: 12, critical: 15 }
       };
     } else if (this.type === "npc") {
       data.initiativeBonus = Number(this.system.initiativeBonus) || 0;

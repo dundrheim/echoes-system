@@ -1,0 +1,746 @@
+import { RULES } from "../constants.mjs";
+
+/**
+ * Biblioteca modular de 30 Efeitos Canônicos de Manifestações (Echoes v0.3.0).
+ * 4 categorias (8 + 8 + 6 + 8 = 30 entradas únicas, chaves estáveis em inglês).
+ * Declarativa e segura: zero eval/Function/scripts arbitrários.
+ */
+
+export const EFFECT_CATEGORIES = Object.freeze([
+  Object.freeze({
+    id: "amplificationResistance",
+    labelKey: "ECHOES.Effects.Categories.amplificationResistance",
+    expectedCount: 8
+  }),
+  Object.freeze({
+    id: "offensiveControl",
+    labelKey: "ECHOES.Effects.Categories.offensiveControl",
+    expectedCount: 8
+  }),
+  Object.freeze({
+    id: "mobilityTransformation",
+    labelKey: "ECHOES.Effects.Categories.mobilityTransformation",
+    expectedCount: 6
+  }),
+  Object.freeze({
+    id: "perceptionCreationManipulation",
+    labelKey: "ECHOES.Effects.Categories.perceptionCreationManipulation",
+    expectedCount: 8
+  })
+]);
+
+export const EFFECT_CATALOG = Object.freeze([
+  // =========================================================================
+  // 1. Amplificação e Resistência (8)
+  // =========================================================================
+  Object.freeze({
+    id: "amplifyTest",
+    category: "amplificationResistance",
+    label: "Amplificar Teste",
+    labelKey: "ECHOES.Effects.Items.amplifyTest.label",
+    description: "+1/+2/+3 apenas para testes relacionados ao escopo declarado do Dom.",
+    descriptionKey: "ECHOES.Effects.Items.amplifyTest.description",
+    automationStatus: "automated",
+    applicability: "tests",
+    supportsMultipleInstances: true,
+    configFields: ["intensity", "attributeId", "skillId", "scope", "notes"],
+    defaultConfig: { intensity: "minor", bonus: 1, attributeId: "", skillId: "", scope: "", notes: "" }
+  }),
+  Object.freeze({
+    id: "amplifyDamage",
+    category: "amplificationResistance",
+    label: "Amplificar Dano",
+    labelKey: "ECHOES.Effects.Items.amplifyDamage.label",
+    description: "+1/+2/+3 no dano de ataques explicitamente abrangidos pelo Dom.",
+    descriptionKey: "ECHOES.Effects.Items.amplifyDamage.description",
+    automationStatus: "automated",
+    applicability: "damage",
+    supportsMultipleInstances: true,
+    configFields: ["intensity", "damageType", "weaponCategory", "scope", "notes"],
+    defaultConfig: { intensity: "minor", bonus: 1, damageType: "physical", weaponCategory: "", scope: "", notes: "" }
+  }),
+  Object.freeze({
+    id: "amplifyDefense",
+    category: "amplificationResistance",
+    label: "Amplificar Defesa",
+    labelKey: "ECHOES.Effects.Items.amplifyDefense.label",
+    description: "+1/+2/+3 na Defesa Física ou Mental (não altera Limiares).",
+    descriptionKey: "ECHOES.Effects.Items.amplifyDefense.description",
+    automationStatus: "automated",
+    applicability: "defense",
+    supportsMultipleInstances: true,
+    configFields: ["defense", "intensity", "scope", "notes"],
+    defaultConfig: { defense: "physical", intensity: "minor", bonus: 1, scope: "", notes: "" }
+  }),
+  Object.freeze({
+    id: "strengthenThresholds",
+    category: "amplificationResistance",
+    label: "Fortalecer Limiares",
+    labelKey: "ECHOES.Effects.Items.strengthenThresholds.label",
+    description: "+1/+2/+3 nos Limiares Físicos ou Mentais (não altera Defesa).",
+    descriptionKey: "ECHOES.Effects.Items.strengthenThresholds.description",
+    automationStatus: "automated",
+    applicability: "thresholds",
+    supportsMultipleInstances: true,
+    configFields: ["thresholdKind", "intensity", "scope", "notes"],
+    defaultConfig: { thresholdKind: "physical", intensity: "minor", bonus: 1, scope: "", notes: "" }
+  }),
+  Object.freeze({
+    id: "amplifyInitiative",
+    category: "amplificationResistance",
+    label: "Amplificar Iniciativa",
+    labelKey: "ECHOES.Effects.Items.amplifyInitiative.label",
+    description: "+1/+2/+3 no bônus de Iniciativa do personagem.",
+    descriptionKey: "ECHOES.Effects.Items.amplifyInitiative.description",
+    automationStatus: "automated",
+    applicability: "initiative",
+    supportsMultipleInstances: true,
+    configFields: ["intensity", "scope", "notes"],
+    defaultConfig: { intensity: "minor", bonus: 1, scope: "", notes: "" }
+  }),
+  Object.freeze({
+    id: "effectiveAttribute",
+    category: "amplificationResistance",
+    label: "Atributo Efetivo",
+    labelKey: "ECHOES.Effects.Items.effectiveAttribute.label",
+    description: "Aumenta atributo somente em aplicação delimitada (não soma automaticamente em derivados ou dano).",
+    descriptionKey: "ECHOES.Effects.Items.effectiveAttribute.description",
+    automationStatus: "partial",
+    applicability: "tests",
+    supportsMultipleInstances: true,
+    configFields: ["attributeId", "intensity", "scope", "notes"],
+    defaultConfig: { attributeId: "physical", intensity: "minor", bonus: 1, scope: "", notes: "" }
+  }),
+  Object.freeze({
+    id: "specialResistance",
+    category: "amplificationResistance",
+    label: "Resistência Especial",
+    labelKey: "ECHOES.Effects.Items.specialResistance.label",
+    description: "Protege contra dano ou condição específica definida narrativamente.",
+    descriptionKey: "ECHOES.Effects.Items.specialResistance.description",
+    automationStatus: "manual",
+    applicability: "resistance",
+    supportsMultipleInstances: true,
+    configFields: ["threatCategory", "intensity", "scope", "notes"],
+    defaultConfig: { threatCategory: "", intensity: "minor", scope: "", notes: "" }
+  }),
+  Object.freeze({
+    id: "immunity",
+    category: "amplificationResistance",
+    label: "Imunidade",
+    labelKey: "ECHOES.Effects.Items.immunity.label",
+    description: "Ignora efeito muito específico, sujeito a limites e exceções claras.",
+    descriptionKey: "ECHOES.Effects.Items.immunity.description",
+    automationStatus: "manual",
+    applicability: "resistance",
+    supportsMultipleInstances: true,
+    configFields: ["threatCategory", "scope", "notes"],
+    defaultConfig: { threatCategory: "", scope: "", notes: "" }
+  }),
+
+  // =========================================================================
+  // 2. Ofensiva e Controle (8)
+  // =========================================================================
+  Object.freeze({
+    id: "supernaturalAttack",
+    category: "offensiveControl",
+    label: "Ataque Sobrenatural",
+    labelKey: "ECHOES.Effects.Items.supernaturalAttack.label",
+    description: "Ataque sobrenatural físico ou mental com fórmula de dados própria.",
+    descriptionKey: "ECHOES.Effects.Items.supernaturalAttack.description",
+    automationStatus: "partial",
+    applicability: "attack",
+    supportsMultipleInstances: true,
+    configFields: ["damageType", "damageFormula", "skillId", "range", "lethal", "notes"],
+    defaultConfig: {
+      damageType: "physical",
+      damageFormula: "2d6",
+      skillId: "channeling",
+      range: "short",
+      lethal: true,
+      notes: ""
+    }
+  }),
+  Object.freeze({
+    id: "penetration",
+    category: "offensiveControl",
+    label: "Penetração",
+    labelKey: "ECHOES.Effects.Items.penetration.label",
+    description: "Supera proteção, cobertura ou resistência delimitada.",
+    descriptionKey: "ECHOES.Effects.Items.penetration.description",
+    automationStatus: "manual",
+    applicability: "attack",
+    supportsMultipleInstances: true,
+    configFields: ["targetProtection", "scope", "notes"],
+    defaultConfig: { targetProtection: "", scope: "", notes: "" }
+  }),
+  Object.freeze({
+    id: "immobilization",
+    category: "offensiveControl",
+    label: "Imobilização",
+    labelKey: "ECHOES.Effects.Items.immobilization.label",
+    description: "Restringe movimentos de um alvo com condição de escape definida.",
+    descriptionKey: "ECHOES.Effects.Items.immobilization.description",
+    automationStatus: "manual",
+    applicability: "control",
+    supportsMultipleInstances: true,
+    configFields: ["targetScope", "duration", "escapeCondition", "notes"],
+    defaultConfig: { targetScope: "", duration: "", escapeCondition: "", notes: "" }
+  }),
+  Object.freeze({
+    id: "forcedMovement",
+    category: "offensiveControl",
+    label: "Deslocamento Forçado",
+    labelKey: "ECHOES.Effects.Items.forcedMovement.label",
+    description: "Empurra, puxa ou arremessa alvos entre faixas narrativas.",
+    descriptionKey: "ECHOES.Effects.Items.forcedMovement.description",
+    automationStatus: "manual",
+    applicability: "control",
+    supportsMultipleInstances: true,
+    configFields: ["direction", "rangeBands", "targetScope", "notes"],
+    defaultConfig: { direction: "", rangeBands: 1, targetScope: "", notes: "" }
+  }),
+  Object.freeze({
+    id: "debilitation",
+    category: "offensiveControl",
+    label: "Debilitação",
+    labelKey: "ECHOES.Effects.Items.debilitation.label",
+    description: "Aplica penalidade temporária sobre atributo, Skill ou ação do alvo.",
+    descriptionKey: "ECHOES.Effects.Items.debilitation.description",
+    automationStatus: "manual",
+    applicability: "control",
+    supportsMultipleInstances: true,
+    configFields: ["targetScope", "penaltyValue", "duration", "notes"],
+    defaultConfig: { targetScope: "", penaltyValue: -1, duration: "", notes: "" }
+  }),
+  Object.freeze({
+    id: "supernaturalCondition",
+    category: "offensiveControl",
+    label: "Condição Sobrenatural",
+    labelKey: "ECHOES.Effects.Items.supernaturalCondition.label",
+    description: "Aplica condição sobrenatural específica com duração e remoção definidas.",
+    descriptionKey: "ECHOES.Effects.Items.supernaturalCondition.description",
+    automationStatus: "manual",
+    applicability: "control",
+    supportsMultipleInstances: true,
+    configFields: ["conditionName", "duration", "escapeCondition", "notes"],
+    defaultConfig: { conditionName: "", duration: "", escapeCondition: "", notes: "" }
+  }),
+  Object.freeze({
+    id: "barrier",
+    category: "offensiveControl",
+    label: "Barreira",
+    labelKey: "ECHOES.Effects.Items.barrier.label",
+    description: "Bloqueia ataques, movimento ou acesso em uma área/zona.",
+    descriptionKey: "ECHOES.Effects.Items.barrier.description",
+    automationStatus: "manual",
+    applicability: "control",
+    supportsMultipleInstances: true,
+    configFields: ["blockType", "duration", "scope", "notes"],
+    defaultConfig: { blockType: "", duration: "", scope: "", notes: "" }
+  }),
+  Object.freeze({
+    id: "areaAttack",
+    category: "offensiveControl",
+    label: "Ataque em Área",
+    labelKey: "ECHOES.Effects.Items.areaAttack.label",
+    description: "Estende efeito ofensivo a múltiplos alvos em uma zona.",
+    descriptionKey: "ECHOES.Effects.Items.areaAttack.description",
+    automationStatus: "manual",
+    applicability: "attack",
+    supportsMultipleInstances: true,
+    configFields: ["targetScope", "scope", "notes"],
+    defaultConfig: { targetScope: "", scope: "", notes: "" }
+  }),
+
+  // =========================================================================
+  // 3. Mobilidade e Transformação (6)
+  // =========================================================================
+  Object.freeze({
+    id: "enhancedMobility",
+    category: "mobilityTransformation",
+    label: "Mobilidade Aprimorada",
+    labelKey: "ECHOES.Effects.Items.enhancedMobility.label",
+    description: "Aumenta deslocamento, salto ou velocidade em faixas narrativas.",
+    descriptionKey: "ECHOES.Effects.Items.enhancedMobility.description",
+    automationStatus: "manual",
+    applicability: "mobility",
+    supportsMultipleInstances: true,
+    configFields: ["rangeBands", "scope", "notes"],
+    defaultConfig: { rangeBands: 1, scope: "", notes: "" }
+  }),
+  Object.freeze({
+    id: "flight",
+    category: "mobilityTransformation",
+    label: "Voo",
+    labelKey: "ECHOES.Effects.Items.flight.label",
+    description: "Permite mover-se pelo ar conforme limitações e duração do Dom.",
+    descriptionKey: "ECHOES.Effects.Items.flight.description",
+    automationStatus: "manual",
+    applicability: "mobility",
+    supportsMultipleInstances: true,
+    configFields: ["duration", "scope", "notes"],
+    defaultConfig: { duration: "", scope: "", notes: "" }
+  }),
+  Object.freeze({
+    id: "teleportation",
+    category: "mobilityTransformation",
+    label: "Teletransporte",
+    labelKey: "ECHOES.Effects.Items.teleportation.label",
+    description: "Reposicionamento instantâneo entre faixas narrativas com restrições.",
+    descriptionKey: "ECHOES.Effects.Items.teleportation.description",
+    automationStatus: "manual",
+    applicability: "mobility",
+    supportsMultipleInstances: true,
+    configFields: ["range", "targetScope", "scope", "notes"],
+    defaultConfig: { range: "short", targetScope: "", scope: "", notes: "" }
+  }),
+  Object.freeze({
+    id: "intangibility",
+    category: "mobilityTransformation",
+    label: "Intangibilidade",
+    labelKey: "ECHOES.Effects.Items.intangibility.label",
+    description: "Atravessa matéria sólida ou permite que ataques o atravessem.",
+    descriptionKey: "ECHOES.Effects.Items.intangibility.description",
+    automationStatus: "manual",
+    applicability: "transformation",
+    supportsMultipleInstances: true,
+    configFields: ["duration", "scope", "notes"],
+    defaultConfig: { duration: "", scope: "", notes: "" }
+  }),
+  Object.freeze({
+    id: "metamorphosis",
+    category: "mobilityTransformation",
+    label: "Metamorfose",
+    labelKey: "ECHOES.Effects.Items.metamorphosis.label",
+    description: "Altera aparência, anatomia ou propriedades físicas.",
+    descriptionKey: "ECHOES.Effects.Items.metamorphosis.description",
+    automationStatus: "manual",
+    applicability: "transformation",
+    supportsMultipleInstances: true,
+    configFields: ["forms", "duration", "scope", "notes"],
+    defaultConfig: { forms: "", duration: "", scope: "", notes: "" }
+  }),
+  Object.freeze({
+    id: "adaptation",
+    category: "mobilityTransformation",
+    label: "Adaptação",
+    labelKey: "ECHOES.Effects.Items.adaptation.label",
+    description: "Permite operar normalmente em ambientes hostis ou extremos.",
+    descriptionKey: "ECHOES.Effects.Items.adaptation.description",
+    automationStatus: "manual",
+    applicability: "transformation",
+    supportsMultipleInstances: true,
+    configFields: ["environment", "duration", "scope", "notes"],
+    defaultConfig: { environment: "", duration: "", scope: "", notes: "" }
+  }),
+
+  // =========================================================================
+  // 4. Percepção, Criação e Manipulação (8)
+  // =========================================================================
+  Object.freeze({
+    id: "supernaturalSense",
+    category: "perceptionCreationManipulation",
+    label: "Sentido Sobrenatural",
+    labelKey: "ECHOES.Effects.Items.supernaturalSense.label",
+    description: "Detecta elementos, energias ou presenças imperceptíveis.",
+    descriptionKey: "ECHOES.Effects.Items.supernaturalSense.description",
+    automationStatus: "manual",
+    applicability: "perception",
+    supportsMultipleInstances: true,
+    configFields: ["detectedTarget", "range", "scope", "notes"],
+    defaultConfig: { detectedTarget: "", range: "medium", scope: "", notes: "" }
+  }),
+  Object.freeze({
+    id: "revelation",
+    category: "perceptionCreationManipulation",
+    label: "Revelação",
+    labelKey: "ECHOES.Effects.Items.revelation.label",
+    description: "Descobre informações ocultas, verdades ou rastros sobrenaturais.",
+    descriptionKey: "ECHOES.Effects.Items.revelation.description",
+    automationStatus: "manual",
+    applicability: "perception",
+    supportsMultipleInstances: true,
+    configFields: ["infoType", "range", "scope", "notes"],
+    defaultConfig: { infoType: "", range: "short", scope: "", notes: "" }
+  }),
+  Object.freeze({
+    id: "illusion",
+    category: "perceptionCreationManipulation",
+    label: "Ilusão",
+    labelKey: "ECHOES.Effects.Items.illusion.label",
+    description: "Altera a percepção sensorial de alvos.",
+    descriptionKey: "ECHOES.Effects.Items.illusion.description",
+    automationStatus: "manual",
+    applicability: "perception",
+    supportsMultipleInstances: true,
+    configFields: ["senses", "targetScope", "duration", "notes"],
+    defaultConfig: { senses: "", targetScope: "", duration: "", notes: "" }
+  }),
+  Object.freeze({
+    id: "creation",
+    category: "perceptionCreationManipulation",
+    label: "Criação",
+    labelKey: "ECHOES.Effects.Items.creation.label",
+    description: "Materializa objetos, estruturas ou substâncias sob limites claros.",
+    descriptionKey: "ECHOES.Effects.Items.creation.description",
+    automationStatus: "manual",
+    applicability: "creation",
+    supportsMultipleInstances: true,
+    configFields: ["substance", "duration", "scope", "notes"],
+    defaultConfig: { substance: "", duration: "", scope: "", notes: "" }
+  }),
+  Object.freeze({
+    id: "summoning",
+    category: "perceptionCreationManipulation",
+    label: "Invocação",
+    labelKey: "ECHOES.Effects.Items.summoning.label",
+    description: "Invoca ou convoca entidade auxiliar temporária.",
+    descriptionKey: "ECHOES.Effects.Items.summoning.description",
+    automationStatus: "manual",
+    applicability: "creation",
+    supportsMultipleInstances: true,
+    configFields: ["entityType", "duration", "scope", "notes"],
+    defaultConfig: { entityType: "", duration: "", scope: "", notes: "" }
+  }),
+  Object.freeze({
+    id: "manipulation",
+    category: "perceptionCreationManipulation",
+    label: "Manipulação",
+    labelKey: "ECHOES.Effects.Items.manipulation.label",
+    description: "Controla matéria, energia ou fenômeno dentro do Domínio.",
+    descriptionKey: "ECHOES.Effects.Items.manipulation.description",
+    automationStatus: "manual",
+    applicability: "manipulation",
+    supportsMultipleInstances: true,
+    configFields: ["domainTarget", "targetScope", "scope", "notes"],
+    defaultConfig: { domainTarget: "", targetScope: "", scope: "", notes: "" }
+  }),
+  Object.freeze({
+    id: "nullification",
+    category: "perceptionCreationManipulation",
+    label: "Anulação",
+    labelKey: "ECHOES.Effects.Items.nullification.label",
+    description: "Interrompe, suprime ou enfraquece efeito sobrenatural.",
+    descriptionKey: "ECHOES.Effects.Items.nullification.description",
+    automationStatus: "manual",
+    applicability: "manipulation",
+    supportsMultipleInstances: true,
+    configFields: ["targetEffect", "scope", "notes"],
+    defaultConfig: { targetEffect: "", scope: "", notes: "" }
+  }),
+  Object.freeze({
+    id: "restoration",
+    category: "perceptionCreationManipulation",
+    label: "Restauração",
+    labelKey: "ECHOES.Effects.Items.restoration.label",
+    description: "Recupera, repara ou resolve condição ou dano sob critérios narrativos.",
+    descriptionKey: "ECHOES.Effects.Items.restoration.description",
+    automationStatus: "manual",
+    applicability: "manipulation",
+    supportsMultipleInstances: true,
+    configFields: ["targetScope", "recoveryType", "scope", "notes"],
+    defaultConfig: { targetScope: "", recoveryType: "", scope: "", notes: "" }
+  })
+]);
+
+export const CANONICAL_EFFECT_IDS = Object.freeze(EFFECT_CATALOG.map((e) => e.id));
+export const EFFECT_INSTANCE_TYPES = Object.freeze([...CANONICAL_EFFECT_IDS, "custom"]);
+
+const EFFECT_BY_ID = new Map(EFFECT_CATALOG.map((entry) => [entry.id, entry]));
+
+export const CUSTOM_EFFECT_DEFINITION = Object.freeze({
+  id: "custom",
+  category: "custom",
+  label: "Aplicação Personalizada (Manual)",
+  labelKey: "ECHOES.Effects.customLabel",
+  description: "Aplicação narrativa personalizada fora dos 30 tipos canônicos; resolvida manualmente.",
+  descriptionKey: "ECHOES.Effects.customDescription",
+  automationStatus: "manual",
+  applicability: "manual",
+  supportsMultipleInstances: true,
+  configFields: ["scope", "notes"],
+  defaultConfig: { scope: "", notes: "" }
+});
+
+export function getEffectDefinition(type) {
+  if (type === "custom") return CUSTOM_EFFECT_DEFINITION;
+  return EFFECT_BY_ID.get(type) ?? null;
+}
+
+/**
+ * Normaliza texto para busca tolerante a acentos e caixa.
+ */
+export function normalizeSearchText(str) {
+  return String(str ?? "")
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .trim();
+}
+
+/**
+ * Pesquisa no catálogo dos 30 efeitos canônicos por nome, descrição, ID ou categoria.
+ */
+export function searchEffectCatalog(query = "", { category = null } = {}) {
+  const q = normalizeSearchText(query);
+  return EFFECT_CATALOG.filter((entry) => {
+    if (category && entry.category !== category) return false;
+    if (!q) return true;
+    const haystack = normalizeSearchText(`${entry.label} ${entry.description} ${entry.id}`);
+    return haystack.includes(q);
+  });
+}
+
+/**
+ * Gera um identificador estável único para cada instância de efeito na Manifestação.
+ */
+export function generateEffectInstanceId(prefix = "eff") {
+  if (typeof globalThis.crypto?.randomUUID === "function") {
+    return `${prefix}_${globalThis.crypto.randomUUID().slice(0, 8)}`;
+  }
+  const rand = Math.floor(Date.now() % 1_000_000_000).toString(36);
+  const seq = (generateEffectInstanceId._seq = (generateEffectInstanceId._seq ?? 0) + 1).toString(36);
+  return `${prefix}_${rand}_${seq}`;
+}
+
+/**
+ * Calcula o bônus numérico convencional a partir de intensidade ou bônus explícito.
+ */
+export function resolveEffectIntensityBonus(config = {}) {
+  if (config.intensity && config.intensity !== "custom" && RULES.intensityBonuses[config.intensity] !== undefined) {
+    return RULES.intensityBonuses[config.intensity];
+  }
+  const num = Number(config.bonus ?? 0);
+  return Number.isFinite(num) ? Math.trunc(num) : 0;
+}
+
+/**
+ * Cria uma nova instância de efeito validada a partir do catálogo.
+ */
+export function createEffectInstance(type, { id = null, enabled = true, customName = "", config = {} } = {}) {
+  const def = getEffectDefinition(type);
+  if (!def) {
+    throw new RangeError(`Tipo de efeito desconhecido no catálogo Echoes: ${type}`);
+  }
+  const mergedConfig = { ...def.defaultConfig, ...(config ?? {}) };
+  if (mergedConfig.intensity && mergedConfig.intensity !== "custom" && "bonus" in def.defaultConfig) {
+    mergedConfig.bonus = resolveEffectIntensityBonus(mergedConfig);
+  }
+  return {
+    id: id || generateEffectInstanceId(type === "custom" ? "cst" : "eff"),
+    type: def.id,
+    enabled: Boolean(enabled),
+    customName: type === "custom" ? String(customName || "") : "",
+    config: mergedConfig
+  };
+}
+
+/**
+ * Determina o status de automação REAL de uma instância de efeito com base na engine implementada.
+ * Regra 14.3: escopo não configurado em efeitos condicionais (ex.: amplifyTest sem skill/atributo)
+ * resulta em resolução manual, jamais aplicando bônus global `scope: all` por omissão.
+ */
+export function resolveInstanceAutomationStatus(instance) {
+  if (!instance) return "manual";
+  const def = getEffectDefinition(instance.type);
+  if (!def) return "manual";
+  if (def.id === "custom") return "manual";
+
+  const cfg = instance.config ?? {};
+
+  switch (def.id) {
+    case "amplifyDefense":
+      return cfg.defense === "physical" || cfg.defense === "mental" ? "automated" : "manual";
+    case "strengthenThresholds":
+      return cfg.thresholdKind === "physical" || cfg.thresholdKind === "mental" ? "automated" : "manual";
+    case "amplifyInitiative":
+      return resolveEffectIntensityBonus(cfg) !== 0 ? "automated" : "manual";
+    case "amplifyDamage":
+      return resolveEffectIntensityBonus(cfg) !== 0 ? "automated" : "manual";
+    case "amplifyTest":
+      return (cfg.attributeId || cfg.skillId) && resolveEffectIntensityBonus(cfg) !== 0
+        ? "automated"
+        : "manual";
+    case "effectiveAttribute":
+      return cfg.attributeId && resolveEffectIntensityBonus(cfg) !== 0 ? "partial" : "manual";
+    case "supernaturalAttack":
+      return cfg.damageFormula ? "partial" : "manual";
+    default:
+      return def.automationStatus;
+  }
+}
+
+/**
+ * Mapeamento seguro de tipos legados (v0.1/v0.2) para instâncias da biblioteca v0.3.0.
+ * Se não houver equivalência segura, preserva em `custom` / `manual` sem perder dados.
+ */
+export function mapLegacyEffectTypeToInstances(legacySystem = {}) {
+  const legacyType = legacySystem?.effectType;
+  if (!legacyType || legacyType === "narrativePermission") {
+    return [];
+  }
+
+  const intensity = legacySystem.intensity || "minor";
+  const bonus = Number(legacySystem.bonus) || RULES.intensityBonuses[intensity] || 0;
+  const skillScope = Array.isArray(legacySystem.skillScope) ? legacySystem.skillScope : [];
+  const firstSkill = skillScope[0] || "";
+  const attrScope = legacySystem.attributeScope || "";
+  const baseNotes = legacySystem.limitations || "";
+
+  switch (legacyType) {
+    case "testBonus":
+    case "attackBonus":
+      return [
+        createEffectInstance("amplifyTest", {
+          id: "mig_legacy_1",
+          enabled: true,
+          config: {
+            intensity: bonus >= 1 && bonus <= 3 ? (["", "minor", "major", "extreme"][bonus]) : "custom",
+            bonus,
+            attributeId: attrScope,
+            skillId: firstSkill,
+            scope: legacyType === "attackBonus" ? "Ataques" : (legacySystem.label || ""),
+            notes: baseNotes
+          }
+        })
+      ];
+    case "damageBonus":
+      return [
+        createEffectInstance("amplifyDamage", {
+          id: "mig_legacy_1",
+          enabled: true,
+          config: {
+            intensity: bonus >= 1 && bonus <= 3 ? (["", "minor", "major", "extreme"][bonus]) : "custom",
+            bonus,
+            damageType: legacySystem.damageType || "physical",
+            scope: legacySystem.label || "",
+            notes: baseNotes
+          }
+        })
+      ];
+    case "defensePhysicalBonus":
+      return [
+        createEffectInstance("amplifyDefense", {
+          id: "mig_legacy_1",
+          enabled: true,
+          config: {
+            defense: "physical",
+            intensity: bonus >= 1 && bonus <= 3 ? (["", "minor", "major", "extreme"][bonus]) : "custom",
+            bonus,
+            scope: legacySystem.label || "",
+            notes: baseNotes
+          }
+        })
+      ];
+    case "defenseMentalBonus":
+      return [
+        createEffectInstance("amplifyDefense", {
+          id: "mig_legacy_1",
+          enabled: true,
+          config: {
+            defense: "mental",
+            intensity: bonus >= 1 && bonus <= 3 ? (["", "minor", "major", "extreme"][bonus]) : "custom",
+            bonus,
+            scope: legacySystem.label || "",
+            notes: baseNotes
+          }
+        })
+      ];
+    case "thresholdPhysicalBonus":
+      return [
+        createEffectInstance("strengthenThresholds", {
+          id: "mig_legacy_1",
+          enabled: true,
+          config: {
+            thresholdKind: "physical",
+            intensity: bonus >= 1 && bonus <= 3 ? (["", "minor", "major", "extreme"][bonus]) : "custom",
+            bonus,
+            scope: legacySystem.label || "",
+            notes: baseNotes
+          }
+        })
+      ];
+    case "thresholdMentalBonus":
+      return [
+        createEffectInstance("strengthenThresholds", {
+          id: "mig_legacy_1",
+          enabled: true,
+          config: {
+            thresholdKind: "mental",
+            intensity: bonus >= 1 && bonus <= 3 ? (["", "minor", "major", "extreme"][bonus]) : "custom",
+            bonus,
+            scope: legacySystem.label || "",
+            notes: baseNotes
+          }
+        })
+      ];
+    case "initiativeBonus":
+      return [
+        createEffectInstance("amplifyInitiative", {
+          id: "mig_legacy_1",
+          enabled: true,
+          config: {
+            intensity: bonus >= 1 && bonus <= 3 ? (["", "minor", "major", "extreme"][bonus]) : "custom",
+            bonus,
+            scope: legacySystem.label || "",
+            notes: baseNotes
+          }
+        })
+      ];
+    case "movementBonus":
+      return [
+        createEffectInstance("enhancedMobility", {
+          id: "mig_legacy_1",
+          enabled: true,
+          config: {
+            rangeBands: Math.max(1, bonus || 1),
+            scope: legacySystem.label || "",
+            notes: baseNotes
+          }
+        })
+      ];
+    case "effectiveAttribute":
+      return [
+        createEffectInstance("effectiveAttribute", {
+          id: "mig_legacy_1",
+          enabled: true,
+          config: {
+            attributeId: attrScope || "physical",
+            intensity: bonus >= 1 && bonus <= 3 ? (["", "minor", "major", "extreme"][bonus]) : "custom",
+            bonus,
+            scope: legacySystem.label || "",
+            notes: baseNotes
+          }
+        })
+      ];
+    case "supernaturalAttack":
+      return [
+        createEffectInstance("supernaturalAttack", {
+          id: "mig_legacy_1",
+          enabled: true,
+          config: {
+            damageType: legacySystem.damageType || "physical",
+            damageFormula: legacySystem.damageFormula || "2d6",
+            skillId: firstSkill || "channeling",
+            range: legacySystem.range || "short",
+            lethal: true,
+            notes: baseNotes
+          }
+        })
+      ];
+    case "specialManual":
+    default:
+      return [
+        createEffectInstance("custom", {
+          id: "mig_legacy_1",
+          enabled: true,
+          customName: legacySystem.label || "Efeito Especial (Legado)",
+          config: {
+            scope: legacyType,
+            notes: legacySystem.description || baseNotes
+          }
+        })
+      ];
+  }
+}

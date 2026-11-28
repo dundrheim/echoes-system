@@ -2,13 +2,17 @@ import {
   ATTRIBUTE_IDS,
   SKILL_IDS,
   WEAPON_CATEGORIES,
+  FIREARM_SIZES,
   RANGE_BANDS,
   DAMAGE_TYPES,
   SCHEMA_VERSION
 } from "../constants.mjs";
 
 /**
- * TypeDataModel v13 para Item do tipo "weapon".
+ * TypeDataModel v14 para Item do tipo "weapon" (Echoes v0.3.0).
+ * - `attributeId` é utilizado somente para a rolagem de ATAQUE (nunca no dano).
+ * - `firearmSize` ("short" | "long" | null) controla penalidade de disparo enquanto Engajado.
+ * - `usesAttributeInDamage` mantido apenas para leitura legada (default false, ignorado no motor v0.3).
  */
 export class WeaponData extends foundry.abstract.TypeDataModel {
   static defineSchema() {
@@ -16,6 +20,7 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
 
     return {
       schemaVersion: new fields.NumberField({ required: true, integer: true, initial: SCHEMA_VERSION, min: 1 }),
+      presetId: new fields.StringField({ required: false, blank: true, initial: "" }),
       description: new fields.StringField({ required: false, blank: true, initial: "" }),
       equipped: new fields.BooleanField({ required: true, initial: false }),
       quantity: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 1, min: 0 }),
@@ -23,6 +28,12 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
         required: true,
         choices: WEAPON_CATEGORIES,
         initial: "firearm"
+      }),
+      firearmSize: new fields.StringField({
+        required: false,
+        nullable: true,
+        choices: FIREARM_SIZES,
+        initial: "short"
       }),
       skillId: new fields.StringField({
         required: true,
@@ -34,7 +45,7 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
         choices: ATTRIBUTE_IDS,
         initial: "reflexes"
       }),
-      damageFormula: new fields.StringField({ required: true, blank: false, initial: "2d4" }),
+      damageFormula: new fields.StringField({ required: true, blank: false, initial: "2d8" }),
       flatDamageBonus: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0 }),
       attackBonus: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
       range: new fields.StringField({
@@ -47,7 +58,8 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
         choices: DAMAGE_TYPES,
         initial: "physical"
       }),
-      usesAttributeInDamage: new fields.BooleanField({ required: true, initial: true }),
+      // Depreciado na v0.3.0: mantido no schema para compatibilidade de carga, NUNCA aplicado ao dano
+      usesAttributeInDamage: new fields.BooleanField({ required: true, initial: false }),
       traits: new fields.ArrayField(new fields.StringField({ blank: false }), { initial: [] }),
       tags: new fields.ArrayField(new fields.StringField({ blank: false }), { initial: [] }),
       notes: new fields.StringField({ required: false, blank: true, initial: "" })

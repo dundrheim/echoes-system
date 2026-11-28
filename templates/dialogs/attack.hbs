@@ -6,6 +6,7 @@
         <strong>{{weapon.name}}</strong>
         <div class="echoes-item-meta">
           {{damagePreview}} · {{damageTypeLabel}} · {{localize "ECHOES.Items.range"}}: {{weaponRangeLabel}}
+          {{#if firearmSizeLabel}} · {{firearmSizeLabel}}{{/if}}
         </div>
       </div>
     </div>
@@ -20,6 +21,11 @@
       {{/each}}
     </select>
   </label>
+
+  <div class="echoes-card echoes-target-thresholds-preview" data-target-thresholds-preview hidden>
+    <span class="echoes-label-caps">{{localize "ECHOES.Combat.contextualThresholds"}}</span>
+    <strong data-target-thresholds-text></strong>
+  </div>
 
   <div class="echoes-form-grid echoes-cols-2">
     <label class="echoes-field">
@@ -60,6 +66,16 @@
 
   <div class="echoes-card echoes-attack-flags">
     <label class="echoes-checkbox-inline">
+      <input type="checkbox" name="engaged" data-testid="attack-engaged-checkbox" />
+      <span>
+        {{localize "ECHOES.Combat.engagedOption"}}
+        {{#if firearmPenaltyIfEngaged}}
+          (<strong>{{firearmPenaltyIfEngaged}}</strong>)
+        {{/if}}
+      </span>
+    </label>
+
+    <label class="echoes-checkbox-inline">
       <input type="checkbox" name="surprise" />
       <span>{{localize "ECHOES.Combat.surpriseOption"}}</span>
     </label>
@@ -72,7 +88,7 @@
     {{#if isGM}}
       <label class="echoes-field">
         <span>{{localize "ECHOES.Combat.gmDefenseOverride"}}</span>
-        <input type="number" name="defenseOverride" value="" min="0" max="40" step="1" placeholder="—" />
+        <input type="number" name="defenseOverride" value="" min="0" max="99" step="1" placeholder="—" />
       </label>
     {{/if}}
   </div>

@@ -3,7 +3,8 @@ import { ATTRIBUTE_IDS, SKILL_IDS, CONSEQUENCE_SLOTS, RULES } from "../constants
 import { calculateGiftPmSummary, clampNumber } from "../services/calculations.mjs";
 import {
   validateCreationRules,
-  canChangeStatInCreation,
+  enforceStatChangePolicy,
+  isExtraordinaryStat,
   rollActorInitiative
 } from "../services/rolls.mjs";
 import {
@@ -11,13 +12,38 @@ import {
   openAttackDialog,
   openManualDamageDialog
 } from "../ui/dialogs.mjs";
+import { openEffectPickerDialog } from "../ui/effect-picker.mjs";
 import { computeWeaponPreview } from "../services/combat.mjs";
+import {
+  getEffectDefinition,
+  resolveInstanceAutomationStatus
+} from "../services/effects-catalog.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
 
+function formatDimensionValue(dimKey, rawVal) {
+  if (!rawVal) return "";
+  if (dimKey === "intensity" && ECHOES_CONFIG.manifestationIntensities[rawVal]) {
+    return game.i18n.localize(ECHOES_CONFIG.manifestationIntensities[rawVal]);
+  }
+  if (dimKey === "range" && ECHOES_CONFIG.manifestationRanges[rawVal]) {
+    return game.i18n.localize(ECHOES_CONFIG.manifestationRanges[rawVal]);
+  }
+  if (dimKey === "area" && ECHOES_CONFIG.manifestationAreas[rawVal]) {
+    return game.i18n.localize(ECHOES_CONFIG.manifestationAreas[rawVal]);
+  }
+  if (dimKey === "duration" && ECHOES_CONFIG.manifestationDurations[rawVal]) {
+    return game.i18n.localize(ECHOES_CONFIG.manifestationDurations[rawVal]);
+  }
+  if (dimKey === "activation" && ECHOES_CONFIG.manifestationActivations[rawVal]) {
+    return game.i18n.localize(ECHOES_CONFIG.manifestationActivations[rawVal]);
+  }
+  return String(rawVal);
+}
+
 /**
- * Ficha do Personagem Jogador (Actor.type === "character") em ActorSheetV2 (Foundry VTT v14).
+ * Ficha do Personagem Jogador (Actor.type === "character") em ActorSheetV2 (Foundry VTT v14 — v0.3.0).
  * Possui cabeçalho permanente e EXATAMENTE 4 abas principais:
  * Bio | Atributos e Skills | Dons | Inventário.
  */
@@ -25,12 +51,15 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
   /** @type {Set<string>} Estado local de UI (não persistido) para Dons expandidos */
   #expandedGifts = new Set();
 
+  /** @type {string|null} Slot de consequência recém-marcado para receber foco pós-render */
+  #focusConsequenceSlot = null;
+
   /** @override */
   static DEFAULT_OPTIONS = {
     classes: ["echoes-sheet", "echoes-character-sheet"],
     position: {
-      width: 940,
-      height: 740
+      width: 960,
+      height: 760
     },
     window: {
       resizable: true
@@ -49,7 +78,11 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       stepStat: EchoesCharacterSheet.#onStepStat,
       setDetermination: EchoesCharacterSheet.#onSetDetermination,
       toggleResource: EchoesCharacterSheet.#onToggleResource,
+      toggleConsequence: EchoesCharacterSheet.#onToggleConsequence,
+      clearConsequenceDescription: EchoesCharacterSheet.#onClearConsequenceDescription,
       toggleGiftExpand: EchoesCharacterSheet.#onToggleGiftExpand,
+      openEffectPicker: EchoesCharacterSheet.#onOpenEffectPicker,
+      removeEffectInstance: EchoesCharacterSheet.#onRemoveEffectInstance,
       createItem: EchoesCharacterSheet.#onCreateItem,
       editItem: EchoesCharacterSheet.#onEditItem,
       duplicateItem: EchoesCharacterSheet.#onDuplicateItem,
@@ -123,6 +156,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     const system = actor.system;
     const derived = system.derived ?? {};
     const isLimited = Boolean(actor.limited);
+    const isGM = Boolean(game.user.isGM);
 
     context.actor = actor;
     context.system = system;
@@ -131,7 +165,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     context.config = ECHOES_CONFIG;
     context.rules = RULES;
     context.isEditable = this.isEditable;
-    context.isGM = game.user.isGM;
+    context.isGM = isGM;
     context.isLimited = isLimited;
 
     const preparedTabs = this._prepareTabs("primary");
@@ -156,9 +190,10 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       filled: i < pdValue
     }));
 
-    // Slots compartilhados de Consequência (Leve / Moderada / Severa)
+    // Exatamente 3 Slots compartilhados de Consequência (Leve / Moderada / Severa)
     context.consequenceSlots = CONSEQUENCE_SLOTS.map((slotId) => {
       const slot = system.wounds[slotId];
+      const desc = slot?.description ?? "";
       return {
         id: slotId,
         label: game.i18n.localize(`ECHOES.Consequences.${slotId}`),
@@ -167,32 +202,45 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
         kind: slot?.kind ?? "physical",
         kindLabel: game.i18n.localize(`ECHOES.DamageTypes.${slot?.kind ?? "physical"}`),
         title: slot?.label ?? "",
-        description: slot?.description ?? ""
+        description: desc,
+        hasDescription: desc.trim().length > 0
       };
     });
 
-    // Atributos preparados
-    context.attributeList = ATTRIBUTE_IDS.map((id) => ({
-      id,
-      label: game.i18n.localize(`ECHOES.Attributes.${id}.label`),
-      short: game.i18n.localize(`ECHOES.Attributes.${id}.short`),
-      description: game.i18n.localize(`ECHOES.Attributes.${id}.description`),
-      value: Number(system.attributes[id]) || 0,
-      min: RULES.attributeMin,
-      max: RULES.attributeMax
-    }));
+    // Atributos preparados (sem clamp no GM; não-GM preserva valor excepcional sem elevar)
+    context.attributeList = ATTRIBUTE_IDS.map((id) => {
+      const value = Number(system.attributes[id]) || 0;
+      const extraordinary = isExtraordinaryStat("attribute", value);
+      return {
+        id,
+        label: game.i18n.localize(`ECHOES.Attributes.${id}.label`),
+        short: game.i18n.localize(`ECHOES.Attributes.${id}.short`),
+        description: game.i18n.localize(`ECHOES.Attributes.${id}.description`),
+        value,
+        min: RULES.attributeMin,
+        conventionalMax: RULES.attributeMax,
+        inputMax: isGM ? null : Math.max(RULES.attributeMax, value),
+        canIncrease: isGM || value < RULES.attributeMax,
+        isExtraordinary: extraordinary
+      };
+    });
 
     // 15 Skills preparadas
     context.skillList = SKILL_IDS.map((id) => {
       const meta = ECHOES_CONFIG.skills[id];
+      const value = Number(system.skills[id]) || 0;
+      const extraordinary = isExtraordinaryStat("skill", value);
       return {
         id,
         label: game.i18n.localize(meta.label),
         defaultAttribute: meta.defaultAttribute,
         defaultAttributeLabel: game.i18n.localize(`ECHOES.Attributes.${meta.defaultAttribute}.short`),
-        value: Number(system.skills[id]) || 0,
+        value,
         min: RULES.skillMin,
-        max: RULES.skillMax
+        conventionalMax: RULES.skillMax,
+        inputMax: isGM ? null : Math.max(RULES.skillMax, value),
+        canIncrease: isGM || value < RULES.skillMax,
+        isExtraordinary: extraordinary
       };
     });
 
@@ -200,22 +248,73 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     const allItems = Array.from(actor.items);
     context.weapons = allItems
       .filter((i) => i.type === "weapon")
-      .map((weapon) => ({
-        item: weapon,
-        id: weapon.id,
-        name: weapon.name,
-        img: weapon.img,
-        system: weapon.system,
-        preview: computeWeaponPreview(actor, weapon),
-        attributeShort: game.i18n.localize(`ECHOES.Attributes.${weapon.system.attributeId}.short`),
-        skillLabel: game.i18n.localize(`ECHOES.Skills.${weapon.system.skillId}`)
-      }));
+      .map((weapon) => {
+        const preview = computeWeaponPreview(actor, weapon);
+        return {
+          item: weapon,
+          id: weapon.id,
+          name: weapon.name,
+          img: weapon.img,
+          system: weapon.system,
+          preview,
+          firearmSizeLabel: preview.firearmSize
+            ? game.i18n.localize(`ECHOES.FirearmSizes.${preview.firearmSize}`)
+            : null,
+          attributeShort: game.i18n.localize(`ECHOES.Attributes.${weapon.system.attributeId}.short`),
+          skillLabel: game.i18n.localize(`ECHOES.Skills.${weapon.system.skillId}`)
+        };
+      });
     context.armors = allItems.filter((i) => i.type === "armor");
     context.gears = allItems.filter((i) => i.type === "gear");
 
     const giftItems = allItems.filter((i) => i.type === "gift");
     const manifestationItems = allItems.filter((i) => i.type === "manifestation");
     const giftIds = new Set(giftItems.map((g) => g.id));
+
+    const buildManifestationSummary = (m) => {
+      const instances = Array.isArray(m.system.effectInstances) ? m.system.effectInstances : [];
+      const effectTags = instances.map((inst) => {
+        const def = getEffectDefinition(inst.type);
+        const status = resolveInstanceAutomationStatus(inst);
+        const label = inst.type === "custom"
+          ? (inst.customName || game.i18n.localize("ECHOES.Effects.customLabel"))
+          : (def && game.i18n.has(def.labelKey) ? game.i18n.localize(def.labelKey) : (def?.label ?? inst.type));
+        const description = def && game.i18n.has(def.descriptionKey)
+          ? game.i18n.localize(def.descriptionKey)
+          : (def?.description ?? "");
+        return {
+          id: inst.id,
+          type: inst.type,
+          enabled: inst.enabled !== false,
+          label,
+          description,
+          automationStatus: status,
+          automationLabel: game.i18n.localize(`ECHOES.Effects.Automation.${status}`)
+        };
+      });
+
+      const dims = m.system.dimensions ?? {};
+      const dimOrder = ["intensity", "range", "area", "duration", "control", "activation", "versatility"];
+      const dimensionChips = [];
+      for (const dimKey of dimOrder) {
+        const val = dims[dimKey];
+        if (!val) continue;
+        dimensionChips.push({
+          key: dimKey,
+          label: game.i18n.localize(`ECHOES.Dimensions.Labels.${dimKey}`),
+          value: formatDimensionValue(dimKey, val)
+        });
+      }
+
+      return {
+        item: m,
+        id: m.id,
+        name: m.name,
+        system: m.system,
+        effectTags,
+        dimensionChips
+      };
+    };
 
     context.gifts = giftItems.map((gift) => {
       const linked = manifestationItems.filter((m) => m.system.giftId === gift.id);
@@ -229,28 +328,14 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
         originLabel: game.i18n.localize(`ECHOES.GiftOrigins.${gift.system.origin}`),
         pm,
         expanded: this.#expandedGifts.has(gift.id),
-        manifestations: linked.map((m) => ({
-          item: m,
-          id: m.id,
-          name: m.name,
-          system: m.system,
-          intensityLabel: game.i18n.localize(`ECHOES.ManifestationIntensities.${m.system.intensity}`),
-          activationLabel: game.i18n.localize(`ECHOES.ManifestationActivations.${m.system.activation}`),
-          effectTypeLabel: game.i18n.localize(`ECHOES.ManifestationEffectTypes.${m.system.effectType}`)
-        }))
+        manifestations: linked.map(buildManifestationSummary)
       };
     });
 
     context.orphanManifestations = manifestationItems
       .filter((m) => !m.system.giftId || !giftIds.has(m.system.giftId))
-      .map((m) => ({
-        item: m,
-        id: m.id,
-        name: m.name,
-        system: m.system
-      }));
+      .map(buildManifestationSummary);
 
-    // Opções localizadas para selects inline na aba Dons
     context.giftOriginOptions = Object.entries(ECHOES_CONFIG.giftOrigins).map(([value, key]) => ({
       value,
       label: game.i18n.localize(key)
@@ -286,6 +371,16 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
   /** @override */
   async _onRender(context, options) {
     await super._onRender(context, options);
+
+    // Foco acessível no campo de descrição da consequência recém-marcada
+    if (this.#focusConsequenceSlot) {
+      const slotToFocus = this.#focusConsequenceSlot;
+      this.#focusConsequenceSlot = null;
+      const input = this.element.querySelector(`[data-testid="consequence-desc-${slotToFocus}"]`);
+      if (input && !input.disabled) {
+        input.focus();
+      }
+    }
 
     // Drag-and-drop de itens embutidos entre fichas / Compêndios (Foundry v14)
     for (const row of this.element.querySelectorAll(".draggable[data-item-id]")) {
@@ -372,48 +467,78 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     return fp.browse();
   }
 
-  /** @override */
+  /**
+   * Aplica política de Atributos/Skills (liberdade total do GM; não-GM preserva excepcionais
+   * sem poder elevar acima do convencional 3/5 nem violar Modo Criação).
+   * @override
+   */
   _prepareSubmitData(event, form, formData, updateData) {
     const submitData = super._prepareSubmitData(event, form, formData, updateData);
+    if (!submitData.system) return submitData;
 
-    // Em Modo Criação, impede que jogadores (não-GM) ultrapassem limites digitando direto no input
-    if (this.document.system.characterCreation.creationMode && !game.user.isGM && submitData.system) {
-      const nextAttrs = {
-        ...this.document.system.attributes,
-        ...(submitData.system.attributes ?? {})
-      };
-      const nextSkills = {
-        ...this.document.system.skills,
-        ...(submitData.system.skills ?? {})
-      };
-      const budgets = {
-        attributeBudget: this.document.system.characterCreation.attributeBudget,
-        skillBudget: this.document.system.characterCreation.skillBudget
-      };
-      const validation = validateCreationRules(nextAttrs, nextSkills, budgets);
-      const currentValidation = validateCreationRules(
-        this.document.system.attributes,
-        this.document.system.skills,
-        budgets
-      );
+    const isGM = Boolean(game.user.isGM);
+    const creationMode = Boolean(this.document.system.characterCreation.creationMode);
+    const budgets = {
+      attributeBudget: this.document.system.characterCreation.attributeBudget,
+      skillBudget: this.document.system.characterCreation.skillBudget
+    };
 
-      // Bloqueia apenas se a submissão introduzir ou agravar erro de criação
-      if (!validation.isValid && validation.errors.length >= currentValidation.errors.length) {
-        const increasedAttr = ATTRIBUTE_IDS.some(
-          (id) => Number(nextAttrs[id]) > Number(this.document.system.attributes[id])
-        );
-        const increasedSkill = SKILL_IDS.some(
-          (id) => Number(nextSkills[id]) > Number(this.document.system.skills[id])
-        );
-        if (increasedAttr || increasedSkill) {
-          if (submitData.system.attributes) {
-            submitData.system.attributes = foundry.utils.deepClone(this.document._source.system.attributes);
-          }
-          if (submitData.system.skills) {
-            submitData.system.skills = foundry.utils.deepClone(this.document._source.system.skills);
-          }
-          const err = validation.errors[0];
-          ui.notifications.warn(game.i18n.format(`ECHOES.Creation.errors.${err.code}`, err));
+    const sourceAttrs = this.document._source.system.attributes;
+    const sourceSkills = this.document._source.system.skills;
+    let warned = false;
+
+    const warnOnce = (code, data = {}) => {
+      if (warned) return;
+      warned = true;
+      const key = code === "invalidInteger" || code === "exceedsConventionalMax" || code === "extraordinaryGmOnly"
+        ? `ECHOES.Stats.errors.${code}`
+        : `ECHOES.Creation.errors.${code}`;
+      ui.notifications.warn(game.i18n.format(key, data));
+    };
+
+    if (submitData.system.attributes) {
+      for (const id of ATTRIBUTE_IDS) {
+        if (!(id in submitData.system.attributes)) continue;
+        const currentValue = Number(sourceAttrs[id]) || 0;
+        const res = enforceStatChangePolicy({
+          currentValue,
+          nextValue: submitData.system.attributes[id],
+          kind: "attribute",
+          statId: id,
+          isGM,
+          creationMode,
+          attributes: sourceAttrs,
+          skills: sourceSkills,
+          budgets
+        });
+        submitData.system.attributes[id] = res.sanitizedValue;
+        if (!res.allowed) {
+          warnOnce(res.code, { max: RULES.attributeMax, budget: budgets.attributeBudget });
+        }
+      }
+    }
+
+    if (submitData.system.skills) {
+      for (const id of SKILL_IDS) {
+        if (!(id in submitData.system.skills)) continue;
+        const currentValue = Number(sourceSkills[id]) || 0;
+        const res = enforceStatChangePolicy({
+          currentValue,
+          nextValue: submitData.system.skills[id],
+          kind: "skill",
+          statId: id,
+          isGM,
+          creationMode,
+          attributes: sourceAttrs,
+          skills: sourceSkills,
+          budgets
+        });
+        submitData.system.skills[id] = res.sanitizedValue;
+        if (!res.allowed) {
+          warnOnce(res.code, {
+            max: res.code === "tooManySkillsAtFour" ? RULES.creationMaxSkillsAtFour : RULES.skillMax,
+            budget: budgets.skillBudget
+          });
         }
       }
     }
@@ -469,42 +594,46 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     if (!this.isEditable) return;
     const path = target.dataset.path;
     const delta = Number(target.dataset.delta) || 0;
-    const min = Number(target.dataset.min ?? 0);
-    const max = Number(target.dataset.max ?? 5);
     if (!path || delta === 0) return;
 
+    const isAttr = path.startsWith("system.attributes.");
+    const kind = isAttr ? "attribute" : "skill";
+    const statId = path.split(".").pop();
     const current = Number(foundry.utils.getProperty(this.document, path)) || 0;
-    const next = clampNumber(current + delta, min, max);
-    if (next === current) return;
+    const proposed = Math.max(0, current + delta);
+    if (proposed === current) return;
 
-    if (this.document.system.characterCreation.creationMode && !game.user.isGM && delta > 0) {
-      const isAttr = path.startsWith("system.attributes.");
-      const statId = path.split(".").pop();
-      const check = canChangeStatInCreation(
-        this.document.system.attributes,
-        this.document.system.skills,
-        isAttr ? "attribute" : "skill",
-        statId,
-        next,
-        {
-          attributeBudget: this.document.system.characterCreation.attributeBudget,
-          skillBudget: this.document.system.characterCreation.skillBudget
-        }
-      );
-      if (!check.allowed) {
-        ui.notifications.warn(
-          game.i18n.format(`ECHOES.Creation.errors.${check.code}`, {
-            budget: isAttr
-              ? this.document.system.characterCreation.attributeBudget
-              : this.document.system.characterCreation.skillBudget,
-            max: RULES.creationMaxSkillsAtFour
-          })
-        );
-        return;
+    const res = enforceStatChangePolicy({
+      currentValue: current,
+      nextValue: proposed,
+      kind,
+      statId,
+      isGM: Boolean(game.user.isGM),
+      creationMode: Boolean(this.document.system.characterCreation.creationMode),
+      attributes: this.document.system.attributes,
+      skills: this.document.system.skills,
+      budgets: {
+        attributeBudget: this.document.system.characterCreation.attributeBudget,
+        skillBudget: this.document.system.characterCreation.skillBudget
       }
+    });
+
+    if (!res.allowed) {
+      const key = res.code === "invalidInteger" || res.code === "exceedsConventionalMax" || res.code === "extraordinaryGmOnly"
+        ? `ECHOES.Stats.errors.${res.code}`
+        : `ECHOES.Creation.errors.${res.code}`;
+      ui.notifications.warn(
+        game.i18n.format(key, {
+          max: isAttr ? RULES.attributeMax : RULES.skillMax,
+          budget: isAttr
+            ? this.document.system.characterCreation.attributeBudget
+            : this.document.system.characterCreation.skillBudget
+        })
+      );
+      return;
     }
 
-    await this.document.update({ [path]: next });
+    await this.document.update({ [path]: res.sanitizedValue });
   }
 
   static async #onSetDetermination(event, target) {
@@ -526,6 +655,46 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     await this.document.update({ [path]: !current });
   }
 
+  /**
+   * Alterna marcação da bolinha de um slot de Consequência (Leve / Moderada / Severa).
+   * NUNCA apaga o texto salvo ao desmarcar (Parte II, seção 9.1).
+   */
+  static async #onToggleConsequence(event, target) {
+    if (!this.isEditable) return;
+    const slotId = target.dataset.slot;
+    if (!CONSEQUENCE_SLOTS.includes(slotId)) return;
+
+    const current = Boolean(this.document.system.wounds?.[slotId]?.occupied);
+    const next = !current;
+    if (next) {
+      this.#focusConsequenceSlot = slotId;
+    }
+    await this.document.update({ [`system.wounds.${slotId}.occupied`]: next });
+  }
+
+  /**
+   * Limpeza explícita da descrição de uma Consequência (exige confirmação quando há texto).
+   */
+  static async #onClearConsequenceDescription(event, target) {
+    if (!this.isEditable) return;
+    const slotId = target.dataset.slot;
+    if (!CONSEQUENCE_SLOTS.includes(slotId)) return;
+
+    const existing = String(this.document.system.wounds?.[slotId]?.description ?? "");
+    if (!existing.trim()) return;
+
+    const confirmed = await foundry.applications.api.DialogV2.confirm({
+      window: { title: game.i18n.localize("ECHOES.Consequences.clearTitle") },
+      content: `<p>${game.i18n.format("ECHOES.Consequences.clearConfirm", {
+        slot: game.i18n.localize(`ECHOES.Consequences.${slotId}`)
+      })}</p>`,
+      rejectClose: false
+    });
+    if (!confirmed) return;
+
+    await this.document.update({ [`system.wounds.${slotId}.description`]: "" });
+  }
+
   static #onToggleGiftExpand(event, target) {
     const giftId = target.dataset.itemId;
     if (!giftId) return;
@@ -535,6 +704,40 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       this.#expandedGifts.add(giftId);
     }
     this.render({ parts: ["gifts"] });
+  }
+
+  static async #onOpenEffectPicker(event, target) {
+    if (!this.isEditable) return;
+    const item = this.document.items.get(target.dataset.itemId);
+    if (!item || item.type !== "manifestation") return;
+    await openEffectPickerDialog(item);
+  }
+
+  static async #onRemoveEffectInstance(event, target) {
+    if (!this.isEditable) return;
+    const item = this.document.items.get(target.dataset.itemId);
+    const instanceId = target.dataset.instanceId;
+    if (!item || item.type !== "manifestation" || !instanceId) return;
+
+    const current = Array.isArray(item.system.effectInstances)
+      ? foundry.utils.deepClone(item.system.effectInstances)
+      : [];
+    const found = current.find((inst) => inst.id === instanceId);
+    if (!found) return;
+
+    const def = getEffectDefinition(found.type);
+    const label = found.type === "custom"
+      ? (found.customName || game.i18n.localize("ECHOES.Effects.customLabel"))
+      : (def?.label ?? found.type);
+
+    const confirmed = await foundry.applications.api.DialogV2.confirm({
+      window: { title: game.i18n.localize("ECHOES.Effects.removeEffectTitle") },
+      content: `<p>${game.i18n.format("ECHOES.Effects.removeEffectConfirm", { name: foundry.utils.escapeHTML(label) })}</p>`,
+      rejectClose: false
+    });
+    if (!confirmed) return;
+
+    await item.update({ "system.effectInstances": current.filter((inst) => inst.id !== instanceId) });
   }
 
   static async #onCreateItem(event, target) {
@@ -558,6 +761,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     const newItem = created[0];
     if (type === "gift" && newItem) {
       this.#expandedGifts.add(newItem.id);
+      this.render({ parts: ["gifts"] });
     }
     if (newItem && type !== "gift") {
       newItem.sheet.render({ force: true });
@@ -583,7 +787,6 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     const created = await this.document.createEmbeddedDocuments("Item", [cloneData]);
     const newItem = created[0];
 
-    // Se duplicar um Dom, duplica também suas Manifestações reatribuindo o novo giftId (SPEC seção 5)
     if (item.type === "gift" && newItem) {
       const linked = this.document.items.filter(
         (m) => m.type === "manifestation" && m.system.giftId === item.id
@@ -643,7 +846,6 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     const item = this.document.items.get(itemId);
     if (!item) return;
 
-    // Ao excluir um Dom com Manifestações vinculadas, perguntar ação ao usuário (SPEC seção 5)
     if (item.type === "gift") {
       const linked = this.document.items.filter(
         (m) => m.type === "manifestation" && m.system.giftId === item.id

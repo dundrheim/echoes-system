@@ -107,7 +107,7 @@
     <div class="echoes-npc-thresholds">
       <div class="echoes-threshold-group">
         <span class="echoes-label-caps">{{localize "ECHOES.Header.physicalThresholds"}}</span>
-        <div class="echoes-form-grid echoes-cols-3">
+        <div class="echoes-form-grid echoes-cols-4">
           <label class="echoes-field">
             <span>{{localize "ECHOES.Consequences.light"}}</span>
             <input type="number" name="system.thresholds.physical.light" value="{{system.thresholds.physical.light}}" min="0" step="1" />
@@ -120,12 +120,16 @@
             <span>{{localize "ECHOES.Consequences.severe"}}</span>
             <input type="number" name="system.thresholds.physical.severe" value="{{system.thresholds.physical.severe}}" min="0" step="1" />
           </label>
+          <label class="echoes-field echoes-field-critical">
+            <span>{{localize "ECHOES.Consequences.critical"}}</span>
+            <input type="number" name="system.thresholds.physical.critical" value="{{system.thresholds.physical.critical}}" min="0" step="1" data-testid="npc-phys-critical" />
+          </label>
         </div>
       </div>
 
       <div class="echoes-threshold-group">
         <span class="echoes-label-caps">{{localize "ECHOES.Header.mentalThresholds"}}</span>
-        <div class="echoes-form-grid echoes-cols-3">
+        <div class="echoes-form-grid echoes-cols-4">
           <label class="echoes-field">
             <span>{{localize "ECHOES.Consequences.light"}}</span>
             <input type="number" name="system.thresholds.mental.light" value="{{system.thresholds.mental.light}}" min="0" step="1" />
@@ -137,6 +141,10 @@
           <label class="echoes-field">
             <span>{{localize "ECHOES.Consequences.severe"}}</span>
             <input type="number" name="system.thresholds.mental.severe" value="{{system.thresholds.mental.severe}}" min="0" step="1" />
+          </label>
+          <label class="echoes-field echoes-field-critical">
+            <span>{{localize "ECHOES.Consequences.critical"}}</span>
+            <input type="number" name="system.thresholds.mental.critical" value="{{system.thresholds.mental.critical}}" min="0" step="1" data-testid="npc-ment-critical" />
           </label>
         </div>
       </div>

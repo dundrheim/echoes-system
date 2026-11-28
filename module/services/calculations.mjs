@@ -1,8 +1,14 @@
 import { ATTRIBUTE_IDS, SKILL_IDS, RULES } from "../constants.mjs";
+import { collectActiveManifestationModifiers, resolveStackedModifiers } from "./modifiers.mjs";
 
 /**
- * Serviços puros de cálculos derivados do Echoes.
- * Sem dependência de globais do Foundry para facilitar testes unitários isolados.
+ * Serviços puros de cálculos derivados do Echoes (v0.3.0).
+ * Sem dependência de globais do Foundry para testes unitários isolados.
+ *
+ * Regras v0.3.0:
+ * - Armadura equipada aumenta os LIMIARES Físicos (L/M/S/C), JAMAIS a Defesa.
+ * - Limiar Crítico = Severa + 3 (base 15 + Físico ou 15 + Espírito).
+ * - Atributos e Skills aceitam valores excepcionais do GM (>= 0) sem clamp oculto.
  */
 
 export function clampNumber(value, min, max) {
@@ -16,17 +22,28 @@ export function calculateDefenseBase(attributeValue) {
   return RULES.defenseBase + attr;
 }
 
-export function calculateThresholds(attributeValue) {
+/**
+ * Calcula os 4 limiares (Leve, Moderada, Severa, Crítico) a partir do Atributo e bônus aplicáveis.
+ */
+export function calculateThresholds(attributeValue, { bonus = 0, overrides = null } = {}) {
   const attr = Number(attributeValue) || 0;
+  const extra = Number(bonus) || 0;
+
+  const baseLight = overrides?.light ?? (RULES.thresholdBases.light + attr);
+  const baseModerate = overrides?.moderate ?? (RULES.thresholdBases.moderate + attr);
+  const baseSevere = overrides?.severe ?? (RULES.thresholdBases.severe + attr);
+  const baseCritical = overrides?.critical ?? (baseSevere + RULES.criticalThresholdStep);
+
   return {
-    light: RULES.thresholdBases.light + attr,
-    moderate: RULES.thresholdBases.moderate + attr,
-    severe: RULES.thresholdBases.severe + attr
+    light: baseLight + extra,
+    moderate: baseModerate + extra,
+    severe: baseSevere + extra,
+    critical: baseCritical + extra
   };
 }
 
-export function calculateCharacterInitiativeBonus(reflexes, perception) {
-  return (Number(reflexes) || 0) + (Number(perception) || 0);
+export function calculateCharacterInitiativeBonus(reflexes, perception, manifestationBonus = 0) {
+  return (Number(reflexes) || 0) + (Number(perception) || 0) + (Number(manifestationBonus) || 0);
 }
 
 export function calculateSpentPoints(valuesMap, allowedKeys) {
@@ -55,16 +72,35 @@ export function calculateGiftPmSummary(degree, manifestations = []) {
 }
 
 /**
- * Maior bônus de armadura equipada aplicável (não empilha múltiplos coletes por padrão).
+ * Lê o bônus de proteção de limiar de um item `armor` (v0.3).
+ * Faz fallback somente de leitura para o campo legado se o campo novo não existir em objeto não migrado,
+ * JAMAIS somando ambos.
  */
-export function calculateArmorDefenseBonus(items = [], kind = "physical") {
+export function getArmorThresholdBonusValue(armorItem, kind = "physical") {
+  const sys = armorItem?.system ?? {};
+  if (kind === "mental") {
+    if (sys.mentalThresholdBonus !== undefined && sys.mentalThresholdBonus !== null) {
+      return Math.max(0, Number(sys.mentalThresholdBonus) || 0);
+    }
+    return Math.max(0, Number(sys.mentalDefenseBonus) || 0);
+  }
+
+  if (sys.physicalThresholdBonus !== undefined && sys.physicalThresholdBonus !== null) {
+    return Math.max(0, Number(sys.physicalThresholdBonus) || 0);
+  }
+  return Math.max(0, Number(sys.physicalDefenseBonus) || 0);
+}
+
+/**
+ * Maior bônus de armadura equipada aplicável aos LIMIARES (não empilha múltiplos coletes por padrão).
+ */
+export function calculateArmorThresholdBonus(items = [], kind = "physical") {
   let best = 0;
   let sourceName = null;
-  const field = kind === "mental" ? "mentalDefenseBonus" : "physicalDefenseBonus";
 
   for (const item of items) {
     if (item?.type !== "armor" || !item?.system?.equipped) continue;
-    const bonus = Number(item.system[field]) || 0;
+    const bonus = getArmorThresholdBonusValue(item, kind);
     if (bonus > best) {
       best = bonus;
       sourceName = item.name ?? null;
@@ -75,8 +111,16 @@ export function calculateArmorDefenseBonus(items = [], kind = "physical") {
 }
 
 /**
+ * Compatibilidade explícita v0.3: armadura equipada NÃO acrescenta à Defesa.
+ * @deprecated Na v0.3 armaduras aplicam-se aos Limiares via calculateArmorThresholdBonus.
+ */
+export function calculateArmorDefenseBonus() {
+  return { bonus: 0, sourceName: null };
+}
+
+/**
  * Calcula todos os valores derivados de um personagem (Actor.type === "character")
- * sem mutar valores-fonte.
+ * sem mutar valores-fonte e sem truncar atributos/skills excepcionais.
  */
 export function calculateCharacterDerived(system, items = []) {
   const attributes = system?.attributes ?? {};
@@ -89,30 +133,69 @@ export function calculateCharacterDerived(system, items = []) {
   const spirit = Number(attributes.spirit) || 0;
   const perception = Number(skills.perception) || 0;
 
-  const initiativeBonus = calculateCharacterInitiativeBonus(reflexes, perception);
+  // Modificadores ativos de Manifestações (v0.3: separados por natureza sem duplicação)
+  const physDefMods = resolveStackedModifiers(
+    collectActiveManifestationModifiers(items, { effectTypes: ["defensePhysicalBonus"] })
+  );
+  const mentDefMods = resolveStackedModifiers(
+    collectActiveManifestationModifiers(items, { effectTypes: ["defenseMentalBonus"] })
+  );
+  const physThrMods = resolveStackedModifiers(
+    collectActiveManifestationModifiers(items, { effectTypes: ["thresholdPhysicalBonus"] })
+  );
+  const mentThrMods = resolveStackedModifiers(
+    collectActiveManifestationModifiers(items, { effectTypes: ["thresholdMentalBonus"] })
+  );
+  const initMods = resolveStackedModifiers(
+    collectActiveManifestationModifiers(items, { effectTypes: ["initiativeBonus"] })
+  );
 
+  const initiativeBase = calculateCharacterInitiativeBonus(reflexes, perception, 0);
+  const initiativeBonus = initiativeBase + initMods.total;
+
+  // Defesas v0.3: Base + Manifestações de Defesa (NUNCA Armadura)
   const physicalDefenseBase = overrides.physicalDefense ?? calculateDefenseBase(reflexes);
   const mentalDefenseBase = overrides.mentalDefense ?? calculateDefenseBase(spirit);
 
-  const physicalArmor = calculateArmorDefenseBonus(items, "physical");
-  const mentalArmor = calculateArmorDefenseBonus(items, "mental");
+  const physicalDefenseFinal = physicalDefenseBase + physDefMods.total;
+  const mentalDefenseFinal = mentalDefenseBase + mentDefMods.total;
 
-  const physicalDefenseFinal = physicalDefenseBase + physicalArmor.bonus;
-  const mentalDefenseFinal = mentalDefenseBase + mentalArmor.bonus;
+  // Armaduras v0.3: aplicam-se aos Limiares (sem empilhar coletes)
+  const physicalArmor = calculateArmorThresholdBonus(items, "physical");
+  const mentalArmor = calculateArmorThresholdBonus(items, "mental");
 
-  const basePhysThresholds = calculateThresholds(physical);
-  const baseMentThresholds = calculateThresholds(spirit);
+  const physicalThresholdsBase = calculateThresholds(physical, {
+    bonus: 0,
+    overrides: overrides.physicalThresholds
+  });
+  const mentalThresholdsBase = calculateThresholds(spirit, {
+    bonus: 0,
+    overrides: overrides.mentalThresholds
+  });
+
+  const physThresholdTotalBonus = physicalArmor.bonus + physThrMods.total;
+  const mentThresholdTotalBonus = mentalArmor.bonus + mentThrMods.total;
 
   const physicalThresholds = {
-    light: overrides.physicalThresholds?.light ?? basePhysThresholds.light,
-    moderate: overrides.physicalThresholds?.moderate ?? basePhysThresholds.moderate,
-    severe: overrides.physicalThresholds?.severe ?? basePhysThresholds.severe
+    light: physicalThresholdsBase.light + physThresholdTotalBonus,
+    moderate: physicalThresholdsBase.moderate + physThresholdTotalBonus,
+    severe: physicalThresholdsBase.severe + physThresholdTotalBonus,
+    critical: physicalThresholdsBase.critical + physThresholdTotalBonus,
+    base: physicalThresholdsBase,
+    armor: physicalArmor.bonus,
+    armorSource: physicalArmor.sourceName,
+    manifestation: physThrMods.total
   };
 
   const mentalThresholds = {
-    light: overrides.mentalThresholds?.light ?? baseMentThresholds.light,
-    moderate: overrides.mentalThresholds?.moderate ?? baseMentThresholds.moderate,
-    severe: overrides.mentalThresholds?.severe ?? baseMentThresholds.severe
+    light: mentalThresholdsBase.light + mentThresholdTotalBonus,
+    moderate: mentalThresholdsBase.moderate + mentThresholdTotalBonus,
+    severe: mentalThresholdsBase.severe + mentThresholdTotalBonus,
+    critical: mentalThresholdsBase.critical + mentThresholdTotalBonus,
+    base: mentalThresholdsBase,
+    armor: mentalArmor.bonus,
+    armorSource: mentalArmor.sourceName,
+    manifestation: mentThrMods.total
   };
 
   const spentAttributePoints = calculateSpentPoints(attributes, ATTRIBUTE_IDS);
@@ -125,18 +208,22 @@ export function calculateCharacterDerived(system, items = []) {
 
   return {
     initiativeBonus,
+    initiativeBase,
+    initiativeManifestation: initMods.total,
     defenses: {
       physical: {
         base: physicalDefenseBase,
-        armor: physicalArmor.bonus,
-        armorSource: physicalArmor.sourceName,
+        armor: 0,
+        armorSource: null,
+        manifestation: physDefMods.total,
         total: physicalDefenseFinal,
         isOverridden: overrides.physicalDefense !== null && overrides.physicalDefense !== undefined
       },
       mental: {
         base: mentalDefenseBase,
-        armor: mentalArmor.bonus,
-        armorSource: mentalArmor.sourceName,
+        armor: 0,
+        armorSource: null,
+        manifestation: mentDefMods.total,
         total: mentalDefenseFinal,
         isOverridden: overrides.mentalDefense !== null && overrides.mentalDefense !== undefined
       }

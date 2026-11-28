@@ -1,4 +1,4 @@
-import { SYSTEM_ID, RULES } from "./constants.mjs";
+import { SYSTEM_ID, SYSTEM_VERSION, RULES } from "./constants.mjs";
 import { ECHOES_CONFIG } from "./config.mjs";
 import { CharacterData } from "./data/actor-character.mjs";
 import { NpcData } from "./data/actor-npc.mjs";
@@ -18,19 +18,23 @@ import {
   EchoesGiftSheet,
   EchoesManifestationSheet
 } from "./sheets/item-sheet.mjs";
+import { EFFECT_CATALOG } from "./services/effects-catalog.mjs";
+import { DEFAULT_WEAPON_PRESETS, getWeaponPresetData } from "./services/ranges.mjs";
+import { migrateWorldToV03 } from "./services/migrations.mjs";
 
 const PARTIAL_TEMPLATES = [
   "systems/echoes/templates/actor/parts/consequences.hbs",
   "systems/echoes/templates/actor/parts/determination.hbs",
   "systems/echoes/templates/dialogs/roll-test.hbs",
   "systems/echoes/templates/dialogs/attack.hbs",
+  "systems/echoes/templates/dialogs/effect-picker.hbs",
   "systems/echoes/templates/chat/roll-card.hbs",
   "systems/echoes/templates/chat/attack-card.hbs",
   "systems/echoes/templates/chat/damage-card.hbs"
 ];
 
 Hooks.once("init", async () => {
-  console.info("Echoes | Inicializando sistema nativo para Foundry VTT v14");
+  console.info(`Echoes | Inicializando sistema nativo v${SYSTEM_VERSION} para Foundry VTT v14`);
 
   CONFIG.ECHOES = ECHOES_CONFIG;
 
@@ -97,7 +101,7 @@ Hooks.once("init", async () => {
     makeDefault: true
   });
 
-  // Configurações do Mundo (parâmetros experimentais configuráveis conforme SPEC seção 11)
+  // Configurações do Mundo
   game.settings.register(SYSTEM_ID, "maxShiftDamageBonus", {
     name: "ECHOES.Settings.maxShiftDamageBonus.name",
     hint: "ECHOES.Settings.maxShiftDamageBonus.hint",
@@ -108,13 +112,12 @@ Hooks.once("init", async () => {
     range: { min: 0, max: 10, step: 1 }
   });
 
-  game.settings.register(SYSTEM_ID, "altWeaponPreset", {
-    name: "ECHOES.Settings.altWeaponPreset.name",
-    hint: "ECHOES.Settings.altWeaponPreset.hint",
+  game.settings.register(SYSTEM_ID, "systemMigrationVersion", {
+    name: "Versão da Migração de Dados",
     scope: "world",
-    config: true,
-    type: Boolean,
-    default: false
+    config: false,
+    type: String,
+    default: "0.0.0"
   });
 
   // Helpers Handlebars mínimos e seguros
@@ -124,6 +127,15 @@ Hooks.once("init", async () => {
   });
 
   Handlebars.registerHelper("echoesEq", (a, b) => a === b);
+
+  // API pública utilitária do sistema para macros/GM/testes
+  game.echoes = {
+    version: SYSTEM_VERSION,
+    effectCatalog: EFFECT_CATALOG,
+    weaponPresets: DEFAULT_WEAPON_PRESETS,
+    getWeaponPresetData,
+    migrateWorldToV03
+  };
 
   // Preload de parciais com a API namespaced de v14
   await foundry.applications.handlebars.loadTemplates(PARTIAL_TEMPLATES);
@@ -147,5 +159,8 @@ Hooks.once("i18nInit", () => {
 
 Hooks.once("ready", async () => {
   await ensureEchoesTranslations();
-  console.info("Echoes | Sistema pronto (Foundry VTT v14 — Fase C concluída)");
+  if (game.user?.isGM) {
+    await migrateWorldToV03();
+  }
+  console.info(`Echoes | Sistema pronto v${SYSTEM_VERSION} (Foundry VTT v14 — Revisão v0.3)`);
 });

@@ -1,4 +1,4 @@
-<div class="echoes-consequences-bar">
+<div class="echoes-consequences-bar" data-testid="consequences-bar">
   <div class="echoes-consequences-title">
     <span class="echoes-label-caps">{{localize "ECHOES.Header.consequences"}}</span>
     {{#if system.downed.active}}
@@ -10,19 +10,58 @@
 
   <div class="echoes-consequence-slots">
     {{#each consequenceSlots as |slot|}}
-      <div class="echoes-slot {{#if slot.occupied}}is-occupied is-{{slot.kind}}{{else}}is-empty{{/if}}">
+      <div
+        class="echoes-slot is-slot-{{slot.id}} {{#if slot.occupied}}is-occupied is-{{slot.kind}}{{else}}is-empty{{/if}}"
+        data-testid="consequence-slot-{{slot.id}}"
+      >
         <div class="echoes-slot-head">
-          <span class="echoes-slot-severity">{{slot.label}}</span>
+          <div class="echoes-slot-toggle-group">
+            <button
+              type="button"
+              class="echoes-consequence-dot {{#if slot.occupied}}is-occupied{{/if}}"
+              data-action="toggleConsequence"
+              data-slot="{{slot.id}}"
+              data-testid="consequence-toggle-{{slot.id}}"
+              aria-pressed="{{#if slot.occupied}}true{{else}}false{{/if}}"
+              title="{{localize 'ECHOES.Consequences.toggleTooltip'}}"
+              {{#unless ../isEditable}}disabled{{/unless}}
+            >
+              <span class="sr-only">{{slot.label}}</span>
+            </button>
+            <span class="echoes-slot-severity">{{slot.label}}</span>
+          </div>
           <span class="echoes-slot-penalty">
             {{#if slot.penalty}}{{slot.penalty}}{{else}}0{{/if}}
           </span>
         </div>
-        <div class="echoes-slot-body">
-          {{#if slot.occupied}}
-            <span class="echoes-slot-kind">{{slot.kindLabel}}</span>
-            <span class="echoes-slot-label">{{#if slot.title}}{{slot.title}}{{else}}{{localize "ECHOES.Consequences.unnamed"}}{{/if}}</span>
-          {{else}}
-            <span class="echoes-slot-free">{{localize "ECHOES.Consequences.empty"}}</span>
+
+        <div class="echoes-slot-desc-row">
+          <input
+            type="text"
+            name="system.wounds.{{slot.id}}.description"
+            value="{{slot.description}}"
+            class="echoes-slot-desc-input"
+            data-testid="consequence-desc-{{slot.id}}"
+            placeholder="{{localize (concat 'ECHOES.Consequences.placeholders.' slot.id)}}"
+            aria-label="{{localize 'ECHOES.Consequences.descriptionAria' slot=slot.label}}"
+            {{#unless slot.occupied}}disabled{{/unless}}
+            {{#unless ../isEditable}}readonly{{/unless}}
+          />
+          {{#if ../isEditable}}
+            {{#if slot.occupied}}
+              {{#if slot.hasDescription}}
+                <button
+                  type="button"
+                  class="echoes-slot-clear-btn"
+                  data-action="clearConsequenceDescription"
+                  data-slot="{{slot.id}}"
+                  data-testid="consequence-clear-{{slot.id}}"
+                  title="{{localize 'ECHOES.Consequences.clearTooltip'}}"
+                >
+                  <i class="fa-solid fa-eraser" aria-hidden="true"></i>
+                </button>
+              {{/if}}
+            {{/if}}
           {{/if}}
         </div>
       </div>

@@ -3,13 +3,19 @@ import { calculateCharacterDerived } from "../services/calculations.mjs";
 import {
   createWoundsSchemaField,
   createDownedSchemaField,
+  createCriticalInjuriesField,
   createDeathSavesSchemaField,
   createCombatResourcesSchemaField,
   createNullableThresholdsField
 } from "./common-fields.mjs";
 
 /**
- * TypeDataModel v13 para Actor do tipo "character" (Personagem Jogador).
+ * TypeDataModel v14 para Actor do tipo "character" (Personagem Jogador — Echoes v0.3.0).
+ *
+ * Regra v0.3.0 (Parte II, seção 8):
+ * Atributos e Skills NÃO possuem `max` artificial no DataModel para permitir valores excepcionais
+ * editados pelo GM (ex.: Físico 7, Espírito 10, Armas Brancas 8) sem clamp silencioso.
+ * Os limites convencionais (0..3 e 0..5) são aplicados pela interface/política para não-GMs.
  */
 export class CharacterData extends foundry.abstract.TypeDataModel {
   static defineSchema() {
@@ -22,8 +28,7 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
         nullable: false,
         integer: true,
         initial: 0,
-        min: RULES.attributeMin,
-        max: RULES.attributeMax
+        min: RULES.attributeMin
       });
     }
 
@@ -34,8 +39,7 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
         nullable: false,
         integer: true,
         initial: 0,
-        min: RULES.skillMin,
-        max: RULES.skillMax
+        min: RULES.skillMin
       });
     }
 
@@ -86,6 +90,7 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
 
       wounds: createWoundsSchemaField(),
       downed: createDownedSchemaField(),
+      criticalInjuriesPending: createCriticalInjuriesField(),
       deathSaves: createDeathSavesSchemaField(),
       combatResources: createCombatResourcesSchemaField(),
 
@@ -115,7 +120,7 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
   }
 
   /**
-   * Calcula dados derivados em memória sem alterar _source.
+   * Calcula dados derivados em memória sem alterar _source e sem truncar stats excepcionais.
    */
   prepareDerivedData() {
     const items = this.parent?.items ? Array.from(this.parent.items) : [];

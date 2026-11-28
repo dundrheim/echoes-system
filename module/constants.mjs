@@ -1,10 +1,11 @@
 /**
- * Constantes canônicas e parâmetros de protótipo do sistema Echoes.
+ * Constantes canônicas e parâmetros de regras do sistema Echoes (v0.3.0 — Foundry VTT v14).
  * IDs canônicos jamais devem depender de tradução.
  */
 
 export const SYSTEM_ID = "echoes";
-export const SCHEMA_VERSION = 1;
+export const SYSTEM_VERSION = "0.3.0";
+export const SCHEMA_VERSION = 2;
 
 export const ACTOR_TYPES = Object.freeze(["character", "npc"]);
 export const ITEM_TYPES = Object.freeze(["weapon", "armor", "gear", "gift", "manifestation"]);
@@ -36,8 +37,32 @@ export const SKILL_IDS = Object.freeze([
 ]);
 
 export const DAMAGE_TYPES = Object.freeze(["physical", "mental"]);
+
+/**
+ * Exatamente 3 slots compartilhados de Consequências.
+ * Crítico é nível de classificação/limiar (Severa + 3), JAMAIS um 4º slot.
+ */
 export const CONSEQUENCE_SLOTS = Object.freeze(["light", "moderate", "severe"]);
+export const CONSEQUENCE_DEGREES = Object.freeze(["light", "moderate", "severe", "critical"]);
+
 export const RANGE_BANDS = Object.freeze(["immediate", "short", "medium", "long", "veryLong"]);
+export const MANIFESTATION_RANGE_OPTIONS = Object.freeze([
+  "personal",
+  "immediate",
+  "short",
+  "medium",
+  "long",
+  "veryLong",
+  "custom"
+]);
+export const MANIFESTATION_DURATION_OPTIONS = Object.freeze([
+  "instant",
+  "round",
+  "scene",
+  "extended",
+  "custom"
+]);
+
 export const NPC_CATEGORIES = Object.freeze(["extra", "relevant", "boss"]);
 export const WEAPON_CATEGORIES = Object.freeze([
   "unarmed",
@@ -46,6 +71,8 @@ export const WEAPON_CATEGORIES = Object.freeze([
   "rangedSpecial",
   "supernatural"
 ]);
+export const FIREARM_SIZES = Object.freeze(["short", "long"]);
+
 export const ARMOR_COVERAGES = Object.freeze([
   "ballistic",
   "melee",
@@ -54,6 +81,7 @@ export const ARMOR_COVERAGES = Object.freeze([
   "supernatural",
   "mental"
 ]);
+
 export const GIFT_ORIGINS = Object.freeze([
   "pact",
   "magic",
@@ -63,6 +91,7 @@ export const GIFT_ORIGINS = Object.freeze([
   "technology",
   "other"
 ]);
+
 export const MANIFESTATION_INTENSITIES = Object.freeze(["minor", "major", "extreme", "custom"]);
 export const MANIFESTATION_ACTIVATIONS = Object.freeze([
   "action",
@@ -73,12 +102,18 @@ export const MANIFESTATION_ACTIVATIONS = Object.freeze([
 ]);
 export const MANIFESTATION_AREAS = Object.freeze([
   "single",
+  "group",
   "small",
   "medium",
   "large",
   "zone",
   "special"
 ]);
+
+/**
+ * Tipos legados v0.1/v0.2 mantidos para compatibilidade/migração segura.
+ * A biblioteca modular v0.3.0 (30 tipos canônicos) vive em module/services/effects-catalog.mjs.
+ */
 export const MANIFESTATION_EFFECT_TYPES = Object.freeze([
   "testBonus",
   "attackBonus",
@@ -99,44 +134,62 @@ export const DUEL_STANCES = Object.freeze(["aggressive", "defensive", "technical
 export const DUEL_BIDS = Object.freeze([0, 1, 2]);
 
 /**
- * Parâmetros numéricos (decisões confirmadas + padrões experimentais do protótipo Alpha).
- * Marcados conforme seção 23 da SPEC para ajuste centralizado sem reescrever arquitetura.
+ * Parâmetros numéricos (decisões confirmadas v0.3 + padrões de criação).
  */
 export const RULES = Object.freeze({
-  // Confirmados pelo design
+  // Limites convencionais (GM pode salvar inteiros >= 0 acima destes valores sem clamp)
   attributeMin: 0,
   attributeMax: 3,
   skillMin: 0,
   skillMax: 5,
+
+  // Defesas e Limiares v0.3 (armadura aplica nos Limiares, NUNCA na Defesa)
   defenseBase: 9,
   thresholdBases: Object.freeze({
     light: 6,
     moderate: 9,
-    severe: 12
+    severe: 12,
+    critical: 15
   }),
+  criticalThresholdStep: 3,
+
+  // Consequências (3 slots compartilhados)
   consequencePenalties: Object.freeze({
     light: 0,
     moderate: -1,
     severe: -2
   }),
   maxConsequencePenalty: -2,
+
+  // Combate v0.3
   surpriseDamageBonus: 4,
   outOfRangeOneBandPenalty: -2,
+  engagedFirearmPenalties: Object.freeze({
+    short: -1,
+    long: -2
+  }),
+  determinationMitigateCost: 2,
+
+  // Dons
   giftDegreeMin: 1,
   giftDegreeMax: 5,
   pmPerDegree: 3,
 
-  // Experimentais / ajustáveis no protótipo Alpha (TODO: DESIGN)
+  // Criação de personagem (7/18)
   creationAttributeBudget: 7,
   creationSkillBudget: 18,
   creationMaxSkill: 4,
   creationMaxSkillsAtFour: 1,
+
+  // Determinação e Dificuldades
   determinationInitial: 3,
   determinationMax: 3,
   maxShiftDamageBonus: 3,
   difficulties: Object.freeze([7, 10, 13, 16, 19, 22]),
   medicineStabilizeDifficulty: 13,
   armorNormalMaxBonus: 3,
+
+  // Orientações de PM por intensidade e ativação (referência visual; não auto-deduz)
   intensityPmCosts: Object.freeze({
     minor: 1,
     major: 3,
@@ -156,6 +209,5 @@ export const RULES = Object.freeze({
     automatic: 6,
     special: 0
   }),
-  // Opção explicitamente NÃO aprovada — mantida desligada
   devastatingDamageEnabled: false
 });

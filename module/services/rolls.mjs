@@ -8,32 +8,126 @@ import {
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
 
 /**
- * Serviço de rolagens 2d6, dificuldades, regras de criação 7/18 e cards de chat.
- * Funções puras na metade superior (testáveis fora do Foundry) e adapters Foundry v13 abaixo.
+ * Serviço de rolagens 2d6, dificuldades, regras de criação 7/18, validação de stats
+ * extraordinários (GM) e cards de chat (Foundry VTT v14 — Echoes v0.3.0).
  */
 
-export function validateAttributeValue(value) {
+/**
+ * Valida inteiro finito não negativo para Atributos.
+ * Na v0.3.0, valores excepcionais do GM (> 3) são válidos por padrão (`allowExtraordinary = true`).
+ */
+export function validateAttributeValue(value, { allowExtraordinary = true } = {}) {
+  if (value === "" || value === null || value === undefined || typeof value === "boolean") {
+    throw new RangeError(`Valor de atributo inválido (${value}): deve ser inteiro >= ${RULES.attributeMin}.`);
+  }
   const num = Number(value);
-  if (!Number.isInteger(num) || num < RULES.attributeMin || num > RULES.attributeMax) {
+  if (!Number.isSafeInteger(num) || num < RULES.attributeMin) {
     throw new RangeError(
-      `Valor de atributo inválido (${value}): deve ser inteiro entre ${RULES.attributeMin} e ${RULES.attributeMax}.`
+      `Valor de atributo inválido (${value}): deve ser inteiro finito >= ${RULES.attributeMin}.`
     );
   }
-  return num;
-}
-
-export function validateSkillValue(value) {
-  const num = Number(value);
-  if (!Number.isInteger(num) || num < RULES.skillMin || num > RULES.skillMax) {
+  if (!allowExtraordinary && num > RULES.attributeMax) {
     throw new RangeError(
-      `Valor de Skill inválido (${value}): deve ser inteiro entre ${RULES.skillMin} e ${RULES.skillMax}.`
+      `Valor de atributo acima do limite convencional (${value}): máximo convencional ${RULES.attributeMax}.`
     );
   }
   return num;
 }
 
 /**
- * Valida regras de criação de personagem (protótipo: 7 Atributos, 18 Skills, máx. 1 Skill em 4, sem Skill 5).
+ * Valida inteiro finito não negativo para Skills.
+ * Na v0.3.0, valores excepcionais do GM (> 5) são válidos por padrão (`allowExtraordinary = true`).
+ */
+export function validateSkillValue(value, { allowExtraordinary = true } = {}) {
+  if (value === "" || value === null || value === undefined || typeof value === "boolean") {
+    throw new RangeError(`Valor de Skill inválido (${value}): deve ser inteiro >= ${RULES.skillMin}.`);
+  }
+  const num = Number(value);
+  if (!Number.isSafeInteger(num) || num < RULES.skillMin) {
+    throw new RangeError(
+      `Valor de Skill inválido (${value}): deve ser inteiro finito >= ${RULES.skillMin}.`
+    );
+  }
+  if (!allowExtraordinary && num > RULES.skillMax) {
+    throw new RangeError(
+      `Valor de Skill acima do limite convencional (${value}): máximo convencional ${RULES.skillMax}.`
+    );
+  }
+  return num;
+}
+
+export function isExtraordinaryStat(kind, value) {
+  const num = Number(value) || 0;
+  if (kind === "attribute") return num > RULES.attributeMax;
+  if (kind === "skill") return num > RULES.skillMax;
+  return false;
+}
+
+/**
+ * Política unificada de edição de Atributos/Skills (Parte II, seção 8):
+ * - Rejeita NaN, Infinity, decimais e negativos para todos.
+ * - GM pode salvar qualquer inteiro finito >= 0 sem teto arbitrário.
+ * - Não-GM pode visualizar/preservar valores excepcionais preexistentes sem clamp,
+ *   mas não pode elevar nenhum stat acima do limite convencional (3/5) pela UI.
+ */
+export function enforceStatChangePolicy({
+  currentValue = 0,
+  nextValue,
+  kind,
+  statId = "",
+  isGM = false,
+  creationMode = false,
+  attributes = {},
+  skills = {},
+  budgets = {}
+}) {
+  const min = kind === "attribute" ? RULES.attributeMin : RULES.skillMin;
+  const conventionalMax = kind === "attribute" ? RULES.attributeMax : RULES.skillMax;
+
+  if (nextValue === "" || nextValue === null || nextValue === undefined || typeof nextValue === "boolean") {
+    return { allowed: false, code: "invalidInteger", sanitizedValue: currentValue };
+  }
+
+  const parsed = Number(nextValue);
+  if (!Number.isSafeInteger(parsed) || parsed < min) {
+    return { allowed: false, code: "invalidInteger", sanitizedValue: currentValue };
+  }
+
+  const cur = Number.isSafeInteger(Number(currentValue)) ? Number(currentValue) : 0;
+
+  // Valor inalterado sempre permitido — garante preservação de valores excepcionais do GM ao salvar outros campos
+  if (parsed === cur) {
+    return { allowed: true, code: null, sanitizedValue: parsed };
+  }
+
+  // GM tem liberdade total sobre inteiros >= 0
+  if (isGM) {
+    return { allowed: true, code: null, sanitizedValue: parsed };
+  }
+
+  // Não-GM não pode elevar acima do limite convencional nem elevar valor já extraordinário
+  if (parsed > conventionalMax && parsed > cur) {
+    return {
+      allowed: false,
+      code: cur > conventionalMax ? "extraordinaryGmOnly" : "exceedsConventionalMax",
+      sanitizedValue: cur,
+      conventionalMax
+    };
+  }
+
+  // Em Modo Criação, aplicar regras de orçamento 7/18 (apenas para aumentos)
+  if (creationMode && parsed > cur) {
+    const check = canChangeStatInCreation(attributes, skills, kind, statId, parsed, budgets);
+    if (!check.allowed) {
+      return { allowed: false, code: check.code, sanitizedValue: cur, conventionalMax };
+    }
+  }
+
+  return { allowed: true, code: null, sanitizedValue: parsed };
+}
+
+/**
+ * Valida regras de criação de personagem (7 Atributos, 18 Skills, máx. 1 Skill em 4, sem Skill 5).
  */
 export function validateCreationRules(
   attributes = {},
@@ -127,7 +221,6 @@ export function canChangeStatInCreation(
     return { allowed: false, code: "invalidKind" };
   }
 
-  // Reduzir ou manter sempre permitido
   if (nextValue <= currentValue) {
     return { allowed: true, code: null };
   }
@@ -149,9 +242,6 @@ export function canChangeStatInCreation(
   return { allowed: true, code: null };
 }
 
-/**
- * Classifica o grau de dificuldade conforme tabela do protótipo Alpha.
- */
 export function getDifficultyMeta(difficulty) {
   if (difficulty === null || difficulty === undefined || difficulty === "") {
     return { value: null, id: "none", labelKey: "ECHOES.Difficulties.none" };
@@ -164,9 +254,6 @@ export function getDifficultyMeta(difficulty) {
   return { value: num, id: "custom", labelKey: "ECHOES.Difficulties.custom" };
 }
 
-/**
- * Monta fórmula limpa para o motor `Roll` do Foundry (ex.: "2d6 + 2 + 3 - 1").
- */
 export function buildCheckFormula(terms = []) {
   const parts = ["2d6"];
   for (const raw of terms) {
@@ -177,10 +264,6 @@ export function buildCheckFormula(terms = []) {
   return parts.join(" ");
 }
 
-/**
- * Avalia sucesso e shifts de um teste 2d6 conforme seção 8 da SPEC.
- * Sem críticos arbitrários em 2 ou 12.
- */
 export function evaluateCheckResult(total, difficulty) {
   const numericTotal = Number(total) || 0;
   if (difficulty === null || difficulty === undefined || difficulty === "") {
@@ -208,17 +291,11 @@ export function evaluateCheckResult(total, difficulty) {
   };
 }
 
-/**
- * Formata bônus com sinal explícito (+2 / -1 / +0).
- */
 export function formatSigned(value) {
   const num = Number(value) || 0;
   return num >= 0 ? `+${num}` : `${num}`;
 }
 
-/**
- * Constrói lista discriminada de bônus/penalidades para o card de chat.
- */
 export function buildBreakdownEntries({
   attributeLabel = null,
   attributeValue = 0,
@@ -286,10 +363,6 @@ function extractDieFaces(roll) {
   return faces;
 }
 
-/**
- * Executa um teste de Personagem Jogador usando `foundry.dice.Roll` do Foundry v14
- * e publica o card formatado no chat preservando o modo de visibilidade (`messageMode`).
- */
 export async function rollCharacterCheck(
   actor,
   {
@@ -317,7 +390,6 @@ export async function rollCharacterCheck(
     ? game.i18n.localize(`ECHOES.Skills.${skillId}`)
     : null;
 
-  // Manifestações aplicáveis (maior bônus por categoria)
   const items = Array.from(actor.items ?? []);
   const rawMods = includeManifestations
     ? collectActiveManifestationModifiers(items, {
@@ -328,7 +400,6 @@ export async function rollCharacterCheck(
     : [];
   const stacked = resolveStackedModifiers(rawMods);
 
-  // Penalidade contextual de consequências (máx. -2)
   const woundData = getConsequencePenalty(actor.system.wounds, skillId);
   const consequencePenalty = applyConsequencePenalty ? woundData.penalty : 0;
 
@@ -404,9 +475,6 @@ export async function rollCharacterCheck(
   return { roll, evaluation, message };
 }
 
-/**
- * Executa um teste notável de NPC usando bônus pronto (`2d6 + bonusPronto + mods`).
- */
 export async function rollNpcBonusCheck(
   actor,
   {
@@ -484,11 +552,6 @@ export async function rollNpcBonusCheck(
   return { roll, evaluation, message };
 }
 
-/**
- * Rola iniciativa do ator:
- * - Se houver Combat ativo com o ator/token participante, integra com o Combat Tracker v14.
- * - Caso contrário, rola 2d6 + initiativeBonus com `foundry.dice.Roll` e envia card ao chat.
- */
 export async function rollActorInitiative(actor) {
   if (!actor) return null;
 
@@ -521,7 +584,17 @@ export async function rollActorInitiative(actor) {
           label: game.i18n.localize("ECHOES.Skills.perception"),
           value: Number(actor.system.skills.perception) || 0,
           signed: formatSigned(actor.system.skills.perception)
-        }
+        },
+        ...(Number(actor.system.derived?.initiativeManifestation)
+          ? [
+              {
+                label: game.i18n.localize("ECHOES.Effects.Items.amplifyInitiative.label"),
+                value: Number(actor.system.derived.initiativeManifestation),
+                signed: formatSigned(actor.system.derived.initiativeManifestation),
+                isGift: true
+              }
+            ]
+          : [])
       ]
     : [
         {

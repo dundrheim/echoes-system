@@ -13,8 +13,9 @@
 | **Fase A** | Esqueleto executável (`system.json`, DataModels, Documents, ActorSheetV2 PC/NPC, ItemSheetV2, templates, CSS, testes de validação) | **Concluída e validada (`A1–A10 PASS`)** |
 | **Fase B** | Rolagens 2d6, dificuldades, modo criação (7/18), cards de teste, permissão `LIMITED` | **Concluída (`B1–B8 PASS`, `B9` implementado)** |
 | **Fase C** | Fluxo completo de ataques PC/NPC, dano, armaduras, alcance abstrato, Drag & Drop | **Implementada (regras preservadas na migração v14)** |
-| **Migração v13 → v14 (14.371)** | Atualização para API pública v14 (`CONFIG.ChatMessage.modes`, `core.messageMode`, `ChatMessage#applyMode`, `author`, namespaces `foundry.*`, `async _onRender`) + suíte permanente **Vitest + Playwright E2E** | **Validada no Foundry VTT `14.371` (`echoes-test`: 27 estáticos + 26 Vitest + 6 Playwright E2E/Visuais/Multiplayer PASS)** |
-| **Fase D** | Agravamento de consequências, Downed, PD, Death Saves 1d20, Medicina | Aguardando validação da migração v14 |
+| **Migração v13 → v14 (14.371)** | API pública v14 (`CONFIG.ChatMessage.modes`, `core.messageMode`, `ChatMessage#applyMode`, `author`, namespaces `foundry.*`, `async _onRender`) + suíte permanente **Vitest + Playwright E2E** | **Concluída e validada no Foundry VTT `14.371`** |
+| **Release v0.3.0** | Revisão de combate v0.3 (armaduras nos Limiares, dano sem Atributo, 7 presets, tiros Engajados `-1`/`-2`, Limiar Crítico `Severa+3`), GM extraordinário (`>3`/`>5` sem clamp), 3 textos individuais de Consequências, Biblioteca de 30 Efeitos + 7 Dimensões, migração idempotente e empacotamento ZIP | **Validada no Foundry VTT `14.371` (`echoes-test`: 27 estáticos + 38 Vitest + 8 Playwright E2E/Visuais/Multiplayer PASS)** |
+| **Fase D** | Agravamento transacional de consequências, Downed, mitigação 2 PD na UI, Death Saves 1d20, Medicina | Aguardando início após v0.3.0 |
 | **Fase E** | Sistema completo de Dons, PM, efeitos automáticos e narrativos | Pendente |
 | **Fase F** | Combat Tracker, economia de ações, reações, AoO, engajamento e flanco | Pendente |
 | **Fase G** | Janela dedicada de Duelos 1.0 (escolhas secretas, autoridade GM) | Pendente |
@@ -31,43 +32,40 @@
 
 ---
 
-## Instalação no Foundry VTT v13
+## Instalação no Foundry VTT v14
 
-### Opção 1 — Instalação via Manifest URL (direto no Foundry v13)
+### Opção 1 — Instalação via Manifest URL (direto no Foundry v14)
 
-1. Abra o Foundry VTT v13 → **Game Systems** → **Install System**.
+1. Abra o Foundry VTT v14 → **Game Systems** → **Install System**.
 2. No campo **Manifest URL**, cole:
 
 ```text
-https://raw.githubusercontent.com/dundrheim/echoes-system/main/system.json
+https://github.com/dundrheim/echoes-system/releases/latest/download/system.json
 ```
 
-3. Clique em **Install** *(o repositório `dundrheim/echoes-system` precisa estar público no GitHub)*.
+3. Clique em **Install** *(requer que a GitHub Release `v0.3.0` esteja publicada com os anexos `system.json` e `echoes-v0.3.0.zip`)*.
 4. Em **Game Worlds → Create World**, selecione **Echoes** como sistema e inicie o mundo.
 
 ### Opção 2 — Link simbólico (recomendado para desenvolvimento no Linux/macOS)
 
-1. Localize o diretório `Data/systems/` do seu Foundry VTT v13 (normalmente `~/.local/share/FoundryVTT/Data/systems` no Linux).
+1. Localize o diretório `Data/systems/` do seu Foundry VTT v14 (normalmente `~/.local/share/FoundryVTT/Data/systems` no Linux).
 2. Crie um link simbólico apontando este repositório para `echoes`:
 
 ```bash
 ln -s "/home/crw/Documentos/Echoes System" "$HOME/.local/share/FoundryVTT/Data/systems/echoes"
 ```
 
-3. Reinicie o servidor do Foundry VTT v13.
+3. Reinicie o servidor do Foundry VTT v14.
 4. Na tela **Game Systems**, verifique se **Echoes** aparece listado sem erros.
 5. Em **Game Worlds → Create World**, selecione **Echoes** como sistema e inicie o mundo.
 
-### Opção 3 — Cópia manual ou pacote ZIP
-
-1. Copie o conteúdo deste repositório para `Data/systems/echoes/` (certificando-se de que `Data/systems/echoes/system.json` existe diretamente dentro da pasta `echoes`).
-2. Para gerar um pacote `.zip` instalável:
+### Opção 3 — Empacotamento ZIP oficial (`npm run build:release`)
 
 ```bash
-zip -r echoes-v0.1.0.zip system.json README.md CHANGELOG.md lang assets styles templates module
+npm run build:release
 ```
 
-3. Extraia o ZIP dentro de `Data/systems/echoes/` e reinicie o Foundry VTT v13.
+Gera e valida automaticamente `dist/echoes-v0.3.0.zip`, `dist/system.json` e `dist/RELEASE_NOTES_v0.3.0.md` sem incluir `node_modules`, testes ou segredos. Extraia o ZIP dentro de `Data/systems/echoes/` e reinicie o Foundry VTT v14.
 
 ---
 

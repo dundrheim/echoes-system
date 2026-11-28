@@ -2,6 +2,24 @@
 
 Todas as alterações notáveis no sistema **Echoes** para Foundry VTT serão documentadas neste arquivo.
 
+## [0.3.0] — Revisão de Combate v0.3, GM Extraordinário, Consequências com Texto, 30 Efeitos e 7 Dimensões
+
+### Alterado (Revisão de Combate v0.3 — Parte I)
+- **Armaduras nos Limiares (`Item.armor`):** novos campos canônicos `physicalThresholdBonus` e `mentalThresholdBonus`. Armaduras equipadas aumentam os 4 Limiares (`L / M / S / C`) conforme cobertura, sem empilhar múltiplos coletes e **jamais** alterando Defesa ou reduzindo dano.
+- **Dano sem Atributo direto:** `danoTotal = Roll(dados) + bonusFixo + min(3, shifts) + surpresa(+4) + mods`. Campo legado `usesAttributeInDamage` depreciado/ignorado no motor e migrado para `false`.
+- **Nova tabela oficial de 7 presets de armas (`module/services/ranges.mjs`):** Soco/Chute (`1d6+1`), Faca de Combate (`2d4+2`), Espada Longa/Machado (`2d6+1`), Pistola de Serviço (`2d8`), Rifle de Assalto (`3d6`), Escopeta (`3d6+2`), Rifle Antimaterial (`4d6+2`), com seletor de aplicação opcional na ficha da arma (sem sobrescrever itens homebrew existentes).
+- **Disparos enquanto Engajado (`firearmSize: short | long | null`):** penalidade contextual de `-1` (curta) ou `-2` (longa) apenas na rolagem de ataque quando marcada a opção manual explícita `Estou Engajado` (distância `Imediata` não dispara automaticamente).
+- **Limiar Crítico (`Severa + 3`):** 4º limiar numérico (`15 + Físico` / `15 + Espírito` ou `Severa + 3` em NPCs) exibido nas fichas PC/NPC e cards de ataque, mantendo **exatamente 3 slots** compartilhados de Consequências (`Leve`, `Moderada`, `Severa`). Lógica pura determinística de `Crítico → Downed`, mitigação `2 PD` e pendência de ferimento permanente implementada e testada (`evaluateCriticalOutcome`); aplicação automática na ficha permanece marcada como Fase D.
+
+### Adicionado (Aperfeiçoamentos de Ficha e Dons — Parte II)
+- **Liberdade Excepcional do GM em Atributos e Skills:** removido `max` artificial do DataModel (`CharacterData`); GM pode salvar inteiros não negativos acima de `3`/`5` com badge discreta `EXTRAORDINÁRIO`; jogadores visualizam, rolam e preservam valores extraordinários existentes ao salvar outros campos, impedidos de elevá-los pela UI.
+- **Descrições Individuais nos 3 Slots de Consequências:** cada bolinha (`Leve`, `Moderada`, `Severa`) ativa/desativa seu campo de texto próprio no cabeçalho PC e na ficha NPC, preservando o texto salvo ao desmarcar e oferecendo botão explícito de limpeza com confirmação.
+- **Biblioteca Modular de 30 Efeitos Canônicos (`module/services/effects-catalog.mjs`, `module/ui/effect-picker.mjs`):** 4 categorias completas (`8 + 8 + 6 + 8 = 30` tipos únicos) + opção de Aplicação Personalizada (Manual), seletor pesquisável tolerante a acentos, tags editáveis/removíveis com configuração contextual por tipo e indicação honesta de automação (`Automatizado` / `Parcial` / `Manual`).
+- **7 Dimensões Independentes na Manifestação:** `Intensidade`, `Alcance` (preservando as 5 faixas narrativas + `Pessoal`), `Área`, `Duração`, `Controle`, `Ativação` e `Versatilidade`, todas opcionais e separadas das tags de Efeito, sem auto-somar PM.
+- **Migração idempotente `schemaVersion 1 → 2` (`module/services/migrations.mjs`):** migra armaduras, armas, NPCs, PCs, Manifestações e Tokens sintéticos não vinculados sem duplicar bônus nem sobrescrever homebrew.
+- **Empacotamento de Release (`scripts/build-release.mjs`, `npm run build:release`):** gera e valida `dist/echoes-v0.3.0.zip`, `dist/system.json` e `dist/RELEASE_NOTES_v0.3.0.md`.
+- **Suíte expandida de testes:** 27 validações estáticas + 38 testes unitários Vitest + 8 testes Playwright E2E/Visuais/Multiplayer no Foundry VTT `14.371` (`echoes-test`).
+
 ## [0.1.0-alpha.4] — Migração Foundry VTT v13 → v14 (14.371)
 
 ### Alterado (Compatibilidade Foundry VTT v14)

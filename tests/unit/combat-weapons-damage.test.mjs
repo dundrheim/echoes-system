@@ -1,186 +1,235 @@
 import { describe, it, expect } from "vitest";
-import { evaluateRange, getWeaponPresetData } from "../../module/services/ranges.mjs";
+import {
+  DEFAULT_WEAPON_PRESETS,
+  evaluateRange,
+  getWeaponPresetData
+} from "../../module/services/ranges.mjs";
 import {
   isArmorApplicableToAttack,
+  getBestApplicableArmor,
   resolveTargetDefense,
+  resolveTargetThresholds,
+  getEngagedFirearmPenalty,
   calculateHit,
   calculateDamage,
   classifyConsequence,
   evaluateTargetConsequencePreview,
+  evaluateCriticalOutcome,
   computeWeaponPreview
 } from "../../module/services/combat.mjs";
 
-describe("Armas, Alcance Abstrato, Armaduras e Dano", () => {
-  it("avalia faixas de distância abstrata (0 / -2 / inviável 2+ sem override GM)", () => {
-    expect(evaluateRange("medium", "immediate")).toMatchObject({ penalty: 0, feasible: true, bandsBeyond: 0 });
-    expect(evaluateRange("medium", "medium")).toMatchObject({ penalty: 0, feasible: true });
-    expect(evaluateRange("medium", "long")).toMatchObject({ penalty: -2, feasible: true, bandsBeyond: 1 });
-    expect(evaluateRange("short", "long")).toMatchObject({ penalty: null, feasible: false, requiresGmOverride: true });
-    expect(evaluateRange("short", "long", { gmOverride: true })).toMatchObject({ penalty: -4, feasible: true });
+describe("Armas v0.3, Alcance Abstrato, Engajamento, Armaduras nos Limiares, Dano e Crítico", () => {
+  it("valida a tabela oficial de 7 presets de armas v0.3 sem Atributo no dano", () => {
+    expect(Object.keys(DEFAULT_WEAPON_PRESETS)).toHaveLength(7);
+
+    const expected = [
+      ["unarmedStrike", "1d6", 1, "immediate", null],
+      ["combatKnife", "2d4", 2, "immediate", null],
+      ["longsword", "2d6", 1, "immediate", null],
+      ["servicePistol", "2d8", 0, "medium", "short"],
+      ["assaultRifle", "3d6", 0, "long", "long"],
+      ["shotgun", "3d6", 2, "short", "long"],
+      ["antimaterielRifle", "4d6", 2, "veryLong", "long"]
+    ];
+
+    for (const [id, formula, flat, range, size] of expected) {
+      const preset = getWeaponPresetData(id);
+      expect(preset.system.presetId).toBe(id);
+      expect(preset.system.damageFormula).toBe(formula);
+      expect(preset.system.flatDamageBonus).toBe(flat);
+      expect(preset.system.range).toBe(range);
+      expect(preset.system.firearmSize).toBe(size);
+      expect(preset.system.usesAttributeInDamage).toBe(false);
+    }
   });
 
-  it("aplica armadura somente na Defesa conforme cobertura, sem empilhar e sem reduzir dano", () => {
+  it("avalia faixas de distância abstrata (0 / -2 / inviável 2+ sem override GM)", () => {
+    expect(evaluateRange("medium", "immediate")).toMatchObject({ penalty: 0, feasible: true });
+    expect(evaluateRange("medium", "medium")).toMatchObject({ penalty: 0, feasible: true });
+    expect(evaluateRange("medium", "long")).toMatchObject({ penalty: -2, feasible: true });
+    expect(evaluateRange("short", "long")).toMatchObject({ feasible: false, requiresGmOverride: true });
+    expect(evaluateRange("short", "long", { gmOverride: true })).toMatchObject({ feasible: true, penalty: -4 });
+  });
+
+  it("aplica penalidade de disparo Engajado (-1 curta / -2 longa), nunca disparada automaticamente por distância Imediata", () => {
+    const pistol = getWeaponPresetData("servicePistol");
+    const shotgun = getWeaponPresetData("shotgun");
+    const knife = getWeaponPresetData("combatKnife");
+
+    // Sem Engajamento (mesmo em distância Imediata) -> 0
+    expect(getEngagedFirearmPenalty(pistol, { engaged: false })).toBe(0);
+    expect(getEngagedFirearmPenalty(shotgun, { engaged: false })).toBe(0);
+
+    // Com Engajamento explícito
+    expect(getEngagedFirearmPenalty(pistol, { engaged: true })).toBe(-1);
+    expect(getEngagedFirearmPenalty(shotgun, { engaged: true })).toBe(-2);
+    expect(getEngagedFirearmPenalty(knife, { engaged: true })).toBe(0);
+  });
+
+  it("aplica armadura somente nos Limiares conforme cobertura (nunca na Defesa e nunca reduzindo dano)", () => {
     const ballisticVest = {
-      name: "Colete Balístico +2",
       type: "armor",
-      system: { equipped: true, physicalDefenseBonus: 2, mentalDefenseBonus: 0, coverage: ["ballistic"] }
+      name: "Colete Balístico",
+      system: { equipped: true, physicalThresholdBonus: 2, mentalThresholdBonus: 0, coverage: ["ballistic"] }
     };
-    const lightVest = {
-      name: "Colete Leve +1",
+    const heavyVest = {
       type: "armor",
-      system: { equipped: true, physicalDefenseBonus: 1, mentalDefenseBonus: 0, coverage: ["ballistic", "melee"] }
+      name: "Blindagem Tática",
+      system: { equipped: true, physicalThresholdBonus: 3, mentalThresholdBonus: 0, coverage: ["ballistic", "melee"] }
     };
 
     expect(isArmorApplicableToAttack(ballisticVest, { damageType: "physical", weaponCategory: "firearm" })).toBe(true);
     expect(isArmorApplicableToAttack(ballisticVest, { damageType: "physical", weaponCategory: "melee" })).toBe(false);
     expect(isArmorApplicableToAttack(ballisticVest, { damageType: "mental", weaponCategory: "supernatural" })).toBe(false);
 
+    expect(getBestApplicableArmor([ballisticVest, heavyVest], { damageType: "physical", weaponCategory: "firearm" })).toEqual({
+      bonus: 3,
+      sourceName: "Blindagem Tática"
+    });
+
     const targetPc = {
       type: "character",
-      system: { attributes: { reflexes: 2, spirit: 1 }, overrides: {} },
-      items: [ballisticVest, lightVest]
+      system: { attributes: { physical: 2, reflexes: 2, spirit: 1 }, overrides: {} },
+      items: [heavyVest]
     };
 
-    expect(resolveTargetDefense(targetPc, { damageType: "physical", weaponCategory: "firearm" })).toMatchObject({
-      base: 11,
-      armorBonus: 2,
-      total: 13
-    });
-    expect(resolveTargetDefense(targetPc, { damageType: "physical", weaponCategory: "melee" })).toMatchObject({
-      armorBonus: 1,
-      total: 12
-    });
-    expect(resolveTargetDefense(targetPc, { damageType: "mental", weaponCategory: "supernatural" })).toMatchObject({
-      base: 10,
-      armorBonus: 0,
-      total: 10
-    });
-    expect(
-      resolveTargetDefense(targetPc, { damageType: "physical", weaponCategory: "firearm", armorApplicable: false })
-    ).toMatchObject({ armorBonus: 0, total: 11 });
+    // Defesa NÃO inclui armadura (9 + 2 = 11)
+    expect(resolveTargetDefense(targetPc, { damageType: "physical" }).total).toBe(11);
+    // Limiares incluem +3 da armadura aplicável (8/11/14/17 -> 11/14/17/20)
+    const thr = resolveTargetThresholds(targetPc, { damageType: "physical", weaponCategory: "firearm", armorApplicable: true });
+    expect(thr).toMatchObject({ light: 11, moderate: 14, severe: 17, critical: 20, armorBonus: 3 });
   });
 
-  it("calcula acerto, shifts e teto +3 de bônus de dano por shifts", () => {
-    expect(calculateHit({ attackTotal: 11, targetDefense: 11 })).toEqual({
-      hasTarget: true,
-      hit: true,
-      targetDefense: 11,
-      shifts: 0,
-      shiftDamageBonus: 0
-    });
-    expect(calculateHit({ attackTotal: 10, targetDefense: 11 })).toMatchObject({ hit: false, shiftDamageBonus: 0 });
+  it("calcula dano v0.3 SEM Atributo (ignora usesAttributeInDamage legado), shifts máx. +3 e Surpresa +4", () => {
+    const hit = calculateHit({ attackTotal: 16, targetDefense: 11 });
+    expect(hit).toMatchObject({ hit: true, shifts: 5, shiftDamageBonus: 3 });
 
-    for (const [shifts, expected] of [
-      [0, 0],
-      [1, 1],
-      [2, 2],
-      [3, 3],
-      [4, 3],
-      [10, 3]
-    ]) {
-      expect(calculateHit({ attackTotal: 10 + shifts, targetDefense: 10 }).shiftDamageBonus).toBe(expected);
-    }
+    // Mesmo passando campos legados, Atributo NÃO altera o dano
+    const dmg = calculateDamage({
+      weaponRollTotal: 10,
+      offensiveAttributeValue: 7,
+      usesAttributeInDamage: true,
+      flatDamageBonus: 2,
+      shifts: 5,
+      surprise: true,
+      manifestationDamageBonus: 1
+    });
+
+    expect(dmg.attributeBonus).toBe(0);
+    expect(dmg.shiftBonus).toBe(3);
+    expect(dmg.surpriseBonus).toBe(4);
+    expect(dmg.total).toBe(20); // 10 + 2 + 3 + 4 + 1 (ZERO de atributo!)
   });
 
-  it("calcula dano com Surpresa (+4 apenas no dano) e impede Físico/Reflexos em dano mental", () => {
-    const normal = calculateDamage({
-      weaponRollTotal: 5,
-      offensiveAttributeValue: 2,
-      usesAttributeInDamage: true,
-      damageType: "physical",
-      attributeId: "reflexes",
-      shifts: 4,
-      surprise: false
-    });
-    expect(normal.total).toBe(10);
-
-    const surprised = calculateDamage({
-      weaponRollTotal: 5,
-      offensiveAttributeValue: 2,
-      usesAttributeInDamage: true,
-      damageType: "physical",
-      attributeId: "reflexes",
-      shifts: 4,
-      surprise: true
-    });
-    expect(surprised.surpriseBonus).toBe(4);
-    expect(surprised.total).toBe(14);
-
-    const mental = calculateDamage({
-      weaponRollTotal: 6,
-      offensiveAttributeValue: 3,
-      usesAttributeInDamage: true,
-      damageType: "mental",
-      attributeId: "reflexes",
-      shifts: 1
-    });
-    expect(mental.attributeBonus).toBe(0);
-    expect(mental.total).toBe(7);
-  });
-
-  it("classifica consequência pelos limiares e aplica regra de Figurante NPC", () => {
-    const thresholds = { light: 8, moderate: 11, severe: 14 };
-    expect(classifyConsequence(7, thresholds)).toBeNull();
-    expect(classifyConsequence(8, thresholds)).toBe("light");
-    expect(classifyConsequence(11, thresholds)).toBe("moderate");
-    expect(classifyConsequence(14, thresholds)).toBe("severe");
-    expect(classifyConsequence(999, thresholds)).toBe("severe");
+  it("classifica os 4 graus (Leve/Moderada/Severa/Crítico) e aplica regra de Figurante NPC", () => {
+    // PC Físico 2 + armadura leve +1 -> 9 / 12 / 15 / 18
+    const thr = { light: 9, moderate: 12, severe: 15, critical: 18 };
+    expect(classifyConsequence(8, thr)).toBeNull();
+    expect(classifyConsequence(9, thr)).toBe("light");
+    expect(classifyConsequence(12, thr)).toBe("moderate");
+    expect(classifyConsequence(17, thr)).toBe("severe");
+    expect(classifyConsequence(18, thr)).toBe("critical");
 
     const extraNpc = {
       type: "npc",
       system: {
         npc: { category: "extra", resistance: "moderate" },
-        thresholds: { physical: { light: 6, moderate: 9, severe: 12 } }
-      }
+        thresholds: { physical: { light: 6, moderate: 9, severe: 12, critical: 15 } }
+      },
+      items: []
     };
-    expect(evaluateTargetConsequencePreview(extraNpc, 7, "physical")).toMatchObject({
-      severity: "light",
-      incapacitatesExtra: false
-    });
-    expect(evaluateTargetConsequencePreview(extraNpc, 9, "physical")).toMatchObject({
-      severity: "moderate",
-      incapacitatesExtra: true
-    });
+    expect(evaluateTargetConsequencePreview(extraNpc, 7, { damageType: "physical" }).incapacitatesExtra).toBe(false);
+    expect(evaluateTargetConsequencePreview(extraNpc, 9, { damageType: "physical" }).incapacitatesExtra).toBe(true);
+    expect(evaluateTargetConsequencePreview(extraNpc, 15, { damageType: "physical" }).incapacitatesExtra).toBe(true);
   });
 
-  it("calcula bônus de arma para PC vs NPC (sem duplicar atributo) e respeita preset alternativo", () => {
-    const pc = {
-      type: "character",
-      system: { attributes: { reflexes: 2 }, skills: { ranged: 3 } }
+  it("resolve Crítico -> Downed, mitigação atômica por 2 PD, letal/não-letal e idempotência por attackId", () => {
+    const baseState = {
+      determination: { value: 3, max: 3 },
+      wounds: {
+        light: { occupied: false, kind: "physical", description: "" },
+        moderate: { occupied: false, kind: "physical", description: "" },
+        severe: { occupied: false, kind: "physical", description: "" }
+      },
+      downed: { active: false, lethal: false, reason: "" },
+      criticalInjuriesPending: [],
+      appliedAttackIds: []
     };
-    const pistol = {
-      system: {
-        attributeId: "reflexes",
-        skillId: "ranged",
-        damageFormula: "2d4",
-        flatDamageBonus: 0,
-        usesAttributeInDamage: true,
-        damageType: "physical"
-      }
-    };
-    expect(computeWeaponPreview(pc, pistol)).toMatchObject({
-      attackBonus: 5,
-      attackFormula: "2d6 + 5",
-      damagePreview: "2d4 + 2"
-    });
 
-    const npc = { type: "npc", system: { defenses: { physical: 11, mental: 10 } } };
-    const claw = {
-      system: {
-        attackBonus: 4,
-        damageFormula: "2d4",
-        flatDamageBonus: 2,
-        usesAttributeInDamage: true,
-        damageType: "physical"
-      }
-    };
-    expect(computeWeaponPreview(npc, claw)).toMatchObject({
-      attackBonus: 4,
-      usesAttributeInDamage: false,
-      damagePreview: "2d4 + 2"
+    // 1. Crítico letal sem mitigação
+    const lethalCrit = evaluateCriticalOutcome({
+      actorState: baseState,
+      damageType: "physical",
+      lethal: true,
+      source: "Escopeta",
+      damage: 19,
+      attackId: "atk_001",
+      useDetermination: false
     });
+    expect(lethalCrit.state.downed).toEqual({ active: true, lethal: true, reason: "critical" });
+    expect(lethalCrit.deathSavesEnabled).toBe(true);
+    expect(lethalCrit.state.wounds.severe.occupied).toBe(true);
+    expect(lethalCrit.state.wounds.light.occupied).toBe(false);
+    expect(lethalCrit.state.wounds.moderate.occupied).toBe(false);
+    expect(lethalCrit.state.criticalInjuriesPending).toHaveLength(1);
+    expect(lethalCrit.state.criticalInjuriesPending[0].resolved).toBe(false);
 
-    expect(getWeaponPresetData("servicePistol", { altWeaponPreset: false }).system.flatDamageBonus).toBe(0);
-    expect(getWeaponPresetData("servicePistol", { altWeaponPreset: true }).system.flatDamageBonus).toBe(1);
+    // 2. Idempotência: reaplicar mesmo attackId não duplica nada
+    const dup = evaluateCriticalOutcome({
+      actorState: lethalCrit.state,
+      damageType: "physical",
+      lethal: true,
+      source: "Escopeta",
+      damage: 19,
+      attackId: "atk_001"
+    });
+    expect(dup.duplicate).toBe(true);
+    expect(dup.state.criticalInjuriesPending).toHaveLength(1);
+
+    // 3. Crítico não letal
+    const nonLethal = evaluateCriticalOutcome({
+      actorState: baseState,
+      damageType: "physical",
+      lethal: false,
+      source: "Cassetete",
+      damage: 18,
+      attackId: "atk_002"
+    });
+    expect(nonLethal.state.downed).toEqual({ active: true, lethal: false, reason: "critical" });
+    expect(nonLethal.deathSavesEnabled).toBe(false);
+
+    // 4. Mitigação com 2 PD: reduz Crítico -> Severa atomicamente
+    const mitigated = evaluateCriticalOutcome({
+      actorState: baseState,
+      damageType: "physical",
+      lethal: true,
+      source: "Rifle",
+      damage: 20,
+      attackId: "atk_003",
+      useDetermination: true
+    });
+    expect(mitigated.mitigatedToSevere).toBe(true);
+    expect(mitigated.pdSpent).toBe(2);
+    expect(mitigated.state.determination.value).toBe(1);
+    expect(mitigated.state.downed.active).toBe(false);
+    expect(mitigated.state.wounds.severe.occupied).toBe(true);
+    expect(mitigated.state.criticalInjuriesPending).toHaveLength(0);
+  });
+
+  it("gera prévia de arma PC vs NPC sem somar Atributo no dano e sem duplicar bônus fixo", () => {
+    const pc = { type: "character", system: { attributes: { physical: 7, reflexes: 2 }, skills: { melee: 8, ranged: 3 } } };
+    const knife = getWeaponPresetData("combatKnife");
+    const pcPreview = computeWeaponPreview(pc, knife);
+    expect(pcPreview.attackBonus).toBe(15); // 7 + 8 (valores extraordinários GM!)
+    expect(pcPreview.damagePreview).toBe("2d4 + 2"); // NUNCA soma Físico 7 nem duplica +2!
+
+    const npc = { type: "npc", system: {} };
+    const npcClaw = {
+      type: "weapon",
+      system: { attackBonus: 5, damageFormula: "2d6", flatDamageBonus: 2 }
+    };
+    const npcPreview = computeWeaponPreview(npc, npcClaw);
+    expect(npcPreview.attackBonus).toBe(5);
+    expect(npcPreview.damagePreview).toBe("2d6 + 2");
   });
 });

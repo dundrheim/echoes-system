@@ -1,12 +1,13 @@
 import { DAMAGE_TYPES, SKILL_IDS } from "../constants.mjs";
 
 /**
- * Fábricas de campos reutilizáveis para DataModels do Foundry VTT v13.
+ * Fábricas de campos reutilizáveis para DataModels do Foundry VTT v14 (Echoes v0.3.0).
  */
 
 export function createWoundSlotField() {
   const fields = foundry.data.fields;
   return new fields.SchemaField({
+    id: new fields.StringField({ required: false, blank: true, initial: "" }),
     occupied: new fields.BooleanField({ required: true, initial: false }),
     kind: new fields.StringField({
       required: true,
@@ -15,6 +16,7 @@ export function createWoundSlotField() {
     }),
     label: new fields.StringField({ required: false, blank: true, initial: "" }),
     description: new fields.StringField({ required: false, blank: true, initial: "" }),
+    archivedDescription: new fields.StringField({ required: false, blank: true, initial: "" }),
     source: new fields.StringField({ required: false, blank: true, initial: "" }),
     appliesTo: new fields.ArrayField(
       new fields.StringField({ choices: [...SKILL_IDS, "defensePhysical", "defenseMental"] }),
@@ -27,6 +29,7 @@ export function createWoundSlotField() {
 
 export function createWoundsSchemaField() {
   const fields = foundry.data.fields;
+  // Exatamente 3 slots compartilhados: Leve, Moderada e Severa (Crítico NUNCA é 4º slot)
   return new fields.SchemaField({
     light: createWoundSlotField(),
     moderate: createWoundSlotField(),
@@ -38,8 +41,26 @@ export function createDownedSchemaField() {
   const fields = foundry.data.fields;
   return new fields.SchemaField({
     active: new fields.BooleanField({ required: true, initial: false }),
-    lethal: new fields.BooleanField({ required: true, initial: false })
+    lethal: new fields.BooleanField({ required: true, initial: false }),
+    reason: new fields.StringField({ required: false, blank: true, initial: "" })
   });
+}
+
+export function createCriticalInjuriesField() {
+  const fields = foundry.data.fields;
+  return new fields.ArrayField(
+    new fields.SchemaField({
+      id: new fields.StringField({ required: true, blank: false, initial: "crit" }),
+      attackId: new fields.StringField({ required: false, blank: true, initial: "" }),
+      kind: new fields.StringField({ required: true, choices: DAMAGE_TYPES, initial: "physical" }),
+      source: new fields.StringField({ required: false, blank: true, initial: "" }),
+      damage: new fields.NumberField({ required: true, integer: true, initial: 0, min: 0 }),
+      resolved: new fields.BooleanField({ required: true, initial: false }),
+      resolutionNote: new fields.StringField({ required: false, blank: true, initial: "" }),
+      createdAt: new fields.StringField({ required: false, blank: true, initial: "" })
+    }),
+    { initial: [] }
+  );
 }
 
 export function createDeathSavesSchemaField() {
@@ -66,6 +87,7 @@ export function createNullableThresholdsField() {
   return new fields.SchemaField({
     light: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null, min: 0 }),
     moderate: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null, min: 0 }),
-    severe: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null, min: 0 })
+    severe: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null, min: 0 }),
+    critical: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null, min: 0 })
   });
 }

@@ -5,6 +5,7 @@ import {
   E2E_PREFIX,
   attachErrorCollectors,
   loginToFoundryWorld,
+  dismissHeadlessWarnings,
   createTestActor,
   openActorSheet,
   closeAllWindows,
@@ -78,6 +79,7 @@ test.describe("Echoes v14 — Verificações Visuais e Screenshots de Referênci
       expect(Math.abs(pipBox.width - pipBox.height)).toBeLessThanOrEqual(2);
 
       // Captura screenshots das 4 abas da ficha PC
+      await dismissHeadlessWarnings(page);
       await pcSheet.screenshot({ path: path.join(SCREENSHOT_DIR, "pc-tab-bio.png") });
 
       await pcSheet.locator('nav.echoes-tabs [data-tab="stats"]').click();

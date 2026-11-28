@@ -623,3 +623,231 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ==========================================================================
+   ECHOES v0.3.0 — Limiar Crítico, Consequências com Texto, GM Extraordinário, Tags & Dimensões
+   ========================================================================== */
+.echoes-character-sheet .echoes-threshold-quad {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 3px;
+  font-family: var(--e-font-mono);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.echoes-character-sheet .echoes-threshold-quad em {
+  font-style: normal;
+  color: var(--e-red-bright);
+  margin-right: 1px;
+}
+
+.echoes-character-sheet .echoes-threshold-critical {
+  color: var(--e-red-bright);
+  padding: 0 4px;
+  border-radius: var(--e-radius);
+  background: rgba(181, 31, 48, 0.18);
+  border: 1px solid rgba(224, 56, 73, 0.45);
+}
+
+/* Consequências com bolinha interativa + input individual */
+.echoes-slot-toggle-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.echoes-consequence-dot {
+  width: 14px;
+  height: 14px;
+  min-width: 14px;
+  min-height: 14px;
+  flex: 0 0 14px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid var(--e-red-bright);
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.echoes-consequence-dot.is-occupied {
+  background: var(--e-red-bright);
+  box-shadow: 0 0 6px rgba(224, 56, 73, 0.65);
+}
+
+.echoes-slot-desc-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+}
+
+.echoes-sheet .echoes-slot-desc-input {
+  width: 100%;
+  min-height: 24px;
+  height: 24px;
+  padding: 2px 6px;
+  font-size: 0.74rem;
+}
+
+.echoes-sheet .echoes-slot-desc-input:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background: rgba(0, 0, 0, 0.28);
+  border-style: dashed;
+}
+
+.echoes-slot-clear-btn {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  flex: 0 0 22px;
+  padding: 0;
+  border-radius: var(--e-radius);
+  border: 1px solid var(--e-line-strong);
+  background: var(--e-surface);
+  color: var(--e-muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+}
+
+.echoes-slot-clear-btn:hover {
+  color: var(--e-red-bright);
+  border-color: var(--e-red-bright);
+}
+
+/* Badge discreta para valores Extraordinários definidos pelo GM */
+.echoes-attr-title-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.echoes-extraordinary-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-family: var(--e-font-mono);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #ffffff;
+  background: var(--e-red);
+  border: 1px solid var(--e-red-bright);
+}
+
+.echoes-attr-card.is-extraordinary,
+.echoes-skill-row.is-extraordinary {
+  border-color: rgba(224, 56, 73, 0.55);
+}
+
+/* Manifestações na aba Dons: Tags de Efeito vs Chips de Dimensões */
+.echoes-manifestation-card {
+  align-items: flex-start;
+}
+
+.echoes-man-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.echoes-tags-row,
+.echoes-dimensions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 5px;
+  align-items: center;
+}
+
+.echoes-effect-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: rgba(181, 31, 48, 0.22);
+  border: 1px solid var(--e-red);
+  color: var(--e-text);
+  max-width: 100%;
+  word-break: break-word;
+}
+
+.echoes-effect-tag-chip.is-manual {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--e-line-strong);
+}
+
+.echoes-effect-tag-chip.is-disabled {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+
+.echoes-chip-remove {
+  background: transparent;
+  border: 0;
+  color: var(--e-muted);
+  padding: 0 2px;
+  min-width: 0;
+  min-height: 0;
+  line-height: 1;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.echoes-chip-remove:hover {
+  color: var(--e-red-bright);
+}
+
+.echoes-chip-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  min-height: 22px;
+  border-radius: 999px;
+  border: 1px dashed var(--e-red-bright);
+  background: transparent;
+  color: var(--e-red-bright);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.echoes-chip-add-btn:hover {
+  background: var(--e-red);
+  color: #ffffff;
+}
+
+.echoes-dimension-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: var(--e-radius);
+  font-size: 0.7rem;
+  background: var(--e-surface-raised);
+  border: 1px solid var(--e-line);
+  color: var(--e-muted);
+}
+
+.echoes-dimension-chip em {
+  font-style: normal;
+  color: var(--e-text);
+  font-weight: 600;
+}

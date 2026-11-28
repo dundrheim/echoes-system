@@ -379,3 +379,24 @@
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+
+/* ==========================================================================
+   ECHOES v0.3.0 — Limiares Contextuais e Crítico no Chat Card
+   ========================================================================== */
+.echoes-chat-thresholds-bar {
+  padding: 4px 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border-bottom: 1px solid var(--e-line);
+  font-size: 0.74rem;
+  font-family: var(--e-font-mono);
+  color: var(--e-muted);
+}
+
+.echoes-chat-thresholds-bar strong {
+  color: var(--e-text);
+}
+
+.echoes-chat-thresholds-bar .echoes-text-critical {
+  color: var(--e-red-bright);
+}

@@ -14,6 +14,9 @@ import {
 import { evaluateRange } from "../services/ranges.mjs";
 import {
   computeWeaponPreview,
+  getEngagedFirearmPenalty,
+  resolveFirearmSize,
+  resolveTargetThresholds,
   rollWeaponAttack,
   rollWeaponDamageManual
 } from "../services/combat.mjs";
@@ -50,7 +53,7 @@ function parseDifficultyFromForm(presetValue, customRaw) {
 }
 
 /**
- * Abre dialog v13 (DialogV2) para teste 2d6 de Personagem Jogador,
+ * Abre dialog v14 (DialogV2) para teste 2d6 de Personagem Jogador,
  * com prévia ao vivo da fórmula e inspeção de Manifestações aplicáveis.
  */
 export async function openCharacterCheckDialog(
@@ -59,7 +62,6 @@ export async function openCharacterCheckDialog(
 ) {
   if (!actor || actor.type !== "character") return null;
 
-  // Se skill foi selecionada sem atributo explícito, sugere atributo padrão (livre para troca)
   const initialAttr = attributeId ?? (skillId ? ECHOES_CONFIG.skills[skillId]?.defaultAttribute : "reflexes");
   const initialSkill = skillId ?? "";
 
@@ -228,7 +230,7 @@ export async function openCharacterCheckDialog(
 }
 
 /**
- * Abre dialog v13 (DialogV2) para teste notável de NPC (`2d6 + bonusPronto + mods`).
+ * Abre dialog v14 (DialogV2) para teste notável de NPC (`2d6 + bonusPronto + mods`).
  */
 export async function openNpcCheckDialog(
   actor,
@@ -322,10 +324,6 @@ export async function openNpcCheckDialog(
   return rollNpcBonusCheck(actor, formResult);
 }
 
-/**
- * Coleta opções de alvo disponíveis (tokens marcados em game.user.targets primeiro,
- * seguidos pelos demais tokens da cena ativa).
- */
 function buildTargetOptions(attacker) {
   const targeted = Array.from(game.user?.targets ?? []);
   const targetedIds = new Set(targeted.map((t) => t.id));
@@ -363,8 +361,9 @@ function buildTargetOptions(attacker) {
 }
 
 /**
- * Abre dialog v13 (DialogV2) de Ataque com arma/ataque de PC ou NPC:
- * seleção de alvo, distância abstrata, flanco, surpresa (+4 dano), aplicabilidade de armadura e prévia ao vivo.
+ * Abre dialog v14 (DialogV2) de Ataque v0.3.0:
+ * alvo, distância abstrata, seleção manual de Engajamento (curta -1 / longa -2),
+ * flanco, surpresa (+4 dano), aplicabilidade de armadura nos Limiares e prévia ao vivo.
  */
 export async function openAttackDialog(actor, weapon) {
   if (!actor || !weapon) return null;
@@ -374,6 +373,8 @@ export async function openAttackDialog(actor, weapon) {
   const { options: targetOptions, lookup: targetLookup } = buildTargetOptions(actor);
   const effectiveRange = sys.range || "immediate";
   const isMeleeWeapon = ["unarmed", "melee"].includes(sys.category);
+  const firearmSize = resolveFirearmSize(weapon);
+  const firearmPenaltyIfEngaged = getEngagedFirearmPenalty(weapon, { engaged: true });
 
   const rangeOptions = RANGE_BANDS.map((band) => ({
     value: band,
@@ -387,6 +388,9 @@ export async function openAttackDialog(actor, weapon) {
       weapon,
       isGM: game.user.isGM,
       isMeleeWeapon,
+      firearmSize,
+      firearmSizeLabel: firearmSize ? game.i18n.localize(`ECHOES.FirearmSizes.${firearmSize}`) : null,
+      firearmPenaltyIfEngaged,
       targetOptions,
       rangeOptions,
       messageModeOptions: getMessageModeOptions(),
@@ -403,7 +407,7 @@ export async function openAttackDialog(actor, weapon) {
       title: `${game.i18n.localize("ECHOES.Combat.attackDialogTitle")} — ${weapon.name}`
     },
     position: {
-      width: 470
+      width: 490
     },
     content,
     rejectClose: false,
@@ -411,8 +415,11 @@ export async function openAttackDialog(actor, weapon) {
       const root = dialog?.element ?? dialog;
       if (!root?.querySelector) return;
 
+      const targetEl = root.querySelector('[name="targetKey"]');
       const rangeEl = root.querySelector('[name="targetRange"]');
       const gmOverrideEl = root.querySelector('[name="gmRangeOverride"]');
+      const engagedEl = root.querySelector('[name="engaged"]');
+      const armorAppEl = root.querySelector('[name="armorApplicable"]');
       const flankEl = root.querySelector('[name="flankBonus"]');
       const surpriseEl = root.querySelector('[name="surprise"]');
       const sitAtkEl = root.querySelector('[name="situationalAttackBonus"]');
@@ -421,11 +428,16 @@ export async function openAttackDialog(actor, weapon) {
       const warningText = root.querySelector("[data-range-warning-text]");
       const atkPreviewEl = root.querySelector("[data-attack-preview]");
       const dmgPreviewEl = root.querySelector("[data-damage-preview]");
+      const targetThrWrap = root.querySelector("[data-target-thresholds-preview]");
+      const targetThrValue = root.querySelector("[data-target-thresholds-text]");
 
       const updatePreview = () => {
         const chosenRange = rangeEl?.value || effectiveRange;
         const gmOverride = Boolean(gmOverrideEl?.checked);
+        const engaged = Boolean(engagedEl?.checked);
+        const armorApplicable = armorAppEl ? armorAppEl.checked : true;
         const rangeEval = evaluateRange(effectiveRange, chosenRange, { gmOverride });
+        const engPen = getEngagedFirearmPenalty(weapon, { engaged });
         const flank = isMeleeWeapon ? Math.trunc(Number(flankEl?.value) || 0) : 0;
         const sitAtk = Math.trunc(Number(sitAtkEl?.value) || 0);
         const sitDmg = Math.trunc(Number(sitDmgEl?.value) || 0);
@@ -447,6 +459,7 @@ export async function openAttackDialog(actor, weapon) {
             atkPreviewEl.textContent = buildCheckFormula([
               preview.attackBonus,
               rangeEval.penalty,
+              engPen,
               flank,
               sitAtk
             ]);
@@ -459,9 +472,30 @@ export async function openAttackDialog(actor, weapon) {
             ? preview.damageDice
             : `${preview.damageDice} ${totalFlat > 0 ? `+ ${totalFlat}` : `- ${Math.abs(totalFlat)}`}`;
         }
+
+        // Prévia contextual de limiares válidos do alvo (somente se o usuário tem permissão)
+        if (targetThrWrap && targetThrValue) {
+          const targetEntry = targetLookup.get(targetEl?.value || "");
+          const tgt = targetEntry?.actor ?? null;
+          const canReveal = tgt && (game.user.isGM || tgt.testUserPermission(game.user, "OBSERVER"));
+          if (canReveal) {
+            const thr = resolveTargetThresholds(tgt, {
+              damageType: sys.damageType,
+              weaponCategory: sys.category,
+              armorApplicable
+            });
+            const armorNote = thr.armorBonus > 0
+              ? ` (${game.i18n.localize("ECHOES.Header.armorShort")} +${thr.armorBonus})`
+              : "";
+            targetThrValue.textContent = `L ${thr.light} · M ${thr.moderate} · S ${thr.severe} · C ${thr.critical}${armorNote}`;
+            targetThrWrap.hidden = false;
+          } else {
+            targetThrWrap.hidden = true;
+          }
+        }
       };
 
-      for (const el of [rangeEl, gmOverrideEl, flankEl, surpriseEl, sitAtkEl, sitDmgEl]) {
+      for (const el of [targetEl, rangeEl, gmOverrideEl, engagedEl, armorAppEl, flankEl, surpriseEl, sitAtkEl, sitDmgEl]) {
         el?.addEventListener("change", updatePreview);
         el?.addEventListener("input", updatePreview);
       }
@@ -485,6 +519,7 @@ export async function openAttackDialog(actor, weapon) {
             targetToken: resolved?.token ?? null,
             targetRange: fd.get("targetRange") || effectiveRange,
             gmRangeOverride: fd.get("gmRangeOverride") === "on",
+            engaged: fd.get("engaged") === "on",
             flankBonus: isMeleeWeapon ? Math.trunc(Number(fd.get("flankBonus") ?? 0)) : 0,
             surprise: fd.get("surprise") === "on",
             armorApplicable: fd.get("armorApplicable") === "on",
@@ -508,7 +543,7 @@ export async function openAttackDialog(actor, weapon) {
 }
 
 /**
- * Abre dialog rápido para rolagem de dano manual (SPEC seção 6.6 e 18).
+ * Abre dialog rápido para rolagem de dano manual (v0.3.0: sem Atributo no dano).
  */
 export async function openManualDamageDialog(actor, weapon) {
   if (!actor || !weapon) return null;

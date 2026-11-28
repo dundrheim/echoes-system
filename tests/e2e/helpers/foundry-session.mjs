@@ -162,7 +162,21 @@ export async function loginToFoundryWorld(
     );
   }
 
+  // Dispensa banners de aviso de aceleração de hardware do Chromium headless para não obstruir cabeçalhos/screenshots
+  await dismissHeadlessWarnings(page);
+
   return meta;
+}
+
+export async function dismissHeadlessWarnings(page) {
+  await page.evaluate(() => {
+    try {
+      ui.notifications?.clear?.();
+    } catch {}
+    for (const el of document.querySelectorAll("#notifications .notification.warning")) {
+      el.remove();
+    }
+  });
 }
 
 export async function reloadAndWaitReady(page) {
@@ -172,19 +186,22 @@ export async function reloadAndWaitReady(page) {
     null,
     { timeout: 45_000 }
   );
+  await dismissHeadlessWarnings(page);
 }
 
-export async function createTestActor(page, { name, type, system = {} }) {
+export async function createTestActor(page, { name, type, system = {}, ownership = undefined }) {
   return page.evaluate(
-    async ({ actorName, actorType, actorSystem }) => {
-      const actor = await foundry.documents.Actor.create({
+    async ({ actorName, actorType, actorSystem, actorOwnership }) => {
+      const payload = {
         name: actorName,
         type: actorType,
         system: actorSystem
-      });
+      };
+      if (actorOwnership) payload.ownership = actorOwnership;
+      const actor = await foundry.documents.Actor.create(payload);
       return { id: actor.id, name: actor.name, type: actor.type };
     },
-    { actorName: name, actorType: type, actorSystem: system }
+    { actorName: name, actorType: type, actorSystem: system, actorOwnership: ownership }
   );
 }
 

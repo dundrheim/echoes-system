@@ -12,6 +12,9 @@
     <div class="echoes-chat-meta-tags">
       <span class="echoes-chat-tag">{{damageTypeLabel}}</span>
       <span class="echoes-chat-tag">{{targetRangeLabel}}</span>
+      {{#if engagedPenalty}}
+        <span class="echoes-chat-tag is-alert">{{localize "ECHOES.Combat.engagedShort"}} {{engagedPenalty}}</span>
+      {{/if}}
       {{#if surprise}}
         <span class="echoes-chat-tag is-alert">{{localize "ECHOES.Combat.surprise"}} +4</span>
       {{/if}}
@@ -24,12 +27,25 @@
       {{#if canRevealTargetStats}}
         <span class="echoes-chat-def-pill">
           {{defenseLabel}}: <strong>{{targetDefenseInfo.total}}</strong>
-          {{#if targetDefenseInfo.armorBonus}}
-            ({{localize "ECHOES.Header.armorShort"}} +{{targetDefenseInfo.armorBonus}})
-          {{/if}}
         </span>
       {{/if}}
     </div>
+    {{#if canRevealTargetStats}}
+      {{#if targetThresholdsInfo}}
+        <div class="echoes-chat-thresholds-bar">
+          <span>
+            {{localize "ECHOES.Combat.contextualThresholds"}}:
+            <strong>L {{targetThresholdsInfo.light}}</strong> ·
+            <strong>M {{targetThresholdsInfo.moderate}}</strong> ·
+            <strong>S {{targetThresholdsInfo.severe}}</strong> ·
+            <strong class="echoes-text-critical">C {{targetThresholdsInfo.critical}}</strong>
+            {{#if targetThresholdsInfo.armorBonus}}
+              ({{localize "ECHOES.Header.armorShort"}} +{{targetThresholdsInfo.armorBonus}})
+            {{/if}}
+          </span>
+        </div>
+      {{/if}}
+    {{/if}}
   {{/if}}
 
   <div class="echoes-chat-roll-body">
@@ -102,7 +118,10 @@
                 <span class="echoes-chat-muted-result">{{localize "ECHOES.Combat.extraResisted"}}</span>
               {{/if}}
             {{else}}
-              {{#if consequenceLabel}}
+              {{#if consequencePreview.isCritical}}
+                <span class="echoes-outcome-badge is-failure">{{localize "ECHOES.Combat.criticalDownedPreview"}}</span>
+                <p class="echoes-chat-muted-result">{{localize "ECHOES.Combat.criticalPdHint"}}</p>
+              {{else if consequenceLabel}}
                 <span>
                   {{localize "ECHOES.Combat.predictedConsequence"}}:
                   <strong>{{consequenceLabel}} ({{damageTypeLabel}})</strong>

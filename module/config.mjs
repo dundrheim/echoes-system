@@ -3,9 +3,13 @@ import {
   SKILL_IDS,
   DAMAGE_TYPES,
   CONSEQUENCE_SLOTS,
+  CONSEQUENCE_DEGREES,
   RANGE_BANDS,
+  MANIFESTATION_RANGE_OPTIONS,
+  MANIFESTATION_DURATION_OPTIONS,
   NPC_CATEGORIES,
   WEAPON_CATEGORIES,
+  FIREARM_SIZES,
   ARMOR_COVERAGES,
   GIFT_ORIGINS,
   MANIFESTATION_INTENSITIES,
@@ -14,9 +18,10 @@ import {
   MANIFESTATION_EFFECT_TYPES,
   RULES
 } from "./constants.mjs";
+import { EFFECT_CATEGORIES, EFFECT_CATALOG } from "./services/effects-catalog.mjs";
 
 /**
- * Configuração centralizada do sistema Echoes exposta em CONFIG.ECHOES.
+ * Configuração centralizada do sistema Echoes exposta em CONFIG.ECHOES (v0.3.0).
  */
 export const ECHOES_CONFIG = {
   rules: RULES,
@@ -87,8 +92,20 @@ export const ECHOES_CONFIG = {
     ])
   ),
 
+  consequenceDegrees: Object.fromEntries(
+    CONSEQUENCE_DEGREES.map((id) => [id, `ECHOES.Consequences.${id}`])
+  ),
+
   ranges: Object.fromEntries(
     RANGE_BANDS.map((id) => [id, `ECHOES.Ranges.${id}`])
+  ),
+
+  manifestationRanges: Object.fromEntries(
+    MANIFESTATION_RANGE_OPTIONS.map((id) => [id, `ECHOES.Dimensions.Ranges.${id}`])
+  ),
+
+  manifestationDurations: Object.fromEntries(
+    MANIFESTATION_DURATION_OPTIONS.map((id) => [id, `ECHOES.Dimensions.Durations.${id}`])
   ),
 
   npcCategories: Object.fromEntries(
@@ -97,6 +114,10 @@ export const ECHOES_CONFIG = {
 
   weaponCategories: Object.fromEntries(
     WEAPON_CATEGORIES.map((id) => [id, `ECHOES.WeaponCategories.${id}`])
+  ),
+
+  firearmSizes: Object.fromEntries(
+    FIREARM_SIZES.map((id) => [id, `ECHOES.FirearmSizes.${id}`])
   ),
 
   armorCoverages: Object.fromEntries(
@@ -121,5 +142,8 @@ export const ECHOES_CONFIG = {
 
   manifestationEffectTypes: Object.fromEntries(
     MANIFESTATION_EFFECT_TYPES.map((id) => [id, `ECHOES.ManifestationEffectTypes.${id}`])
-  )
+  ),
+
+  effectCategories: EFFECT_CATEGORIES,
+  effectCatalog: EFFECT_CATALOG
 };

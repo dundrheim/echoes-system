@@ -1,8 +1,11 @@
 import { RANGE_BANDS, RULES } from "../constants.mjs";
 
 /**
- * Serviços puros de distâncias abstratas (5 faixas ordenadas) e presets iniciais de armas.
- * Sem dependência de globais do Foundry (testável isoladamente via node:test).
+ * Serviços puros de distâncias abstratas (5 faixas ordenadas) e tabela de presets de armas v0.3.0.
+ * Sem dependência de globais do Foundry para testes unitários isolados.
+ *
+ * Tabela oficial v0.3 (Parte I, seção 1.4):
+ * - damageFormula contém apenas os dados; flatDamageBonus separado (nunca somar Atributo no dano).
  */
 
 export const DEFAULT_WEAPON_PRESETS = Object.freeze({
@@ -10,10 +13,11 @@ export const DEFAULT_WEAPON_PRESETS = Object.freeze({
     id: "unarmedStrike",
     name: "Soco / Chute",
     category: "unarmed",
+    firearmSize: null,
     attributeId: "physical",
     skillId: "unarmed",
-    damageFormula: "1d4",
-    altFlatBonus: 0,
+    damageFormula: "1d6",
+    flatDamageBonus: 1,
     range: "immediate",
     damageType: "physical"
   }),
@@ -21,21 +25,23 @@ export const DEFAULT_WEAPON_PRESETS = Object.freeze({
     id: "combatKnife",
     name: "Faca de Combate",
     category: "melee",
+    firearmSize: null,
     attributeId: "physical",
     skillId: "melee",
-    damageFormula: "1d6",
-    altFlatBonus: 1, // Sugestão experimental opcional (desligada por padrão)
+    damageFormula: "2d4",
+    flatDamageBonus: 2,
     range: "immediate",
     damageType: "physical"
   }),
   longsword: Object.freeze({
     id: "longsword",
-    name: "Espada Longa",
+    name: "Espada Longa / Machado",
     category: "melee",
+    firearmSize: null,
     attributeId: "physical",
     skillId: "melee",
-    damageFormula: "2d4",
-    altFlatBonus: 0,
+    damageFormula: "2d6",
+    flatDamageBonus: 1,
     range: "immediate",
     damageType: "physical"
   }),
@@ -43,43 +49,47 @@ export const DEFAULT_WEAPON_PRESETS = Object.freeze({
     id: "servicePistol",
     name: "Pistola de Serviço",
     category: "firearm",
+    firearmSize: "short",
     attributeId: "reflexes",
     skillId: "ranged",
-    damageFormula: "2d4",
-    altFlatBonus: 1, // Sugestão experimental opcional (desligada por padrão)
+    damageFormula: "2d8",
+    flatDamageBonus: 0,
     range: "medium",
-    damageType: "physical"
-  }),
-  shotgun: Object.freeze({
-    id: "shotgun",
-    name: "Escopeta",
-    category: "firearm",
-    attributeId: "reflexes",
-    skillId: "ranged",
-    damageFormula: "3d4",
-    altFlatBonus: 0,
-    range: "short",
     damageType: "physical"
   }),
   assaultRifle: Object.freeze({
     id: "assaultRifle",
     name: "Rifle de Assalto",
     category: "firearm",
+    firearmSize: "long",
     attributeId: "reflexes",
     skillId: "ranged",
-    damageFormula: "2d6",
-    altFlatBonus: 0,
+    damageFormula: "3d6",
+    flatDamageBonus: 0,
     range: "long",
+    damageType: "physical"
+  }),
+  shotgun: Object.freeze({
+    id: "shotgun",
+    name: "Escopeta",
+    category: "firearm",
+    firearmSize: "long",
+    attributeId: "reflexes",
+    skillId: "ranged",
+    damageFormula: "3d6",
+    flatDamageBonus: 2,
+    range: "short",
     damageType: "physical"
   }),
   antimaterielRifle: Object.freeze({
     id: "antimaterielRifle",
     name: "Rifle Antimaterial",
     category: "firearm",
+    firearmSize: "long",
     attributeId: "reflexes",
     skillId: "ranged",
-    damageFormula: "3d6",
-    altFlatBonus: 0,
+    damageFormula: "4d6",
+    flatDamageBonus: 2,
     range: "veryLong",
     damageType: "physical"
   })
@@ -137,23 +147,26 @@ export function evaluateRange(weaponRange, targetRange, { gmOverride = false } =
 }
 
 /**
- * Retorna os dados de dano de um preset de arma respeitando a flag de preset alternativo (desligada por padrão).
+ * Retorna os dados completos de um preset oficial de arma v0.3.0.
+ * `usesAttributeInDamage` permanece sempre `false` na v0.3.
  */
-export function getWeaponPresetData(presetId, { altWeaponPreset = false } = {}) {
+export function getWeaponPresetData(presetId) {
   const preset = DEFAULT_WEAPON_PRESETS[presetId];
   if (!preset) return null;
   return {
     name: preset.name,
     type: "weapon",
     system: {
+      presetId: preset.id,
       category: preset.category,
+      firearmSize: preset.firearmSize,
       attributeId: preset.attributeId,
       skillId: preset.skillId,
       damageFormula: preset.damageFormula,
-      flatDamageBonus: altWeaponPreset ? preset.altFlatBonus : 0,
+      flatDamageBonus: preset.flatDamageBonus,
       range: preset.range,
       damageType: preset.damageType,
-      usesAttributeInDamage: true
+      usesAttributeInDamage: false
     }
   };
 }

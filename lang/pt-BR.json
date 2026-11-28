@@ -48,7 +48,7 @@
       "phaseBRoll": "Pendente (Fase B): motor de rolagens 2d6 e cards no chat.",
       "phaseCAttack": "Pendente (Fase C): fluxo completo de ataque, alvo e dano.",
       "phaseDDeathSave": "Pendente (Fase D): rolagem 1d20 de Death Save e estabilização.",
-      "phaseDApplyConsequence": "Pendente (Fase D): aplicação automática de consequência nos slots compartilhados com agravamento em cadeia e Downed."
+      "phaseDApplyConsequence": "Pendente (Fase D): aplicação transacional de consequência, agravamento em cadeia, mitigação 2 PD e Downed automático."
     },
     "Header": {
       "dossierTag": "MI13 // C.O.P.S. — ARQUIVO SIGILOSO",
@@ -67,12 +67,15 @@
       "quickTestTooltip": "Abrir janela de teste 2d6 livre",
       "physicalDefense": "Defesa Física",
       "mentalDefense": "Defesa Mental",
-      "defensePhysicalBreakdown": "Defesa Física: Base {base} + Armadura {armor}",
-      "defenseMentalBreakdown": "Defesa Mental: Base {base} + Proteção {armor}",
+      "defensePhysicalBreakdown": "Defesa Física: Base {base} + Dom {gift} (Armadura aplica-se aos Limiares)",
+      "defenseMentalBreakdown": "Defesa Mental: Base {base} + Dom {gift}",
       "baseLabel": "Base",
       "armorShort": "Arm.",
-      "physicalThresholds": "Limiares Físicos (L/M/S)",
-      "mentalThresholds": "Limiares Mentais (L/M/S)",
+      "giftShort": "Dom",
+      "physicalThresholds": "Limiares Físicos (L/M/S/C)",
+      "mentalThresholds": "Limiares Mentais (L/M/S/C)",
+      "criticalThresholdTooltip": "Limiar Crítico (Severa + 3) → Downed imediato (não é 4º slot)",
+      "criticalShortHint": "C = Crítico / Downed",
       "consequences": "Consequências",
       "downed": "DOWNED",
       "lethal": "Letal",
@@ -82,8 +85,19 @@
       "light": "Leve",
       "moderate": "Moderada",
       "severe": "Severa",
+      "critical": "Crítico",
       "empty": "Livre",
-      "unnamed": "Consequência sem título"
+      "unnamed": "Consequência sem título",
+      "toggleTooltip": "Marcar / desmarcar ocupação deste slot (não apaga a descrição salva)",
+      "descriptionAria": "Descrição da Consequência {slot}",
+      "clearTooltip": "Limpar descrição desta consequência (com confirmação)",
+      "clearTitle": "Limpar descrição da Consequência",
+      "clearConfirm": "Deseja apagar a descrição salva na Consequência {slot}?",
+      "placeholders": {
+        "light": "Ex.: Corte superficial, abalo breve...",
+        "moderate": "Ex.: Distensão grave, concussão...",
+        "severe": "Ex.: Fratura exposta, trauma severo..."
+      }
     },
     "DamageTypes": {
       "physical": "Físico",
@@ -95,6 +109,11 @@
       "medium": "Média",
       "long": "Longa",
       "veryLong": "Muito Longa"
+    },
+    "FirearmSizes": {
+      "none": "Não se aplica",
+      "short": "Arma Curta (−1 Engajado)",
+      "long": "Arma Longa (−2 Engajado)"
     },
     "Attributes": {
       "physical": {
@@ -162,12 +181,20 @@
       "creationMode": "Modo Criação (Protótipo: 7 Atributos / 18 Skills)",
       "attributesBudget": "Atributos",
       "skillsBudget": "Skills",
-      "attributesTitle": "Atributos (0–3)",
-      "skillsTitle": "Skills (0–5)"
+      "attributesTitle": "Atributos (0–3 padrão)",
+      "skillsTitle": "Skills (0–5 padrão)",
+      "extraordinary": "EXTRAORDINÁRIO",
+      "extraordinaryTooltip": "Valor acima do limite convencional (máx. padrão: {max}), autorizado pelo GM.",
+      "conventionalCapTooltip": "Limite convencional ({max}). Somente o GM pode elevar acima deste valor.",
+      "errors": {
+        "invalidInteger": "Valor inválido: informe um número inteiro não negativo (0 ou maior).",
+        "exceedsConventionalMax": "Jogadores não podem elevar este valor acima do limite convencional ({max}). Solicite ajuste ao GM.",
+        "extraordinaryGmOnly": "Somente o GM pode elevar valores extraordinários acima do limite convencional ({max})."
+      }
     },
     "Gifts": {
       "title": "Dons Sobrenaturais",
-      "subtitle": "Cada Dom possui orçamento próprio de PM (3 × Grau) e admite múltiplas Manifestações.",
+      "subtitle": "Cada Dom possui orçamento próprio de PM (3 × Grau) e admite múltiplas Manifestações com tags de Efeito e Dimensões.",
       "addGift": "Adicionar Dom",
       "addManifestation": "Adicionar Manifestação",
       "empty": "Nenhum Dom cadastrado. Use \"Adicionar Dom\" conforme aprovação narrativa do Mestre.",
@@ -205,7 +232,7 @@
       "parentGift": "Dom Pai",
       "unlinked": "Sem vínculo",
       "giftIdPlaceholder": "ID do Dom no mesmo Actor",
-      "effectType": "Tipo de Efeito",
+      "effectType": "Tipo de Efeito (Legado)",
       "intensity": "Intensidade",
       "activation": "Ativação",
       "pmCost": "Custo em PM",
@@ -216,20 +243,21 @@
       "isAutomated": "Efeito automatizável"
     },
     "ManifestationIntensities": {
-      "minor": "Menor (+1 / 1 PM)",
-      "major": "Maior (+2 / 3 PM)",
-      "extreme": "Extremo (+3 / 6 PM)",
+      "minor": "Menor (+1 / ref. 1 PM)",
+      "major": "Maior (+2 / ref. 3 PM)",
+      "extreme": "Extremo (+3 / ref. 6 PM)",
       "custom": "Personalizado"
     },
     "ManifestationActivations": {
-      "action": "Ação (+0 PM)",
-      "reaction": "Reação (+1 PM)",
-      "passive": "Passiva (+3 PM)",
-      "automatic": "Automática (+6 PM)",
+      "action": "Ação Principal",
+      "reaction": "Reação",
+      "passive": "Passiva",
+      "automatic": "Automática",
       "special": "Especial"
     },
     "ManifestationAreas": {
       "single": "Alvo Único",
+      "group": "Grupo",
       "small": "Área Pequena",
       "medium": "Área Média",
       "large": "Área Grande",
@@ -251,6 +279,207 @@
       "narrativePermission": "Permissão Narrativa",
       "specialManual": "Efeito Especial (Manual)"
     },
+    "Effects": {
+      "sectionTitle": "Efeitos da Manifestação",
+      "sectionHint": "Selecione um ou mais efeitos do catálogo (30 tipos) ou adicione aplicação manual. O PM permanece editável no item.",
+      "addEffect": "Adicionar Efeito",
+      "pickerTitle": "Biblioteca de Efeitos",
+      "searchPlaceholder": "Pesquisar nos 30 efeitos (acentos opcionais)...",
+      "catalogTotal": "Catálogo",
+      "selectedCount": "Selecionados",
+      "addSelected": "Adicionar Selecionados",
+      "empty": "Nenhum efeito selecionado. Manifestações puramente narrativas continuam válidas.",
+      "removeEffectTitle": "Remover Efeito",
+      "removeEffectConfirm": "Deseja remover a instância de efeito \"{name}\" desta Manifestação?",
+      "addCustomOption": "Adicionar Aplicação Personalizada (Manual)",
+      "customLabel": "Aplicação Personalizada (Manual)",
+      "customDescription": "Aplicação narrativa fora dos 30 tipos canônicos, resolvida manualmente.",
+      "customName": "Nome da Aplicação",
+      "customNamePlaceholder": "Ex.: Selar passagem dimensional",
+      "customNotes": "Resumo / Condição",
+      "customNotesPlaceholder": "Regra narrativa acordada com o GM",
+      "Automation": {
+        "automated": "Automatizado",
+        "partial": "Parcial",
+        "manual": "Manual"
+      },
+      "Categories": {
+        "amplificationResistance": "Amplificação e Resistência",
+        "offensiveControl": "Ofensiva e Controle",
+        "mobilityTransformation": "Mobilidade e Transformação",
+        "perceptionCreationManipulation": "Percepção, Criação e Manipulação"
+      },
+      "Fields": {
+        "defense": "Defesa Alvo",
+        "thresholdKind": "Tipo de Limiar",
+        "anyCategory": "Qualquer categoria",
+        "rangeBands": "Faixas Narrativas",
+        "conditionName": "Condição",
+        "escapeCondition": "Condição de Escape / Remoção",
+        "threatCategory": "Ameaça / Efeito Coberto",
+        "targetScope": "Alvos / Escopo",
+        "penaltyValue": "Penalidade",
+        "scope": "Escopo / Condição de Aplicação",
+        "scopePlaceholder": "Ex.: somente enquanto a manifestação estiver ativa",
+        "notes": "Notas / Regras Específicas"
+      },
+      "Items": {
+        "amplifyTest": {
+          "label": "Amplificar Teste",
+          "description": "+1/+2/+3 apenas para testes relacionados ao escopo declarado do Dom."
+        },
+        "amplifyDamage": {
+          "label": "Amplificar Dano",
+          "description": "+1/+2/+3 no dano de ataques explicitamente abrangidos."
+        },
+        "amplifyDefense": {
+          "label": "Amplificar Defesa",
+          "description": "+1/+2/+3 na Defesa Física ou Mental (não altera Limiares)."
+        },
+        "strengthenThresholds": {
+          "label": "Fortalecer Limiares",
+          "description": "+1/+2/+3 nos Limiares Físicos ou Mentais (não altera Defesa)."
+        },
+        "amplifyInitiative": {
+          "label": "Amplificar Iniciativa",
+          "description": "+1/+2/+3 no bônus de Iniciativa."
+        },
+        "effectiveAttribute": {
+          "label": "Atributo Efetivo",
+          "description": "Aumenta atributo somente em aplicação delimitada (sem soma automática em dano/derivados)."
+        },
+        "specialResistance": {
+          "label": "Resistência Especial",
+          "description": "Protege contra dano ou condição específica definida narrativamente."
+        },
+        "immunity": {
+          "label": "Imunidade",
+          "description": "Ignora efeito muito específico, com limites e exceções claras."
+        },
+        "supernaturalAttack": {
+          "label": "Ataque Sobrenatural",
+          "description": "Ataque que causa dano físico ou mental com fórmula de dados própria."
+        },
+        "penetration": {
+          "label": "Penetração",
+          "description": "Supera proteção, cobertura ou resistência delimitada."
+        },
+        "immobilization": {
+          "label": "Imobilização",
+          "description": "Restringe movimentos de alvo com condição de escape."
+        },
+        "forcedMovement": {
+          "label": "Deslocamento Forçado",
+          "description": "Empurra, puxa ou arremessa alvos entre faixas narrativas."
+        },
+        "debilitation": {
+          "label": "Debilitação",
+          "description": "Aplica penalidade temporária sobre capacidade do alvo."
+        },
+        "supernaturalCondition": {
+          "label": "Condição Sobrenatural",
+          "description": "Aplica condição específica com duração e remoção definidas."
+        },
+        "barrier": {
+          "label": "Barreira",
+          "description": "Bloqueia ataque, movimento ou acesso em área/zona."
+        },
+        "areaAttack": {
+          "label": "Ataque em Área",
+          "description": "Estende efeito ofensivo a múltiplos alvos em uma zona."
+        },
+        "enhancedMobility": {
+          "label": "Mobilidade Aprimorada",
+          "description": "Aumenta deslocamento, salto ou velocidade."
+        },
+        "flight": {
+          "label": "Voo",
+          "description": "Permite mover-se no ar conforme limitações do Dom."
+        },
+        "teleportation": {
+          "label": "Teletransporte",
+          "description": "Reposicionamento instantâneo entre faixas narrativas."
+        },
+        "intangibility": {
+          "label": "Intangibilidade",
+          "description": "Atravessa matéria sólida ou deixa ataques atravessarem."
+        },
+        "metamorphosis": {
+          "label": "Metamorfose",
+          "description": "Altera aparência, anatomia ou propriedades."
+        },
+        "adaptation": {
+          "label": "Adaptação",
+          "description": "Opera em ambiente hostil ou extremo."
+        },
+        "supernaturalSense": {
+          "label": "Sentido Sobrenatural",
+          "description": "Detecta elementos ou presenças imperceptíveis."
+        },
+        "revelation": {
+          "label": "Revelação",
+          "description": "Descobre informação oculta ou rastros sobrenaturais."
+        },
+        "illusion": {
+          "label": "Ilusão",
+          "description": "Altera percepção sensorial de alvos."
+        },
+        "creation": {
+          "label": "Criação",
+          "description": "Materializa objetos ou substâncias sob limites claros."
+        },
+        "summoning": {
+          "label": "Invocação",
+          "description": "Invoca ou convoca entidade auxiliar."
+        },
+        "manipulation": {
+          "label": "Manipulação",
+          "description": "Controla matéria, energia ou fenômeno do Domínio."
+        },
+        "nullification": {
+          "label": "Anulação",
+          "description": "Interrompe ou enfraquece efeito sobrenatural."
+        },
+        "restoration": {
+          "label": "Restauração",
+          "description": "Recupera, repara ou resolve condição."
+        }
+      }
+    },
+    "Dimensions": {
+      "sectionTitle": "Dimensões da Manifestação (7 Parâmetros Independentes)",
+      "sectionHint": "Todos opcionais. Descrevem como a Manifestação opera, sem somar PM automaticamente nem alterar o Dom pai.",
+      "optionalNone": "Não definido",
+      "Labels": {
+        "intensity": "Intensidade",
+        "range": "Alcance",
+        "area": "Área",
+        "duration": "Duração",
+        "control": "Controle",
+        "activation": "Ativação",
+        "versatility": "Versatilidade"
+      },
+      "Ranges": {
+        "personal": "Pessoal",
+        "immediate": "Imediata",
+        "short": "Curta",
+        "medium": "Média",
+        "long": "Longa",
+        "veryLong": "Muito Longa",
+        "custom": "Personalizado / GM"
+      },
+      "Durations": {
+        "instant": "Instantâneo",
+        "round": "Rodada",
+        "scene": "Cena",
+        "extended": "Prolongado",
+        "custom": "Personalizado / Texto"
+      },
+      "Placeholders": {
+        "control": "Ex.: Precisão cirúrgica, linha de visão...",
+        "versatility": "Ex.: Aplicações específicas e regras especiais permitidas"
+      }
+    },
     "Inventory": {
       "weapons": "Armas",
       "armors": "Armaduras",
@@ -266,6 +495,10 @@
     },
     "Items": {
       "category": "Categoria",
+      "firearmSize": "Porte da Arma de Fogo",
+      "weaponPresetLabel": "Preset Oficial de Arma (v0.3)",
+      "choosePreset": "Escolher preset para preencher",
+      "applyPreset": "Aplicar Preset",
       "range": "Alcance Abstrato",
       "attribute": "Atributo",
       "skill": "Skill",
@@ -274,9 +507,15 @@
       "flatDamageBonus": "Bônus Fixo de Dano",
       "npcAttackBonus": "Bônus Pronto de Ataque (NPC)",
       "equipped": "Equipado",
-      "usesAttributeInDamage": "Soma Atributo no dano (PC)",
-      "physicalDefenseBonus": "Bônus de Defesa Física",
-      "mentalDefenseBonus": "Bônus de Defesa Mental",
+      "usesAttributeInDamage": "Soma Atributo no dano (Depreciado v0.3)",
+      "noAttributeInDamageNote": "Regra v0.3: o Atributo soma apenas na rolagem de ataque, jamais diretamente no dano.",
+      "physicalThresholdBonus": "Proteção de Limiar Físico (+0..+3 padrão)",
+      "mentalThresholdBonus": "Proteção de Limiar Mental (anômalo)",
+      "physicalThresholdShort": "Limiares Físicos",
+      "mentalThresholdShort": "Limiares Mentais",
+      "armorThresholdsRuleNote": "Regra v0.3: armadura aumenta os 4 Limiares (L/M/S/C), jamais altera Defesa nem reduz dano.",
+      "physicalDefenseBonus": "Bônus Legado de Defesa Física",
+      "mentalDefenseBonus": "Bônus Legado de Defesa Mental",
       "coverage": "Cobertura Aplicável",
       "weightNote": "Nota de Porte / Peso (opcional)",
       "traits": "Traços",
@@ -308,8 +547,8 @@
       "creatureType": "Tipo de Criatura",
       "category": "Categoria",
       "resistance": "Resistência (Figurante)",
-      "thresholdsTitle": "Limiares Editáveis",
-      "extraRuleNote": "Figurante: uma única consequência de grau igual ou superior a esta resistência incapacita",
+      "thresholdsTitle": "Limiares Editáveis (L / M / S / C)",
+      "extraRuleNote": "Figurante: consequência igual/superior a esta resistência ou qualquer Crítico incapacita",
       "attacks": "Ataques",
       "addAttack": "Adicionar Ataque",
       "noAttacks": "Nenhum ataque cadastrado.",
@@ -384,15 +623,20 @@
     },
     "Combat": {
       "attackDialogTitle": "Ataque",
-      "attackCardSubtitle": "ATAQUE E DANO",
+      "attackCardSubtitle": "ATAQUE E DANO (v0.3)",
       "manualDamageTitle": "Rolar Dano Manual",
       "manualDamageSubtitle": "DANO MANUAL",
       "clickToAttack": "Abrir janela de ataque com esta arma",
       "rollDamage": "Rolar Dano",
+      "attackOnlyTag": "somente ataque",
       "target": "Alvo",
       "noTarget": "Sem alvo (rolagem livre)",
       "targetedTag": "Alvo marcado",
       "targetDistance": "Distância até o Alvo",
+      "contextualThresholds": "Limiares Aplicáveis",
+      "engagedOption": "Estou Engajado (penalidade para armas de fogo no acerto)",
+      "engagedShort": "Engajado",
+      "engagedFirearmPenalty": "Disparo Engajado",
       "flankLabel": "Pressão Numérica / Flanco",
       "flankNone": "Sem flanco (+0)",
       "flankTwo": "2 aliados engajados (+1)",
@@ -406,7 +650,7 @@
       "infeasibleShort": "Inviável (2+ faixas)",
       "surprise": "Surpresa",
       "surpriseOption": "Surpresa (+4 no DANO, somente se concedida pelo Mestre)",
-      "armorApplicableOption": "Armadura do alvo aplicável a este ataque",
+      "armorApplicableOption": "Armadura do alvo aplicável aos Limiares deste ataque",
       "gmDefenseOverride": "Override de Defesa do Alvo (GM)",
       "situationalAttack": "Mod. Circunstancial (Ataque)",
       "situationalDamage": "Mod. Circunstancial (Dano)",
@@ -418,6 +662,8 @@
       "hit": "ACERTO",
       "miss": "ERROU",
       "predictedConsequence": "Consequência prevista",
+      "criticalDownedPreview": "CRÍTICO → DOWNED IMEDIATO",
+      "criticalPdHint": "2 PD reduzem Crítico → Severa antes da aplicação (automação completa na Fase D).",
       "noConsequence": "Abaixo do Limiar Leve — sem consequência.",
       "extraIncapacitated": "INCAPACITA FIGURANTE",
       "extraResisted": "Abaixo da resistência do Figurante — continua em combate.",
@@ -425,12 +671,8 @@
     },
     "Settings": {
       "maxShiftDamageBonus": {
-        "name": "Bônus máximo de dano por Shifts (Protótipo)",
-        "hint": "Teto de dano adicional proveniente de Shifts em um acerto (padrão do protótipo: +3)."
-      },
-      "altWeaponPreset": {
-        "name": "Preset alternativo de armas (+1 faca/pistola)",
-        "hint": "Sugestão experimental opcional (desligada por padrão): aplica +1 fixo na faca de combate e pistola de serviço."
+        "name": "Bônus máximo de dano por Shifts",
+        "hint": "Teto de dano adicional proveniente de Shifts em um acerto (padrão v0.3: +3)."
       }
     }
   }

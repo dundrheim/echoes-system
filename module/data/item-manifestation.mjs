@@ -8,10 +8,15 @@ import {
   MANIFESTATION_EFFECT_TYPES,
   SCHEMA_VERSION
 } from "../constants.mjs";
+import { EFFECT_INSTANCE_TYPES } from "../services/effects-catalog.mjs";
 
 /**
- * TypeDataModel v13 para Item do tipo "manifestation".
- * Armazenado como item embutido irmão no mesmo Actor e vinculado ao Dom via giftId.
+ * TypeDataModel v14 para Item do tipo "manifestation" (Echoes v0.3.0).
+ *
+ * - Permanece item embutido irmão no mesmo Actor, vinculado ao Dom via `giftId`.
+ * - Armazena `effectInstances` (tags da biblioteca modular de 30 efeitos + `custom` manual)
+ *   e `dimensions` (7 dimensões independentes opcionais).
+ * - Preserva campos legados (v0.1/v0.2) para migração segura sem perda de dados.
  */
 export class ManifestationData extends foundry.abstract.TypeDataModel {
   static defineSchema() {
@@ -20,6 +25,35 @@ export class ManifestationData extends foundry.abstract.TypeDataModel {
     return {
       schemaVersion: new fields.NumberField({ required: true, integer: true, initial: SCHEMA_VERSION, min: 1 }),
       giftId: new fields.StringField({ required: false, blank: true, initial: "" }),
+
+      // Biblioteca modular v0.3.0 — seleção múltipla de efeitos com IDs estáveis
+      effectInstances: new fields.ArrayField(
+        new fields.SchemaField({
+          id: new fields.StringField({ required: true, blank: false, initial: "eff" }),
+          type: new fields.StringField({
+            required: true,
+            choices: EFFECT_INSTANCE_TYPES,
+            initial: "amplifyTest"
+          }),
+          enabled: new fields.BooleanField({ required: true, initial: true }),
+          customName: new fields.StringField({ required: false, blank: true, initial: "" }),
+          config: new fields.ObjectField({ required: false, initial: {} })
+        }),
+        { initial: [] }
+      ),
+
+      // 7 Dimensões independentes dos Efeitos (todas opcionais)
+      dimensions: new fields.SchemaField({
+        intensity: new fields.StringField({ required: false, nullable: true, blank: true, initial: null }),
+        range: new fields.StringField({ required: false, nullable: true, blank: true, initial: null }),
+        area: new fields.StringField({ required: false, nullable: true, blank: true, initial: null }),
+        duration: new fields.StringField({ required: false, nullable: true, blank: true, initial: null }),
+        control: new fields.StringField({ required: false, nullable: true, blank: true, initial: null }),
+        activation: new fields.StringField({ required: false, nullable: true, blank: true, initial: null }),
+        versatility: new fields.StringField({ required: false, nullable: true, blank: true, initial: null })
+      }),
+
+      // Campos base e legados preservados
       effectType: new fields.StringField({
         required: true,
         choices: MANIFESTATION_EFFECT_TYPES,

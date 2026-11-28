@@ -1,0 +1,78 @@
+<div class="echoes-effect-picker" data-testid="effect-picker-dialog">
+  <div class="echoes-effect-picker-toolbar">
+    <div class="echoes-effect-search-wrap">
+      <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+      <input
+        type="search"
+        data-effect-search
+        data-testid="effect-picker-search"
+        placeholder="{{localize 'ECHOES.Effects.searchPlaceholder'}}"
+        autocomplete="off"
+      />
+    </div>
+    <div class="echoes-effect-picker-counters">
+      <span class="echoes-pill">
+        {{localize "ECHOES.Effects.catalogTotal"}}:
+        <strong data-effect-visible-total>{{totalCount}}</strong>/{{totalCount}}
+      </span>
+      <span class="echoes-pill is-accent">
+        {{localize "ECHOES.Effects.selectedCount"}}:
+        <strong data-effect-selected-count>0</strong>
+      </span>
+    </div>
+  </div>
+
+  <div class="echoes-effect-picker-scroll">
+    {{#each categories as |cat|}}
+      <section class="echoes-effect-category-group" data-effect-category="{{cat.id}}">
+        <header class="echoes-effect-category-head">
+          <h3>{{cat.label}}</h3>
+          <span class="echoes-badge" data-category-count>{{cat.count}}</span>
+        </header>
+
+        <div class="echoes-effect-grid">
+          {{#each cat.items as |eff|}}
+            <label
+              class="echoes-effect-option"
+              data-effect-card="{{eff.id}}"
+              data-search-text="{{eff.searchText}}"
+            >
+              <input
+                type="checkbox"
+                name="effectTypes"
+                value="{{eff.id}}"
+                data-testid="effect-choice-{{eff.id}}"
+              />
+              <div class="echoes-effect-option-body">
+                <div class="echoes-effect-option-head">
+                  <strong>{{eff.label}}</strong>
+                  <span class="echoes-auto-badge is-{{eff.automationStatus}}">{{eff.automationLabel}}</span>
+                </div>
+                <span class="echoes-effect-option-desc">{{eff.description}}</span>
+              </div>
+            </label>
+          {{/each}}
+        </div>
+      </section>
+    {{/each}}
+
+    <section class="echoes-effect-category-group echoes-effect-custom-group">
+      <label class="echoes-checkbox-inline">
+        <input type="checkbox" name="addCustom" data-testid="effect-choice-custom" />
+        <strong>{{localize "ECHOES.Effects.addCustomOption"}}</strong>
+        <span class="echoes-auto-badge is-manual">{{localize "ECHOES.Effects.Automation.manual"}}</span>
+      </label>
+
+      <div class="echoes-form-grid echoes-cols-2" data-custom-effect-fields hidden>
+        <label class="echoes-field">
+          <span>{{localize "ECHOES.Effects.customName"}}</span>
+          <input type="text" name="customName" placeholder="{{localize 'ECHOES.Effects.customNamePlaceholder'}}" />
+        </label>
+        <label class="echoes-field">
+          <span>{{localize "ECHOES.Effects.customNotes"}}</span>
+          <input type="text" name="customNotes" placeholder="{{localize 'ECHOES.Effects.customNotesPlaceholder'}}" />
+        </label>
+      </div>
+    </section>
+  </div>
+</div>

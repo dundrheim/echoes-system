@@ -23,12 +23,46 @@
     <span>{{localize "ECHOES.Combat.damagePreview"}}: <strong>{{weaponPreview.damagePreview}}</strong></span>
   </div>
 
+  {{#if isEditable}}
+    <div class="echoes-card echoes-weapon-preset-row">
+      <label class="echoes-field">
+        <span>{{localize "ECHOES.Items.weaponPresetLabel"}}</span>
+        <div class="echoes-inline-action-row">
+          <select data-weapon-preset-select data-testid="weapon-preset-select">
+            <option value="">— {{localize "ECHOES.Items.choosePreset"}} —</option>
+            {{#each weaponPresetOptions as |p|}}
+              <option value="{{p.value}}" {{#if (echoesEq p.value ../system.presetId)}}selected{{/if}}>{{p.label}}</option>
+            {{/each}}
+          </select>
+          <button
+            type="button"
+            class="echoes-btn echoes-btn-secondary echoes-btn-compact"
+            data-action="applyWeaponPreset"
+            data-testid="weapon-apply-preset"
+          >
+            {{localize "ECHOES.Items.applyPreset"}}
+          </button>
+        </div>
+      </label>
+    </div>
+  {{/if}}
+
   <div class="echoes-card echoes-form-grid echoes-cols-2">
     <label class="echoes-field">
       <span>{{localize "ECHOES.Items.category"}}</span>
       <select name="system.category">
         {{#each weaponCategoryOptions as |opt|}}
           <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.category)}}selected{{/if}}>{{opt.label}}</option>
+        {{/each}}
+      </select>
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Items.firearmSize"}}</span>
+      <select name="system.firearmSize" data-testid="weapon-firearm-size">
+        <option value="">— {{localize "ECHOES.FirearmSizes.none"}} —</option>
+        {{#each firearmSizeOptions as |opt|}}
+          <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.firearmSize)}}selected{{/if}}>{{opt.label}}</option>
         {{/each}}
       </select>
     </label>
@@ -43,7 +77,16 @@
     </label>
 
     <label class="echoes-field">
-      <span>{{localize "ECHOES.Items.attribute"}}</span>
+      <span>{{localize "ECHOES.Items.damageType"}}</span>
+      <select name="system.damageType">
+        {{#each damageTypeOptions as |opt|}}
+          <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.damageType)}}selected{{/if}}>{{opt.label}}</option>
+        {{/each}}
+      </select>
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Items.attribute"}} ({{localize "ECHOES.Combat.attackOnlyTag"}})</span>
       <select name="system.attributeId">
         {{#each attributeOptions as |opt|}}
           <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.attributeId)}}selected{{/if}}>{{opt.label}}</option>
@@ -62,16 +105,7 @@
 
     <label class="echoes-field">
       <span>{{localize "ECHOES.Items.damageFormula"}}</span>
-      <input type="text" name="system.damageFormula" value="{{system.damageFormula}}" placeholder="2d4" />
-    </label>
-
-    <label class="echoes-field">
-      <span>{{localize "ECHOES.Items.damageType"}}</span>
-      <select name="system.damageType">
-        {{#each damageTypeOptions as |opt|}}
-          <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.damageType)}}selected{{/if}}>{{opt.label}}</option>
-        {{/each}}
-      </select>
+      <input type="text" name="system.damageFormula" value="{{system.damageFormula}}" placeholder="2d8" />
     </label>
 
     <label class="echoes-field">
@@ -89,15 +123,12 @@
       <input type="number" name="system.quantity" value="{{system.quantity}}" min="0" step="1" />
     </label>
 
-    <div class="echoes-field echoes-checkbox-stack">
+    <div class="echoes-field echoes-checkbox-stack echoes-span-2">
       <label class="echoes-checkbox-inline">
         <input type="checkbox" name="system.equipped" {{checked system.equipped}} />
         <span>{{localize "ECHOES.Items.equipped"}}</span>
       </label>
-      <label class="echoes-checkbox-inline">
-        <input type="checkbox" name="system.usesAttributeInDamage" {{checked system.usesAttributeInDamage}} />
-        <span>{{localize "ECHOES.Items.usesAttributeInDamage"}}</span>
-      </label>
+      <p class="echoes-muted-note">{{localize "ECHOES.Items.noAttributeInDamageNote"}}</p>
     </div>
 
     <label class="echoes-field echoes-span-2">

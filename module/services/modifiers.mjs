@@ -1,24 +1,62 @@
 import { CONSEQUENCE_SLOTS, RULES } from "../constants.mjs";
+import { resolveEffectIntensityBonus } from "./effects-catalog.mjs";
 
 /**
- * Serviços puros para coleta e resolução de modificadores rastreáveis.
- * Sem dependência de globais do Foundry para permitir testes unitários isolados.
+ * Serviços puros para coleta e resolução de modificadores rastreáveis (v0.3.0).
+ * Sem dependência de globais do Foundry para testes unitários isolados.
+ *
+ * Regras de composição (SPEC v0.3.0 seção 14.3):
+ * - Efeitos só atuam quando o Dom pai e a Manifestação estão ativos.
+ * - Benefícios da mesma categoria/natureza não se acumulam: aplica-se apenas o maior.
+ * - Quando `effectInstances` está presente (ou schemaVersion >= 2), NUNCA aplica o caminho legado
+ *   `effectType` simultaneamente para impedir duplicação de bônus.
+ * - Efeitos condicionais (`amplifyTest`) sem escopo explícito (atributo ou skill) NÃO concedem
+ *   bônus global automático (`scope: all`).
  */
 
+const LEGACY_TO_CANONICAL_REQUEST = Object.freeze({
+  testBonus: "testBonus",
+  attackBonus: "attackBonus",
+  damageBonus: "damageBonus",
+  defensePhysicalBonus: "defensePhysicalBonus",
+  defenseMentalBonus: "defenseMentalBonus",
+  thresholdPhysicalBonus: "thresholdPhysicalBonus",
+  thresholdMentalBonus: "thresholdMentalBonus",
+  initiativeBonus: "initiativeBonus",
+  effectiveAttribute: "effectiveAttribute",
+  // Aliases v0.3.0
+  amplifyTest: "testBonus",
+  amplifyDamage: "damageBonus",
+  amplifyDefensePhysical: "defensePhysicalBonus",
+  amplifyDefenseMental: "defenseMentalBonus",
+  strengthenThresholdsPhysical: "thresholdPhysicalBonus",
+  strengthenThresholdsMental: "thresholdMentalBonus",
+  amplifyInitiative: "initiativeBonus"
+});
+
+function normalizeRequestedEffectTypes(effectTypes = []) {
+  const set = new Set();
+  for (const t of effectTypes) {
+    set.add(t);
+    if (LEGACY_TO_CANONICAL_REQUEST[t]) {
+      set.add(LEGACY_TO_CANONICAL_REQUEST[t]);
+    }
+  }
+  return set;
+}
+
 /**
- * Coleta Manifestações ativas e aplicáveis de um conjunto de itens de Actor.
- * Respeita escopo (attributeScope / skillScope) e estado ativo do Dom pai.
- *
- * @param {Array<object>} items
- * @param {object} [options]
- * @param {string[]} [options.effectTypes]
- * @param {string|null} [options.attributeId]
- * @param {string|null} [options.skillId]
- * @returns {Array<{sourceId: string, label: string, value: number, effectType: string, giftId: string, giftName: string}>}
+ * Coleta modificadores ativos de Manifestações (suportando instâncias v0.3 e legado v0.1/v0.2 sem duplicação).
  */
 export function collectActiveManifestationModifiers(
   items = [],
-  { effectTypes = ["testBonus", "effectiveAttribute"], attributeId = null, skillId = null } = {}
+  {
+    effectTypes = ["testBonus", "effectiveAttribute"],
+    attributeId = null,
+    skillId = null,
+    damageType = null,
+    weaponCategory = null
+  } = {}
 ) {
   const giftMap = new Map();
   for (const item of items) {
@@ -27,16 +65,15 @@ export function collectActiveManifestationModifiers(
     }
   }
 
-  const allowedTypes = new Set(effectTypes);
+  const allowedTypes = normalizeRequestedEffectTypes(effectTypes);
   const modifiers = [];
 
   for (const item of items) {
     if (item?.type !== "manifestation") continue;
     const sys = item.system ?? {};
     if (!sys.active) continue;
-    if (!allowedTypes.has(sys.effectType)) continue;
 
-    // Se vinculada a um Dom pai, o Dom pai precisa estar ativo (SPEC 15.4)
+    // Se vinculada a um Dom pai, o Dom pai precisa estar ativo
     let giftName = "";
     if (sys.giftId) {
       const parentGift = giftMap.get(sys.giftId);
@@ -46,7 +83,115 @@ export function collectActiveManifestationModifiers(
       }
     }
 
-    // Verificação de escopo (SPEC 15.5)
+    const instances = Array.isArray(sys.effectInstances) ? sys.effectInstances : [];
+    const useInstancesPath = instances.length > 0 || Number(sys.schemaVersion ?? 1) >= 2;
+
+    if (useInstancesPath) {
+      for (const inst of instances) {
+        if (!inst || inst.enabled === false) continue;
+        const cfg = inst.config ?? {};
+        const bonus = resolveEffectIntensityBonus(cfg);
+        if (bonus === 0) continue;
+
+        const baseLabel = sys.label || item.name || "Manifestação";
+        const sourceId = `${item.id ?? item._id ?? item.name}:${inst.id}`;
+
+        if (inst.type === "amplifyDefense") {
+          const defKind = cfg.defense === "mental" ? "defenseMentalBonus" : "defensePhysicalBonus";
+          if (!allowedTypes.has(defKind)) continue;
+          modifiers.push({
+            sourceId,
+            label: baseLabel,
+            value: bonus,
+            effectType: defKind,
+            giftId: sys.giftId ?? "",
+            giftName
+          });
+          continue;
+        }
+
+        if (inst.type === "strengthenThresholds") {
+          const thrKind = cfg.thresholdKind === "mental" ? "thresholdMentalBonus" : "thresholdPhysicalBonus";
+          if (!allowedTypes.has(thrKind)) continue;
+          modifiers.push({
+            sourceId,
+            label: baseLabel,
+            value: bonus,
+            effectType: thrKind,
+            giftId: sys.giftId ?? "",
+            giftName
+          });
+          continue;
+        }
+
+        if (inst.type === "amplifyInitiative") {
+          if (!allowedTypes.has("initiativeBonus")) continue;
+          modifiers.push({
+            sourceId,
+            label: baseLabel,
+            value: bonus,
+            effectType: "initiativeBonus",
+            giftId: sys.giftId ?? "",
+            giftName
+          });
+          continue;
+        }
+
+        if (inst.type === "amplifyDamage") {
+          if (!allowedTypes.has("damageBonus")) continue;
+          if (cfg.damageType && damageType && cfg.damageType !== damageType) continue;
+          if (cfg.weaponCategory && weaponCategory && cfg.weaponCategory !== weaponCategory) continue;
+          modifiers.push({
+            sourceId,
+            label: baseLabel,
+            value: bonus,
+            effectType: "damageBonus",
+            giftId: sys.giftId ?? "",
+            giftName
+          });
+          continue;
+        }
+
+        if (inst.type === "amplifyTest") {
+          const acceptsTest = allowedTypes.has("testBonus") || allowedTypes.has("attackBonus");
+          if (!acceptsTest) continue;
+          // Regra 14.3: sem escopo configurado (nem atributo nem skill), não aplica bônus global irrestrito
+          if (!cfg.attributeId && !cfg.skillId) continue;
+          if (cfg.attributeId && cfg.attributeId !== attributeId) continue;
+          if (cfg.skillId && cfg.skillId !== skillId) continue;
+
+          modifiers.push({
+            sourceId,
+            label: baseLabel,
+            value: bonus,
+            effectType: allowedTypes.has("attackBonus") && !allowedTypes.has("testBonus") ? "attackBonus" : "testBonus",
+            giftId: sys.giftId ?? "",
+            giftName
+          });
+          continue;
+        }
+
+        if (inst.type === "effectiveAttribute") {
+          // Atributo Efetivo atua somente como bônus contextual em testes do atributo delimitado
+          // (NUNCA em Defesa, Limiares ou Dano automaticamente — SPEC v0.3 seção 1.3 e 14.3)
+          if (!allowedTypes.has("effectiveAttribute")) continue;
+          if (!cfg.attributeId || cfg.attributeId !== attributeId) continue;
+          modifiers.push({
+            sourceId,
+            label: baseLabel,
+            value: bonus,
+            effectType: "effectiveAttribute",
+            giftId: sys.giftId ?? "",
+            giftName
+          });
+        }
+      }
+      continue;
+    }
+
+    // Caminho legado (v0.1/v0.2 pré-migração apenas; nunca executado junto com effectInstances)
+    if (!allowedTypes.has(sys.effectType)) continue;
+
     if (sys.attributeScope && attributeId && sys.attributeScope !== attributeId) {
       continue;
     }
@@ -77,11 +222,7 @@ export function collectActiveManifestationModifiers(
 
 /**
  * Resolve modificadores da mesma categoria (`effectType`) aplicando apenas a maior
- * magnitude positiva (e a maior penalidade negativa, se houver) por categoria,
- * evitando empilhamento acidental de fontes equivalentes (SPEC seção 8 e 15.4).
- *
- * @param {Array<{sourceId: string, label: string, value: number, effectType: string}>} modifiers
- * @returns {{ total: number, applied: Array<object>, suppressed: Array<object> }}
+ * magnitude positiva (e a maior penalidade negativa, se houver) por categoria.
  */
 export function resolveStackedModifiers(modifiers = []) {
   const positivesByCategory = new Map();
@@ -121,14 +262,10 @@ export function resolveStackedModifiers(modifiers = []) {
 
 /**
  * Calcula a penalidade contextual de Consequências ativas (Leve 0, Moderada -1, Severa -2),
- * respeitando o limite agregado de -2 por teste (SPEC seção 12).
- *
- * @param {object} wounds
- * @param {string|null} [skillId]
- * @returns {{ penalty: number, sources: Array<{slot: string, label: string, penalty: number, matchesSkill: boolean}>, autoRecommended: boolean }}
+ * respeitando a regra de aplicar apenas a penalidade mais grave (teto -2).
  */
 export function getConsequencePenalty(wounds = {}, skillId = null) {
-  let rawSum = 0;
+  let worstPenalty = 0;
   const sources = [];
   let autoRecommended = false;
 
@@ -142,15 +279,17 @@ export function getConsequencePenalty(wounds = {}, skillId = null) {
     const matchesSkill = Boolean(skillId && appliesTo.includes(skillId));
     if (matchesSkill) autoRecommended = true;
 
-    rawSum += pen;
+    if (pen < worstPenalty) {
+      worstPenalty = pen;
+    }
     sources.push({
       slot: slotId,
-      label: slot.label || slotId,
+      label: slot.description || slot.label || slotId,
       penalty: pen,
       matchesSkill
     });
   }
 
-  const penalty = Math.max(RULES.maxConsequencePenalty, rawSum);
+  const penalty = Math.max(RULES.maxConsequencePenalty, worstPenalty);
   return { penalty, sources, autoRecommended };
 }

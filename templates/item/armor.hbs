@@ -9,14 +9,30 @@
 
   <div class="echoes-card echoes-form-grid echoes-cols-2">
     <label class="echoes-field">
-      <span>{{localize "ECHOES.Items.physicalDefenseBonus"}}</span>
-      <input type="number" name="system.physicalDefenseBonus" value="{{system.physicalDefenseBonus}}" min="0" max="10" step="1" />
+      <span>{{localize "ECHOES.Items.physicalThresholdBonus"}}</span>
+      <input
+        type="number"
+        name="system.physicalThresholdBonus"
+        value="{{system.physicalThresholdBonus}}"
+        min="0"
+        step="1"
+        data-testid="armor-physical-threshold-bonus"
+      />
     </label>
 
     <label class="echoes-field">
-      <span>{{localize "ECHOES.Items.mentalDefenseBonus"}}</span>
-      <input type="number" name="system.mentalDefenseBonus" value="{{system.mentalDefenseBonus}}" min="0" max="10" step="1" />
+      <span>{{localize "ECHOES.Items.mentalThresholdBonus"}}</span>
+      <input
+        type="number"
+        name="system.mentalThresholdBonus"
+        value="{{system.mentalThresholdBonus}}"
+        min="0"
+        step="1"
+        data-testid="armor-mental-threshold-bonus"
+      />
     </label>
+
+    <p class="echoes-muted-note echoes-span-2">{{localize "ECHOES.Items.armorThresholdsRuleNote"}}</p>
 
     <label class="echoes-field">
       <span>{{localize "ECHOES.Common.quantity"}}</span>

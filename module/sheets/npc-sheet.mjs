@@ -11,16 +11,18 @@ const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
 
 /**
- * Ficha simplificada e compacta para NPC / Monstro (Actor.type === "npc") em ActorSheetV2 (Foundry VTT v14).
- * Não exige cadastrar 5 Atributos ou 15 Skills.
+ * Ficha simplificada e compacta para NPC / Monstro (Actor.type === "npc") em ActorSheetV2 (Foundry VTT v14 — v0.3.0).
+ * Não exige cadastrar 5 Atributos ou 15 Skills; exibe 4 limiares editáveis (L/M/S/C) e 3 slots de Consequências.
  */
 export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
+  #focusConsequenceSlot = null;
+
   /** @override */
   static DEFAULT_OPTIONS = {
     classes: ["echoes-sheet", "echoes-npc-sheet"],
     position: {
-      width: 660,
-      height: 690
+      width: 680,
+      height: 720
     },
     window: {
       resizable: true
@@ -34,6 +36,8 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       rollInitiative: EchoesNpcSheet.#onRollInitiative,
       rollBonusCheck: EchoesNpcSheet.#onRollBonusCheck,
       toggleResource: EchoesNpcSheet.#onToggleResource,
+      toggleConsequence: EchoesNpcSheet.#onToggleConsequence,
+      clearConsequenceDescription: EchoesNpcSheet.#onClearConsequenceDescription,
       addBonusCheck: EchoesNpcSheet.#onAddBonusCheck,
       removeBonusCheck: EchoesNpcSheet.#onRemoveBonusCheck,
       createItem: EchoesNpcSheet.#onCreateItem,
@@ -79,6 +83,7 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
     context.consequenceSlots = CONSEQUENCE_SLOTS.map((slotId) => {
       const slot = system.wounds[slotId];
+      const desc = slot?.description ?? "";
       return {
         id: slotId,
         label: game.i18n.localize(`ECHOES.Consequences.${slotId}`),
@@ -86,7 +91,9 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         occupied: Boolean(slot?.occupied),
         kind: slot?.kind ?? "physical",
         kindLabel: game.i18n.localize(`ECHOES.DamageTypes.${slot?.kind ?? "physical"}`),
-        title: slot?.label ?? ""
+        title: slot?.label ?? "",
+        description: desc,
+        hasDescription: desc.trim().length > 0
       };
     });
 
@@ -101,6 +108,14 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   /** @override */
   async _onRender(context, options) {
     await super._onRender(context, options);
+
+    if (this.#focusConsequenceSlot) {
+      const slotToFocus = this.#focusConsequenceSlot;
+      this.#focusConsequenceSlot = null;
+      const input = this.element.querySelector(`[data-testid="consequence-desc-${slotToFocus}"]`);
+      if (input && !input.disabled) input.focus();
+    }
+
     for (const row of this.element.querySelectorAll(".draggable[data-item-id]")) {
       row.addEventListener("dragstart", (event) => {
         const item = this.document.items.get(row.dataset.itemId);
@@ -113,7 +128,6 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   /** @override */
   _prepareSubmitData(event, form, formData, updateData) {
     const submitData = super._prepareSubmitData(event, form, formData, updateData);
-    // Normaliza bonusChecks enviados como objeto indexado pelo FormDataExtended
     if (submitData.system?.bonusChecks && !Array.isArray(submitData.system.bonusChecks)) {
       submitData.system.bonusChecks = Object.values(submitData.system.bonusChecks).map((entry, idx) => ({
         id: entry.id || `check-${idx + 1}`,
@@ -168,6 +182,35 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const path = `system.combatResources.${resource}`;
     const current = Boolean(foundry.utils.getProperty(this.document, path));
     await this.document.update({ [path]: !current });
+  }
+
+  static async #onToggleConsequence(event, target) {
+    if (!this.isEditable) return;
+    const slotId = target.dataset.slot;
+    if (!CONSEQUENCE_SLOTS.includes(slotId)) return;
+    const current = Boolean(this.document.system.wounds?.[slotId]?.occupied);
+    const next = !current;
+    if (next) this.#focusConsequenceSlot = slotId;
+    await this.document.update({ [`system.wounds.${slotId}.occupied`]: next });
+  }
+
+  static async #onClearConsequenceDescription(event, target) {
+    if (!this.isEditable) return;
+    const slotId = target.dataset.slot;
+    if (!CONSEQUENCE_SLOTS.includes(slotId)) return;
+    const existing = String(this.document.system.wounds?.[slotId]?.description ?? "");
+    if (!existing.trim()) return;
+
+    const confirmed = await foundry.applications.api.DialogV2.confirm({
+      window: { title: game.i18n.localize("ECHOES.Consequences.clearTitle") },
+      content: `<p>${game.i18n.format("ECHOES.Consequences.clearConfirm", {
+        slot: game.i18n.localize(`ECHOES.Consequences.${slotId}`)
+      })}</p>`,
+      rejectClose: false
+    });
+    if (!confirmed) return;
+
+    await this.document.update({ [`system.wounds.${slotId}.description`]: "" });
   }
 
   static async #onAddBonusCheck() {

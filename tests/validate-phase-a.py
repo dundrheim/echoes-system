@@ -77,10 +77,10 @@ def check_system_manifest() -> dict | None:
         ok("system.json id === 'echoes'")
 
     compat = manifest.get("compatibility", {})
-    if compat.get("minimum") != "14" or compat.get("verified") != "14":
+    if compat.get("minimum") != "14" or not str(compat.get("verified", "")).startswith("14"):
         fail(f"compatibility inválida para alvo v14: {compat}")
     else:
-        ok("system.json compatibility minimum/verified === '14'")
+        ok(f"system.json compatibility minimum='14', verified='{compat.get('verified')}'")
 
     for url_field in ("url", "manifest", "download"):
         if url_field in manifest:

@@ -92,3 +92,60 @@
   flex-direction: column;
   gap: 8px;
 }
+
+
+/* ==========================================================================
+   ECHOES v0.3.0 — Editor de Efeitos & 7 Dimensões na ManifestationSheet
+   ========================================================================== */
+.echoes-effect-instances-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.echoes-effect-instance-card {
+  background: var(--e-surface-raised);
+  border: 1px solid var(--e-line-strong);
+  border-left: 3px solid var(--e-red);
+  border-radius: var(--e-radius);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.echoes-effect-instance-card.is-disabled {
+  opacity: 0.6;
+  border-left-color: var(--e-line);
+}
+
+.echoes-effect-instance-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.echoes-effect-chip-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.echoes-effect-instance-desc {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--e-muted);
+}
+
+.echoes-target-thresholds-preview {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--e-font-mono);
+  font-size: 0.82rem;
+  border-left: 3px solid var(--e-red);
+}
