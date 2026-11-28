@@ -182,14 +182,30 @@ test.describe("Echoes v0.3 (Foundry v14) — GM Extraordinário, Consequências 
 
       await manSheet.locator('input[name="name"]').fill("Passo Relâmpago");
       await manSheet.locator('input[name="name"]').press("Enter");
+      await expect(giftCard).toContainText("Passo Relâmpago");
       await manSheet.locator('[data-testid="man-pm-cost"]').fill("3");
       await manSheet.locator('[data-testid="man-pm-cost"]').press("Enter");
+      await expect(giftCard).toContainText("3 PM");
 
-      // Abre o seletor de 30 Efeitos, testa pesquisa sem acentos e seleciona 3 efeitos de categorias diferentes
+      // Abre o seletor de 30 Efeitos, valida scroll interno real, filtro por categoria e busca sem acentos
       await manSheet.locator('[data-testid="man-add-effect"]').click();
       const picker = page.locator('[data-testid="effect-picker-dialog"]');
       await expect(picker).toBeVisible();
       await expect(picker.locator('[data-effect-card]')).toHaveCount(30);
+
+      // Valida scroll interno com roda do mouse e rodapé sempre visível dentro do diálogo
+      const scrollBox = picker.locator(".echoes-effect-picker-scroll");
+      const scrollRect = await scrollBox.boundingBox();
+      await page.mouse.move(scrollRect.x + scrollRect.width / 2, scrollRect.y + scrollRect.height / 2);
+      await page.mouse.wheel(0, 320);
+      await expect.poll(() => scrollBox.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+      await scrollBox.evaluate((el) => { el.scrollTop = 0; });
+
+      // Valida filtro rápido por categoria e retorno a Todos
+      await picker.locator('[data-category-filter="mobilityTransformation"]').click();
+      await expect(picker.locator('[data-effect-visible-total]')).toHaveText("6");
+      await picker.locator('[data-category-filter="all"]').click();
+      await expect(picker.locator('[data-effect-visible-total]')).toHaveText("30");
 
       // Busca tolerante a acentos: "imobilizacao" encontra "Imobilização"
       const searchInput = picker.locator('[data-testid="effect-picker-search"]');

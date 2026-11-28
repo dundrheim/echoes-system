@@ -412,6 +412,7 @@ export class EchoesGiftSheet extends EchoesItemSheet {
 
 export class EchoesManifestationSheet extends EchoesItemSheet {
   static DEFAULT_OPTIONS = {
+    classes: ["echoes-manifestation-sheet"],
     position: {
       width: 680,
       height: 620

@@ -22,7 +22,28 @@
     </div>
   </div>
 
-  <div class="echoes-effect-picker-scroll">
+  <div class="echoes-effect-category-tabs" role="group" aria-label="{{localize 'ECHOES.Effects.pickerTitle'}}">
+    <button
+      type="button"
+      class="echoes-effect-cat-pill is-active"
+      data-category-filter="all"
+      aria-pressed="true"
+    >
+      {{localize "ECHOES.Effects.catalogTotal"}} ({{totalCount}})
+    </button>
+    {{#each categories as |cat|}}
+      <button
+        type="button"
+        class="echoes-effect-cat-pill"
+        data-category-filter="{{cat.id}}"
+        aria-pressed="false"
+      >
+        {{cat.label}} ({{cat.count}})
+      </button>
+    {{/each}}
+  </div>
+
+  <div class="echoes-effect-picker-scroll" tabindex="0">
     {{#each categories as |cat|}}
       <section class="echoes-effect-category-group" data-effect-category="{{cat.id}}">
         <header class="echoes-effect-category-head">

@@ -97,6 +97,22 @@
 /* ==========================================================================
    ECHOES v0.3.0 — Editor de Efeitos & 7 Dimensões na ManifestationSheet
    ========================================================================== */
+.echoes-manifestation-sheet,
+.echoes-manifestation-sheet .window-content {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.echoes-effects-section .echoes-subsection-head {
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.echoes-effects-section button[data-action="openEffectPicker"] {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .echoes-effect-instances-stack {
   display: flex;
   flex-direction: column;

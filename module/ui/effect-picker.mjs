@@ -7,23 +7,27 @@ import {
 
 /**
  * Abre o seletor pesquisável da Biblioteca de 30 Efeitos Canônicos (DialogV2 — Foundry VTT v14).
- * Permite seleção múltipla, busca tolerante a acentos, agrupamento em 4 categorias e
- * adição opcional de Aplicação Personalizada (Manual).
+ * Permite seleção múltipla, busca tolerante a acentos, filtro por categoria,
+ * scroll interno fluido e adição opcional de Aplicação Personalizada (Manual).
  */
 export async function openEffectPickerDialog(manifestationItem) {
   if (!manifestationItem || manifestationItem.type !== "manifestation") return null;
 
   const categories = EFFECT_CATEGORIES.map((cat) => {
-    const items = EFFECT_CATALOG.filter((e) => e.category === cat.id).map((entry) => ({
-      id: entry.id,
-      label: game.i18n.has(entry.labelKey) ? game.i18n.localize(entry.labelKey) : entry.label,
-      description: game.i18n.has(entry.descriptionKey)
+    const items = EFFECT_CATALOG.filter((e) => e.category === cat.id).map((entry) => {
+      const label = game.i18n.has(entry.labelKey) ? game.i18n.localize(entry.labelKey) : entry.label;
+      const description = game.i18n.has(entry.descriptionKey)
         ? game.i18n.localize(entry.descriptionKey)
-        : entry.description,
-      automationStatus: entry.automationStatus,
-      automationLabel: game.i18n.localize(`ECHOES.Effects.Automation.${entry.automationStatus}`),
-      searchText: normalizeSearchText(`${entry.label} ${entry.description} ${entry.id}`)
-    }));
+        : entry.description;
+      return {
+        id: entry.id,
+        label,
+        description,
+        automationStatus: entry.automationStatus,
+        automationLabel: game.i18n.localize(`ECHOES.Effects.Automation.${entry.automationStatus}`),
+        searchText: normalizeSearchText(`${label} ${description} ${entry.id}`)
+      };
+    });
     return {
       id: cat.id,
       label: game.i18n.localize(cat.labelKey),
@@ -41,14 +45,21 @@ export async function openEffectPickerDialog(manifestationItem) {
     }
   );
 
+  // Dimensões responsivas limitadas ao viewport atual
+  const vw = window.innerWidth || 1280;
+  const vh = window.innerHeight || 720;
+  const width = Math.min(760, Math.max(360, vw - 48));
+  const height = Math.min(640, Math.max(380, vh - 64));
+
   const selection = await foundry.applications.api.DialogV2.wait({
     classes: ["echoes-sheet", "echoes-dialog", "echoes-effect-picker-dialog"],
     window: {
-      title: `${game.i18n.localize("ECHOES.Effects.pickerTitle")} — ${manifestationItem.name}`
+      title: `${game.i18n.localize("ECHOES.Effects.pickerTitle")} — ${manifestationItem.name}`,
+      resizable: true
     },
     position: {
-      width: 680,
-      height: 620
+      width,
+      height
     },
     content,
     rejectClose: false,
@@ -56,51 +67,116 @@ export async function openEffectPickerDialog(manifestationItem) {
       const root = dialog?.element ?? dialog;
       if (!root?.querySelector) return;
 
+      const pickerRoot = root.querySelector(".echoes-effect-picker");
+      const scrollEl = root.querySelector(".echoes-effect-picker-scroll");
       const searchInput = root.querySelector("[data-effect-search]");
       const countEl = root.querySelector("[data-effect-selected-count]");
       const visibleTotalEl = root.querySelector("[data-effect-visible-total]");
-      const checkboxes = Array.from(root.querySelectorAll('input[name="effectTypes"]'));
       const customCheck = root.querySelector('input[name="addCustom"]');
       const customWrap = root.querySelector("[data-custom-effect-fields]");
+      const catFilterButtons = Array.from(root.querySelectorAll("[data-category-filter]"));
 
-      const updateSelectionCount = () => {
-        const checkedCount =
-          checkboxes.filter((cb) => cb.checked).length + (customCheck?.checked ? 1 : 0);
-        if (countEl) countEl.textContent = String(checkedCount);
+      // Pré-indexa nós DOM uma única vez para evitar querySelectorAll por tecla
+      const groups = Array.from(root.querySelectorAll("[data-effect-category]")).map((groupEl) => ({
+        id: groupEl.dataset.effectCategory,
+        el: groupEl,
+        badge: groupEl.querySelector("[data-category-count]"),
+        cards: Array.from(groupEl.querySelectorAll("[data-effect-card]")).map((cardEl) => ({
+          el: cardEl,
+          haystack: cardEl.dataset.searchText || ""
+        }))
+      }));
+
+      let activeCategory = "all";
+      let selectedCount = 0;
+      let filterRaf = null;
+
+      const syncSelectedBadge = () => {
+        if (countEl) countEl.textContent = String(selectedCount);
         if (customWrap && customCheck) {
           customWrap.hidden = !customCheck.checked;
         }
       };
 
-      const applySearch = () => {
+      const runFilter = () => {
+        filterRaf = null;
         const q = normalizeSearchText(searchInput?.value ?? "");
         let totalVisible = 0;
 
-        for (const group of root.querySelectorAll("[data-effect-category]")) {
+        for (const group of groups) {
+          const catAllowed = activeCategory === "all" || activeCategory === group.id;
           let groupVisible = 0;
-          for (const card of group.querySelectorAll("[data-effect-card]")) {
-            const hay = card.dataset.searchText || "";
-            const match = !q || hay.includes(q);
-            card.hidden = !match;
+
+          if (!catAllowed) {
+            if (!group.el.hidden) group.el.hidden = true;
+            continue;
+          }
+
+          for (const card of group.cards) {
+            const match = !q || card.haystack.includes(q);
+            const shouldHide = !match;
+            if (card.el.hidden !== shouldHide) {
+              card.el.hidden = shouldHide;
+            }
             if (match) groupVisible += 1;
           }
-          group.hidden = groupVisible === 0;
-          const badge = group.querySelector("[data-category-count]");
-          if (badge) badge.textContent = String(groupVisible);
+
+          const hideGroup = groupVisible === 0;
+          if (group.el.hidden !== hideGroup) {
+            group.el.hidden = hideGroup;
+          }
+          if (group.badge && group.badge.textContent !== String(groupVisible)) {
+            group.badge.textContent = String(groupVisible);
+          }
           totalVisible += groupVisible;
         }
 
-        if (visibleTotalEl) visibleTotalEl.textContent = String(totalVisible);
+        if (visibleTotalEl && visibleTotalEl.textContent !== String(totalVisible)) {
+          visibleTotalEl.textContent = String(totalVisible);
+        }
       };
 
-      searchInput?.addEventListener("input", applySearch);
-      for (const cb of checkboxes) {
-        cb.addEventListener("change", updateSelectionCount);
-      }
-      customCheck?.addEventListener("change", updateSelectionCount);
+      const scheduleFilter = () => {
+        if (filterRaf !== null) cancelAnimationFrame(filterRaf);
+        filterRaf = requestAnimationFrame(runFilter);
+      };
 
-      updateSelectionCount();
-      applySearch();
+      // Um único listener delegado para todos os checkboxes (30 efeitos + custom)
+      pickerRoot?.addEventListener("change", (ev) => {
+        const target = ev.target;
+        if (!(target instanceof HTMLInputElement) || target.type !== "checkbox") return;
+        if (target.name === "effectTypes" || target.name === "addCustom") {
+          selectedCount += target.checked ? 1 : -1;
+          if (selectedCount < 0) selectedCount = 0;
+          const card = target.closest(".echoes-effect-option");
+          if (card) card.classList.toggle("is-selected", target.checked);
+          syncSelectedBadge();
+        }
+      });
+
+      // Botões de filtro rápido por categoria
+      for (const btn of catFilterButtons) {
+        btn.addEventListener("click", () => {
+          activeCategory = btn.dataset.categoryFilter || "all";
+          for (const b of catFilterButtons) {
+            const isAct = b === btn;
+            b.classList.toggle("is-active", isAct);
+            b.setAttribute("aria-pressed", isAct ? "true" : "false");
+          }
+          runFilter();
+          if (scrollEl) scrollEl.scrollTop = 0;
+        });
+      }
+
+      // Garante scroll nativo na lista sem vazar o evento wheel para o zoom do canvas do Foundry
+      scrollEl?.addEventListener("wheel", (ev) => {
+        ev.stopPropagation();
+      }, { passive: true });
+
+      searchInput?.addEventListener("input", scheduleFilter);
+
+      syncSelectedBadge();
+      runFilter();
       searchInput?.focus();
     },
     buttons: [
