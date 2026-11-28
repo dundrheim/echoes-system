@@ -1,5 +1,6 @@
 import { CONSEQUENCE_SLOTS, CONSEQUENCE_DEGREES, RULES } from "../constants.mjs";
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
+import { bindDialogRenameHooks, resolveLiveDisplayName } from "./rename-sync.mjs";
 
 /**
  * Serviços puros e adapters Foundry VTT v14 da Fase D:
@@ -528,6 +529,16 @@ export async function openApplyConsequenceDialog({
         el?.addEventListener("change", refresh);
       }
       refresh();
+
+      bindDialogRenameHooks(dialog, () => {
+        const liveName = resolveLiveDisplayName({ actor: targetActor, token: targetActor.token });
+        const titleEl = root.querySelector(".window-title");
+        if (titleEl) {
+          titleEl.textContent = `${game.i18n.localize("ECHOES.PhaseD.applyDialogTitle")} — ${liveName}`;
+        }
+        const targetStrong = root.querySelector('[data-testid="apply-consequence-dialog"] .echoes-card strong');
+        if (targetStrong) targetStrong.textContent = liveName;
+      });
     },
     buttons: [
       {

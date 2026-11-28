@@ -23,30 +23,6 @@
     <span>{{localize "ECHOES.Combat.damagePreview"}}: <strong>{{weaponPreview.damagePreview}}</strong></span>
   </div>
 
-  {{#if isEditable}}
-    <div class="echoes-card echoes-weapon-preset-row">
-      <label class="echoes-field">
-        <span>{{localize "ECHOES.Items.weaponPresetLabel"}}</span>
-        <div class="echoes-inline-action-row">
-          <select data-weapon-preset-select data-testid="weapon-preset-select">
-            <option value="">— {{localize "ECHOES.Items.choosePreset"}} —</option>
-            {{#each weaponPresetOptions as |p|}}
-              <option value="{{p.value}}" {{#if (echoesEq p.value ../system.presetId)}}selected{{/if}}>{{p.label}}</option>
-            {{/each}}
-          </select>
-          <button
-            type="button"
-            class="echoes-btn echoes-btn-secondary echoes-btn-compact"
-            data-action="applyWeaponPreset"
-            data-testid="weapon-apply-preset"
-          >
-            {{localize "ECHOES.Items.applyPreset"}}
-          </button>
-        </div>
-      </label>
-    </div>
-  {{/if}}
-
   <div class="echoes-card echoes-form-grid echoes-cols-2">
     <label class="echoes-field">
       <span>{{localize "ECHOES.Items.category"}}</span>

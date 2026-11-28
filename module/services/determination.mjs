@@ -1,6 +1,7 @@
 import { RULES } from "../constants.mjs";
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
 import { evaluateCheckResult, getDifficultyMeta } from "./rolls.mjs";
+import { bindDialogRenameHooks, resolveLiveDisplayName } from "./rename-sync.mjs";
 
 /**
  * Serviços puros e adapters Foundry VTT v14 de Pontos de Determinação (PD) — Fase D (SPEC §14).
@@ -276,10 +277,23 @@ export async function openDeterminationDialog(actor) {
 
   const choice = await foundry.applications.api.DialogV2.wait({
     classes: ["echoes-sheet", "echoes-dialog"],
-    window: { title: `${game.i18n.localize("ECHOES.Header.determination")} — ${actor.name}` },
+    window: { title: `${game.i18n.localize("ECHOES.Header.determination")} — ${resolveLiveDisplayName({ actor, token: actor.token })}` },
     position: { width: 520 },
     content,
     rejectClose: false,
+    render: (event, dialog) => {
+      const root = dialog?.element ?? dialog;
+      if (!root?.querySelector) return;
+      bindDialogRenameHooks(dialog, () => {
+        const liveName = resolveLiveDisplayName({ actor, token: actor.token });
+        const titleEl = root.querySelector(".window-title");
+        if (titleEl) {
+          titleEl.textContent = `${game.i18n.localize("ECHOES.Header.determination")} — ${liveName}`;
+        }
+        const nameStrong = root.querySelector('[data-testid="determination-dialog"] .echoes-card strong');
+        if (nameStrong) nameStrong.textContent = liveName;
+      });
+    },
     buttons
   });
 

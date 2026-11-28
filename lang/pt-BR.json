@@ -949,6 +949,13 @@
         "submitFailed": "Não foi possível registrar a escolha secreta."
       }
     },
+    "PhaseH": {
+      "inventoryDropHint": "Arraste armas, armaduras ou equipamentos dos Compêndios oficiais para cá:",
+      "packArsenalShort": "Arsenal",
+      "packArmorsShort": "Armaduras",
+      "packGearShort": "Equipamentos",
+      "packNotFound": "Compêndio {pack} não encontrado neste mundo."
+    },
     "Settings": {
       "maxShiftDamageBonus": {
         "name": "Bônus máximo de dano por Shifts",

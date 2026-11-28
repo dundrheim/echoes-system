@@ -1,0 +1,106 @@
+[
+  {
+    "_id": "echArmCivilian01",
+    "name": "Roupa Comum (Sem Proteção)",
+    "type": "armor",
+    "img": "systems/echoes/assets/icons/armor.svg",
+    "system": {
+      "schemaVersion": 2,
+      "description": "Vestimenta civil ou uniforme leve sem blindagem. Não altera Defesa nem Limiares.",
+      "equipped": false,
+      "quantity": 1,
+      "physicalThresholdBonus": 0,
+      "mentalThresholdBonus": 0,
+      "physicalDefenseBonus": 0,
+      "mentalDefenseBonus": 0,
+      "coverage": [],
+      "weightNote": "Discreta",
+      "tags": ["armaduras-echoes"],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "armors",
+        "officialCatalog": true
+      }
+    }
+  },
+  {
+    "_id": "echArmLight00002",
+    "name": "Proteção Leve (Colete Oculto)",
+    "type": "armor",
+    "img": "systems/echoes/assets/icons/armor.svg",
+    "system": {
+      "schemaVersion": 2,
+      "description": "Colete leve de fibra sintética ou jaqueta reforçada para operações discretas. Aumenta em +1 os 4 Limiares Físicos aplicáveis (nunca altera Defesa).",
+      "equipped": false,
+      "quantity": 1,
+      "physicalThresholdBonus": 1,
+      "mentalThresholdBonus": 0,
+      "physicalDefenseBonus": 0,
+      "mentalDefenseBonus": 0,
+      "coverage": ["ballistic", "melee", "impact"],
+      "weightNote": "Leve / ocultável sob casaco",
+      "tags": ["armaduras-echoes", "leve"],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "armors",
+        "officialCatalog": true
+      }
+    }
+  },
+  {
+    "_id": "echArmMedium0003",
+    "name": "Proteção Intermediária (Colete Tático MI13)",
+    "type": "armor",
+    "img": "systems/echoes/assets/icons/armor.svg",
+    "system": {
+      "schemaVersion": 2,
+      "description": "Colete tático com placas compostas padrão de campo. Aumenta em +2 os 4 Limiares Físicos aplicáveis (nunca altera Defesa).",
+      "equipped": false,
+      "quantity": 1,
+      "physicalThresholdBonus": 2,
+      "mentalThresholdBonus": 0,
+      "physicalDefenseBonus": 0,
+      "mentalDefenseBonus": 0,
+      "coverage": ["ballistic", "melee", "impact"],
+      "weightNote": "Média / ostensiva",
+      "tags": ["armaduras-echoes", "intermediaria"],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "armors",
+        "officialCatalog": true
+      }
+    }
+  },
+  {
+    "_id": "echArmHeavy00004",
+    "name": "Proteção Pesada (Blindagem de Contenção)",
+    "type": "armor",
+    "img": "systems/echoes/assets/icons/armor.svg",
+    "system": {
+      "schemaVersion": 2,
+      "description": "Armadura balística pesada para incursões de alto risco e contenção anômala. Aumenta em +3 os 4 Limiares Físicos aplicáveis (nunca altera Defesa).",
+      "equipped": false,
+      "quantity": 1,
+      "physicalThresholdBonus": 3,
+      "mentalThresholdBonus": 0,
+      "physicalDefenseBonus": 0,
+      "mentalDefenseBonus": 0,
+      "coverage": ["ballistic", "melee", "impact", "environmental"],
+      "weightNote": "Pesada / ostensiva",
+      "tags": ["armaduras-echoes", "pesada"],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "armors",
+        "officialCatalog": true
+      }
+    }
+  }
+]

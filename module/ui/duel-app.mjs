@@ -1,5 +1,10 @@
 import { ATTRIBUTE_IDS, SKILL_IDS, DUEL_STANCES, DUEL_BIDS, RULES } from "../constants.mjs";
 import {
+  resolveLiveActorSync,
+  resolveLiveDisplayName,
+  sortLocalizedEntries
+} from "../services/rename-sync.mjs";
+import {
   canUserControlDuelSide,
   executeDecisiveStrike,
   exportDuelHistoryToChat,
@@ -100,10 +105,12 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
       label: game.i18n.localize(`ECHOES.Attributes.${id}.label`)
     }));
 
-    const skillOptions = SKILL_IDS.map((id) => ({
-      value: id,
-      label: game.i18n.localize(`ECHOES.Skills.${id}`)
-    }));
+    const skillOptions = sortLocalizedEntries(
+      SKILL_IDS.map((id) => ({
+        value: id,
+        label: game.i18n.localize(`ECHOES.Skills.${id}`)
+      }))
+    );
 
     if (!state) {
       return {
@@ -114,6 +121,16 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
         skillOptions
       };
     }
+
+    const liveA = resolveLiveActorSync({ actorId: state.actorAId, actorUuid: state.actorAUuid });
+    const liveB = resolveLiveActorSync({ actorId: state.actorBId, actorUuid: state.actorBUuid });
+    const liveNameA = resolveLiveDisplayName({ actor: liveA.actor, token: liveA.token, fallback: state.actorAName });
+    const liveNameB = resolveLiveDisplayName({ actor: liveB.actor, token: liveB.token, fallback: state.actorBName });
+    const liveState = {
+      ...state,
+      actorAName: liveNameA,
+      actorBName: liveNameB
+    };
 
     const canControlA = await canUserControlDuelSide(game.user, state, "A");
     const canControlB = await canUserControlDuelSide(game.user, state, "B");
@@ -142,17 +159,17 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
       bidALabel: game.i18n.localize(`ECHOES.PhaseG.bids.${h.bidA}`),
       bidBLabel: game.i18n.localize(`ECHOES.PhaseG.bids.${h.bidB}`),
       winnerName: h.exchangeWinner === "A"
-        ? state.actorAName
+        ? liveNameA
         : h.exchangeWinner === "B"
-          ? state.actorBName
+          ? liveNameB
           : game.i18n.localize("ECHOES.PhaseG.tieShort")
     }));
 
     const statusLabel = game.i18n.localize(`ECHOES.PhaseG.statuses.${state.status}`);
     const winnerName = state.winnerSide === "A"
-      ? state.actorAName
+      ? liveNameA
       : state.winnerSide === "B"
-        ? state.actorBName
+        ? liveNameB
         : "";
     const victoryReasonLabel = state.victoryReason
       ? game.i18n.localize(`ECHOES.PhaseG.victoryReasons.${state.victoryReason}`)
@@ -164,7 +181,7 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
     return {
       hasDuel: true,
       isGM,
-      state,
+      state: liveState,
       statusLabel,
       isWaiting: state.status === "waiting",
       isDecisiveStrike: state.status === "decisiveStrike",
@@ -329,4 +346,10 @@ export function openDuelArena() {
   }
   activeDuelAppInstance.render({ force: true });
   return activeDuelAppInstance;
+}
+
+export function refreshDuelArenaIfOpen() {
+  if (activeDuelAppInstance?.rendered) {
+    activeDuelAppInstance.render();
+  }
 }

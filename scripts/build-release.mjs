@@ -28,7 +28,8 @@ const INCLUDE_PATHS = [
   "templates",
   "styles",
   "lang",
-  "assets"
+  "assets",
+  "packs"
 ];
 
 const FORBIDDEN_ENTRIES = [

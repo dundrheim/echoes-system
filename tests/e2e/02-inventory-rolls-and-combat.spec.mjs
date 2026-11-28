@@ -80,18 +80,17 @@ test.describe("Echoes v0.3 (Foundry v14) — Inventário, Armaduras nos Limiares
       await expect(sheet.locator(".echoes-item-row", { hasText: `${E2E_PREFIX} Kit Forense` })).toBeVisible();
       await gearSheet.locator('button[data-action="close"]').click();
 
-      // Cria Arma e aplica preset oficial v0.3 (Pistola de Serviço: 2d8, short firearm)
+      // Cria Arma personalizada manualmente (sem presets na criação — Fase H1.1)
       await sheet.locator('button[data-action="createItem"][data-type="weapon"]').click();
       const weaponSheet = page.locator(".echoes-item-sheet").last();
       await expect(weaponSheet).toBeVisible();
-
-      await weaponSheet.locator('[data-testid="weapon-preset-select"]').selectOption("servicePistol");
-      await weaponSheet.locator('[data-testid="weapon-apply-preset"]').click();
-      await expect(weaponSheet.locator('input[name="name"]')).toHaveValue("Pistola de Serviço");
-      await expect(weaponSheet.locator('input[name="system.damageFormula"]')).toHaveValue("2d8");
-      await expect(weaponSheet.locator('[data-testid="weapon-firearm-size"]')).toHaveValue("short");
+      await expect(weaponSheet.locator('[data-testid="weapon-preset-select"]')).toHaveCount(0);
 
       await weaponSheet.locator('input[name="name"]').fill(`${E2E_PREFIX} Pistola 9mm`);
+      await weaponSheet.locator('select[name="system.skillId"]').selectOption("ranged");
+      await weaponSheet.locator('input[name="system.damageFormula"]').fill("2d8");
+      await weaponSheet.locator('select[name="system.range"]').selectOption("medium");
+      await weaponSheet.locator('[data-testid="weapon-firearm-size"]').selectOption("short");
       await weaponSheet.locator('input[name="name"]').press("Enter");
       const weaponRow = sheet.locator(".echoes-item-row", { hasText: `${E2E_PREFIX} Pistola 9mm` });
       await expect(weaponRow).toBeVisible();

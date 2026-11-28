@@ -350,10 +350,10 @@ def check_phase_b_components() -> None:
         ok("Fase B / v14: rolls.mjs utiliza foundry.dice.Roll e createEchoesChatMessage")
 
     dialogs_src = (ROOT / "module/ui/dialogs.mjs").read_text(encoding="utf-8")
-    if "foundry.applications.api.DialogV2" not in dialogs_src or "getMessageModeOptions" not in dialogs_src:
-        fail("module/ui/dialogs.mjs deve usar foundry.applications.api.DialogV2 e getMessageModeOptions")
+    if "foundry.applications.api.DialogV2" not in dialogs_src or "getCurrentMessageMode" not in dialogs_src:
+        fail("module/ui/dialogs.mjs deve usar foundry.applications.api.DialogV2 e getCurrentMessageMode (core.messageMode)")
     else:
-        ok("Fase B / v14: dialogs.mjs utiliza DialogV2 nativo e modos de mensagem v14")
+        ok("Fase B / H1 / v14: dialogs.mjs utiliza DialogV2 nativo e obedece core.messageMode do Foundry v14")
 
     char_sheet_src = (ROOT / "module/sheets/character-sheet.mjs").read_text(encoding="utf-8")
     npc_sheet_src = (ROOT / "module/sheets/npc-sheet.mjs").read_text(encoding="utf-8")

@@ -1,0 +1,258 @@
+[
+  {
+    "_id": "echWpnUnarmed001",
+    "name": "Soco / Chute",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 2,
+      "presetId": "unarmedStrike",
+      "description": "Golpe desarmado convencional (soco, chute, cotovelada ou joelhada). Regra v0.3: sem bônus de Atributo diretamente no dano.",
+      "equipped": true,
+      "quantity": 1,
+      "category": "unarmed",
+      "firearmSize": null,
+      "skillId": "unarmed",
+      "attributeId": "physical",
+      "damageFormula": "1d6",
+      "flatDamageBonus": 1,
+      "attackBonus": null,
+      "range": "immediate",
+      "damageType": "physical",
+      "usesAttributeInDamage": false,
+      "traits": ["desarmado"],
+      "tags": ["arsenal-echoes", "corpo-a-corpo"],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnKnife00002",
+    "name": "Faca de Combate",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 2,
+      "presetId": "combatKnife",
+      "description": "Lâmina tática curta de emprego rápido em distância Imediata.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "melee",
+      "firearmSize": null,
+      "skillId": "melee",
+      "attributeId": "physical",
+      "damageFormula": "2d4",
+      "flatDamageBonus": 2,
+      "attackBonus": null,
+      "range": "immediate",
+      "damageType": "physical",
+      "usesAttributeInDamage": false,
+      "traits": ["leve", "ocultavel"],
+      "tags": ["arsenal-echoes", "arma-branca"],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnSword00003",
+    "name": "Espada Longa",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 2,
+      "presetId": "longsword",
+      "description": "Lâmina longa balanceada para combate corpo a corpo intenso.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "melee",
+      "firearmSize": null,
+      "skillId": "melee",
+      "attributeId": "physical",
+      "damageFormula": "2d6",
+      "flatDamageBonus": 1,
+      "attackBonus": null,
+      "range": "immediate",
+      "damageType": "physical",
+      "usesAttributeInDamage": false,
+      "traits": ["cortante"],
+      "tags": ["arsenal-echoes", "arma-branca"],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnAxe0000004",
+    "name": "Machado",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 2,
+      "presetId": "axe",
+      "description": "Machado de combate pesado de alto impacto em distância Imediata.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "melee",
+      "firearmSize": null,
+      "skillId": "melee",
+      "attributeId": "physical",
+      "damageFormula": "2d6",
+      "flatDamageBonus": 1,
+      "attackBonus": null,
+      "range": "immediate",
+      "damageType": "physical",
+      "usesAttributeInDamage": false,
+      "traits": ["pesado"],
+      "tags": ["arsenal-echoes", "arma-branca"],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnPistol0005",
+    "name": "Pistola de Serviço",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 2,
+      "presetId": "servicePistol",
+      "description": "Pistola semiautomática padrão de agentes MI13/C.O.P.S. Arma de fogo curta (−1 no acerto se Engajado).",
+      "equipped": false,
+      "quantity": 1,
+      "category": "firearm",
+      "firearmSize": "short",
+      "skillId": "ranged",
+      "attributeId": "reflexes",
+      "damageFormula": "2d8",
+      "flatDamageBonus": 0,
+      "attackBonus": null,
+      "range": "medium",
+      "damageType": "physical",
+      "usesAttributeInDamage": false,
+      "traits": ["arma-curta", "semiautomatica"],
+      "tags": ["arsenal-echoes", "arma-de-fogo"],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnRifle00006",
+    "name": "Rifle de Assalto",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 2,
+      "presetId": "assaultRifle",
+      "description": "Carabina/rifle tático de longo alcance. Arma de fogo longa (−2 no acerto se Engajado).",
+      "equipped": false,
+      "quantity": 1,
+      "category": "firearm",
+      "firearmSize": "long",
+      "skillId": "ranged",
+      "attributeId": "reflexes",
+      "damageFormula": "3d6",
+      "flatDamageBonus": 0,
+      "attackBonus": null,
+      "range": "long",
+      "damageType": "physical",
+      "usesAttributeInDamage": false,
+      "traits": ["arma-longa", "duas-maos"],
+      "tags": ["arsenal-echoes", "arma-de-fogo"],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnShotgun007",
+    "name": "Escopeta",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 2,
+      "presetId": "shotgun",
+      "description": "Espingarda tática de alto impacto em alcance Curto. Arma de fogo longa (−2 no acerto se Engajado).",
+      "equipped": false,
+      "quantity": 1,
+      "category": "firearm",
+      "firearmSize": "long",
+      "skillId": "ranged",
+      "attributeId": "reflexes",
+      "damageFormula": "3d6",
+      "flatDamageBonus": 2,
+      "attackBonus": null,
+      "range": "short",
+      "damageType": "physical",
+      "usesAttributeInDamage": false,
+      "traits": ["arma-longa", "duas-maos"],
+      "tags": ["arsenal-echoes", "arma-de-fogo"],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnAntiMat008",
+    "name": "Rifle Antimaterial",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 2,
+      "presetId": "antiMaterielRifle",
+      "description": "Rifle de precisão pesado de calibre antimaterial para alvos extremos em distância Muito Longa. Arma de fogo longa (−2 no acerto se Engajado).",
+      "equipped": false,
+      "quantity": 1,
+      "category": "firearm",
+      "firearmSize": "long",
+      "skillId": "ranged",
+      "attributeId": "reflexes",
+      "damageFormula": "4d6",
+      "flatDamageBonus": 2,
+      "attackBonus": null,
+      "range": "veryLong",
+      "damageType": "physical",
+      "usesAttributeInDamage": false,
+      "traits": ["arma-longa", "pesado", "duas-maos"],
+      "tags": ["arsenal-echoes", "arma-de-fogo"],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true
+      }
+    }
+  }
+]

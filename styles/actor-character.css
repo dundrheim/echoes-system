@@ -1062,3 +1062,43 @@
   border-color: var(--e-red-bright);
   color: var(--e-red-bright);
 }
+
+/* ==========================================================================
+   ECHOES — Fase H1: Dropzone de Compêndios no Inventário
+   ========================================================================== */
+.echoes-inventory-dropzone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--e-radius);
+  border: 1px dashed var(--e-line-strong);
+  background: var(--e-surface-raised);
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.echoes-inventory-dropzone.is-dragover {
+  border-color: var(--e-red-bright);
+  background: var(--e-red-soft);
+  box-shadow: 0 0 0 2px rgba(224, 56, 73, 0.25);
+}
+
+.echoes-dropzone-text {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: var(--e-muted);
+}
+
+.echoes-dropzone-text i {
+  color: var(--e-red-bright);
+}
+
+.echoes-dropzone-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

@@ -105,15 +105,6 @@
     </label>
   </div>
 
-  <label class="echoes-field">
-    <span>{{localize "ECHOES.Rolls.rollMode"}}</span>
-    <select name="messageMode">
-      {{#each messageModeOptions as |opt|}}
-        <option value="{{opt.value}}" {{#if opt.selected}}selected{{/if}}>{{opt.label}}</option>
-      {{/each}}
-    </select>
-  </label>
-
   <div class="echoes-roll-preview-box">
     <div class="echoes-roll-preview-meta">
       <span class="echoes-label-caps">{{localize "ECHOES.Combat.attackPreview"}}</span>

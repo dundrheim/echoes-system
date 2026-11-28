@@ -2,7 +2,7 @@ import { ECHOES_CONFIG } from "../config.mjs";
 import { ATTRIBUTE_IDS, SKILL_IDS, RULES } from "../constants.mjs";
 import { calculateGiftPmSummary } from "../services/calculations.mjs";
 import { computeWeaponPreview } from "../services/combat.mjs";
-import { DEFAULT_WEAPON_PRESETS, getWeaponPresetData } from "../services/ranges.mjs";
+import { sortLocalizedEntries } from "../services/rename-sync.mjs";
 import {
   getEffectDefinition,
   resolveEffectIntensityBonus,
@@ -36,7 +36,6 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       editImage: EchoesItemSheet.#onEditImage,
       attackWeapon: EchoesItemSheet.#onAttackWeapon,
       rollDamage: EchoesItemSheet.#onRollDamage,
-      applyWeaponPreset: EchoesItemSheet.#onApplyWeaponPreset,
       openEffectPicker: EchoesItemSheet.#onOpenEffectPicker,
       removeEffectInstance: EchoesItemSheet.#onRemoveEffectInstance
     }
@@ -61,10 +60,13 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       value: id,
       label: game.i18n.localize(`ECHOES.Attributes.${id}.label`)
     }));
-    context.skillOptions = SKILL_IDS.map((id) => ({
-      value: id,
-      label: game.i18n.localize(`ECHOES.Skills.${id}`)
-    }));
+    context.skillOptions = sortLocalizedEntries(
+      SKILL_IDS.map((id) => ({
+        value: id,
+        label: game.i18n.localize(`ECHOES.Skills.${id}`)
+      })),
+      game.i18n?.lang || "pt-BR"
+    );
     context.rangeOptions = Object.entries(ECHOES_CONFIG.ranges).map(([value, key]) => ({
       value,
       label: game.i18n.localize(key)
@@ -88,10 +90,6 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
     context.firearmSizeOptions = Object.entries(ECHOES_CONFIG.firearmSizes).map(([value, key]) => ({
       value,
       label: game.i18n.localize(key)
-    }));
-    context.weaponPresetOptions = Object.values(DEFAULT_WEAPON_PRESETS).map((p) => ({
-      value: p.id,
-      label: `${p.name} (${p.damageFormula}${p.flatDamageBonus ? ` + ${p.flatDamageBonus}` : ""})`
     }));
     context.armorCoverageOptions = Object.entries(ECHOES_CONFIG.armorCoverages).map(([value, key]) => ({
       value,
@@ -318,20 +316,6 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       console.error("Echoes | Erro ao rolar dano pela ficha da arma:", err);
       ui.notifications.error(err.message);
     }
-  }
-
-  static async #onApplyWeaponPreset() {
-    if (!this.isEditable || this.document.type !== "weapon") return;
-    const select = this.element.querySelector("[data-weapon-preset-select]");
-    const presetId = select?.value;
-    if (!presetId) return;
-    const presetData = getWeaponPresetData(presetId);
-    if (!presetData) return;
-
-    await this.document.update({
-      name: presetData.name,
-      system: presetData.system
-    });
   }
 
   static async #onOpenEffectPicker() {

@@ -49,6 +49,41 @@
       "manifestation": {}
     }
   },
+  "packs": [
+    {
+      "name": "arsenal",
+      "label": "Arsenal — Echoes",
+      "path": "packs/arsenal",
+      "type": "Item",
+      "system": "echoes"
+    },
+    {
+      "name": "armors",
+      "label": "Armaduras — Echoes",
+      "path": "packs/armors",
+      "type": "Item",
+      "system": "echoes"
+    },
+    {
+      "name": "gear",
+      "label": "Equipamentos — Echoes",
+      "path": "packs/gear",
+      "type": "Item",
+      "system": "echoes"
+    }
+  ],
+  "packFolders": [
+    {
+      "name": "Echoes — Catálogo Oficial",
+      "sorting": "m",
+      "color": "#8f1623",
+      "packs": [
+        "arsenal",
+        "armors",
+        "gear"
+      ]
+    }
+  ],
   "socket": true,
   "initiative": "2d6 + @initiativeBonus",
   "url": "https://github.com/dundrheim/echoes-system",

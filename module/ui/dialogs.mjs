@@ -20,8 +20,13 @@ import {
   rollWeaponAttack,
   rollWeaponDamageManual
 } from "../services/combat.mjs";
-import { getMessageModeOptions, getCurrentMessageMode } from "../services/chat.mjs";
+import { getCurrentMessageMode } from "../services/chat.mjs";
 import { resolveCombatTacticalContextForAttack } from "../services/tactics.mjs";
+import {
+  bindDialogRenameHooks,
+  resolveLiveDisplayName,
+  sortLocalizedEntries
+} from "../services/rename-sync.mjs";
 
 function getDifficultyOptions(defaultDifficulty = 10) {
   return [
@@ -73,12 +78,14 @@ export async function openCharacterCheckDialog(
     selected: id === initialAttr
   }));
 
-  const skillOptions = SKILL_IDS.map((id) => ({
-    value: id,
-    label: `${game.i18n.localize(`ECHOES.Skills.${id}`)} (${formatSigned(actor.system.skills[id])})`,
-    rawValue: Number(actor.system.skills[id]) || 0,
-    selected: id === initialSkill
-  }));
+  const skillOptions = sortLocalizedEntries(
+    SKILL_IDS.map((id) => ({
+      value: id,
+      label: `${game.i18n.localize(`ECHOES.Skills.${id}`)} (${formatSigned(actor.system.skills[id])})`,
+      rawValue: Number(actor.system.skills[id]) || 0,
+      selected: id === initialSkill
+    }))
+  );
 
   const woundData = getConsequencePenalty(actor.system.wounds, initialSkill || null);
   const items = Array.from(actor.items ?? []);
@@ -99,7 +106,6 @@ export async function openCharacterCheckDialog(
       skillOptions,
       difficultyOptions: getDifficultyOptions(difficulty),
       customDifficulty: 10,
-      messageModeOptions: getMessageModeOptions(),
       hasConsequencePenalty: woundData.penalty < 0,
       consequencePenalty: woundData.penalty,
       consequenceAutoChecked: woundData.autoRecommended,
@@ -195,6 +201,15 @@ export async function openCharacterCheckDialog(
         el?.addEventListener("input", updatePreview);
       }
       updatePreview();
+
+      bindDialogRenameHooks(dialog, ({ actor: changedActor, token: changedToken }) => {
+        if (changedActor?.id !== actor.id && changedToken?.actorId !== actor.id) return;
+        const liveName = resolveLiveDisplayName({ actor, token: actor.token });
+        const titleEl = root.querySelector(".window-title");
+        if (titleEl) {
+          titleEl.textContent = `${game.i18n.localize("ECHOES.Rolls.dialogTitle")} — ${liveName}`;
+        }
+      });
     },
     buttons: [
       {
@@ -214,7 +229,7 @@ export async function openCharacterCheckDialog(
             situationalBonus: Number.isFinite(rawSit) ? Math.max(-20, Math.min(20, Math.trunc(rawSit))) : 0,
             applyConsequencePenalty: fd.get("applyConsequencePenalty") === "on",
             includeManifestations: fd.get("includeManifestations") === "on",
-            messageMode: fd.get("messageMode") || getCurrentMessageMode()
+            messageMode: getCurrentMessageMode()
           };
         }
       },
@@ -250,7 +265,6 @@ export async function openNpcCheckDialog(
       npcFlatBonusSigned: formatSigned(flatBonus),
       difficultyOptions: getDifficultyOptions(difficulty),
       customDifficulty: 10,
-      messageModeOptions: getMessageModeOptions(),
       initialPreview: buildCheckFormula([flatBonus])
     }
   );
@@ -292,6 +306,15 @@ export async function openNpcCheckDialog(
         el?.addEventListener("input", updatePreview);
       }
       updatePreview();
+
+      bindDialogRenameHooks(dialog, ({ actor: changedActor, token: changedToken }) => {
+        if (changedActor?.id !== actor.id && changedToken?.actorId !== actor.id) return;
+        const liveName = resolveLiveDisplayName({ actor, token: actor.token });
+        const titleEl = root.querySelector(".window-title");
+        if (titleEl) {
+          titleEl.textContent = `${label || game.i18n.localize("ECHOES.Npc.bonusChecks")} — ${liveName}`;
+        }
+      });
     },
     buttons: [
       {
@@ -309,7 +332,7 @@ export async function openNpcCheckDialog(
             bonus: flatBonus,
             difficulty: parseDifficultyFromForm(fd.get("difficultyPreset"), fd.get("customDifficulty")),
             situationalBonus: Number.isFinite(rawSit) ? Math.max(-20, Math.min(20, Math.trunc(rawSit))) : 0,
-            messageMode: fd.get("messageMode") || getCurrentMessageMode()
+            messageMode: getCurrentMessageMode()
           };
         }
       },
@@ -336,11 +359,12 @@ function buildTargetOptions(attacker) {
     if (!targetActor) return;
     if (token.document?.id && lookup.has(token.document.id)) return;
     const key = token.document?.id ?? token.id;
-    lookup.set(key, { actor: targetActor, token: token.document ?? token });
+    lookup.set(key, { actor: targetActor, token: token.document ?? token, isTargeted: Boolean(isTargeted) });
     const suffix = isTargeted ? ` [${game.i18n.localize("ECHOES.Combat.targetedTag")}]` : "";
+    const displayName = resolveLiveDisplayName({ actor: targetActor, token: token.document ?? token });
     options.push({
       key,
-      label: `${token.name || targetActor.name}${suffix}`,
+      label: `${displayName}${suffix}`,
       selected: isTargeted && options.length === 0
     });
   };
@@ -434,7 +458,6 @@ export async function openAttackDialog(
       firearmPenaltyIfEngaged,
       targetOptions,
       rangeOptions,
-      messageModeOptions: getMessageModeOptions(),
       damageTypeLabel: game.i18n.localize(`ECHOES.DamageTypes.${sys.damageType}`),
       weaponRangeLabel: game.i18n.localize(`ECHOES.Ranges.${effectiveRange}`),
       initialAttackPreview: preview.attackFormula,
@@ -442,10 +465,16 @@ export async function openAttackDialog(
     }
   );
 
+  const initialAttackerName = resolveLiveDisplayName({ actor, token: actor.token });
+  const buildAttackTitle = () => {
+    const liveName = resolveLiveDisplayName({ actor, token: actor.token });
+    return `${game.i18n.localize("ECHOES.Combat.attackDialogTitle")} — ${weapon.name} (${liveName})`;
+  };
+
   const formResult = await foundry.applications.api.DialogV2.wait({
     classes: ["echoes-sheet", "echoes-dialog"],
     window: {
-      title: `${game.i18n.localize("ECHOES.Combat.attackDialogTitle")} — ${weapon.name}`
+      title: `${game.i18n.localize("ECHOES.Combat.attackDialogTitle")} — ${weapon.name} (${initialAttackerName})`
     },
     position: {
       width: 490
@@ -565,6 +594,26 @@ export async function openAttackDialog(
         el?.addEventListener("input", updatePreview);
       }
       updatePreview();
+
+      // H1.4: Atualiza título da janela e rótulos de alvos ao vivo quando Actor ou Token for renomeado
+      // sem perder campos já preenchidos pelo usuário!
+      bindDialogRenameHooks(dialog, () => {
+        const titleEl = root.querySelector(".window-title");
+        if (titleEl) {
+          titleEl.textContent = buildAttackTitle();
+        }
+        if (targetEl) {
+          for (const opt of targetEl.options) {
+            if (!opt.value) continue;
+            const entry = targetLookup.get(opt.value);
+            if (!entry) continue;
+            const suffix = entry.isTargeted ? ` [${game.i18n.localize("ECHOES.Combat.targetedTag")}]` : "";
+            const liveName = resolveLiveDisplayName({ actor: entry.actor, token: entry.token });
+            opt.textContent = `${liveName}${suffix}`;
+          }
+        }
+        updatePreview();
+      });
     },
     buttons: [
       {
@@ -591,7 +640,7 @@ export async function openAttackDialog(
             defenseOverride: rawDefOverride !== null && rawDefOverride !== "" ? Number(rawDefOverride) : null,
             situationalAttackBonus: Math.trunc(Number(fd.get("situationalAttackBonus") ?? 0)),
             situationalDamageBonus: Math.trunc(Number(fd.get("situationalDamageBonus") ?? 0)),
-            messageMode: fd.get("messageMode") || getCurrentMessageMode()
+            messageMode: getCurrentMessageMode()
           };
         }
       },
@@ -614,14 +663,6 @@ export async function openManualDamageDialog(actor, weapon) {
   if (!actor || !weapon) return null;
 
   const preview = computeWeaponPreview(actor, weapon);
-  const messageModeOptions = getMessageModeOptions();
-  const optionsHtml = messageModeOptions
-    .map(
-      (opt) =>
-        `<option value="${opt.value}" ${opt.selected ? "selected" : ""}>${opt.label}</option>`
-    )
-    .join("");
-
   const content = `
     <div class="echoes-dialog-form">
       <div class="echoes-card">
@@ -642,21 +683,27 @@ export async function openManualDamageDialog(actor, weapon) {
         <input type="checkbox" name="surprise" />
         <span>${game.i18n.localize("ECHOES.Combat.surpriseOption")}</span>
       </label>
-      <label class="echoes-field">
-        <span>${game.i18n.localize("ECHOES.Rolls.rollMode")}</span>
-        <select name="messageMode">${optionsHtml}</select>
-      </label>
     </div>
   `;
 
   const result = await foundry.applications.api.DialogV2.wait({
     classes: ["echoes-sheet", "echoes-dialog"],
     window: {
-      title: `${game.i18n.localize("ECHOES.Combat.manualDamageTitle")} — ${weapon.name}`
+      title: `${game.i18n.localize("ECHOES.Combat.manualDamageTitle")} — ${weapon.name} (${resolveLiveDisplayName({ actor, token: actor.token })})`
     },
     position: { width: 400 },
     content,
     rejectClose: false,
+    render: (event, dialog) => {
+      const root = dialog?.element ?? dialog;
+      bindDialogRenameHooks(dialog, ({ actor: changedActor, token: changedToken }) => {
+        if (changedActor?.id !== actor.id && changedToken?.actorId !== actor.id) return;
+        const titleEl = root?.querySelector?.(".window-title");
+        if (titleEl) {
+          titleEl.textContent = `${game.i18n.localize("ECHOES.Combat.manualDamageTitle")} — ${weapon.name} (${resolveLiveDisplayName({ actor, token: actor.token })})`;
+        }
+      });
+    },
     buttons: [
       {
         action: "roll",
@@ -671,7 +718,7 @@ export async function openManualDamageDialog(actor, weapon) {
             shifts: Math.max(0, Math.trunc(Number(fd.get("shifts") ?? 0))),
             surprise: fd.get("surprise") === "on",
             situationalDamageBonus: Math.trunc(Number(fd.get("situationalDamageBonus") ?? 0)),
-            messageMode: fd.get("messageMode") || getCurrentMessageMode()
+            messageMode: getCurrentMessageMode()
           };
         }
       },

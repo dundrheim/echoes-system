@@ -62,7 +62,8 @@ import {
   gmResetRoundLocks,
   gmAdjustDuelState
 } from "./services/duel-controller.mjs";
-import { openDuelArena } from "./ui/duel-app.mjs";
+import { openDuelArena, refreshDuelArenaIfOpen } from "./ui/duel-app.mjs";
+import { resolveLiveDisplayName, sortLocalizedEntries } from "./services/rename-sync.mjs";
 
 const PARTIAL_TEMPLATES = [
   "systems/echoes/templates/actor/parts/consequences.hbs",
@@ -214,7 +215,9 @@ Hooks.once("init", async () => {
     executeDecisiveStrike,
     gmCancelOrCloseDuel,
     gmResetRoundLocks,
-    gmAdjustDuelState
+    gmAdjustDuelState,
+    sortLocalizedEntries,
+    resolveLiveDisplayName
   };
 
   // Preload de parciais com a API namespaced de v14
@@ -366,6 +369,21 @@ for (const hookName of ["updateCombat", "updateCombatant", "createCombatant", "d
     refreshTacticalPanelIfOpen();
   });
 }
+
+// Fase H1.4 — Propagação ao vivo de renomeação de Actor/Token para painéis abertos
+Hooks.on("updateActor", (actor, changed) => {
+  if ("name" in (changed ?? {})) {
+    refreshTacticalPanelIfOpen();
+    refreshDuelArenaIfOpen();
+  }
+});
+
+Hooks.on("updateToken", (tokenDoc, changed) => {
+  if ("name" in (changed ?? {}) || changed?.delta?.name) {
+    refreshTacticalPanelIfOpen();
+    refreshDuelArenaIfOpen();
+  }
+});
 
 /**
  * Fase F — Injeta botão compacto para abrir o Painel Tático Echoes no Combat Tracker v14.

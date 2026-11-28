@@ -142,6 +142,57 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         event.dataTransfer.setData("text/plain", JSON.stringify(item.toDragData()));
       });
     }
+
+    if (this.isEditable) {
+      this.#bindItemDropHandlers();
+    }
+  }
+
+  #bindItemDropHandlers() {
+    const root = this.element;
+    if (!root || root.dataset.echoesDropBound === "1") return;
+    root.dataset.echoesDropBound = "1";
+
+    root.addEventListener("dragover", (event) => {
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+    });
+
+    root.addEventListener("drop", async (event) => {
+      if (!this.isEditable) return;
+      let data = null;
+      try {
+        const TextEditorImpl = foundry.applications?.ux?.TextEditor?.implementation;
+        data = TextEditorImpl?.getDragEventData
+          ? TextEditorImpl.getDragEventData(event)
+          : JSON.parse(event.dataTransfer?.getData("text/plain") || "{}");
+      } catch {
+        data = null;
+      }
+      if (!data || data.type !== "Item") return;
+
+      event.preventDefault();
+      event.stopImmediatePropagation();
+
+      try {
+        const sourceItem = await foundry.documents.Item.implementation.fromDropData(data);
+        if (!sourceItem || sourceItem.parent?.uuid === this.document.uuid) return;
+        const itemData = sourceItem.toObject();
+        delete itemData._id;
+        if (sourceItem.pack) {
+          itemData.flags = foundry.utils.mergeObject(itemData.flags ?? {}, {
+            echoes: {
+              compendiumSource: sourceItem.uuid,
+              sourcePack: sourceItem.pack
+            }
+          });
+        }
+        await this.document.createEmbeddedDocuments("Item", [itemData]);
+      } catch (err) {
+        console.error("Echoes | Erro ao soltar Item na ficha de NPC:", err);
+        ui.notifications.error(err.message);
+      }
+    }, true);
   }
 
   /** @override */

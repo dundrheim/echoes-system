@@ -1,5 +1,24 @@
 <section class="tab echoes-tab-panel {{tab.cssClass}}" data-group="primary" data-tab="inventory" data-testid="pc-panel-inventory">
-  <div class="echoes-inventory-stack">
+  <div class="echoes-inventory-stack" data-drop-zone="inventory">
+    {{#if isEditable}}
+      <div class="echoes-inventory-dropzone" data-testid="inventory-dropzone">
+        <div class="echoes-dropzone-text">
+          <i class="fa-solid fa-box-open" aria-hidden="true"></i>
+          <span>{{localize "ECHOES.PhaseH.inventoryDropHint"}}</span>
+        </div>
+        <div class="echoes-dropzone-actions">
+          <button type="button" class="echoes-btn echoes-btn-ghost echoes-btn-xs" data-action="openCompendiumPack" data-pack="echoes.arsenal" data-testid="open-pack-arsenal">
+            {{localize "ECHOES.PhaseH.packArsenalShort"}}
+          </button>
+          <button type="button" class="echoes-btn echoes-btn-ghost echoes-btn-xs" data-action="openCompendiumPack" data-pack="echoes.armors" data-testid="open-pack-armors">
+            {{localize "ECHOES.PhaseH.packArmorsShort"}}
+          </button>
+          <button type="button" class="echoes-btn echoes-btn-ghost echoes-btn-xs" data-action="openCompendiumPack" data-pack="echoes.gear" data-testid="open-pack-gear">
+            {{localize "ECHOES.PhaseH.packGearShort"}}
+          </button>
+        </div>
+      </div>
+    {{/if}}
     <div class="echoes-card">
       <div class="echoes-subsection-head">
         <h2 class="echoes-section-title">{{localize "ECHOES.Inventory.weapons"}}</h2>

@@ -1,4 +1,5 @@
 import { RANGE_BANDS } from "../constants.mjs";
+import { resolveLiveDisplayName } from "../services/rename-sync.mjs";
 import {
   buildCombatantsLookup,
   calculateFlankBonus,
@@ -93,7 +94,12 @@ export class EchoesTacticalPanel extends HandlebarsApplicationMixin(ApplicationV
       const sprintMove = calculateMovementAllowance({ isSprint: true, mobilityBonusBands: mobilityBonus });
       const engagedWithIds = getEngagedOpponents(engagements, c.id);
       const engagedWithNames = engagedWithIds
-        .map((oid) => combat.combatants.get(oid)?.name)
+        .map((oid) => {
+          const other = combat.combatants.get(oid);
+          return other
+            ? resolveLiveDisplayName({ actor: other.actor, token: other.token, fallback: other.name })
+            : null;
+        })
         .filter(Boolean);
 
       // Calcula pressão de flanco sofrida por este combatente (por inimigos engajados nele)
@@ -107,7 +113,7 @@ export class EchoesTacticalPanel extends HandlebarsApplicationMixin(ApplicationV
 
       return {
         id: c.id,
-        name: c.name,
+        name: resolveLiveDisplayName({ actor: c.actor, token: c.token, fallback: c.name }),
         img: c.img || c.actor?.img || "systems/echoes/assets/placeholder-portrait.svg",
         initiative: c.initiative ?? "—",
         isActiveTurn: c.id === activeTurnId,

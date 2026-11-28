@@ -1,0 +1,178 @@
+[
+  {
+    "_id": "echGearMedkit001",
+    "name": "Kit de Primeiros Socorros",
+    "type": "gear",
+    "img": "systems/echoes/assets/icons/gear.svg",
+    "system": {
+      "schemaVersion": 2,
+      "description": "Suprimentos médicos de campo (torniquete, bandagens hemostáticas, antissépticos) para estabilização sem penalidade de falta de equipamento.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "Médico",
+      "weightNote": "Compacto",
+      "tags": ["equipamentos-echoes", "medicina"],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "gear",
+        "officialCatalog": true
+      }
+    }
+  },
+  {
+    "_id": "echGearLight0002",
+    "name": "Lanterna Tática",
+    "type": "gear",
+    "img": "systems/echoes/assets/icons/gear.svg",
+    "system": {
+      "schemaVersion": 2,
+      "description": "Lanterna LED de alta intensidade com filtro vermelho/UV para inspeção em ambientes escuros.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "Iluminação",
+      "weightNote": "De bolso",
+      "tags": ["equipamentos-echoes", "campo"],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "gear",
+        "officialCatalog": true
+      }
+    }
+  },
+  {
+    "_id": "echGearRadio0003",
+    "name": "Rádio Comunicador",
+    "type": "gear",
+    "img": "systems/echoes/assets/icons/gear.svg",
+    "system": {
+      "schemaVersion": 2,
+      "description": "Transceptor criptografado de curto/médio alcance com fone auricular discreto.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "Comunicação",
+      "weightNote": "De cinto",
+      "tags": ["equipamentos-echoes", "comunicacao"],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "gear",
+        "officialCatalog": true
+      }
+    }
+  },
+  {
+    "_id": "echGearCuffs0004",
+    "name": "Algemas",
+    "type": "gear",
+    "img": "systems/echoes/assets/icons/gear.svg",
+    "system": {
+      "schemaVersion": 2,
+      "description": "Algemas metálicas reforçadas com trava dupla para detenção de suspeitos.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "Contenção",
+      "weightNote": "De cinto",
+      "tags": ["equipamentos-echoes", "contencao"],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "gear",
+        "officialCatalog": true
+      }
+    }
+  },
+  {
+    "_id": "echGearLocks0005",
+    "name": "Kit de Arrombamento",
+    "type": "gear",
+    "img": "systems/echoes/assets/icons/gear.svg",
+    "system": {
+      "schemaVersion": 2,
+      "description": "Conjunto de gazuas, tensores e chaves de acesso técnico para abertura silenciosa de trancas mecânicas.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "Infiltração",
+      "weightNote": "Estojo fino",
+      "tags": ["equipamentos-echoes", "infiltracao"],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "gear",
+        "officialCatalog": true
+      }
+    }
+  },
+  {
+    "_id": "echGearBodycam06",
+    "name": "Câmera Corporal",
+    "type": "gear",
+    "img": "systems/echoes/assets/icons/gear.svg",
+    "system": {
+      "schemaVersion": 2,
+      "description": "Câmera tática de lapela com gravação de áudio/vídeo e registro de data para documentação operacional.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "Vigilância",
+      "weightNote": "Clip de uniforme",
+      "tags": ["equipamentos-echoes", "investigacao"],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "gear",
+        "officialCatalog": true
+      }
+    }
+  },
+  {
+    "_id": "echGearForens007",
+    "name": "Kit de Coleta de Evidências",
+    "type": "gear",
+    "img": "systems/echoes/assets/icons/gear.svg",
+    "system": {
+      "schemaVersion": 2,
+      "description": "Luvas, swabs, sacos lacrados, pinças e pó revelador para coleta forense sem contaminação.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "Forense",
+      "weightNote": "Maleta compacta",
+      "tags": ["equipamentos-echoes", "investigacao"],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "gear",
+        "officialCatalog": true
+      }
+    }
+  },
+  {
+    "_id": "echGearDetect008",
+    "name": "Detector Portátil de Anomalias",
+    "type": "gear",
+    "img": "systems/echoes/assets/icons/gear.svg",
+    "system": {
+      "schemaVersion": 2,
+      "description": "Dispositivo narrativo de leitura eletromagnética e ressonância anômala calibrado pelo MI13 (uso julgado pelo Mestre).",
+      "equipped": false,
+      "quantity": 1,
+      "category": "Anômalo",
+      "weightNote": "Portátil",
+      "tags": ["equipamentos-echoes", "anomalia", "narrativo"],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "gear",
+        "officialCatalog": true
+      }
+    }
+  }
+]

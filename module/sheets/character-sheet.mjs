@@ -32,6 +32,7 @@ import {
 } from "../services/gifts.mjs";
 import { openTacticalPanel } from "../ui/tactical-panel.mjs";
 import { openDuelArena } from "../ui/duel-app.mjs";
+import { sortLocalizedEntries } from "../services/rename-sync.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
@@ -107,6 +108,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       useManifestation: EchoesCharacterSheet.#onUseManifestation,
       resetManifestationUses: EchoesCharacterSheet.#onResetManifestationUses,
       createItem: EchoesCharacterSheet.#onCreateItem,
+      openCompendiumPack: EchoesCharacterSheet.#onOpenCompendiumPack,
       editItem: EchoesCharacterSheet.#onEditItem,
       duplicateItem: EchoesCharacterSheet.#onDuplicateItem,
       deleteItem: EchoesCharacterSheet.#onDeleteItem,
@@ -258,24 +260,26 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       };
     });
 
-    // 15 Skills preparadas
-    context.skillList = SKILL_IDS.map((id) => {
-      const meta = ECHOES_CONFIG.skills[id];
-      const value = Number(system.skills[id]) || 0;
-      const extraordinary = isExtraordinaryStat("skill", value);
-      return {
-        id,
-        label: game.i18n.localize(meta.label),
-        defaultAttribute: meta.defaultAttribute,
-        defaultAttributeLabel: game.i18n.localize(`ECHOES.Attributes.${meta.defaultAttribute}.short`),
-        value,
-        min: RULES.skillMin,
-        conventionalMax: RULES.skillMax,
-        inputMax: isGM ? null : Math.max(RULES.skillMax, value),
-        canIncrease: isGM || value < RULES.skillMax,
-        isExtraordinary: extraordinary
-      };
-    });
+    // 15 Skills preparadas (ordenadas alfabeticamente em pt-BR para exibição; IDs internos intactos)
+    context.skillList = sortLocalizedEntries(
+      SKILL_IDS.map((id) => {
+        const meta = ECHOES_CONFIG.skills[id];
+        const value = Number(system.skills[id]) || 0;
+        const extraordinary = isExtraordinaryStat("skill", value);
+        return {
+          id,
+          label: game.i18n.localize(meta.label),
+          defaultAttribute: meta.defaultAttribute,
+          defaultAttributeLabel: game.i18n.localize(`ECHOES.Attributes.${meta.defaultAttribute}.short`),
+          value,
+          min: RULES.skillMin,
+          conventionalMax: RULES.skillMax,
+          inputMax: isGM ? null : Math.max(RULES.skillMax, value),
+          canIncrease: isGM || value < RULES.skillMax,
+          isExtraordinary: extraordinary
+        };
+      })
+    );
 
     // Itens agrupados por tipo
     const allItems = Array.from(actor.items);
@@ -475,11 +479,75 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
 
     if (!this.isEditable) return;
 
+    // Suporte explícito a Drag-and-Drop de Itens (Compêndios, Mundo ou outro Ator)
+    this.#bindItemDropHandlers();
+
     // Persistência inline para campos editáveis de Dons embutidos sem colidir com FormData do Actor
     const embeddedInputs = this.element.querySelectorAll("[data-embedded-item-id][data-embedded-field]");
     for (const input of embeddedInputs) {
       input.addEventListener("change", this.#onEmbeddedFieldChange.bind(this));
     }
+  }
+
+  #bindItemDropHandlers() {
+    const root = this.element;
+    if (!root || root.dataset.echoesDropBound === "1") return;
+    root.dataset.echoesDropBound = "1";
+
+    const getDropZone = () => root.querySelector('[data-testid="inventory-dropzone"]');
+
+    root.addEventListener("dragover", (event) => {
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+      getDropZone()?.classList.add("is-dragover");
+    });
+
+    root.addEventListener("dragleave", (event) => {
+      if (!root.contains(event.relatedTarget)) {
+        getDropZone()?.classList.remove("is-dragover");
+      }
+    });
+
+    root.addEventListener("drop", async (event) => {
+      getDropZone()?.classList.remove("is-dragover");
+      if (!this.isEditable) return;
+
+      let data = null;
+      try {
+        const TextEditorImpl = foundry.applications?.ux?.TextEditor?.implementation;
+        data = TextEditorImpl?.getDragEventData
+          ? TextEditorImpl.getDragEventData(event)
+          : JSON.parse(event.dataTransfer?.getData("text/plain") || "{}");
+      } catch {
+        data = null;
+      }
+      if (!data || data.type !== "Item") return;
+
+      event.preventDefault();
+      event.stopImmediatePropagation();
+
+      try {
+        const sourceItem = await foundry.documents.Item.implementation.fromDropData(data);
+        if (!sourceItem) return;
+        // Evita duplicar acidentalmente item já pertencente a este mesmo ator
+        if (sourceItem.parent?.uuid === this.document.uuid) return;
+
+        const itemData = sourceItem.toObject();
+        delete itemData._id;
+        if (sourceItem.pack) {
+          itemData.flags = foundry.utils.mergeObject(itemData.flags ?? {}, {
+            echoes: {
+              compendiumSource: sourceItem.uuid,
+              sourcePack: sourceItem.pack
+            }
+          });
+        }
+        await this.document.createEmbeddedDocuments("Item", [itemData]);
+      } catch (err) {
+        console.error("Echoes | Erro ao soltar Item na ficha:", err);
+        ui.notifications.error(err.message);
+      }
+    }, true);
   }
 
   async #onEmbeddedFieldChange(event) {
@@ -929,6 +997,17 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     if (newItem && type !== "gift") {
       newItem.sheet.render({ force: true });
     }
+  }
+
+  static #onOpenCompendiumPack(event, target) {
+    const packId = target.dataset.pack;
+    if (!packId) return;
+    const pack = game.packs.get(packId);
+    if (!pack) {
+      ui.notifications.warn(game.i18n.format("ECHOES.PhaseH.packNotFound", { pack: packId }));
+      return;
+    }
+    pack.render({ force: true });
   }
 
   static #onEditItem(event, target) {

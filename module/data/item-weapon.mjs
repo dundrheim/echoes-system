@@ -27,31 +27,31 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       category: new fields.StringField({
         required: true,
         choices: WEAPON_CATEGORIES,
-        initial: "firearm"
+        initial: "melee"
       }),
       firearmSize: new fields.StringField({
         required: false,
         nullable: true,
         choices: FIREARM_SIZES,
-        initial: "short"
+        initial: null
       }),
       skillId: new fields.StringField({
         required: true,
         choices: SKILL_IDS,
-        initial: "ranged"
+        initial: "melee"
       }),
       attributeId: new fields.StringField({
         required: true,
         choices: ATTRIBUTE_IDS,
-        initial: "reflexes"
+        initial: "physical"
       }),
-      damageFormula: new fields.StringField({ required: true, blank: false, initial: "2d8" }),
+      damageFormula: new fields.StringField({ required: true, blank: false, initial: "1d6" }),
       flatDamageBonus: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0 }),
       attackBonus: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
       range: new fields.StringField({
         required: true,
         choices: RANGE_BANDS,
-        initial: "medium"
+        initial: "immediate"
       }),
       damageType: new fields.StringField({
         required: true,

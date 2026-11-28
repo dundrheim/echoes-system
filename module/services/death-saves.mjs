@@ -1,6 +1,7 @@
 import { RULES } from "../constants.mjs";
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
 import { buildCheckFormula, evaluateCheckResult, formatSigned } from "./rolls.mjs";
+import { bindDialogRenameHooks, resolveLiveDisplayName } from "./rename-sync.mjs";
 
 /**
  * Serviços puros e adapters Foundry VTT v14 de Death Saves (1d20 puro) e Medicina (Dif. 13) — Fase D.
@@ -332,6 +333,26 @@ export async function openMedicineStabilizeDialog(patientActor) {
         el?.addEventListener("input", update);
       }
       update();
+
+      bindDialogRenameHooks(dialog, () => {
+        const livePatient = resolveLiveDisplayName({ actor: patientActor, token: patientActor.token });
+        const titleEl = root.querySelector(".window-title");
+        if (titleEl) {
+          titleEl.textContent = `${game.i18n.localize("ECHOES.PhaseD.medicineTitle")} — ${livePatient}`;
+        }
+        const patientStrong = root.querySelector('[data-testid="medicine-stabilize-dialog"] .echoes-card strong');
+        if (patientStrong) {
+          patientStrong.textContent = `${game.i18n.localize("ECHOES.PhaseD.patient")}: ${livePatient}`;
+        }
+        if (medicEl) {
+          for (const opt of medicEl.options) {
+            if (!opt.value) continue;
+            const medic = game.actors.get(opt.value);
+            if (!medic) continue;
+            opt.textContent = `${resolveLiveDisplayName({ actor: medic, token: medic.token })} (${formatSigned(Number(opt.dataset.bonus) || 0)})`;
+          }
+        }
+      });
     },
     buttons: [
       {
@@ -455,10 +476,23 @@ export async function openDeathSavePanel(actor) {
 
   const action = await foundry.applications.api.DialogV2.wait({
     classes: ["echoes-sheet", "echoes-dialog"],
-    window: { title: `${game.i18n.localize("ECHOES.Header.deathSave")} — ${actor.name}` },
+    window: { title: `${game.i18n.localize("ECHOES.Header.deathSave")} — ${resolveLiveDisplayName({ actor, token: actor.token })}` },
     position: { width: 520 },
     content,
     rejectClose: false,
+    render: (event, dialog) => {
+      const root = dialog?.element ?? dialog;
+      if (!root?.querySelector) return;
+      bindDialogRenameHooks(dialog, () => {
+        const liveName = resolveLiveDisplayName({ actor, token: actor.token });
+        const titleEl = root.querySelector(".window-title");
+        if (titleEl) {
+          titleEl.textContent = `${game.i18n.localize("ECHOES.Header.deathSave")} — ${liveName}`;
+        }
+        const headerStrong = root.querySelector('[data-testid="death-save-panel"] strong');
+        if (headerStrong) headerStrong.textContent = liveName;
+      });
+    },
     buttons: [
       {
         action: "rollSave",
