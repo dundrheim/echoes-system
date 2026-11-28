@@ -268,7 +268,11 @@
   flex: 0 0 auto;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  margin: 0;
+  padding: 0;
   background: #101217;
+  border-top: 0;
   border-bottom: 1px solid var(--e-line);
 }
 
@@ -280,23 +284,27 @@
   padding: 9px 10px;
   color: var(--e-muted);
   text-decoration: none;
+  text-shadow: none;
   font-size: 0.82rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   border-bottom: 2px solid transparent;
+  cursor: pointer;
   transition: background 120ms ease, color 120ms ease;
 }
 
 .echoes-character-sheet .echoes-tab-link:hover {
   color: var(--e-text);
   background: var(--e-surface);
+  text-shadow: none;
 }
 
 .echoes-character-sheet .echoes-tab-link.active {
   color: #ffffff;
   background: var(--e-surface);
   border-bottom-color: var(--e-red-bright);
+  text-shadow: none;
 }
 
 /* Conteúdo rolável da aba ativa */

@@ -29,6 +29,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       closeOnSubmit: false
     },
     actions: {
+      tab: EchoesCharacterSheet.#onSwitchTab,
       editImage: EchoesCharacterSheet.#onEditImage,
       stepStat: EchoesCharacterSheet.#onStepStat,
       setDetermination: EchoesCharacterSheet.#onSetDetermination,
@@ -75,10 +76,10 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     primary: {
       initial: "bio",
       tabs: [
-        { id: "bio", label: "ECHOES.Tabs.bio", icon: "fa-solid fa-id-card" },
-        { id: "stats", label: "ECHOES.Tabs.stats", icon: "fa-solid fa-sliders" },
-        { id: "gifts", label: "ECHOES.Tabs.gifts", icon: "fa-solid fa-burst" },
-        { id: "inventory", label: "ECHOES.Tabs.inventory", icon: "fa-solid fa-briefcase" }
+        { id: "bio", group: "primary", label: "ECHOES.Tabs.bio", icon: "fa-solid fa-id-card" },
+        { id: "stats", group: "primary", label: "ECHOES.Tabs.stats", icon: "fa-solid fa-sliders" },
+        { id: "gifts", group: "primary", label: "ECHOES.Tabs.gifts", icon: "fa-solid fa-burst" },
+        { id: "inventory", group: "primary", label: "ECHOES.Tabs.inventory", icon: "fa-solid fa-briefcase" }
       ]
     }
   };
@@ -243,6 +244,36 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     }
 
     await item.update({ [field]: value });
+  }
+
+  /** @override */
+  changeTab(tab, group, options = {}) {
+    super.changeTab(tab, group, options);
+    const nav = options.navElement ?? this.element?.querySelector(`.tabs[data-group="${group}"]`);
+    if (nav) {
+      for (const el of nav.querySelectorAll("[data-tab]")) {
+        const isActive = el.dataset.tab === tab;
+        el.classList.toggle("active", isActive);
+        el.setAttribute("aria-selected", isActive ? "true" : "false");
+      }
+    }
+    if (this.element) {
+      for (const panel of this.element.querySelectorAll(`.tab[data-group="${group}"]`)) {
+        panel.classList.toggle("active", panel.dataset.tab === tab);
+      }
+    }
+  }
+
+  static #onSwitchTab(event, target) {
+    event.preventDefault();
+    const tab = target.dataset.tab;
+    const group = target.dataset.group || target.closest("[data-group]")?.dataset.group || "primary";
+    if (!tab) return;
+    this.changeTab(tab, group, {
+      event,
+      force: true,
+      navElement: target.closest(".tabs") ?? target.closest("nav")
+    });
   }
 
   static async #onEditImage(event, target) {
