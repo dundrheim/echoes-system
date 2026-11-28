@@ -1,0 +1,111 @@
+<div class="echoes-dialog-form">
+  <div class="echoes-card echoes-attack-weapon-summary">
+    <div class="echoes-attack-weapon-head">
+      <img class="echoes-item-icon" src="{{weapon.img}}" alt="{{weapon.name}}" />
+      <div>
+        <strong>{{weapon.name}}</strong>
+        <div class="echoes-item-meta">
+          {{damagePreview}} · {{damageTypeLabel}} · {{localize "ECHOES.Items.range"}}: {{weaponRangeLabel}}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <label class="echoes-field">
+    <span>{{localize "ECHOES.Combat.target"}}</span>
+    <select name="targetKey">
+      <option value="">— {{localize "ECHOES.Combat.noTarget"}} —</option>
+      {{#each targetOptions as |opt|}}
+        <option value="{{opt.key}}" {{#if opt.selected}}selected{{/if}}>{{opt.label}}</option>
+      {{/each}}
+    </select>
+  </label>
+
+  <div class="echoes-form-grid echoes-cols-2">
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Combat.targetDistance"}}</span>
+      <select name="targetRange">
+        {{#each rangeOptions as |opt|}}
+          <option value="{{opt.value}}" {{#if opt.selected}}selected{{/if}}>{{opt.label}}</option>
+        {{/each}}
+      </select>
+    </label>
+
+    {{#if isMeleeWeapon}}
+      <label class="echoes-field">
+        <span>{{localize "ECHOES.Combat.flankLabel"}}</span>
+        <select name="flankBonus">
+          <option value="0">{{localize "ECHOES.Combat.flankNone"}}</option>
+          <option value="1">{{localize "ECHOES.Combat.flankTwo"}}</option>
+          <option value="2">{{localize "ECHOES.Combat.flankThree"}}</option>
+        </select>
+      </label>
+    {{else}}
+      <div class="echoes-field">
+        <span>{{localize "ECHOES.Combat.flankLabel"}}</span>
+        <input type="text" value="{{localize 'ECHOES.Combat.flankMeleeOnly'}}" disabled />
+      </div>
+    {{/if}}
+  </div>
+
+  <div class="echoes-range-warning" data-range-warning hidden>
+    <p class="echoes-creation-alerts is-error" data-range-warning-text></p>
+    {{#if isGM}}
+      <label class="echoes-checkbox-inline">
+        <input type="checkbox" name="gmRangeOverride" />
+        <span>{{localize "ECHOES.Combat.gmRangeOverride"}}</span>
+      </label>
+    {{/if}}
+  </div>
+
+  <div class="echoes-card echoes-attack-flags">
+    <label class="echoes-checkbox-inline">
+      <input type="checkbox" name="surprise" />
+      <span>{{localize "ECHOES.Combat.surpriseOption"}}</span>
+    </label>
+
+    <label class="echoes-checkbox-inline">
+      <input type="checkbox" name="armorApplicable" checked />
+      <span>{{localize "ECHOES.Combat.armorApplicableOption"}}</span>
+    </label>
+
+    {{#if isGM}}
+      <label class="echoes-field">
+        <span>{{localize "ECHOES.Combat.gmDefenseOverride"}}</span>
+        <input type="number" name="defenseOverride" value="" min="0" max="40" step="1" placeholder="—" />
+      </label>
+    {{/if}}
+  </div>
+
+  <div class="echoes-form-grid echoes-cols-2">
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Combat.situationalAttack"}}</span>
+      <input type="number" name="situationalAttackBonus" value="0" min="-20" max="20" step="1" />
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Combat.situationalDamage"}}</span>
+      <input type="number" name="situationalDamageBonus" value="0" min="-20" max="20" step="1" />
+    </label>
+  </div>
+
+  <label class="echoes-field">
+    <span>{{localize "ECHOES.Rolls.rollMode"}}</span>
+    <select name="rollMode">
+      {{#each rollModeOptions as |opt|}}
+        <option value="{{opt.value}}" {{#if opt.selected}}selected{{/if}}>{{opt.label}}</option>
+      {{/each}}
+    </select>
+  </label>
+
+  <div class="echoes-roll-preview-box">
+    <div class="echoes-roll-preview-meta">
+      <span class="echoes-label-caps">{{localize "ECHOES.Combat.attackPreview"}}</span>
+      <code data-attack-preview>{{initialAttackPreview}}</code>
+    </div>
+    <div class="echoes-roll-preview-meta">
+      <span class="echoes-label-caps">{{localize "ECHOES.Combat.damagePreview"}}</span>
+      <strong class="echoes-roll-preview-total" data-damage-preview>{{damagePreview}}</strong>
+    </div>
+  </div>
+</div>

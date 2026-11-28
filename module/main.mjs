@@ -1,4 +1,4 @@
-import { SYSTEM_ID } from "./constants.mjs";
+import { SYSTEM_ID, RULES } from "./constants.mjs";
 import { ECHOES_CONFIG } from "./config.mjs";
 import { CharacterData } from "./data/actor-character.mjs";
 import { NpcData } from "./data/actor-npc.mjs";
@@ -23,7 +23,10 @@ const PARTIAL_TEMPLATES = [
   "systems/echoes/templates/actor/parts/consequences.hbs",
   "systems/echoes/templates/actor/parts/determination.hbs",
   "systems/echoes/templates/dialogs/roll-test.hbs",
-  "systems/echoes/templates/chat/roll-card.hbs"
+  "systems/echoes/templates/dialogs/attack.hbs",
+  "systems/echoes/templates/chat/roll-card.hbs",
+  "systems/echoes/templates/chat/attack-card.hbs",
+  "systems/echoes/templates/chat/damage-card.hbs"
 ];
 
 Hooks.once("init", async () => {
@@ -94,6 +97,26 @@ Hooks.once("init", async () => {
     makeDefault: true
   });
 
+  // Configurações do Mundo (parâmetros experimentais configuráveis conforme SPEC seção 11)
+  game.settings.register(SYSTEM_ID, "maxShiftDamageBonus", {
+    name: "ECHOES.Settings.maxShiftDamageBonus.name",
+    hint: "ECHOES.Settings.maxShiftDamageBonus.hint",
+    scope: "world",
+    config: true,
+    type: Number,
+    default: RULES.maxShiftDamageBonus,
+    range: { min: 0, max: 10, step: 1 }
+  });
+
+  game.settings.register(SYSTEM_ID, "altWeaponPreset", {
+    name: "ECHOES.Settings.altWeaponPreset.name",
+    hint: "ECHOES.Settings.altWeaponPreset.hint",
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: false
+  });
+
   // Helpers Handlebars mínimos e seguros
   Handlebars.registerHelper("echoesSigned", (value) => {
     const num = Number(value) || 0;
@@ -107,5 +130,5 @@ Hooks.once("init", async () => {
 });
 
 Hooks.once("ready", () => {
-  console.info("Echoes | Sistema pronto (Fase B — Ficha PC, Rolagens 2d6 e Criação 7/18)");
+  console.info("Echoes | Sistema pronto (Fase C — NPC, Inventário, Ataques, Dano, Armaduras e Alcance)");
 });

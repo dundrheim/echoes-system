@@ -165,18 +165,38 @@
     {{#if attacks.length}}
       <ul class="echoes-item-list">
         {{#each attacks as |atk|}}
-          <li class="echoes-item-row">
+          <li class="echoes-item-row draggable" draggable="true" data-item-id="{{atk.id}}">
             <div class="echoes-item-main">
               <strong>{{atk.name}}</strong>
               <span class="echoes-item-meta">
                 {{#if atk.system.attackBonus}}{{echoesSigned atk.system.attackBonus}} · {{/if}}
                 {{atk.system.damageFormula}}{{#if atk.system.flatDamageBonus}} {{echoesSigned atk.system.flatDamageBonus}}{{/if}}
                 · {{localize (concat "ECHOES.Ranges." atk.system.range)}}
+                · {{localize (concat "ECHOES.DamageTypes." atk.system.damageType)}}
               </span>
             </div>
             <div class="echoes-row-actions">
-              <button type="button" class="echoes-btn echoes-btn-secondary echoes-btn-compact" disabled title="{{localize 'ECHOES.Pending.phaseCAttack'}}">
-                {{localize "ECHOES.Inventory.attack"}}
+              <button
+                type="button"
+                class="echoes-btn echoes-btn-primary echoes-btn-compact"
+                data-action="attackWeapon"
+                data-item-id="{{atk.id}}"
+                title="{{localize 'ECHOES.Combat.clickToAttack'}}"
+              >
+                <i class="fa-solid fa-crosshairs" aria-hidden="true"></i>
+                <span>{{localize "ECHOES.Inventory.attack"}}</span>
+              </button>
+              <button
+                type="button"
+                class="echoes-icon-btn echoes-roll-btn"
+                data-action="rollDamage"
+                data-item-id="{{atk.id}}"
+                title="{{localize 'ECHOES.Combat.rollDamage'}}"
+              >
+                <i class="fa-solid fa-burst" aria-hidden="true"></i>
+              </button>
+              <button type="button" class="echoes-icon-btn" data-action="duplicateItem" data-item-id="{{atk.id}}" title="{{localize 'ECHOES.Common.duplicate'}}">
+                <i class="fa-solid fa-copy" aria-hidden="true"></i>
               </button>
               <button type="button" class="echoes-icon-btn" data-action="editItem" data-item-id="{{atk.id}}" title="{{localize 'ECHOES.Common.edit'}}">
                 <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>

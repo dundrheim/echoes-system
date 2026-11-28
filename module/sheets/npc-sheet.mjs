@@ -1,7 +1,11 @@
 import { ECHOES_CONFIG } from "../config.mjs";
 import { CONSEQUENCE_SLOTS, RULES } from "../constants.mjs";
 import { rollActorInitiative } from "../services/rolls.mjs";
-import { openNpcCheckDialog } from "../ui/dialogs.mjs";
+import {
+  openNpcCheckDialog,
+  openAttackDialog,
+  openManualDamageDialog
+} from "../ui/dialogs.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
@@ -34,7 +38,10 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       removeBonusCheck: EchoesNpcSheet.#onRemoveBonusCheck,
       createItem: EchoesNpcSheet.#onCreateItem,
       editItem: EchoesNpcSheet.#onEditItem,
-      deleteItem: EchoesNpcSheet.#onDeleteItem
+      duplicateItem: EchoesNpcSheet.#onDuplicateItem,
+      deleteItem: EchoesNpcSheet.#onDeleteItem,
+      attackWeapon: EchoesNpcSheet.#onAttackWeapon,
+      rollDamage: EchoesNpcSheet.#onRollDamage
     }
   };
 
@@ -89,6 +96,18 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     context.otherItems = allItems.filter((i) => !["weapon", "gift"].includes(i.type));
 
     return context;
+  }
+
+  /** @override */
+  _onRender(context, options) {
+    super._onRender(context, options);
+    for (const row of this.element.querySelectorAll(".draggable[data-item-id]")) {
+      row.addEventListener("dragstart", (event) => {
+        const item = this.document.items.get(row.dataset.itemId);
+        if (!item) return;
+        event.dataTransfer.setData("text/plain", JSON.stringify(item.toDragData()));
+      });
+    }
   }
 
   /** @override */
@@ -191,6 +210,40 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   static #onEditItem(event, target) {
     const item = this.document.items.get(target.dataset.itemId);
     if (item) item.sheet.render({ force: true });
+  }
+
+  static async #onDuplicateItem(event, target) {
+    if (!this.isEditable) return;
+    const item = this.document.items.get(target.dataset.itemId);
+    if (!item) return;
+    const cloneData = item.toObject();
+    delete cloneData._id;
+    cloneData.name = `${item.name} (${game.i18n.localize("ECHOES.Common.copySuffix")})`;
+    await this.document.createEmbeddedDocuments("Item", [cloneData]);
+  }
+
+  static async #onAttackWeapon(event, target) {
+    if (this.document.limited) return;
+    const weapon = this.document.items.get(target.dataset.itemId);
+    if (!weapon) return;
+    try {
+      await openAttackDialog(this.document, weapon);
+    } catch (err) {
+      console.error("Echoes | Erro ao abrir ataque de NPC:", err);
+      ui.notifications.error(err.message);
+    }
+  }
+
+  static async #onRollDamage(event, target) {
+    if (this.document.limited) return;
+    const weapon = this.document.items.get(target.dataset.itemId);
+    if (!weapon) return;
+    try {
+      await openManualDamageDialog(this.document, weapon);
+    } catch (err) {
+      console.error("Echoes | Erro ao rolar dano manual de NPC:", err);
+      ui.notifications.error(err.message);
+    }
   }
 
   static async #onDeleteItem(event, target) {

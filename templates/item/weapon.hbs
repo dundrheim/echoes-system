@@ -5,7 +5,23 @@
       <span class="echoes-dossier-tag">{{typeLabel}}</span>
       <input type="text" name="name" value="{{item.name}}" class="echoes-name-input" />
     </div>
+    {{#if isOwned}}
+      <div class="echoes-row-actions">
+        <button type="button" class="echoes-btn echoes-btn-primary echoes-btn-compact" data-action="attackWeapon">
+          <i class="fa-solid fa-crosshairs" aria-hidden="true"></i>
+          <span>{{localize "ECHOES.Inventory.attack"}}</span>
+        </button>
+        <button type="button" class="echoes-icon-btn echoes-roll-btn" data-action="rollDamage" title="{{localize 'ECHOES.Combat.rollDamage'}}">
+          <i class="fa-solid fa-burst" aria-hidden="true"></i>
+        </button>
+      </div>
+    {{/if}}
   </header>
+
+  <div class="echoes-card echoes-weapon-preview-banner">
+    <span>{{localize "ECHOES.Combat.attackPreview"}}: <strong>{{weaponPreview.attackFormula}}</strong></span>
+    <span>{{localize "ECHOES.Combat.damagePreview"}}: <strong>{{weaponPreview.damagePreview}}</strong></span>
+  </div>
 
   <div class="echoes-card echoes-form-grid echoes-cols-2">
     <label class="echoes-field">

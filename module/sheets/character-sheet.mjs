@@ -6,7 +6,12 @@ import {
   canChangeStatInCreation,
   rollActorInitiative
 } from "../services/rolls.mjs";
-import { openCharacterCheckDialog } from "../ui/dialogs.mjs";
+import {
+  openCharacterCheckDialog,
+  openAttackDialog,
+  openManualDamageDialog
+} from "../ui/dialogs.mjs";
+import { computeWeaponPreview } from "../services/combat.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
@@ -47,8 +52,12 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       toggleGiftExpand: EchoesCharacterSheet.#onToggleGiftExpand,
       createItem: EchoesCharacterSheet.#onCreateItem,
       editItem: EchoesCharacterSheet.#onEditItem,
+      duplicateItem: EchoesCharacterSheet.#onDuplicateItem,
       deleteItem: EchoesCharacterSheet.#onDeleteItem,
-      toggleItemActive: EchoesCharacterSheet.#onToggleItemActive
+      stepItemQty: EchoesCharacterSheet.#onStepItemQty,
+      toggleItemActive: EchoesCharacterSheet.#onToggleItemActive,
+      attackWeapon: EchoesCharacterSheet.#onAttackWeapon,
+      rollDamage: EchoesCharacterSheet.#onRollDamage
     }
   };
 
@@ -189,7 +198,18 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
 
     // Itens agrupados por tipo
     const allItems = Array.from(actor.items);
-    context.weapons = allItems.filter((i) => i.type === "weapon");
+    context.weapons = allItems
+      .filter((i) => i.type === "weapon")
+      .map((weapon) => ({
+        item: weapon,
+        id: weapon.id,
+        name: weapon.name,
+        img: weapon.img,
+        system: weapon.system,
+        preview: computeWeaponPreview(actor, weapon),
+        attributeShort: game.i18n.localize(`ECHOES.Attributes.${weapon.system.attributeId}.short`),
+        skillLabel: game.i18n.localize(`ECHOES.Skills.${weapon.system.skillId}`)
+      }));
     context.armors = allItems.filter((i) => i.type === "armor");
     context.gears = allItems.filter((i) => i.type === "gear");
 
@@ -266,6 +286,16 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
   /** @override */
   _onRender(context, options) {
     super._onRender(context, options);
+
+    // Drag-and-drop de itens embutidos entre fichas / Compêndios (Foundry v13)
+    for (const row of this.element.querySelectorAll(".draggable[data-item-id]")) {
+      row.addEventListener("dragstart", (event) => {
+        const item = this.document.items.get(row.dataset.itemId);
+        if (!item) return;
+        event.dataTransfer.setData("text/plain", JSON.stringify(item.toDragData()));
+      });
+    }
+
     if (!this.isEditable) return;
 
     // Persistência inline para campos editáveis de Dons embutidos sem colidir com FormData do Actor
@@ -539,6 +569,71 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     const item = this.document.items.get(itemId);
     if (item) {
       item.sheet.render({ force: true });
+    }
+  }
+
+  static async #onDuplicateItem(event, target) {
+    if (!this.isEditable) return;
+    const item = this.document.items.get(target.dataset.itemId);
+    if (!item) return;
+
+    const cloneData = item.toObject();
+    delete cloneData._id;
+    cloneData.name = `${item.name} (${game.i18n.localize("ECHOES.Common.copySuffix")})`;
+    const created = await this.document.createEmbeddedDocuments("Item", [cloneData]);
+    const newItem = created[0];
+
+    // Se duplicar um Dom, duplica também suas Manifestações reatribuindo o novo giftId (SPEC seção 5)
+    if (item.type === "gift" && newItem) {
+      const linked = this.document.items.filter(
+        (m) => m.type === "manifestation" && m.system.giftId === item.id
+      );
+      if (linked.length > 0) {
+        const clonedMans = linked.map((m) => {
+          const mObj = m.toObject();
+          delete mObj._id;
+          mObj.system.giftId = newItem.id;
+          return mObj;
+        });
+        await this.document.createEmbeddedDocuments("Item", clonedMans);
+      }
+      this.#expandedGifts.add(newItem.id);
+    }
+  }
+
+  static async #onStepItemQty(event, target) {
+    if (!this.isEditable) return;
+    const item = this.document.items.get(target.dataset.itemId);
+    const delta = Number(target.dataset.delta) || 0;
+    if (!item || delta === 0) return;
+    const current = Number(item.system.quantity) || 0;
+    const next = Math.max(0, current + delta);
+    if (next !== current) {
+      await item.update({ "system.quantity": next });
+    }
+  }
+
+  static async #onAttackWeapon(event, target) {
+    if (this.document.limited) return;
+    const weapon = this.document.items.get(target.dataset.itemId);
+    if (!weapon) return;
+    try {
+      await openAttackDialog(this.document, weapon);
+    } catch (err) {
+      console.error("Echoes | Erro ao abrir ataque:", err);
+      ui.notifications.error(err.message);
+    }
+  }
+
+  static async #onRollDamage(event, target) {
+    if (this.document.limited) return;
+    const weapon = this.document.items.get(target.dataset.itemId);
+    if (!weapon) return;
+    try {
+      await openManualDamageDialog(this.document, weapon);
+    } catch (err) {
+      console.error("Echoes | Erro ao rolar dano manual:", err);
+      ui.notifications.error(err.message);
     }
   }
 

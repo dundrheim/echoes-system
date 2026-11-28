@@ -1,6 +1,8 @@
 import { ECHOES_CONFIG } from "../config.mjs";
 import { ATTRIBUTE_IDS, SKILL_IDS, RULES } from "../constants.mjs";
 import { calculateGiftPmSummary } from "../services/calculations.mjs";
+import { computeWeaponPreview } from "../services/combat.mjs";
+import { openAttackDialog, openManualDamageDialog } from "../ui/dialogs.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ItemSheetV2 } = foundry.applications.sheets;
@@ -24,7 +26,9 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       closeOnSubmit: false
     },
     actions: {
-      editImage: EchoesItemSheet.#onEditImage
+      editImage: EchoesItemSheet.#onEditImage,
+      attackWeapon: EchoesItemSheet.#onAttackWeapon,
+      rollDamage: EchoesItemSheet.#onRollDamage
     }
   };
 
@@ -95,6 +99,12 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
     }
     if (Array.isArray(system.tags)) {
       context.tagsText = system.tags.join(", ");
+    }
+
+    // Prévia de fórmula de ataque/dano quando Item é arma (SPEC seção 5)
+    if (item.type === "weapon") {
+      context.isOwned = Boolean(item.actor);
+      context.weaponPreview = computeWeaponPreview(item.actor, item);
     }
 
     // Resumo de PM e Manifestações quando aberto diretamente um Item.gift pertencente a um Actor
@@ -168,6 +178,26 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       callback: (path) => this.document.update({ [field]: path })
     });
     return fp.browse();
+  }
+
+  static async #onAttackWeapon() {
+    if (!this.document.actor || this.document.type !== "weapon") return;
+    try {
+      await openAttackDialog(this.document.actor, this.document);
+    } catch (err) {
+      console.error("Echoes | Erro ao abrir ataque pela ficha da arma:", err);
+      ui.notifications.error(err.message);
+    }
+  }
+
+  static async #onRollDamage() {
+    if (!this.document.actor || this.document.type !== "weapon") return;
+    try {
+      await openManualDamageDialog(this.document.actor, this.document);
+    } catch (err) {
+      console.error("Echoes | Erro ao rolar dano pela ficha da arma:", err);
+      ui.notifications.error(err.message);
+    }
   }
 }
 

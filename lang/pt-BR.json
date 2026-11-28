@@ -32,6 +32,8 @@
     "Common": {
       "changeImage": "Clique para alterar imagem",
       "edit": "Editar",
+      "duplicate": "Duplicar",
+      "copySuffix": "Cópia",
       "delete": "Excluir",
       "cancel": "Cancelar",
       "increase": "Aumentar",
@@ -45,7 +47,8 @@
     "Pending": {
       "phaseBRoll": "Pendente (Fase B): motor de rolagens 2d6 e cards no chat.",
       "phaseCAttack": "Pendente (Fase C): fluxo completo de ataque, alvo e dano.",
-      "phaseDDeathSave": "Pendente (Fase D): rolagem 1d20 de Death Save e estabilização."
+      "phaseDDeathSave": "Pendente (Fase D): rolagem 1d20 de Death Save e estabilização.",
+      "phaseDApplyConsequence": "Pendente (Fase D): aplicação automática de consequência nos slots compartilhados com agravamento em cadeia e Downed."
     },
     "Header": {
       "dossierTag": "MI13 // C.O.P.S. — ARQUIVO SIGILOSO",
@@ -377,6 +380,57 @@
       "warnings": {
         "attributesRemaining": "Faltam {remaining} ponto(s) de Atributo para distribuir.",
         "skillsRemaining": "Faltam {remaining} ponto(s) de Skill para distribuir."
+      }
+    },
+    "Combat": {
+      "attackDialogTitle": "Ataque",
+      "attackCardSubtitle": "ATAQUE E DANO",
+      "manualDamageTitle": "Rolar Dano Manual",
+      "manualDamageSubtitle": "DANO MANUAL",
+      "clickToAttack": "Abrir janela de ataque com esta arma",
+      "rollDamage": "Rolar Dano",
+      "target": "Alvo",
+      "noTarget": "Sem alvo (rolagem livre)",
+      "targetedTag": "Alvo marcado",
+      "targetDistance": "Distância até o Alvo",
+      "flankLabel": "Pressão Numérica / Flanco",
+      "flankNone": "Sem flanco (+0)",
+      "flankTwo": "2 aliados engajados (+1)",
+      "flankThree": "3+ aliados engajados (+2)",
+      "flankMeleeOnly": "Apenas corpo a corpo engajado",
+      "flankBonus": "Flanco (Pressão Numérica)",
+      "rangePenalty": "Penalidade de Alcance",
+      "outOfRangeWarning": "Alvo está 2 ou mais faixas além do alcance efetivo (normalmente inviável).",
+      "outOfRangeBlocked": "Ataque bloqueado: alvo está 2 ou mais faixas além do alcance efetivo da arma.",
+      "gmRangeOverride": "Aprovar exceção do Mestre (2+ faixas além, -4)",
+      "infeasibleShort": "Inviável (2+ faixas)",
+      "surprise": "Surpresa",
+      "surpriseOption": "Surpresa (+4 no DANO, somente se concedida pelo Mestre)",
+      "armorApplicableOption": "Armadura do alvo aplicável a este ataque",
+      "gmDefenseOverride": "Override de Defesa do Alvo (GM)",
+      "situationalAttack": "Mod. Circunstancial (Ataque)",
+      "situationalDamage": "Mod. Circunstancial (Dano)",
+      "attackPreview": "Prévia Ataque",
+      "damagePreview": "Prévia Dano",
+      "attackLabel": "Ataque",
+      "damageLabel": "Dano",
+      "weaponDice": "Dados da Arma",
+      "hit": "ACERTO",
+      "miss": "ERROU",
+      "predictedConsequence": "Consequência prevista",
+      "noConsequence": "Abaixo do Limiar Leve — sem consequência.",
+      "extraIncapacitated": "INCAPACITA FIGURANTE",
+      "extraResisted": "Abaixo da resistência do Figurante — continua em combate.",
+      "applyConsequencePending": "Aplicar Consequência (Fase D)"
+    },
+    "Settings": {
+      "maxShiftDamageBonus": {
+        "name": "Bônus máximo de dano por Shifts (Protótipo)",
+        "hint": "Teto de dano adicional proveniente de Shifts em um acerto (padrão do protótipo: +3)."
+      },
+      "altWeaponPreset": {
+        "name": "Preset alternativo de armas (+1 faca/pistola)",
+        "hint": "Sugestão experimental opcional (desligada por padrão): aplica +1 fixo na faca de combate e pistola de serviço."
       }
     }
   }

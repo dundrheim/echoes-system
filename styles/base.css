@@ -291,6 +291,14 @@
   border: 1px solid var(--e-line);
 }
 
+.echoes-sheet .echoes-item-row.draggable {
+  cursor: grab;
+}
+
+.echoes-sheet .echoes-item-row.draggable:active {
+  cursor: grabbing;
+}
+
 .echoes-sheet .echoes-item-row.is-inactive {
   opacity: 0.58;
 }

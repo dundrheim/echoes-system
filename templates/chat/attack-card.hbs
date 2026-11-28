@@ -1,0 +1,131 @@
+<div class="echoes-chat-card echoes-attack-card">
+  <header class="echoes-chat-card-header">
+    <div class="echoes-chat-actor">
+      {{#if weaponImg}}
+        <img class="echoes-chat-portrait" src="{{weaponImg}}" alt="{{weaponName}}" />
+      {{/if}}
+      <div class="echoes-chat-titles">
+        <span class="echoes-chat-subtitle">{{localize "ECHOES.Combat.attackCardSubtitle"}}</span>
+        <strong class="echoes-chat-title">{{weaponName}}</strong>
+      </div>
+    </div>
+    <div class="echoes-chat-meta-tags">
+      <span class="echoes-chat-tag">{{damageTypeLabel}}</span>
+      <span class="echoes-chat-tag">{{targetRangeLabel}}</span>
+      {{#if surprise}}
+        <span class="echoes-chat-tag is-alert">{{localize "ECHOES.Combat.surprise"}} +4</span>
+      {{/if}}
+    </div>
+  </header>
+
+  {{#if hasTarget}}
+    <div class="echoes-chat-target-bar">
+      <span>{{localize "ECHOES.Combat.target"}}: <strong>{{targetName}}</strong></span>
+      {{#if canRevealTargetStats}}
+        <span class="echoes-chat-def-pill">
+          {{defenseLabel}}: <strong>{{targetDefenseInfo.total}}</strong>
+          {{#if targetDefenseInfo.armorBonus}}
+            ({{localize "ECHOES.Header.armorShort"}} +{{targetDefenseInfo.armorBonus}})
+          {{/if}}
+        </span>
+      {{/if}}
+    </div>
+  {{/if}}
+
+  <div class="echoes-chat-roll-body">
+    <code class="echoes-chat-formula">{{attackFormula}}</code>
+    <div class="echoes-chat-dice-row">
+      <div class="echoes-chat-faces" aria-label="{{localize 'ECHOES.Rolls.diceFaces'}}">
+        {{#each attackFaces as |face|}}
+          <span class="echoes-die-face">{{face}}</span>
+        {{/each}}
+      </div>
+      <div class="echoes-chat-total-box {{#if hitInfo.hasTarget}}{{#if hitInfo.hit}}is-success{{else}}is-failure{{/if}}{{/if}}">
+        <span class="echoes-chat-total-label">{{localize "ECHOES.Combat.attackLabel"}}</span>
+        <strong class="echoes-chat-total-value">{{attackTotal}}</strong>
+      </div>
+    </div>
+
+    {{#if attackBreakdown.length}}
+      <ul class="echoes-chat-breakdown">
+        {{#each attackBreakdown as |entry|}}
+          <li class="echoes-breakdown-item {{#if entry.isPenalty}}is-penalty{{/if}} {{#if entry.isGift}}is-gift{{/if}}">
+            <span class="echoes-breakdown-label">{{entry.label}}</span>
+            <strong class="echoes-breakdown-val">{{entry.signed}}</strong>
+          </li>
+        {{/each}}
+      </ul>
+    {{/if}}
+
+    {{#if hitInfo.hasTarget}}
+      <div class="echoes-chat-outcome">
+        {{#if hitInfo.hit}}
+          <span class="echoes-outcome-badge is-success">{{localize "ECHOES.Combat.hit"}}</span>
+          <span class="echoes-shifts-badge">{{localize "ECHOES.Rolls.shifts"}}: <strong>+{{hitInfo.shifts}}</strong></span>
+        {{else}}
+          <span class="echoes-outcome-badge is-failure">{{localize "ECHOES.Combat.miss"}}</span>
+        {{/if}}
+      </div>
+    {{/if}}
+  </div>
+
+  {{#if hasDamage}}
+    <section class="echoes-chat-damage-section">
+      <div class="echoes-chat-dice-row">
+        <div class="echoes-chat-faces">
+          {{#each damageFaces as |face|}}
+            <span class="echoes-die-face is-damage">{{face}}</span>
+          {{/each}}
+        </div>
+        <div class="echoes-chat-total-box is-damage">
+          <span class="echoes-chat-total-label">{{localize "ECHOES.Combat.damageLabel"}}</span>
+          <strong class="echoes-chat-total-value">{{damageCalc.total}}</strong>
+        </div>
+      </div>
+
+      <ul class="echoes-chat-breakdown">
+        {{#each damageBreakdown as |entry|}}
+          <li class="echoes-breakdown-item {{#if entry.isGift}}is-gift{{/if}}">
+            <span class="echoes-breakdown-label">{{entry.label}}</span>
+            <strong class="echoes-breakdown-val">{{entry.signed}}</strong>
+          </li>
+        {{/each}}
+      </ul>
+
+      {{#if consequencePreview}}
+        <footer class="echoes-chat-footer">
+          <div class="echoes-chat-consequence-preview">
+            {{#if consequencePreview.isExtra}}
+              {{#if consequencePreview.incapacitatesExtra}}
+                <span class="echoes-outcome-badge is-failure">{{localize "ECHOES.Combat.extraIncapacitated"}}</span>
+              {{else}}
+                <span class="echoes-chat-muted-result">{{localize "ECHOES.Combat.extraResisted"}}</span>
+              {{/if}}
+            {{else}}
+              {{#if consequenceLabel}}
+                <span>
+                  {{localize "ECHOES.Combat.predictedConsequence"}}:
+                  <strong>{{consequenceLabel}} ({{damageTypeLabel}})</strong>
+                </span>
+              {{else}}
+                <span class="echoes-chat-muted-result">{{localize "ECHOES.Combat.noConsequence"}}</span>
+              {{/if}}
+            {{/if}}
+          </div>
+
+          {{#if consequenceLabel}}
+            <button
+              type="button"
+              class="echoes-chat-apply-btn"
+              disabled
+              title="{{localize 'ECHOES.Pending.phaseDApplyConsequence'}}"
+            >
+              <i class="fa-solid fa-burst" aria-hidden="true"></i>
+              <span>{{localize "ECHOES.Combat.applyConsequencePending"}}</span>
+            </button>
+          {{/if}}
+        </footer>
+      {{/if}}
+    </section>
+  {{/if}}
+</div>

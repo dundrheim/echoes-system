@@ -2,6 +2,17 @@
 
 Todas as alterações notáveis no sistema **Echoes** para Foundry VTT v13 serão documentadas neste arquivo.
 
+## [0.1.0-alpha.3] — Fase C (NPC, Inventário, Ataques, Dano, Armaduras e Alcance Abstrato)
+
+### Adicionado
+- Serviço puro de distâncias abstratas e presets iniciais de armas (`module/services/ranges.mjs`): 5 faixas ordenadas (`immediate`..`veryLong`), `0` na faixa ou abaixo, `-2` uma faixa além, bloqueio em `2+` faixas com opção de exceção GM.
+- Serviço puro + adapters v13 de combate (`module/services/combat.mjs`): aplicabilidade de armadura por tipo/cobertura (sempre aumentando Defesa, nunca reduzindo dano, sem empilhar coletes), acerto com shifts (teto configurável `+3`), dano separado com `Roll` real, Surpresa `+4` exclusivamente no dano, proteção para dano mental não somar `physical/reflexes`, classificação de consequência prevista (incluindo regra de Figurantes NPC) e proteção contra vazamento de Defesa/Limiares de NPCs secretos.
+- Dialog `DialogV2` de Ataque (`templates/dialogs/attack.hbs`, `openAttackDialog`) e de Dano Manual (`openManualDamageDialog`) em `module/ui/dialogs.mjs`, com seleção automática via `game.user.targets` + seletor manual de tokens da cena e prévia ao vivo.
+- Cards responsivos de ataque e dano no chat (`templates/chat/attack-card.hbs`, `templates/chat/damage-card.hbs`) adaptados à barra lateral de chat.
+- Botões **Atacar**, **Rolar Dano**, **Duplicar** (reatribuindo `giftId` ao duplicar Dons com Manifestações), **Qtd -/+**, prévia de fórmula na `ItemSheetV2` de armas (`weapon.hbs`) e Drag-and-Drop entre fichas/Compêndios.
+- Configurações do Mundo em `main.mjs`: `maxShiftDamageBonus` (padrão `3`) e `altWeaponPreset` (padrão `false`).
+- Suíte unitária `tests/attacks.test.mjs`, extensões no validador automatizado e checklist `C1–C8` em `tests/MANUAL-SMOKE-TESTS.md`.
+
 ## [0.1.0-alpha.2] — Fase B (Ficha PC, Rolagens 2d6 e Modo Criação 7/18)
 
 ### Adicionado

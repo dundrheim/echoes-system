@@ -342,8 +342,34 @@ def check_phase_b_components() -> None:
         ok("Fase B: EchoesCharacterSheet restringe permissão LIMITED apenas à aba Bio")
 
 
+def check_phase_c_components() -> None:
+    required_phase_c = [
+        "module/services/ranges.mjs",
+        "module/services/combat.mjs",
+        "templates/dialogs/attack.hbs",
+        "templates/chat/attack-card.hbs",
+        "templates/chat/damage-card.hbs",
+        "tests/attacks.test.mjs",
+    ]
+    missing = [rel for rel in required_phase_c if not (ROOT / rel).is_file()]
+    if missing:
+        fail(f"Arquivos obrigatórios da Fase C ausentes: {', '.join(missing)}")
+        return
+
+    combat_src = (ROOT / "module/services/combat.mjs").read_text(encoding="utf-8")
+    if "new Roll(" not in combat_src or "ChatMessage.applyRollMode" not in combat_src:
+        fail("module/services/combat.mjs deve usar Roll real e ChatMessage.applyRollMode")
+    else:
+        ok("Fase C: combat.mjs utiliza Roll real do Foundry v13 e preserva RollMode")
+
+    if "testUserPermission" not in combat_src:
+        fail("module/services/combat.mjs deve verificar permissão antes de revelar Defesa/Limiares de NPC")
+    else:
+        ok("Fase C: combat.mjs protege Defesa/Limiares de NPC secreto contra vazamento a jogadores")
+
+
 def main() -> int:
-    print("=== Echoes — Validação Automatizada (Fases A–B) ===\n")
+    print("=== Echoes — Validação Automatizada (Fases A–C) ===\n")
     check_required_root_files()
     check_system_manifest()
     lang_keys = check_json_files()
@@ -352,6 +378,7 @@ def main() -> int:
     check_templates_and_localization(lang_keys)
     check_canonical_ids(lang_keys)
     check_phase_b_components()
+    check_phase_c_components()
 
     for msg in PASSED:
         print(f"[PASS] {msg}")

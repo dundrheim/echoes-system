@@ -1,4 +1,4 @@
-import { ATTRIBUTE_IDS, SKILL_IDS } from "../constants.mjs";
+import { ATTRIBUTE_IDS, SKILL_IDS, RANGE_BANDS } from "../constants.mjs";
 import { ECHOES_CONFIG } from "../config.mjs";
 import {
   collectActiveManifestationModifiers,
@@ -11,6 +11,12 @@ import {
   rollCharacterCheck,
   rollNpcBonusCheck
 } from "../services/rolls.mjs";
+import { evaluateRange } from "../services/ranges.mjs";
+import {
+  computeWeaponPreview,
+  rollWeaponAttack,
+  rollWeaponDamageManual
+} from "../services/combat.mjs";
 
 function getRollModeOptions() {
   const current = game.settings.get("core", "rollMode");
@@ -325,4 +331,269 @@ export async function openNpcCheckDialog(
 
   if (!formResult) return null;
   return rollNpcBonusCheck(actor, formResult);
+}
+
+/**
+ * Coleta opções de alvo disponíveis (tokens marcados em game.user.targets primeiro,
+ * seguidos pelos demais tokens da cena ativa).
+ */
+function buildTargetOptions(attacker) {
+  const targeted = Array.from(game.user?.targets ?? []);
+  const targetedIds = new Set(targeted.map((t) => t.id));
+  const options = [];
+  const lookup = new Map();
+
+  const pushToken = (token, isTargeted) => {
+    const targetActor = token.actor;
+    if (!targetActor) return;
+    if (token.document?.id && lookup.has(token.document.id)) return;
+    const key = token.document?.id ?? token.id;
+    lookup.set(key, { actor: targetActor, token: token.document ?? token });
+    const suffix = isTargeted ? ` [${game.i18n.localize("ECHOES.Combat.targetedTag")}]` : "";
+    options.push({
+      key,
+      label: `${token.name || targetActor.name}${suffix}`,
+      selected: isTargeted && options.length === 0
+    });
+  };
+
+  for (const token of targeted) {
+    pushToken(token, true);
+  }
+
+  for (const token of canvas?.tokens?.placeables ?? []) {
+    if (targetedIds.has(token.id)) continue;
+    const isSelfToken = attacker.token
+      ? token.id === attacker.token.id
+      : (token.actor?.id === attacker.id && Boolean(token.document?.actorLink));
+    if (isSelfToken) continue;
+    pushToken(token, false);
+  }
+
+  return { options, lookup };
+}
+
+/**
+ * Abre dialog v13 (DialogV2) de Ataque com arma/ataque de PC ou NPC:
+ * seleção de alvo, distância abstrata, flanco, surpresa (+4 dano), aplicabilidade de armadura e prévia ao vivo.
+ */
+export async function openAttackDialog(actor, weapon) {
+  if (!actor || !weapon) return null;
+
+  const sys = weapon.system;
+  const preview = computeWeaponPreview(actor, weapon);
+  const { options: targetOptions, lookup: targetLookup } = buildTargetOptions(actor);
+  const effectiveRange = sys.range || "immediate";
+  const isMeleeWeapon = ["unarmed", "melee"].includes(sys.category);
+
+  const rangeOptions = RANGE_BANDS.map((band) => ({
+    value: band,
+    label: game.i18n.localize(`ECHOES.Ranges.${band}`),
+    selected: band === effectiveRange
+  }));
+
+  const content = await foundry.applications.handlebars.renderTemplate(
+    "systems/echoes/templates/dialogs/attack.hbs",
+    {
+      weapon,
+      isGM: game.user.isGM,
+      isMeleeWeapon,
+      targetOptions,
+      rangeOptions,
+      rollModeOptions: getRollModeOptions(),
+      damageTypeLabel: game.i18n.localize(`ECHOES.DamageTypes.${sys.damageType}`),
+      weaponRangeLabel: game.i18n.localize(`ECHOES.Ranges.${effectiveRange}`),
+      initialAttackPreview: preview.attackFormula,
+      damagePreview: preview.damagePreview
+    }
+  );
+
+  const formResult = await foundry.applications.api.DialogV2.wait({
+    classes: ["echoes-sheet", "echoes-dialog"],
+    window: {
+      title: `${game.i18n.localize("ECHOES.Combat.attackDialogTitle")} — ${weapon.name}`
+    },
+    position: {
+      width: 470
+    },
+    content,
+    rejectClose: false,
+    render: (event, dialog) => {
+      const root = dialog?.element ?? dialog;
+      if (!root?.querySelector) return;
+
+      const rangeEl = root.querySelector('[name="targetRange"]');
+      const gmOverrideEl = root.querySelector('[name="gmRangeOverride"]');
+      const flankEl = root.querySelector('[name="flankBonus"]');
+      const surpriseEl = root.querySelector('[name="surprise"]');
+      const sitAtkEl = root.querySelector('[name="situationalAttackBonus"]');
+      const sitDmgEl = root.querySelector('[name="situationalDamageBonus"]');
+      const warningWrap = root.querySelector("[data-range-warning]");
+      const warningText = root.querySelector("[data-range-warning-text]");
+      const atkPreviewEl = root.querySelector("[data-attack-preview]");
+      const dmgPreviewEl = root.querySelector("[data-damage-preview]");
+
+      const updatePreview = () => {
+        const chosenRange = rangeEl?.value || effectiveRange;
+        const gmOverride = Boolean(gmOverrideEl?.checked);
+        const rangeEval = evaluateRange(effectiveRange, chosenRange, { gmOverride });
+        const flank = isMeleeWeapon ? Math.trunc(Number(flankEl?.value) || 0) : 0;
+        const sitAtk = Math.trunc(Number(sitAtkEl?.value) || 0);
+        const sitDmg = Math.trunc(Number(sitDmgEl?.value) || 0);
+        const surpriseBonus = surpriseEl?.checked ? 4 : 0;
+
+        if (warningWrap && warningText) {
+          if (rangeEval.requiresGmOverride) {
+            warningWrap.hidden = false;
+            warningText.textContent = game.i18n.localize("ECHOES.Combat.outOfRangeWarning");
+          } else {
+            warningWrap.hidden = true;
+          }
+        }
+
+        if (atkPreviewEl) {
+          if (!rangeEval.feasible) {
+            atkPreviewEl.textContent = game.i18n.localize("ECHOES.Combat.infeasibleShort");
+          } else {
+            atkPreviewEl.textContent = buildCheckFormula([
+              preview.attackBonus,
+              rangeEval.penalty,
+              flank,
+              sitAtk
+            ]);
+          }
+        }
+
+        if (dmgPreviewEl) {
+          const totalFlat = preview.damageFlat + surpriseBonus + sitDmg;
+          dmgPreviewEl.textContent = totalFlat === 0
+            ? preview.damageDice
+            : `${preview.damageDice} ${totalFlat > 0 ? `+ ${totalFlat}` : `- ${Math.abs(totalFlat)}`}`;
+        }
+      };
+
+      for (const el of [rangeEl, gmOverrideEl, flankEl, surpriseEl, sitAtkEl, sitDmgEl]) {
+        el?.addEventListener("change", updatePreview);
+        el?.addEventListener("input", updatePreview);
+      }
+      updatePreview();
+    },
+    buttons: [
+      {
+        action: "attack",
+        label: game.i18n.localize("ECHOES.Inventory.attack"),
+        icon: "fa-solid fa-crosshairs",
+        default: true,
+        callback: (event, button, dialog) => {
+          const form = button.form ?? dialog.element.querySelector("form");
+          if (!form) return null;
+          const fd = new FormData(form);
+          const targetKey = fd.get("targetKey") || "";
+          const resolved = targetLookup.get(targetKey) ?? null;
+          const rawDefOverride = fd.get("defenseOverride");
+          return {
+            targetActor: resolved?.actor ?? null,
+            targetToken: resolved?.token ?? null,
+            targetRange: fd.get("targetRange") || effectiveRange,
+            gmRangeOverride: fd.get("gmRangeOverride") === "on",
+            flankBonus: isMeleeWeapon ? Math.trunc(Number(fd.get("flankBonus") ?? 0)) : 0,
+            surprise: fd.get("surprise") === "on",
+            armorApplicable: fd.get("armorApplicable") === "on",
+            defenseOverride: rawDefOverride !== null && rawDefOverride !== "" ? Number(rawDefOverride) : null,
+            situationalAttackBonus: Math.trunc(Number(fd.get("situationalAttackBonus") ?? 0)),
+            situationalDamageBonus: Math.trunc(Number(fd.get("situationalDamageBonus") ?? 0)),
+            rollMode: fd.get("rollMode") || game.settings.get("core", "rollMode")
+          };
+        }
+      },
+      {
+        action: "cancel",
+        label: game.i18n.localize("ECHOES.Common.cancel"),
+        callback: () => null
+      }
+    ]
+  });
+
+  if (!formResult) return null;
+  return rollWeaponAttack(actor, weapon, formResult);
+}
+
+/**
+ * Abre dialog rápido para rolagem de dano manual (SPEC seção 6.6 e 18).
+ */
+export async function openManualDamageDialog(actor, weapon) {
+  if (!actor || !weapon) return null;
+
+  const preview = computeWeaponPreview(actor, weapon);
+  const rollModeOptions = getRollModeOptions();
+  const optionsHtml = rollModeOptions
+    .map(
+      (opt) =>
+        `<option value="${opt.value}" ${opt.selected ? "selected" : ""}>${opt.label}</option>`
+    )
+    .join("");
+
+  const content = `
+    <div class="echoes-dialog-form">
+      <div class="echoes-card">
+        <strong>${foundry.utils.escapeHTML(weapon.name)}</strong>
+        <div class="echoes-item-meta">${foundry.utils.escapeHTML(preview.damagePreview)}</div>
+      </div>
+      <div class="echoes-form-grid echoes-cols-2">
+        <label class="echoes-field">
+          <span>${game.i18n.localize("ECHOES.Rolls.shifts")}</span>
+          <input type="number" name="shifts" value="0" min="0" max="20" step="1" />
+        </label>
+        <label class="echoes-field">
+          <span>${game.i18n.localize("ECHOES.Combat.situationalDamage")}</span>
+          <input type="number" name="situationalDamageBonus" value="0" min="-20" max="20" step="1" />
+        </label>
+      </div>
+      <label class="echoes-checkbox-inline">
+        <input type="checkbox" name="surprise" />
+        <span>${game.i18n.localize("ECHOES.Combat.surpriseOption")}</span>
+      </label>
+      <label class="echoes-field">
+        <span>${game.i18n.localize("ECHOES.Rolls.rollMode")}</span>
+        <select name="rollMode">${optionsHtml}</select>
+      </label>
+    </div>
+  `;
+
+  const result = await foundry.applications.api.DialogV2.wait({
+    classes: ["echoes-sheet", "echoes-dialog"],
+    window: {
+      title: `${game.i18n.localize("ECHOES.Combat.manualDamageTitle")} — ${weapon.name}`
+    },
+    position: { width: 400 },
+    content,
+    rejectClose: false,
+    buttons: [
+      {
+        action: "roll",
+        label: game.i18n.localize("ECHOES.Combat.rollDamage"),
+        icon: "fa-solid fa-burst",
+        default: true,
+        callback: (event, button, dialog) => {
+          const form = button.form ?? dialog.element.querySelector("form");
+          if (!form) return null;
+          const fd = new FormData(form);
+          return {
+            shifts: Math.max(0, Math.trunc(Number(fd.get("shifts") ?? 0))),
+            surprise: fd.get("surprise") === "on",
+            situationalDamageBonus: Math.trunc(Number(fd.get("situationalDamageBonus") ?? 0)),
+            rollMode: fd.get("rollMode") || game.settings.get("core", "rollMode")
+          };
+        }
+      },
+      {
+        action: "cancel",
+        label: game.i18n.localize("ECHOES.Common.cancel"),
+        callback: () => null
+      }
+    ]
+  });
+
+  if (!result) return null;
+  return rollWeaponDamageManual(actor, weapon, result);
 }

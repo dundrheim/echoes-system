@@ -33,11 +33,26 @@
 | B6 | Testar Modo Criação logado como **Jogador (não-GM)** tentando ultrapassar 7 Atributos, 18 Skills, 2ª Skill em 4 ou Skill 5 (tanto pelos botões `+` quanto digitando no campo) | Incremento ilegal é bloqueado com notificação `warn`; diminuir valores continua sempre permitido; GM continua livre dentro dos limites absolutos `0–3` e `0–5` | PASS |
 | B7 | Criar um Dom ativo com 2 Manifestações ativas do tipo **Bônus em Teste** (+1 e +2 no mesmo escopo) e abrir o dialog de teste correspondente | Dialog exibe apenas o maior bônus (+2), sem empilhar +1 e +2; card no chat discrimina o bônus aplicado e indica a fonte equivalente não empilhada | PASS |
 | B8 | Na ficha de **NPC**, clicar em rolar **Iniciativa** e rolar um **Teste Notável** (`bonusChecks`) | Dialog de NPC rola `2d6 + bonusPronto + circunstancial` e publica card no chat sem exigir 5 atributos ou 15 skills | PASS |
-| B9 | Jogador com permissão **LIMITED** abre ficha de outro PC ou NPC | PC exibe apenas cabeçalho de identificação e aba **Bio** (sem Defesas, Limiares, PD, Atributos/Skills, Dons ou Inventário no DOM); NPC exibe apenas retrato, nome, tipo e descrição pública | PENDENTE (correção recém-aplicada) |
+| B9 | Jogador com permissão **LIMITED** abre ficha de outro PC ou NPC | PC exibe apenas cabeçalho de identificação e aba **Bio** (sem Defesas, Limiares, PD, Atributos/Skills, Dons ou Inventário no DOM); NPC exibe apenas retrato, nome, tipo e descrição pública | PENDENTE (correção aplicada em `c4b2b6a`) |
 
 ---
 
-## Parte 3 — Registro de Ambiente
+## Parte 3 — Critério de Aceite da Fase C (NPC, Inventário, Ataques, Dano, Armaduras e Alcance)
+
+| # | Cenário de Teste (Foundry VTT v13) | Resultado Esperado | Status |
+|---|---|---|---|
+| C1 | Em um PC, criar uma Pistola (`2d4`, Média, Reflexos + Pontaria), equipar, marcar um token alvo (`T`) na cena e clicar **Atacar** (tanto pela aba Inventário quanto pela `ItemSheetV2` da arma) | Abre `DialogV2` "Ataque" com o alvo marcado já pré-selecionado, prévia ao vivo de ataque (`2d6 + Ref + Pontaria`) e dano (`2d4 + Ref`) e publica card no chat com faces reais, acerto/erro, shifts, dano e consequência prevista | PENDENTE |
+| C2 | Equipar uma Armadura (+2 Defesa Física, cobertura Balística) no alvo e repetir o ataque com Pistola; depois testar ataque Corpo a Corpo | Contra Pistola, a Defesa do alvo aumenta em `+2` (**dano NÃO é subtraído pela armadura**); contra arma corpo a corpo, armadura exclusivamente balística não aplica; desmarcar "Armadura aplicável" no dialog permite ao GM forçar exceção por ataque | PENDENTE |
+| C3 | Repetir ataque marcando **Surpresa (+4 Dano)** | O bônus de ataque NÃO muda; se acertar, o dano total soma exatamente `+4` com badge `Surpresa +4` no card | PENDENTE |
+| C4 | Testar **Distância Abstrata**: arma Média contra alvo em Curta/Média (`0`), Longa (`-2`) e Muito Longa (`2+` faixas: aviso vermelho e bloqueio para jogador; GM pode aprovar exceção `-4`) | Penalidades e bloqueio de alcance funcionam conforme seção 10 da SPEC | PENDENTE |
+| C5 | Testar ataque de **NPC** contra PC (usando bônus pronto de ataque e dano pronto da arma do NPC) | Bônus pronto do NPC é usado diretamente sem somar Atributo/Skill inexistentes nem duplicar atributo no dano; card mostra resultado contra Defesa do PC | PENDENTE |
+| C6 | Atacar um **NPC Figurante** (resistência Moderada) com dano que gera Leve vs dano que gera Moderada | Card indica "Abaixo da resistência do Figurante — continua em combate" no dano Leve e "INCAPACITA FIGURANTE" no dano Moderado/Severo | PENDENTE |
+| C7 | Testar **Rolar Dano Manual**, **Duplicar item**, **Qtd -/+** em Equipamento e **Drag-and-Drop** de item entre duas fichas (ou da barra lateral de Itens para a ficha) | Todas as operações persistem após F5 sem erros no Console | PENDENTE |
+| C8 | Logado como **Jogador**, atacar um NPC secreto (sem permissão `OBSERVER`) | Card de ataque não vaza a Defesa numérica exata do NPC para o jogador | PENDENTE |
+
+---
+
+## Parte 4 — Registro de Ambiente
 
 - **Versão do Foundry VTT testada:** Foundry VTT v13 (instalação via Manifest URL)
 - **Erros no Console (F12):** nenhum após correção de abas (`17d8530`)
