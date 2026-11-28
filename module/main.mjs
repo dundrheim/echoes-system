@@ -52,6 +52,17 @@ import {
   openTacticalPanel,
   refreshTacticalPanelIfOpen
 } from "./ui/tactical-panel.mjs";
+import {
+  registerDuelSettingsAndQueries,
+  getActiveDuelState,
+  startDuelSession,
+  submitDuelSecretChoice,
+  executeDecisiveStrike,
+  gmCancelOrCloseDuel,
+  gmResetRoundLocks,
+  gmAdjustDuelState
+} from "./services/duel-controller.mjs";
+import { openDuelArena } from "./ui/duel-app.mjs";
 
 const PARTIAL_TEMPLATES = [
   "systems/echoes/templates/actor/parts/consequences.hbs",
@@ -62,6 +73,7 @@ const PARTIAL_TEMPLATES = [
   "systems/echoes/templates/dialogs/apply-consequence.hbs",
   "systems/echoes/templates/dialogs/death-save-panel.hbs",
   "systems/echoes/templates/dialogs/tactical-panel.hbs",
+  "systems/echoes/templates/dialogs/duel-arena.hbs",
   "systems/echoes/templates/chat/roll-card.hbs",
   "systems/echoes/templates/chat/attack-card.hbs",
   "systems/echoes/templates/chat/damage-card.hbs",
@@ -69,7 +81,8 @@ const PARTIAL_TEMPLATES = [
   "systems/echoes/templates/chat/death-save-card.hbs",
   "systems/echoes/templates/chat/determination-card.hbs",
   "systems/echoes/templates/chat/manifestation-card.hbs",
-  "systems/echoes/templates/chat/tactical-card.hbs"
+  "systems/echoes/templates/chat/tactical-card.hbs",
+  "systems/echoes/templates/chat/duel-card.hbs"
 ];
 
 Hooks.once("init", async () => {
@@ -159,6 +172,9 @@ Hooks.once("init", async () => {
     default: "0.0.0"
   });
 
+  // Registro de configurações e queries ponto-a-ponto v14 do Sistema de Duelos (Fase G)
+  registerDuelSettingsAndQueries();
+
   // Helpers Handlebars mínimos e seguros
   Handlebars.registerHelper("echoesSigned", (value) => {
     const num = Number(value) || 0;
@@ -190,7 +206,15 @@ Hooks.once("init", async () => {
     performSprintAction,
     performCarefulDisengage,
     performCarelessDisengage,
-    performOpportunityAttack
+    performOpportunityAttack,
+    openDuelArena,
+    getActiveDuelState,
+    startDuelSession,
+    submitDuelSecretChoice,
+    executeDecisiveStrike,
+    gmCancelOrCloseDuel,
+    gmResetRoundLocks,
+    gmAdjustDuelState
   };
 
   // Preload de parciais com a API namespaced de v14

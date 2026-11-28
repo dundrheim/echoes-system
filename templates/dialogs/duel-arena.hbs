@@ -1,0 +1,364 @@
+<div class="echoes-duel-scroll" data-testid="duel-arena-body">
+  {{#unless hasDuel}}
+    {{#if isGM}}
+      <section class="echoes-card echoes-duel-setup" data-testid="duel-setup-panel">
+        <span class="echoes-dossier-tag">{{localize "ECHOES.PhaseG.setupTag"}}</span>
+        <h2 class="echoes-section-title">{{localize "ECHOES.PhaseG.setupTitle"}}</h2>
+        <p class="echoes-muted-note">{{localize "ECHOES.PhaseG.setupHint"}}</p>
+
+        <div class="echoes-form-grid echoes-cols-2">
+          <div class="echoes-card">
+            <h3 class="echoes-section-title">{{localize "ECHOES.PhaseG.duelistA"}}</h3>
+            <label class="echoes-field">
+              <span>{{localize "ECHOES.PhaseG.participant"}}</span>
+              <select name="duelActorA" data-testid="duel-setup-actor-a">
+                {{#each actors as |a|}}
+                  <option value="{{a.id}}">{{a.name}}</option>
+                {{/each}}
+              </select>
+            </label>
+            <div class="echoes-form-grid echoes-cols-2">
+              <label class="echoes-field">
+                <span>{{localize "ECHOES.Items.attribute"}}</span>
+                <select name="duelAttrA">
+                  {{#each attributeOptions as |opt|}}
+                    <option value="{{opt.value}}">{{opt.label}}</option>
+                  {{/each}}
+                </select>
+              </label>
+              <label class="echoes-field">
+                <span>{{localize "ECHOES.Items.skill"}}</span>
+                <select name="duelSkillA">
+                  {{#each skillOptions as |opt|}}
+                    <option value="{{opt.value}}" {{#if (echoesEq opt.value "melee")}}selected{{/if}}>{{opt.label}}</option>
+                  {{/each}}
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div class="echoes-card">
+            <h3 class="echoes-section-title">{{localize "ECHOES.PhaseG.duelistB"}}</h3>
+            <label class="echoes-field">
+              <span>{{localize "ECHOES.PhaseG.participant"}}</span>
+              <select name="duelActorB" data-testid="duel-setup-actor-b">
+                {{#each actors as |a|}}
+                  <option value="{{a.id}}">{{a.name}}</option>
+                {{/each}}
+              </select>
+            </label>
+            <div class="echoes-form-grid echoes-cols-2">
+              <label class="echoes-field">
+                <span>{{localize "ECHOES.Items.attribute"}}</span>
+                <select name="duelAttrB">
+                  {{#each attributeOptions as |opt|}}
+                    <option value="{{opt.value}}">{{opt.label}}</option>
+                  {{/each}}
+                </select>
+              </label>
+              <label class="echoes-field">
+                <span>{{localize "ECHOES.Items.skill"}}</span>
+                <select name="duelSkillB">
+                  {{#each skillOptions as |opt|}}
+                    <option value="{{opt.value}}" {{#if (echoesEq opt.value "melee")}}selected{{/if}}>{{opt.label}}</option>
+                  {{/each}}
+                </select>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="echoes-duel-setup-actions">
+          <button type="button" class="echoes-btn echoes-btn-primary" data-action="startDuel" data-testid="duel-start-btn">
+            <i class="fa-solid fa-swords" aria-hidden="true"></i>
+            <span>{{localize "ECHOES.PhaseG.startDuelBtn"}}</span>
+          </button>
+        </div>
+      </section>
+    {{else}}
+      <div class="echoes-card echoes-empty-card">
+        <p>{{localize "ECHOES.PhaseG.noActiveDuelPlayer"}}</p>
+      </div>
+    {{/if}}
+  {{else}}
+    <!-- Cabeçalho da Sessão de Duelo -->
+    <header class="echoes-card echoes-duel-topbar" data-testid="duel-topbar">
+      <div>
+        <span class="echoes-dossier-tag">{{localize "ECHOES.PhaseG.arenaTag"}}</span>
+        <strong data-testid="duel-round-indicator">{{localize "ECHOES.PhaseG.exchangeLabel"}} {{state.round}}</strong>
+        <span class="echoes-badge" data-testid="duel-status-badge">{{statusLabel}}</span>
+      </div>
+      <div class="echoes-duel-top-actions">
+        <button type="button" class="echoes-btn echoes-btn-ghost echoes-btn-compact" data-action="exportHistory" data-testid="duel-export-history">
+          <i class="fa-solid fa-scroll" aria-hidden="true"></i>
+          <span>{{localize "ECHOES.PhaseG.exportHistoryBtn"}}</span>
+        </button>
+        {{#if isGM}}
+          <button type="button" class="echoes-btn echoes-btn-secondary echoes-btn-compact" data-action="gmResetLocks" data-testid="duel-gm-reset-locks">
+            {{localize "ECHOES.PhaseG.gmResetLocksBtn"}}
+          </button>
+          <button type="button" class="echoes-btn echoes-btn-secondary echoes-btn-compact" data-action="gmAdjustPoints" data-testid="duel-gm-adjust">
+            {{localize "ECHOES.PhaseG.gmAdjustBtn"}}
+          </button>
+          {{#unless isFinished}}
+            <button type="button" class="echoes-btn echoes-btn-ghost echoes-btn-compact" data-action="gmCancelDuel" data-testid="duel-gm-cancel">
+              {{localize "ECHOES.PhaseG.gmCancelBtn"}}
+            </button>
+          {{/unless}}
+          <button type="button" class="echoes-btn echoes-btn-primary echoes-btn-compact" data-action="gmNewDuel" data-testid="duel-gm-new">
+            {{localize "ECHOES.PhaseG.gmNewDuelBtn"}}
+          </button>
+        {{/if}}
+      </div>
+    </header>
+
+    <!-- Painéis Espelhados A vs B -->
+    <div class="echoes-duel-grid">
+      <!-- Duelista A -->
+      <section class="echoes-card echoes-duelist-panel" data-testid="duelist-panel-A">
+        <div class="echoes-duelist-head">
+          <img class="echoes-portrait echoes-duel-portrait" src="{{state.actorAImg}}" alt="{{state.actorAName}}" />
+          <div class="echoes-duelist-meta">
+            <strong>{{state.actorAName}}</strong>
+            <span class="echoes-item-meta">{{state.competencyA.label}}</span>
+            <div class="echoes-duelist-badges">
+              <span class="echoes-badge">{{localize "ECHOES.PhaseG.baseInitShort"}}: {{state.baseInitiativeA}}</span>
+              {{#if (echoesEq state.priority "A")}}
+                <span class="echoes-badge echoes-badge-danger" data-testid="duel-priority-A">{{localize "ECHOES.PhaseG.priorityBadge"}}</span>
+              {{/if}}
+              {{#if state.advantagePendingA}}
+                <span class="echoes-badge is-good">{{localize "ECHOES.PhaseG.advantageNextBadge"}}</span>
+              {{/if}}
+            </div>
+          </div>
+        </div>
+
+        <div class="echoes-duel-tracks">
+          <div class="echoes-ds-track">
+            <span class="echoes-label-caps">{{localize "ECHOES.PhaseG.momentumLabel"}} (<span data-testid="duel-momentum-A">{{state.momentumA}}</span>/5)</span>
+            <div class="echoes-ds-pips">
+              {{#each momentumPipsA as |pip|}}
+                <span class="echoes-ds-pip is-success {{#if pip.filled}}is-filled{{/if}}"></span>
+              {{/each}}
+            </div>
+          </div>
+          <div class="echoes-ds-track">
+            <span class="echoes-label-caps">{{localize "ECHOES.PhaseG.tensionLabel"}} (<span data-testid="duel-tension-A">{{state.tensionA}}</span>/6)</span>
+            <div class="echoes-ds-pips">
+              {{#each tensionPipsA as |pip|}}
+                <span class="echoes-ds-pip is-failure {{#if pip.filled}}is-filled{{/if}}"></span>
+              {{/each}}
+            </div>
+          </div>
+        </div>
+
+        <div class="echoes-duel-choice-box" data-testid="duel-choice-box-A">
+          {{#if state.lockedA}}
+            <div class="echoes-duel-locked-notice" data-testid="duel-locked-A">
+              <i class="fa-solid fa-lock" aria-hidden="true"></i>
+              <span>{{localize "ECHOES.PhaseG.choiceLockedSecret"}}</span>
+            </div>
+          {{else if canPickA}}
+            <span class="echoes-label-caps">{{localize "ECHOES.PhaseG.stanceLabel"}}</span>
+            <div class="echoes-duel-btn-row">
+              {{#each stanceOptionsA as |opt|}}
+                <button
+                  type="button"
+                  class="echoes-btn echoes-btn-compact {{#if opt.selected}}echoes-btn-primary{{else}}echoes-btn-secondary{{/if}}"
+                  data-action="selectStance"
+                  data-side="A"
+                  data-stance="{{opt.value}}"
+                  data-testid="duel-A-stance-{{opt.value}}"
+                >{{opt.label}}</button>
+              {{/each}}
+            </div>
+
+            <span class="echoes-label-caps">{{localize "ECHOES.PhaseG.bidLabel"}}</span>
+            <div class="echoes-duel-btn-row">
+              {{#each bidOptionsA as |opt|}}
+                <button
+                  type="button"
+                  class="echoes-btn echoes-btn-compact {{#if opt.selected}}echoes-btn-primary{{else}}echoes-btn-secondary{{/if}}"
+                  data-action="selectBid"
+                  data-side="A"
+                  data-bid="{{opt.value}}"
+                  data-testid="duel-A-bid-{{opt.value}}"
+                >{{opt.label}}</button>
+              {{/each}}
+            </div>
+
+            <button
+              type="button"
+              class="echoes-btn echoes-btn-primary"
+              data-action="confirmChoice"
+              data-side="A"
+              data-testid="duel-A-confirm"
+            >
+              <i class="fa-solid fa-check-double" aria-hidden="true"></i>
+              <span>{{localize "ECHOES.PhaseG.confirmSecretBtn"}}</span>
+            </button>
+          {{else if isWaiting}}
+            <p class="echoes-empty-state" data-testid="duel-waiting-A">{{localize "ECHOES.PhaseG.awaitingOpponentSecret"}}</p>
+          {{/if}}
+        </div>
+      </section>
+
+      <!-- Centro VS -->
+      <div class="echoes-duel-center">
+        <span class="echoes-duel-vs">VS</span>
+        <span class="echoes-item-meta">{{localize "ECHOES.PhaseG.jokenpoHint"}}</span>
+      </div>
+
+      <!-- Duelista B -->
+      <section class="echoes-card echoes-duelist-panel" data-testid="duelist-panel-B">
+        <div class="echoes-duelist-head">
+          <img class="echoes-portrait echoes-duel-portrait" src="{{state.actorBImg}}" alt="{{state.actorBName}}" />
+          <div class="echoes-duelist-meta">
+            <strong>{{state.actorBName}}</strong>
+            <span class="echoes-item-meta">{{state.competencyB.label}}</span>
+            <div class="echoes-duelist-badges">
+              <span class="echoes-badge">{{localize "ECHOES.PhaseG.baseInitShort"}}: {{state.baseInitiativeB}}</span>
+              {{#if (echoesEq state.priority "B")}}
+                <span class="echoes-badge echoes-badge-danger" data-testid="duel-priority-B">{{localize "ECHOES.PhaseG.priorityBadge"}}</span>
+              {{/if}}
+              {{#if state.advantagePendingB}}
+                <span class="echoes-badge is-good">{{localize "ECHOES.PhaseG.advantageNextBadge"}}</span>
+              {{/if}}
+            </div>
+          </div>
+        </div>
+
+        <div class="echoes-duel-tracks">
+          <div class="echoes-ds-track">
+            <span class="echoes-label-caps">{{localize "ECHOES.PhaseG.momentumLabel"}} (<span data-testid="duel-momentum-B">{{state.momentumB}}</span>/5)</span>
+            <div class="echoes-ds-pips">
+              {{#each momentumPipsB as |pip|}}
+                <span class="echoes-ds-pip is-success {{#if pip.filled}}is-filled{{/if}}"></span>
+              {{/each}}
+            </div>
+          </div>
+          <div class="echoes-ds-track">
+            <span class="echoes-label-caps">{{localize "ECHOES.PhaseG.tensionLabel"}} (<span data-testid="duel-tension-B">{{state.tensionB}}</span>/6)</span>
+            <div class="echoes-ds-pips">
+              {{#each tensionPipsB as |pip|}}
+                <span class="echoes-ds-pip is-failure {{#if pip.filled}}is-filled{{/if}}"></span>
+              {{/each}}
+            </div>
+          </div>
+        </div>
+
+        <div class="echoes-duel-choice-box" data-testid="duel-choice-box-B">
+          {{#if state.lockedB}}
+            <div class="echoes-duel-locked-notice" data-testid="duel-locked-B">
+              <i class="fa-solid fa-lock" aria-hidden="true"></i>
+              <span>{{localize "ECHOES.PhaseG.choiceLockedSecret"}}</span>
+            </div>
+          {{else if canPickB}}
+            <span class="echoes-label-caps">{{localize "ECHOES.PhaseG.stanceLabel"}}</span>
+            <div class="echoes-duel-btn-row">
+              {{#each stanceOptionsB as |opt|}}
+                <button
+                  type="button"
+                  class="echoes-btn echoes-btn-compact {{#if opt.selected}}echoes-btn-primary{{else}}echoes-btn-secondary{{/if}}"
+                  data-action="selectStance"
+                  data-side="B"
+                  data-stance="{{opt.value}}"
+                  data-testid="duel-B-stance-{{opt.value}}"
+                >{{opt.label}}</button>
+              {{/each}}
+            </div>
+
+            <span class="echoes-label-caps">{{localize "ECHOES.PhaseG.bidLabel"}}</span>
+            <div class="echoes-duel-btn-row">
+              {{#each bidOptionsB as |opt|}}
+                <button
+                  type="button"
+                  class="echoes-btn echoes-btn-compact {{#if opt.selected}}echoes-btn-primary{{else}}echoes-btn-secondary{{/if}}"
+                  data-action="selectBid"
+                  data-side="B"
+                  data-bid="{{opt.value}}"
+                  data-testid="duel-B-bid-{{opt.value}}"
+                >{{opt.label}}</button>
+              {{/each}}
+            </div>
+
+            <button
+              type="button"
+              class="echoes-btn echoes-btn-primary"
+              data-action="confirmChoice"
+              data-side="B"
+              data-testid="duel-B-confirm"
+            >
+              <i class="fa-solid fa-check-double" aria-hidden="true"></i>
+              <span>{{localize "ECHOES.PhaseG.confirmSecretBtn"}}</span>
+            </button>
+          {{else if isWaiting}}
+            <p class="echoes-empty-state" data-testid="duel-waiting-B">{{localize "ECHOES.PhaseG.awaitingOpponentSecret"}}</p>
+          {{/if}}
+        </div>
+      </section>
+    </div>
+
+    <!-- Desempate de Dupla Exposição -->
+    {{#if isTiebreaker}}
+      <section class="echoes-card echoes-duel-decisive-banner" data-testid="duel-tiebreaker-banner">
+        <strong>{{localize "ECHOES.PhaseG.tiebreakerTitle"}}</strong>
+        <p class="echoes-muted-note">{{victoryReasonLabel}}</p>
+        {{#if isGM}}
+          <button type="button" class="echoes-btn echoes-btn-primary" data-action="runTiebreaker" data-testid="duel-run-tiebreaker">
+            {{localize "ECHOES.PhaseG.runTiebreakerBtn"}}
+          </button>
+        {{/if}}
+      </section>
+    {{/if}}
+
+    <!-- Banner de Golpe Decisivo -->
+    {{#if isDecisiveStrike}}
+      <section class="echoes-card echoes-duel-decisive-banner" data-testid="duel-decisive-banner">
+        <div>
+          <span class="echoes-dossier-tag">{{localize "ECHOES.PhaseG.decisiveStrikeTag"}}</span>
+          <strong>{{winnerName}} — {{victoryReasonLabel}}</strong>
+        </div>
+        {{#if canExecuteDecisive}}
+          <div class="echoes-duel-btn-row">
+            <button type="button" class="echoes-btn echoes-btn-secondary" data-action="decisiveNonLethal" data-testid="duel-decisive-nonlethal">
+              <i class="fa-solid fa-hand-fist" aria-hidden="true"></i>
+              <span>{{localize "ECHOES.PhaseG.decisiveNonLethalBtn"}}</span>
+            </button>
+            <button type="button" class="echoes-btn echoes-btn-primary" data-action="decisiveLethal" data-testid="duel-decisive-lethal">
+              <i class="fa-solid fa-burst" aria-hidden="true"></i>
+              <span>{{localize "ECHOES.PhaseG.decisiveLethalBtn"}}</span>
+            </button>
+          </div>
+        {{/if}}
+      </section>
+    {{/if}}
+
+    <!-- Histórico das Trocas -->
+    <section class="echoes-card" data-testid="duel-history-section">
+      <h3 class="echoes-section-title">{{localize "ECHOES.PhaseG.historyTitle"}} ({{historyView.length}})</h3>
+      {{#if historyView.length}}
+        <ul class="echoes-item-list">
+          {{#each historyView as |h|}}
+            <li class="echoes-item-row echoes-duel-history-row" data-testid="duel-history-round-{{h.round}}">
+              <span class="echoes-badge">T{{h.round}}</span>
+              <div class="echoes-item-main">
+                <strong>
+                  {{../state.actorAName}}: {{h.stanceALabel}} / {{h.bidALabel}} = {{h.totalA}}
+                  &nbsp;vs&nbsp;
+                  {{../state.actorBName}}: {{h.stanceBLabel}} / {{h.bidBLabel}} = {{h.totalB}}
+                </strong>
+                <span class="echoes-item-meta">
+                  {{localize "ECHOES.PhaseG.roundWinnerLabel"}}: <strong>{{h.winnerName}}</strong>
+                  · Momentum {{h.momentumA}}–{{h.momentumB}} · Tensão {{h.tensionA}}–{{h.tensionB}}
+                </span>
+              </div>
+            </li>
+          {{/each}}
+        </ul>
+      {{else}}
+        <p class="echoes-empty-state">{{localize "ECHOES.PhaseG.noHistoryYet"}}</p>
+      {{/if}}
+    </section>
+  {{/unless}}
+</div>

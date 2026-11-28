@@ -2,9 +2,20 @@
 
 Todas as alterações notáveis no sistema **Echoes** para Foundry VTT serão documentadas neste arquivo.
 
-## [Unreleased] — Fase D (Consequências, Agravamento em Cadeia, Downed, Determinação e Death Saves)
+## [Unreleased] — Fases D, E, F e G (Foundry VTT v14)
 
-### Adicionado
+### Adicionado — Fase G (Sistema de Duelos 1.0 Multiplayer)
+- **Engine pura de Duelos 1.0 (`module/services/duel-engine.mjs`):** Momentum `0..5` (marco `3` = `+2` na próxima Troca uma única vez; `5` = vitória verificada antes de punir Tensão `6`), Tensão `0..6` (`+1` natural/troca + aposta `0/1/2`), Jokenpô (`aggressive > technical > defensive > aggressive`, `+2`), Apostas (`0`: `+0`, `1`: `+1T/+1Init/+2Roll`, `2`: `+2T/+2Init/+4Roll`), Prioridade (`+1` apenas na 1ª Troca; desempates nas demais), margens (`1..2 = +1`, `3..4 = +2`, `5+ = +3`), exposição simples/dupla com tiebreaker e validação anti-duplicação por `stateVersion`.
+- **Controlador autoritativo multiplayer seguro (`module/services/duel-controller.mjs`):** estado público persistente (`activeDuelState`) jamais contém escolhas secretas (`stance`/`bid`) antes da revelação simultânea; jogadores enviam escolhas ponto-a-ponto ao GM ativo via `CONFIG.queries` v14 (`activeGM.query`), sem broadcast; GM valida permissões/versão, recomputa bônus reais dos Actors, rola `foundry.dice.Roll("2d6")` e suporta reconexão pós-F5 e controles de recuperação/cancelamento GM.
+- **Arena de Duelos dedicada (`module/ui/duel-app.mjs`, `templates/dialogs/duel-arena.hbs`, `templates/chat/duel-card.hbs`, `styles/duel.css`):** `ApplicationV2` espelhada (`~980×680`), Golpe Decisivo Não Letal (narrativo) ou Letal integrado ao diálogo de ataque v0.3 (`+2` acerto / `+4` dano), histórico completo e exportação para chat.
+
+### Adicionado — Fase F (Tática e Iniciativa)
+- **Serviço tático e integração com Combat Tracker (`module/services/tactics.mjs`, `module/ui/tactical-panel.mjs`, `templates/dialogs/tactical-panel.hbs`, `templates/chat/tactical-card.hbs`):** economia `1 Principal + 1 Movimento + 1 Reação` (+ ações extras de Dons) armazenada por `Combatant` com reset automático no início do turno (`combatTurnChange`), **Engajamento explícito** (jamais deduzido por pixels de grid), **Flanqueamento / Superioridade Numérica** (`+1` com 2 aliados, `+2` com 3+ aliados corpo a corpo, pré-preenchido no diálogo de ataque), **Corrida** (`2` faixas totais + bônus de Mobilidade de Dons), **Recuo Cuidadoso** (sem AoO), **Ataques de Oportunidade** consumindo Reação e bloqueando 2º AoO na rodada, e rotulagem de **5 faixas abstratas** pelo GM.
+
+### Adicionado — Fase E (Dons e Manifestações Completos)
+- **Serviço completo de Dons e Manifestações (`module/services/gifts.mjs`, `templates/chat/manifestation-card.hbs`):** múltiplos Dons independentes com PM isolado, classificação explícita `Passivo / Ativo / Reativo / Automático`, acionamento de **Ataque Sobrenatural** integrado ao fluxo v0.3, consumo de Reação em Manifestações reativas, usos por cena opcionais, agregação de **Mobilidade Aprimorada** (`mobilityBonusBands`), resumo auditável de bônus ativos e bônus duplicados suprimidos na aba **Dons** (com suporte a exceção GM `gmAllowStack`).
+
+### Adicionado — Fase D (Consequências, Agravamento em Cadeia, Downed, Determinação e Death Saves)
 - **Motor determinístico de Consequências e Agravamento em Cadeia (`module/services/consequences.mjs`):**
   - Aplicação atômica nos exatamente **3 slots compartilhados** (`Leve`, `Moderada`, `Severa`), promovendo consequências ocupadas de cima para baixo preservando `kind`, `description`, `source` e `id`, liberando o slot original sem duplicar ferimentos.
   - **Downed automático** por overflow acima de `Severa` (sem mutação parcial), por ocupação de todos os 3 slots (`allSlots`), por **Limiar Crítico** (`critical`, gerando pendência idempotente de ferimento permanente por `attackId`) ou incapacitação de **Figurante NPC**.

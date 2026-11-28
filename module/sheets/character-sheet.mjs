@@ -31,6 +31,7 @@ import {
   triggerManifestationUse
 } from "../services/gifts.mjs";
 import { openTacticalPanel } from "../ui/tactical-panel.mjs";
+import { openDuelArena } from "../ui/duel-app.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
@@ -87,6 +88,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       rollInitiative: EchoesCharacterSheet.#onRollInitiative,
       quickTest: EchoesCharacterSheet.#onQuickTest,
       openTactical: EchoesCharacterSheet.#onOpenTactical,
+      openDuel: EchoesCharacterSheet.#onOpenDuel,
       rollAttribute: EchoesCharacterSheet.#onRollAttribute,
       rollSkill: EchoesCharacterSheet.#onRollSkill,
       stepStat: EchoesCharacterSheet.#onStepStat,
@@ -649,6 +651,11 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
   static #onOpenTactical() {
     if (this.document.limited) return;
     openTacticalPanel();
+  }
+
+  static #onOpenDuel() {
+    if (this.document.limited) return;
+    openDuelArena();
   }
 
   static async #onRollAttribute(event, target) {

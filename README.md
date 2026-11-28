@@ -15,11 +15,11 @@
 | **Fase C** | Fluxo completo de ataques PC/NPC, dano, armaduras, alcance abstrato, Drag & Drop | **Implementada (regras preservadas na migração v14)** |
 | **Migração v13 → v14 (14.371)** | API pública v14 (`CONFIG.ChatMessage.modes`, `core.messageMode`, `ChatMessage#applyMode`, `author`, namespaces `foundry.*`, `async _onRender`) + suíte permanente **Vitest + Playwright E2E** | **Concluída e validada no Foundry VTT `14.371`** |
 | **Release v0.3.0** | Revisão de combate v0.3 (armaduras nos Limiares, dano sem Atributo, 7 presets, tiros Engajados `-1`/`-2`, Limiar Crítico `Severa+3`), GM extraordinário (`>3`/`>5` sem clamp), 3 textos individuais de Consequências, Biblioteca de 30 Efeitos + 7 Dimensões, migração idempotente e empacotamento ZIP | **Concluída e validada (`v0.3.0`)** |
-| **Fase D** | Agravamento em cadeia nos 3 slots, Downed (overflow / 3 slots / Crítico / Figurante), mitigação 2 PD, recuperação narrativa, reroll 1 PD no chat, painel PD + Nova Sessão, Death Saves `1d20`, Medicina `Dif. 13` e pendências de ferimento permanente | **Concluída e validada no Foundry VTT `14.371` (`echoes-test`: 27 estáticos + 52 Vitest + 10 Playwright E2E PASS)** |
-| **Fase E** | Sistema completo de Dons, PM, efeitos automáticos e narrativos | Pendente |
-| **Fase F** | Combat Tracker, economia de ações, reações, AoO, engajamento e flanco | Pendente |
-| **Fase G** | Janela dedicada de Duelos 1.0 (escolhas secretas, autoridade GM) | Pendente |
-| **Fase H** | Estabilização, migração de dados, compêndios iniciais e pacote ZIP `0.1.0` | Pendente |
+| **Fase D** | Agravamento em cadeia nos 3 slots, Downed (overflow / 3 slots / Crítico / Figurante), mitigação 2 PD, recuperação narrativa, reroll 1 PD no chat, painel PD + Nova Sessão, Death Saves `1d20`, Medicina `Dif. 13` e pendências de ferimento permanente | **Concluída e validada (`a5cc55e`)** |
+| **Fase E** | Dons múltiplos independentes completos, ativações Passivo/Ativo/Reativo, Ataque Sobrenatural integrado ao combate v0.3, usos/cena, Mobilidade Aprimorada e auditoria de bônus ativos/suprimidos | **Concluída e validada (`188e734`)** |
+| **Fase F** | Combat Tracker v14, economia de ações (A/M/R + reset de turno), Engajamento explícito, Flanqueamento (+1/+2), Corrida, Recuo Cuidadoso, Ataques de Oportunidade e 5 faixas abstratas | **Concluída e validada (`fdf44a4`)** |
+| **Fase G** | Arena dedicada de Duelos 1.0 (`ApplicationV2`), Jokenpô, apostas secretas via `CONFIG.queries` v14 (zero vazamento), Momentum/Tensão, reconexão pós-F5 e Golpe Decisivo integrado ao combate v0.3 | **Concluída e validada no Foundry VTT `14.371` (`27` estáticos + `68` Vitest + `13` Playwright E2E/Multiplayer PASS)** |
+| **Fase H** | Estabilização, migração de dados, compêndios iniciais e pacote ZIP Alpha/Release | Pendente |
 
 ---
 

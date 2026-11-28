@@ -1,0 +1,55 @@
+<div class="echoes-chat-card echoes-duel-chat-card" data-testid="chat-duel-card">
+  {{#if isExchange}}
+    <header class="echoes-chat-card-header">
+      <div class="echoes-chat-titles">
+        <span class="echoes-chat-subtitle">{{localize "ECHOES.PhaseG.arenaTag"}} · {{localize "ECHOES.PhaseG.exchangeLabel"}} {{result.round}}</span>
+        <strong class="echoes-chat-title">{{state.actorAName}} vs {{state.actorBName}}</strong>
+      </div>
+    </header>
+
+    <div class="echoes-chat-roll-body">
+      <ul class="echoes-chat-breakdown">
+        <li class="echoes-breakdown-item">
+          <span class="echoes-breakdown-label">
+            <strong>{{state.actorAName}}</strong> ({{stanceALabel}} · {{bidALabel}})
+          </span>
+          <strong class="echoes-breakdown-val">{{result.totalA}}</strong>
+        </li>
+        <li class="echoes-breakdown-item">
+          <span class="echoes-breakdown-label">
+            <strong>{{state.actorBName}}</strong> ({{stanceBLabel}} · {{bidBLabel}})
+          </span>
+          <strong class="echoes-breakdown-val">{{result.totalB}}</strong>
+        </li>
+      </ul>
+
+      <div class="echoes-chat-outcome">
+        {{#if winnerName}}
+          <span class="echoes-outcome-badge is-success">{{winnerName}} (+{{#if result.momentumGainA}}{{result.momentumGainA}}{{else}}{{result.momentumGainB}}{{/if}} Mom.)</span>
+        {{else}}
+          <span class="echoes-chat-muted-result">{{localize "ECHOES.PhaseG.tieShort"}}</span>
+        {{/if}}
+        <span class="echoes-chat-muted-result">
+          Mom. {{result.momentumA}}–{{result.momentumB}} · Tens. {{result.tensionA}}–{{result.tensionB}}
+        </span>
+      </div>
+
+      {{#if decisiveWinnerName}}
+        <div class="echoes-chat-outcome">
+          <span class="echoes-outcome-badge is-failure">{{localize "ECHOES.PhaseG.decisiveStrikeTag"}}: {{decisiveWinnerName}}</span>
+          <span class="echoes-chat-muted-result">{{victoryReasonLabel}}</span>
+        </div>
+      {{/if}}
+    </div>
+  {{else}}
+    <header class="echoes-chat-card-header">
+      <div class="echoes-chat-titles">
+        <span class="echoes-chat-subtitle">{{localize "ECHOES.PhaseG.arenaTag"}}</span>
+        <strong class="echoes-chat-title">{{state.actorAName}} vs {{state.actorBName}}</strong>
+      </div>
+    </header>
+    <div class="echoes-chat-roll-body">
+      <p class="echoes-chat-detail-line">{{headline}}</p>
+    </div>
+  {{/if}}
+</div>

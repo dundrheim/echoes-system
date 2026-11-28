@@ -1,16 +1,166 @@
 /* ==========================================================================
-   ECHOES — Base Visual para Arena de Duelos (Fase G)
+   ECHOES — Arena de Duelos 1.0 (Fase G | ApplicationV2 — MI13 / C.O.P.S.)
    ========================================================================== */
 
 .echoes-duel-app .window-content {
   background: var(--e-bg);
   color: var(--e-text);
   font-family: var(--e-font-sans);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.echoes-duel-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.echoes-duel-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.echoes-duel-setup-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.echoes-duel-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-left: 3px solid var(--e-red);
+}
+
+.echoes-duel-top-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
 }
 
 .echoes-duel-grid {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  gap: 12px;
-  padding: 12px;
+  grid-template-columns: minmax(0, 1fr) 92px minmax(0, 1fr);
+  gap: 10px;
+  align-items: stretch;
+}
+
+.echoes-duelist-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-top: 2px solid var(--e-red);
+}
+
+.echoes-duelist-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.echoes-duel-portrait {
+  width: 58px;
+  height: 58px;
+  flex: 0 0 58px;
+  object-fit: cover;
+  border-radius: var(--e-radius);
+  border: 1px solid var(--e-red);
+}
+
+.echoes-duelist-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.echoes-duelist-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.echoes-duel-tracks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.echoes-duel-choice-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: var(--e-radius);
+  background: var(--e-bg);
+  border: 1px solid var(--e-line);
+}
+
+.echoes-duel-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.echoes-duel-btn-row .echoes-btn {
+  flex: 1 1 auto;
+}
+
+.echoes-duel-locked-notice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 8px;
+  border-radius: var(--e-radius);
+  background: rgba(105, 182, 154, 0.14);
+  border: 1px solid var(--e-good);
+  color: var(--e-good);
+  font-weight: 700;
+  font-size: 0.84rem;
+}
+
+.echoes-duel-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.echoes-duel-vs {
+  font-family: var(--e-font-mono);
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--e-red-bright);
+  padding: 6px 10px;
+  border-radius: var(--e-radius);
+  border: 1px solid var(--e-red);
+  background: var(--e-red-soft);
+}
+
+.echoes-duel-decisive-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border: 1px solid var(--e-red-bright);
+  background: var(--e-red-soft);
+}
+
+.echoes-duel-history-row {
+  font-size: 0.8rem;
 }
