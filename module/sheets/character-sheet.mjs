@@ -364,23 +364,43 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
   }
 
   static async #onRollInitiative() {
-    await rollActorInitiative(this.document);
+    try {
+      await rollActorInitiative(this.document);
+    } catch (err) {
+      console.error("Echoes | Erro ao rolar iniciativa:", err);
+      ui.notifications.error(err.message);
+    }
   }
 
   static async #onQuickTest() {
-    await openCharacterCheckDialog(this.document);
+    try {
+      await openCharacterCheckDialog(this.document);
+    } catch (err) {
+      console.error("Echoes | Erro ao abrir Teste rápido:", err);
+      ui.notifications.error(err.message);
+    }
   }
 
   static async #onRollAttribute(event, target) {
     const attributeId = target.dataset.attribute;
     if (!attributeId) return;
-    await openCharacterCheckDialog(this.document, { attributeId });
+    try {
+      await openCharacterCheckDialog(this.document, { attributeId });
+    } catch (err) {
+      console.error("Echoes | Erro ao abrir teste de Atributo:", err);
+      ui.notifications.error(err.message);
+    }
   }
 
   static async #onRollSkill(event, target) {
     const skillId = target.dataset.skill;
     if (!skillId) return;
-    await openCharacterCheckDialog(this.document, { skillId });
+    try {
+      await openCharacterCheckDialog(this.document, { skillId });
+    } catch (err) {
+      console.error("Echoes | Erro ao abrir teste de Skill:", err);
+      ui.notifications.error(err.message);
+    }
   }
 
   static async #onStepStat(event, target) {

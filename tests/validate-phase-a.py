@@ -330,6 +330,11 @@ def check_phase_b_components() -> None:
     else:
         ok("Fase B: dialogs.mjs utiliza DialogV2 nativo v13")
 
+    if "entry?.label" not in dialogs_src:
+        fail("module/ui/dialogs.mjs deve ler entry.label de CONFIG.Dice.rollModes (objeto no v13)")
+    else:
+        ok("Fase B: dialogs.mjs trata objetos { label, icon } de CONFIG.Dice.rollModes no v13")
+
 
 def main() -> int:
     print("=== Echoes — Validação Automatizada (Fases A–B) ===\n")

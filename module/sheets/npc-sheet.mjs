@@ -118,17 +118,27 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   }
 
   static async #onRollInitiative() {
-    await rollActorInitiative(this.document);
+    try {
+      await rollActorInitiative(this.document);
+    } catch (err) {
+      console.error("Echoes | Erro ao rolar iniciativa de NPC:", err);
+      ui.notifications.error(err.message);
+    }
   }
 
   static async #onRollBonusCheck(event, target) {
     const index = Number(target.dataset.index);
     const check = this.document.system.bonusChecks?.[index];
     if (!check) return;
-    await openNpcCheckDialog(this.document, {
-      label: check.label,
-      bonus: check.bonus
-    });
+    try {
+      await openNpcCheckDialog(this.document, {
+        label: check.label,
+        bonus: check.bonus
+      });
+    } catch (err) {
+      console.error("Echoes | Erro ao rolar teste notável de NPC:", err);
+      ui.notifications.error(err.message);
+    }
   }
 
   static async #onToggleResource(event, target) {

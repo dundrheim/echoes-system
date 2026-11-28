@@ -14,11 +14,14 @@ import {
 
 function getRollModeOptions() {
   const current = game.settings.get("core", "rollMode");
-  return Object.entries(CONFIG.Dice.rollModes).map(([value, labelKey]) => ({
-    value,
-    label: game.i18n.localize(labelKey),
-    selected: value === current
-  }));
+  return Object.entries(CONFIG.Dice.rollModes).map(([value, entry]) => {
+    const labelKey = typeof entry === "string" ? entry : (entry?.label ?? value);
+    return {
+      value,
+      label: game.i18n.localize(labelKey),
+      selected: value === current
+    };
+  });
 }
 
 function getDifficultyOptions(defaultDifficulty = 10) {
@@ -164,15 +167,19 @@ export async function openCharacterCheckDialog(
         }
 
         if (modsListEl) {
+          modsListEl.replaceChildren();
           if (stacked.applied.length === 0) {
-            modsListEl.innerHTML = `<span class="echoes-muted-note">${game.i18n.localize("ECHOES.Rolls.noActiveManifestations")}</span>`;
+            const emptyNote = document.createElement("span");
+            emptyNote.className = "echoes-muted-note";
+            emptyNote.textContent = game.i18n.localize("ECHOES.Rolls.noActiveManifestations");
+            modsListEl.append(emptyNote);
           } else {
-            modsListEl.innerHTML = stacked.applied
-              .map(
-                (m) =>
-                  `<span class="echoes-badge">${foundry.utils.escapeHTML(m.label)} (${formatSigned(m.value)})</span>`
-              )
-              .join(" ");
+            for (const m of stacked.applied) {
+              const badge = document.createElement("span");
+              badge.className = "echoes-badge";
+              badge.textContent = `${m.label} (${formatSigned(m.value)})`;
+              modsListEl.append(badge);
+            }
           }
         }
 
