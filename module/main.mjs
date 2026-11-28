@@ -39,6 +39,19 @@ import {
   summarizeActorGiftModifiers,
   triggerManifestationUse
 } from "./services/gifts.mjs";
+import {
+  handleCombatTurnStart,
+  setCombatEngagement,
+  setCombatAbstractRange,
+  performSprintAction,
+  performCarefulDisengage,
+  performCarelessDisengage,
+  performOpportunityAttack
+} from "./services/tactics.mjs";
+import {
+  openTacticalPanel,
+  refreshTacticalPanelIfOpen
+} from "./ui/tactical-panel.mjs";
 
 const PARTIAL_TEMPLATES = [
   "systems/echoes/templates/actor/parts/consequences.hbs",
@@ -48,13 +61,15 @@ const PARTIAL_TEMPLATES = [
   "systems/echoes/templates/dialogs/effect-picker.hbs",
   "systems/echoes/templates/dialogs/apply-consequence.hbs",
   "systems/echoes/templates/dialogs/death-save-panel.hbs",
+  "systems/echoes/templates/dialogs/tactical-panel.hbs",
   "systems/echoes/templates/chat/roll-card.hbs",
   "systems/echoes/templates/chat/attack-card.hbs",
   "systems/echoes/templates/chat/damage-card.hbs",
   "systems/echoes/templates/chat/consequence-card.hbs",
   "systems/echoes/templates/chat/death-save-card.hbs",
   "systems/echoes/templates/chat/determination-card.hbs",
-  "systems/echoes/templates/chat/manifestation-card.hbs"
+  "systems/echoes/templates/chat/manifestation-card.hbs",
+  "systems/echoes/templates/chat/tactical-card.hbs"
 ];
 
 Hooks.once("init", async () => {
@@ -168,7 +183,14 @@ Hooks.once("init", async () => {
     rerollCheckWithDetermination,
     restoreDeterminationNewSession,
     summarizeActorGiftModifiers,
-    triggerManifestationUse
+    triggerManifestationUse,
+    openTacticalPanel,
+    setCombatEngagement,
+    setCombatAbstractRange,
+    performSprintAction,
+    performCarefulDisengage,
+    performCarelessDisengage,
+    performOpportunityAttack
   };
 
   // Preload de parciais com a API namespaced de v14
@@ -299,4 +321,48 @@ Hooks.on("renderChatMessageHTML", (message, html) => {
       });
     }
   }
+});
+
+/**
+ * Fase F — Combat Tracker v14: reset automático de Ação/Movimento/Reação no início do turno
+ * exclusivamente para o combatente ativo (somente GM executa).
+ */
+Hooks.on("combatTurnChange", async (combat, prior, current) => {
+  if (game.user?.isGM && current?.combatantId) {
+    const activeCombatant = combat.combatants.get(current.combatantId);
+    if (activeCombatant) {
+      await handleCombatTurnStart(combat, activeCombatant);
+    }
+  }
+  refreshTacticalPanelIfOpen();
+});
+
+for (const hookName of ["updateCombat", "updateCombatant", "createCombatant", "deleteCombatant", "deleteCombat"]) {
+  Hooks.on(hookName, () => {
+    refreshTacticalPanelIfOpen();
+  });
+}
+
+/**
+ * Fase F — Injeta botão compacto para abrir o Painel Tático Echoes no Combat Tracker v14.
+ */
+Hooks.on("renderCombatTracker", (app, html) => {
+  const root = html instanceof HTMLElement ? html : html?.[0];
+  if (!root || root.querySelector(".echoes-tracker-toolbar")) return;
+  const header = root.querySelector("header.combat-tracker-header, .combat-tracker-header");
+  if (!header) return;
+
+  const bar = document.createElement("div");
+  bar.className = "echoes-tracker-toolbar";
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "echoes-btn echoes-btn-secondary echoes-btn-compact";
+  btn.dataset.testid = "tracker-open-tactical";
+  btn.innerHTML = `<i class="fa-solid fa-chess-knight" aria-hidden="true"></i><span>${game.i18n.localize("ECHOES.PhaseF.panelTitle")}</span>`;
+  btn.addEventListener("click", (e) => {
+    e.preventDefault();
+    openTacticalPanel();
+  });
+  bar.appendChild(btn);
+  header.appendChild(bar);
 });

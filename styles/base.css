@@ -787,3 +787,58 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   ECHOES — Fase F: Painel Tático & Combat Tracker
+   ========================================================================== */
+.echoes-tactical-panel .window-content {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.echoes-tactical-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.echoes-tactical-summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-left: 3px solid var(--e-red);
+}
+
+.echoes-tactical-row {
+  align-items: flex-start;
+}
+
+.echoes-tactical-row.is-active-turn {
+  border-color: var(--e-red-bright);
+  background: var(--e-red-soft);
+}
+
+.echoes-tactical-controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+}
+
+.echoes-align-end {
+  justify-content: flex-end;
+}
+
+.echoes-tracker-toolbar {
+  display: flex;
+  justify-content: center;
+  padding: 4px 6px;
+}

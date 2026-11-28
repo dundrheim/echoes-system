@@ -21,6 +21,7 @@ import {
   rollWeaponDamageManual
 } from "../services/combat.mjs";
 import { getMessageModeOptions, getCurrentMessageMode } from "../services/chat.mjs";
+import { resolveCombatTacticalContextForAttack } from "../services/tactics.mjs";
 
 function getDifficultyOptions(defaultDifficulty = 10) {
   return [
@@ -365,13 +366,53 @@ function buildTargetOptions(attacker) {
  * alvo, distância abstrata, seleção manual de Engajamento (curta -1 / longa -2),
  * flanco, surpresa (+4 dano), aplicabilidade de armadura nos Limiares e prévia ao vivo.
  */
-export async function openAttackDialog(actor, weapon) {
+export async function openAttackDialog(
+  actor,
+  weapon,
+  {
+    preselectedTargetActor = null,
+    defaultRange = null,
+    defaultSituationalAttackBonus = 0,
+    defaultSituationalDamageBonus = 0
+  } = {}
+) {
   if (!actor || !weapon) return null;
 
   const sys = weapon.system;
   const preview = computeWeaponPreview(actor, weapon);
   const { options: targetOptions, lookup: targetLookup } = buildTargetOptions(actor);
+
+  // Se houver alvo pré-selecionado (ex.: AoO ou Golpe Decisivo) fora do canvas, garante opção na lista
+  if (preselectedTargetActor) {
+    let matchedKey = null;
+    for (const [key, val] of targetLookup.entries()) {
+      if (val.actor?.id === preselectedTargetActor.id) {
+        matchedKey = key;
+        break;
+      }
+    }
+    if (!matchedKey) {
+      matchedKey = `actor:${preselectedTargetActor.id}`;
+      targetLookup.set(matchedKey, { actor: preselectedTargetActor, token: null });
+      targetOptions.unshift({
+        key: matchedKey,
+        label: preselectedTargetActor.name,
+        selected: true
+      });
+    }
+    for (const opt of targetOptions) {
+      opt.selected = opt.key === matchedKey;
+    }
+  }
+
+  const initialSelectedOpt = targetOptions.find((o) => o.selected) ?? null;
+  const initialTargetActor = initialSelectedOpt ? targetLookup.get(initialSelectedOpt.key)?.actor ?? null : null;
+  const initialTactical = resolveCombatTacticalContextForAttack(actor, initialTargetActor, {
+    isMelee: ["unarmed", "melee"].includes(sys.category)
+  });
+
   const effectiveRange = sys.range || "immediate";
+  const initialRange = defaultRange || initialTactical.declaredRange || effectiveRange;
   const isMeleeWeapon = ["unarmed", "melee"].includes(sys.category);
   const firearmSize = resolveFirearmSize(weapon);
   const firearmPenaltyIfEngaged = getEngagedFirearmPenalty(weapon, { engaged: true });
@@ -379,7 +420,7 @@ export async function openAttackDialog(actor, weapon) {
   const rangeOptions = RANGE_BANDS.map((band) => ({
     value: band,
     label: game.i18n.localize(`ECHOES.Ranges.${band}`),
-    selected: band === effectiveRange
+    selected: band === initialRange
   }));
 
   const content = await foundry.applications.handlebars.renderTemplate(
@@ -494,6 +535,30 @@ export async function openAttackDialog(actor, weapon) {
           }
         }
       };
+
+      // Aplica pré-seleção tática explícita (Fase F: Engajamento/Flanco/Faixa do Combat ativo + overrides de chamada)
+      if (engagedEl && initialTactical.engaged) {
+        engagedEl.checked = true;
+      }
+      if (flankEl && isMeleeWeapon && initialTactical.flankBonus > 0) {
+        flankEl.value = String(initialTactical.flankBonus);
+      }
+      if (sitAtkEl && defaultSituationalAttackBonus) {
+        sitAtkEl.value = String(defaultSituationalAttackBonus);
+      }
+      if (sitDmgEl && defaultSituationalDamageBonus) {
+        sitDmgEl.value = String(defaultSituationalDamageBonus);
+      }
+
+      targetEl?.addEventListener("change", () => {
+        const tgtEntry = targetLookup.get(targetEl.value || "");
+        const tact = resolveCombatTacticalContextForAttack(actor, tgtEntry?.actor ?? null, {
+          isMelee: isMeleeWeapon
+        });
+        if (engagedEl) engagedEl.checked = Boolean(tact.engaged);
+        if (flankEl && isMeleeWeapon) flankEl.value = String(tact.flankBonus);
+        if (rangeEl && tact.declaredRange) rangeEl.value = tact.declaredRange;
+      });
 
       for (const el of [targetEl, rangeEl, gmOverrideEl, engagedEl, armorAppEl, flankEl, surpriseEl, sitAtkEl, sitDmgEl]) {
         el?.addEventListener("change", updatePreview);

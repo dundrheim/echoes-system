@@ -30,6 +30,7 @@ import {
   summarizeActorGiftModifiers,
   triggerManifestationUse
 } from "../services/gifts.mjs";
+import { openTacticalPanel } from "../ui/tactical-panel.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
@@ -85,6 +86,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       editImage: EchoesCharacterSheet.#onEditImage,
       rollInitiative: EchoesCharacterSheet.#onRollInitiative,
       quickTest: EchoesCharacterSheet.#onQuickTest,
+      openTactical: EchoesCharacterSheet.#onOpenTactical,
       rollAttribute: EchoesCharacterSheet.#onRollAttribute,
       rollSkill: EchoesCharacterSheet.#onRollSkill,
       stepStat: EchoesCharacterSheet.#onStepStat,
@@ -642,6 +644,11 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       console.error("Echoes | Erro ao abrir Teste rápido:", err);
       ui.notifications.error(err.message);
     }
+  }
+
+  static #onOpenTactical() {
+    if (this.document.limited) return;
+    openTacticalPanel();
   }
 
   static async #onRollAttribute(event, target) {

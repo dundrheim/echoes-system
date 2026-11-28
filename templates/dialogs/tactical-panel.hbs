@@ -1,0 +1,281 @@
+<div class="echoes-tactical-scroll" data-testid="tactical-panel-body">
+  {{#unless hasCombat}}
+    <div class="echoes-card echoes-empty-card">
+      <p>{{localize "ECHOES.PhaseF.noActiveCombat"}}</p>
+    </div>
+  {{else}}
+    <div class="echoes-card echoes-tactical-summary-bar">
+      <div>
+        <span class="echoes-dossier-tag">{{localize "ECHOES.PhaseF.trackerTag"}}</span>
+        <strong>{{localize "ECHOES.PhaseF.roundLabel"}} {{round}} · {{localize "ECHOES.PhaseF.turnLabel"}} {{turn}}</strong>
+      </div>
+      <span class="echoes-item-meta">{{localize "ECHOES.PhaseF.explicitRulesHint"}}</span>
+    </div>
+
+    <!-- Combatentes: Iniciativa, Economia A/M/R, Mobilidade e Ações Táticas -->
+    <section class="echoes-card">
+      <h2 class="echoes-section-title">{{localize "ECHOES.PhaseF.combatantsTitle"}} ({{combatants.length}})</h2>
+      <ul class="echoes-item-list">
+        {{#each combatants as |c|}}
+          <li class="echoes-item-row echoes-tactical-row {{#if c.isActiveTurn}}is-active-turn{{/if}}" data-combatant-id="{{c.id}}" data-testid="tactical-combatant-{{c.id}}">
+            <img class="echoes-item-icon" src="{{c.img}}" alt="{{c.name}}" />
+            <div class="echoes-item-main">
+              <div class="echoes-man-title-row">
+                <strong>{{c.name}}</strong>
+                <span class="echoes-badge">{{c.teamLabel}}</span>
+                <span class="echoes-badge">Init: {{c.initiative}}</span>
+                <span class="echoes-badge" title="{{localize 'ECHOES.PhaseF.mobilityTooltip'}}">
+                  {{localize "ECHOES.PhaseF.moveShort"}}: {{c.normalMoveBands}} / {{localize "ECHOES.PhaseF.sprintShort"}}: {{c.sprintMoveBands}}
+                </span>
+                {{#if c.incomingFlankBonus}}
+                  <span class="echoes-badge echoes-badge-danger" data-testid="tactical-flank-badge-{{c.id}}">
+                    {{localize "ECHOES.PhaseF.flankedLabel"}} +{{c.incomingFlankBonus}} ({{c.attackersOnMeCount}})
+                  </span>
+                {{/if}}
+              </div>
+
+              <div class="echoes-tactical-controls-row">
+                <button
+                  type="button"
+                  class="echoes-resource-toggle {{#if c.resources.mainActionUsed}}is-used{{/if}}"
+                  data-action="toggleCombatantResource"
+                  data-combatant-id="{{c.id}}"
+                  data-resource="mainActionUsed"
+                  data-testid="tactical-res-action-{{c.id}}"
+                  {{#unless c.canControl}}disabled{{/unless}}
+                >
+                  <span class="echoes-dot"></span><span>{{localize "ECHOES.Header.mainAction"}}</span>
+                </button>
+                <button
+                  type="button"
+                  class="echoes-resource-toggle {{#if c.resources.movementUsed}}is-used{{/if}}"
+                  data-action="toggleCombatantResource"
+                  data-combatant-id="{{c.id}}"
+                  data-resource="movementUsed"
+                  data-testid="tactical-res-move-{{c.id}}"
+                  {{#unless c.canControl}}disabled{{/unless}}
+                >
+                  <span class="echoes-dot"></span><span>{{localize "ECHOES.Header.movement"}}</span>
+                </button>
+                <button
+                  type="button"
+                  class="echoes-resource-toggle {{#if c.resources.reactionUsed}}is-used{{/if}}"
+                  data-action="toggleCombatantResource"
+                  data-combatant-id="{{c.id}}"
+                  data-resource="reactionUsed"
+                  data-testid="tactical-res-reaction-{{c.id}}"
+                  {{#unless c.canControl}}disabled{{/unless}}
+                >
+                  <span class="echoes-dot"></span><span>{{localize "ECHOES.Header.reaction"}}</span>
+                </button>
+
+                {{#if c.canControl}}
+                  <button
+                    type="button"
+                    class="echoes-btn echoes-btn-secondary echoes-btn-xs"
+                    data-action="doSprint"
+                    data-combatant-id="{{c.id}}"
+                    data-testid="tactical-sprint-{{c.id}}"
+                  >
+                    {{localize "ECHOES.PhaseF.sprintBtn"}}
+                  </button>
+                  <button
+                    type="button"
+                    class="echoes-btn echoes-btn-secondary echoes-btn-xs"
+                    data-action="doCarefulDisengage"
+                    data-combatant-id="{{c.id}}"
+                    data-testid="tactical-careful-disengage-{{c.id}}"
+                  >
+                    {{localize "ECHOES.PhaseF.carefulDisengageBtn"}}
+                  </button>
+                  {{#if c.isEngaged}}
+                    <button
+                      type="button"
+                      class="echoes-btn echoes-btn-ghost echoes-btn-xs"
+                      data-action="doCarelessDisengage"
+                      data-combatant-id="{{c.id}}"
+                      data-testid="tactical-careless-disengage-{{c.id}}"
+                    >
+                      {{localize "ECHOES.PhaseF.carelessDisengageBtn"}}
+                    </button>
+                  {{/if}}
+                {{/if}}
+              </div>
+
+              {{#if c.engagedWithNames.length}}
+                <span class="echoes-item-meta">
+                  {{localize "ECHOES.PhaseF.engagedWith"}}:
+                  {{#each c.engagedWithNames as |ename|}}
+                    <strong>{{ename}}</strong>{{#unless @last}}, {{/unless}}
+                  {{/each}}
+                </span>
+              {{/if}}
+            </div>
+
+            <div class="echoes-row-actions">
+              <button
+                type="button"
+                class="echoes-icon-btn echoes-roll-btn"
+                data-action="rollCombatantInitiative"
+                data-combatant-id="{{c.id}}"
+                title="{{localize 'ECHOES.Header.rollInitiativeTooltip'}}"
+              >
+                <i class="fa-solid fa-dice" aria-hidden="true"></i>
+              </button>
+              {{#if ../isGM}}
+                <button
+                  type="button"
+                  class="echoes-icon-btn"
+                  data-action="resetCombatantResources"
+                  data-combatant-id="{{c.id}}"
+                  data-testid="tactical-reset-{{c.id}}"
+                  title="{{localize 'ECHOES.PhaseF.resetTurnTooltip'}}"
+                >
+                  <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
+                </button>
+              {{/if}}
+            </div>
+          </li>
+        {{/each}}
+      </ul>
+    </section>
+
+    <!-- Engajamento Explícito e Superioridade Numérica -->
+    <section class="echoes-card">
+      <div class="echoes-subsection-head">
+        <h2 class="echoes-section-title">{{localize "ECHOES.PhaseF.engagementsTitle"}}</h2>
+        {{#if isGM}}
+          {{#if engagements.length}}
+            <button type="button" class="echoes-btn echoes-btn-ghost echoes-btn-xs" data-action="clearAllEngagements">
+              {{localize "ECHOES.PhaseF.clearEngagements"}}
+            </button>
+          {{/if}}
+        {{/if}}
+      </div>
+
+      {{#if isGM}}
+        <div class="echoes-form-grid echoes-cols-3">
+          <label class="echoes-field">
+            <span>{{localize "ECHOES.PhaseF.combatantA"}}</span>
+            <select name="engageA" data-testid="tactical-engage-a">
+              {{#each combatants as |c|}}
+                <option value="{{c.id}}">{{c.name}}</option>
+              {{/each}}
+            </select>
+          </label>
+          <label class="echoes-field">
+            <span>{{localize "ECHOES.PhaseF.combatantB"}}</span>
+            <select name="engageB" data-testid="tactical-engage-b">
+              {{#each combatants as |c|}}
+                <option value="{{c.id}}">{{c.name}}</option>
+              {{/each}}
+            </select>
+          </label>
+          <div class="echoes-field echoes-align-end">
+            <button type="button" class="echoes-btn echoes-btn-primary" data-action="toggleEngagement" data-testid="tactical-engage-btn">
+              <i class="fa-solid fa-link" aria-hidden="true"></i>
+              <span>{{localize "ECHOES.PhaseF.engageBtn"}}</span>
+            </button>
+          </div>
+        </div>
+      {{/if}}
+
+      {{#if engagements.length}}
+        <div class="echoes-tags-row" data-testid="tactical-engagements-list">
+          {{#each engagements as |eng|}}
+            <span class="echoes-effect-tag-chip">
+              <span>{{eng.aName}} ⇄ {{eng.bName}}{{#if eng.flankBonus}} (Flanco +{{eng.flankBonus}}){{/if}}</span>
+              {{#if ../isGM}}
+                <button
+                  type="button"
+                  class="echoes-chip-remove"
+                  data-action="removeEngagement"
+                  data-a-id="{{eng.aId}}"
+                  data-b-id="{{eng.bId}}"
+                  aria-label="{{localize 'ECHOES.Common.delete'}}"
+                >×</button>
+              {{/if}}
+            </span>
+          {{/each}}
+        </div>
+      {{else}}
+        <p class="echoes-empty-state">{{localize "ECHOES.PhaseF.noEngagements"}}</p>
+      {{/if}}
+    </section>
+
+    <!-- Ataque de Oportunidade (Reação) -->
+    <section class="echoes-card">
+      <h2 class="echoes-section-title">{{localize "ECHOES.PhaseF.aooSectionTitle"}}</h2>
+      <div class="echoes-form-grid echoes-cols-3">
+        <label class="echoes-field">
+          <span>{{localize "ECHOES.PhaseF.aooReactorLabel"}}</span>
+          <select name="aooReactor" data-testid="tactical-aoo-reactor">
+            {{#each combatants as |c|}}
+              <option value="{{c.id}}">{{c.name}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="echoes-field">
+          <span>{{localize "ECHOES.PhaseF.aooTargetLabel"}}</span>
+          <select name="aooTarget" data-testid="tactical-aoo-target">
+            {{#each combatants as |c|}}
+              <option value="{{c.id}}">{{c.name}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <div class="echoes-field echoes-align-end">
+          <button type="button" class="echoes-btn echoes-btn-primary" data-action="doOpportunityAttack" data-testid="tactical-aoo-btn">
+            <i class="fa-solid fa-bolt" aria-hidden="true"></i>
+            <span>{{localize "ECHOES.PhaseF.aooBtn"}}</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Faixas Abstratas Declaradas pelo GM (sem medição de grid) -->
+    {{#if isGM}}
+      <section class="echoes-card">
+        <h2 class="echoes-section-title">{{localize "ECHOES.PhaseF.abstractRangesTitle"}}</h2>
+        <div class="echoes-form-grid echoes-cols-4">
+          <label class="echoes-field">
+            <span>{{localize "ECHOES.PhaseF.combatantA"}}</span>
+            <select name="rangeA">
+              {{#each combatants as |c|}}
+                <option value="{{c.id}}">{{c.name}}</option>
+              {{/each}}
+            </select>
+          </label>
+          <label class="echoes-field">
+            <span>{{localize "ECHOES.PhaseF.combatantB"}}</span>
+            <select name="rangeB">
+              {{#each combatants as |c|}}
+                <option value="{{c.id}}">{{c.name}}</option>
+              {{/each}}
+            </select>
+          </label>
+          <label class="echoes-field">
+            <span>{{localize "ECHOES.Combat.targetDistance"}}</span>
+            <select name="rangeBand">
+              {{#each rangeOptions as |opt|}}
+                <option value="{{opt.value}}">{{opt.label}}</option>
+              {{/each}}
+            </select>
+          </label>
+          <div class="echoes-field echoes-align-end">
+            <button type="button" class="echoes-btn echoes-btn-secondary" data-action="setRangeLabel">
+              {{localize "ECHOES.PhaseF.setRangeBtn"}}
+            </button>
+          </div>
+        </div>
+
+        {{#if rangeEntries.length}}
+          <div class="echoes-tags-row">
+            {{#each rangeEntries as |re|}}
+              <span class="echoes-dimension-chip">{{re.aName}} ↔ {{re.bName}}: <em>{{re.bandLabel}}</em></span>
+            {{/each}}
+          </div>
+        {{/if}}
+      </section>
+    {{/if}}
+  {{/unless}}
+</div>
