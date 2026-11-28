@@ -124,6 +124,7 @@ export function buildNpcMigrationUpdate(npcDoc) {
 export function buildCharacterMigrationUpdate(charDoc) {
   const src = charDoc?._source?.system ?? charDoc?.system ?? {};
   const version = Number(src.schemaVersion ?? 1);
+  const needsLevel = src.level === undefined || src.level === null;
 
   const woundUpdates = {};
   for (const slotId of CONSEQUENCE_SLOTS) {
@@ -133,15 +134,19 @@ export function buildCharacterMigrationUpdate(charDoc) {
     }
   }
 
-  if (version >= SCHEMA_VERSION && Object.keys(woundUpdates).length === 0) {
+  if (version >= SCHEMA_VERSION && !needsLevel && Object.keys(woundUpdates).length === 0) {
     return null;
   }
 
-  // NUNCA faz clamp de attributes/skills existentes!
-  return {
+  // NUNCA faz clamp de attributes/skills existentes nem altera itens/Dons!
+  const update = {
     "system.schemaVersion": SCHEMA_VERSION,
     ...woundUpdates
   };
+  if (needsLevel) {
+    update["system.level"] = RULES.agentLevelMin;
+  }
+  return update;
 }
 
 export function buildManifestationMigrationUpdate(manDoc) {

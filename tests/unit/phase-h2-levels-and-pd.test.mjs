@@ -1,0 +1,202 @@
+import { describe, it, expect } from "vitest";
+import { AGENT_LEVEL_TABLE, RULES } from "../../module/constants.mjs";
+import {
+  getAgentLevelBudgets,
+  calculateCharacterDerived
+} from "../../module/services/calculations.mjs";
+import {
+  validateCreationRules,
+  enforceStatChangePolicy
+} from "../../module/services/rolls.mjs";
+import { evaluateDeathSaveRerollEligibility } from "../../module/services/death-saves.mjs";
+import { spendDeterminationPoints } from "../../module/services/determination.mjs";
+import { buildCharacterMigrationUpdate } from "../../module/services/migrations.mjs";
+
+describe("Fase H2.1 — Níveis de Experiência de Agente (1–10) e Orçamentos", () => {
+  it("corresponde integralmente à tabela oficial de níveis 1–10 (+2 skills/nível; +1 atributo em 3, 5, 7, 9)", () => {
+    const expected = [
+      [1, 7, 18, false],
+      [2, 7, 20, true],
+      [3, 8, 22, true],
+      [4, 8, 24, true],
+      [5, 9, 26, true],
+      [6, 9, 28, true],
+      [7, 10, 30, true],
+      [8, 10, 32, true],
+      [9, 11, 34, true],
+      [10, 11, 36, true]
+    ];
+
+    for (const [lvl, attrB, skillB, allow5] of expected) {
+      expect(AGENT_LEVEL_TABLE[lvl]).toBeDefined();
+      const b = getAgentLevelBudgets(lvl);
+      expect(b.level).toBe(lvl);
+      expect(b.attributeBudget).toBe(attrB);
+      expect(b.skillBudget).toBe(skillB);
+      expect(b.allowSkillFive).toBe(allow5);
+      expect(b.isExtraordinaryLevel).toBe(false);
+    }
+  });
+
+  it("permite níveis extraordinários (>10) e overrides do GM sem clamp destrutivo", () => {
+    const lvl12 = getAgentLevelBudgets(12);
+    expect(lvl12.isExtraordinaryLevel).toBe(true);
+    expect(lvl12.attributeBudget).toBe(12);
+    expect(lvl12.skillBudget).toBe(40);
+
+    const overridden = getAgentLevelBudgets(3, { attributeBudgetOverride: 15, skillBudgetOverride: 45 });
+    expect(overridden.attributeBudget).toBe(15);
+    expect(overridden.skillBudget).toBe(45);
+    expect(overridden.hasOverride).toBe(true);
+  });
+
+  it("libera Skill 5 a partir do Nível 2 mantendo bloqueio no Nível 1 (criação)", () => {
+    const attrs = { physical: 2, reflexes: 2, intellect: 1, presence: 1, spirit: 1 };
+    const skillsWithFive = { ranged: 5, perception: 3, melee: 2 };
+
+    // Nível 1: Skill 5 bloqueada
+    const v1 = validateCreationRules(attrs, skillsWithFive, { attributeBudget: 7, skillBudget: 18, level: 1 });
+    expect(v1.isValid).toBe(false);
+    expect(v1.errors.some((e) => e.code === "skillFiveNotAllowed")).toBe(true);
+
+    const policyL1 = enforceStatChangePolicy({
+      currentValue: 4,
+      nextValue: 5,
+      kind: "skill",
+      statId: "ranged",
+      isGM: false,
+      creationMode: true,
+      attributes: attrs,
+      skills: { ranged: 4, perception: 2 },
+      budgets: { level: 1, attributeBudget: 7, skillBudget: 18 }
+    });
+    expect(policyL1.allowed).toBe(false);
+    expect(policyL1.code).toBe("skillFiveNotAllowed");
+
+    // Nível 2: Skill 5 permitida normalmente para jogador
+    const v2 = validateCreationRules(attrs, skillsWithFive, { attributeBudget: 7, skillBudget: 20, level: 2 });
+    expect(v2.isValid).toBe(true);
+
+    const policyL2 = enforceStatChangePolicy({
+      currentValue: 4,
+      nextValue: 5,
+      kind: "skill",
+      statId: "ranged",
+      isGM: false,
+      creationMode: true,
+      attributes: attrs,
+      skills: { ranged: 4, perception: 2 },
+      budgets: { level: 2, attributeBudget: 7, skillBudget: 20 }
+    });
+    expect(policyL2.allowed).toBe(true);
+    expect(policyL2.sanitizedValue).toBe(5);
+  });
+
+  it("reduzir o nível sinaliza orçamento excedido sem apagar pontos já comprados e preserva stats extraordinários do GM", () => {
+    const system = {
+      level: 1,
+      bio: { rank: "Classe A", division: "MI13" },
+      attributes: { physical: 6, reflexes: 2, intellect: 2, presence: 1, spirit: 1 }, // total 12 (> 7)
+      skills: { ranged: 7, melee: 5, perception: 5, investigation: 5 } // total 22 (> 18)
+    };
+    const derived = calculateCharacterDerived(system, []);
+    expect(derived.progression.level).toBe(1);
+    expect(derived.progression.attributeBudget).toBe(7);
+    expect(derived.progression.spentAttributePoints).toBe(12);
+    expect(derived.progression.overAttributeBudget).toBe(true);
+    expect(derived.progression.exceededAttributePoints).toBe(5);
+    expect(derived.progression.overSkillBudget).toBe(true);
+    expect(derived.progression.exceededSkillPoints).toBe(4);
+    // Stats extraordinários e rank MI13 continuam 100% preservados
+    expect(system.attributes.physical).toBe(6);
+    expect(system.skills.ranged).toBe(7);
+    expect(system.bio.rank).toBe("Classe A");
+  });
+
+  it("migra fichas legadas sem campo level para level=1 de forma idempotente e sem alterar stats/Dons", () => {
+    const legacyChar = {
+      _source: {
+        system: {
+          schemaVersion: 2,
+          attributes: { physical: 5, reflexes: 2 },
+          skills: { melee: 6 }
+        }
+      }
+    };
+    const upd1 = buildCharacterMigrationUpdate(legacyChar);
+    expect(upd1).toEqual({
+      "system.schemaVersion": 2,
+      "system.level": 1
+    });
+    expect(upd1["system.attributes.physical"]).toBeUndefined();
+    expect(upd1["system.skills.melee"]).toBeUndefined();
+
+    // Segunda passagem sobre o documento já migrado retorna null (0 alterações)
+    const migratedChar = {
+      _source: {
+        system: {
+          ...legacyChar._source.system,
+          level: 1
+        }
+      }
+    };
+    expect(buildCharacterMigrationUpdate(migratedChar)).toBeNull();
+  });
+});
+
+describe("Fase H2.2 — Custo de Rerrolagem de Death Save = 2 PD (outros custos intactos)", () => {
+  it("exige exatamente 2 PD para rerrolar Death Save e bloqueia com 0 PD ou 1 PD", () => {
+    expect(RULES.determinationDeathSaveRerollCost).toBe(2);
+    expect(RULES.determinationRerollCheckCost).toBe(1);
+    expect(RULES.determinationNarrativeDetailCost).toBe(1);
+    expect(RULES.determinationMitigateCost).toBe(2);
+
+    expect(evaluateDeathSaveRerollEligibility({ isPc: true, currentPd: 0 })).toMatchObject({
+      allowed: false,
+      reason: "insufficientPD",
+      cost: 2
+    });
+    expect(evaluateDeathSaveRerollEligibility({ isPc: true, currentPd: 1 })).toMatchObject({
+      allowed: false,
+      reason: "insufficientPD",
+      cost: 2
+    });
+    expect(evaluateDeathSaveRerollEligibility({ isPc: true, currentPd: 2 })).toMatchObject({
+      allowed: true,
+      reason: null,
+      cost: 2
+    });
+    expect(evaluateDeathSaveRerollEligibility({ isPc: true, currentPd: 3 })).toMatchObject({
+      allowed: true,
+      reason: null,
+      cost: 2
+    });
+  });
+
+  it("permite apenas 1 intervenção por Death Save e deduz exatamente 2 PD (2->0 e 3->1)", () => {
+    expect(evaluateDeathSaveRerollEligibility({ isPc: true, currentPd: 3, alreadyRerolled: true })).toMatchObject({
+      allowed: false,
+      reason: "alreadyRerolled"
+    });
+    expect(evaluateDeathSaveRerollEligibility({ isPc: false, currentPd: 3 })).toMatchObject({
+      allowed: false,
+      reason: "npcNoPd"
+    });
+
+    expect(spendDeterminationPoints(2, RULES.determinationDeathSaveRerollCost)).toMatchObject({
+      allowed: true,
+      next: 0,
+      spent: 2
+    });
+    expect(spendDeterminationPoints(3, RULES.determinationDeathSaveRerollCost)).toMatchObject({
+      allowed: true,
+      next: 1,
+      spent: 2
+    });
+    expect(spendDeterminationPoints(1, RULES.determinationDeathSaveRerollCost)).toMatchObject({
+      allowed: false,
+      next: 1,
+      spent: 0
+    });
+  });
+});

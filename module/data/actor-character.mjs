@@ -51,6 +51,15 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
         min: 1
       }),
 
+      // Nível de Experiência do Agente (1–10 convencional; sem teto artificial para GM; separado de bio.rank)
+      level: new fields.NumberField({
+        required: true,
+        nullable: false,
+        integer: true,
+        initial: RULES.agentLevelMin,
+        min: RULES.agentLevelMin
+      }),
+
       bio: new fields.SchemaField({
         alias: new fields.StringField({ required: false, blank: true, initial: "" }),
         age: new fields.StringField({ required: false, blank: true, initial: "" }),
@@ -105,6 +114,20 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
           required: true,
           integer: true,
           initial: RULES.creationSkillBudget,
+          min: 0
+        }),
+        attributeBudgetOverride: new fields.NumberField({
+          required: false,
+          nullable: true,
+          integer: true,
+          initial: null,
+          min: 0
+        }),
+        skillBudgetOverride: new fields.NumberField({
+          required: false,
+          nullable: true,
+          integer: true,
+          initial: null,
           min: 0
         }),
         creationMode: new fields.BooleanField({ required: true, initial: false })

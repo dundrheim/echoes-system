@@ -437,6 +437,31 @@
   color: var(--e-good);
 }
 
+.echoes-pill.is-over {
+  border-color: var(--e-red-bright);
+  background: var(--e-red-soft);
+  color: #ffd5da;
+}
+
+.echoes-budget-delta {
+  font-style: normal;
+  font-size: 0.72rem;
+  color: var(--e-muted);
+  margin-left: 3px;
+}
+
+.echoes-budget-delta.is-over {
+  color: var(--e-red-bright);
+  font-weight: 700;
+}
+
+.echoes-level-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .echoes-stats-layout {
   display: grid;
   grid-template-columns: minmax(250px, 0.95fr) minmax(320px, 1.25fr);

@@ -2,6 +2,7 @@ import { RULES } from "../constants.mjs";
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
 import { buildCheckFormula, evaluateCheckResult, formatSigned } from "./rolls.mjs";
 import { bindDialogRenameHooks, resolveLiveDisplayName } from "./rename-sync.mjs";
+import { spendDeterminationPoints } from "./determination.mjs";
 
 /**
  * Serviços puros e adapters Foundry VTT v14 de Death Saves (1d20 puro) e Medicina (Dif. 13) — Fase D.
@@ -82,6 +83,30 @@ export function evaluateMedicineStabilize({
   };
 }
 
+/**
+ * Avalia elegibilidade para rerrolagem de Death Save com Pontos de Determinação (Fase H2.2).
+ * Custo oficial atualizado: 2 PD (máx. 1 intervenção por Death Save).
+ */
+export function evaluateDeathSaveRerollEligibility({
+  isPc = true,
+  currentPd = 0,
+  alreadyRerolled = false,
+  cost = RULES.determinationDeathSaveRerollCost
+} = {}) {
+  const pd = Math.trunc(Number(currentPd) || 0);
+  const reqCost = Math.max(1, Math.trunc(Number(cost) || RULES.determinationDeathSaveRerollCost));
+  if (!isPc) {
+    return { allowed: false, reason: "npcNoPd", cost: reqCost, currentPd: pd };
+  }
+  if (alreadyRerolled) {
+    return { allowed: false, reason: "alreadyRerolled", cost: reqCost, currentPd: pd };
+  }
+  if (pd < reqCost) {
+    return { allowed: false, reason: "insufficientPD", cost: reqCost, currentPd: pd };
+  }
+  return { allowed: true, reason: null, cost: reqCost, currentPd: pd };
+}
+
 /* ============================================================================
  * Adapters Foundry VTT v14 (DialogV2 Death Save + Reroll 1 PD + Medicina)
  * ============================================================================ */
@@ -108,19 +133,31 @@ export async function runInteractiveDeathSave(actor) {
   let rerolledWithPd = false;
 
   const isPc = actor.type === "character";
-  const canRerollInitial = isPc && Number(actor.system.determination?.value ?? 0) >= 1;
+  const rerollCost = RULES.determinationDeathSaveRerollCost;
+  let spendingLock = false;
 
-  // Permite ao jogador/GM ver o resultado antes de confirmar e opcionalmente gastar 1 PD para rerrolar (máx. 1x)
+  // Permite ao jogador/GM ver o resultado antes de confirmar e opcionalmente gastar 2 PD para rerrolar (máx. 1x)
   while (true) {
     const preview = applyDeathSaveOutcome(saves, dieResult);
     const outcomeLabel = game.i18n.localize(`ECHOES.PhaseD.deathSaveOutcomes.${preview.evaluation.outcome}`);
-    const canRerollNow = canRerollInitial && !rerolledWithPd;
+    const livePd = isPc ? (Number(actor.system.determination?.value) || 0) : 0;
+    const rerollEligibility = evaluateDeathSaveRerollEligibility({
+      isPc,
+      currentPd: livePd,
+      alreadyRerolled: rerolledWithPd,
+      cost: rerollCost
+    });
+    const canRerollNow = rerollEligibility.allowed;
 
     const statusWarning = preview.next.dead
       ? `<p class="echoes-creation-alerts is-error"><strong>${game.i18n.localize("ECHOES.PhaseD.deathSaveFatalPreview")}</strong></p>`
       : preview.next.stabilized
         ? `<p class="echoes-creation-ok"><strong>${game.i18n.localize("ECHOES.PhaseD.deathSaveStabilizedPreview")}</strong></p>`
         : "";
+
+    const pdInsufficientHint = isPc && !rerolledWithPd && !canRerollNow
+      ? `<p class="echoes-muted-note" data-testid="death-save-pd-insufficient">${game.i18n.format("ECHOES.PhaseH.deathSavePdInsufficient", { cost: rerollCost, current: livePd })}</p>`
+      : "";
 
     const content = `
       <div class="echoes-dialog-form" data-testid="death-save-confirm-dialog">
@@ -136,6 +173,7 @@ export async function runInteractiveDeathSave(actor) {
           </div>
         </div>
         ${statusWarning}
+        ${pdInsufficientHint}
       </div>
     `;
 
@@ -163,7 +201,7 @@ export async function runInteractiveDeathSave(actor) {
 
     const action = await foundry.applications.api.DialogV2.wait({
       classes: ["echoes-sheet", "echoes-dialog"],
-      window: { title: `${game.i18n.localize("ECHOES.Header.deathSave")} — ${actor.name}` },
+      window: { title: `${game.i18n.localize("ECHOES.Header.deathSave")} — ${resolveLiveDisplayName({ actor, token: actor.token })}` },
       position: { width: 420 },
       content,
       rejectClose: false,
@@ -171,17 +209,30 @@ export async function runInteractiveDeathSave(actor) {
     });
 
     if (!action || action === "cancel") {
-      // Se já gastou 1 PD no reroll mas cancelou, não aplica marcas (mantém PD gasto já registrado)
+      // Se já gastou 2 PD no reroll mas cancelou, não aplica marcas (mantém PD gasto já registrado)
       return null;
     }
 
     if (action === "reroll" && canRerollNow) {
-      const nextPd = Math.max(0, Number(actor.system.determination.value) - 1);
-      await actor.update({ "system.determination.value": nextPd });
-      rerolledWithPd = true;
-      roll = new foundry.dice.Roll("1d20");
-      await roll.evaluate();
-      dieResult = roll.total;
+      if (spendingLock || rerolledWithPd) continue;
+      spendingLock = true;
+      try {
+        const freshPd = Number(actor.system.determination?.value) || 0;
+        const spend = spendDeterminationPoints(freshPd, rerollCost);
+        if (!spend.allowed) {
+          ui.notifications.warn(
+            game.i18n.format("ECHOES.PhaseH.deathSavePdInsufficient", { cost: rerollCost, current: freshPd })
+          );
+          continue;
+        }
+        await actor.update({ "system.determination.value": spend.next });
+        rerolledWithPd = true;
+        roll = new foundry.dice.Roll("1d20");
+        await roll.evaluate();
+        dieResult = roll.total;
+      } finally {
+        spendingLock = false;
+      }
       continue;
     }
 

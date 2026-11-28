@@ -1,4 +1,4 @@
-import { ATTRIBUTE_IDS, SKILL_IDS, RULES } from "../constants.mjs";
+import { ATTRIBUTE_IDS, SKILL_IDS, RULES, AGENT_LEVEL_TABLE } from "../constants.mjs";
 import { collectActiveManifestationModifiers, resolveStackedModifiers } from "./modifiers.mjs";
 
 /**
@@ -49,6 +49,43 @@ export function calculateCharacterInitiativeBonus(reflexes, perception, manifest
 export function calculateSpentPoints(valuesMap, allowedKeys) {
   if (!valuesMap || typeof valuesMap !== "object") return 0;
   return allowedKeys.reduce((acc, key) => acc + (Number(valuesMap[key]) || 0), 0);
+}
+
+/**
+ * Calcula os orçamentos oficiais de Atributos e Skills para um Nível de Agente (Fase H2.1).
+ * Níveis 1–10 seguem exatamente AGENT_LEVEL_TABLE; níveis extraordinários do GM (>10)
+ * extrapolam sem truncar (+1 Atributo em níveis ímpares, +2 Skills por nível).
+ * Overrides opcionais do GM substituem o orçamento calculado sem alterar stats já comprados.
+ */
+export function getAgentLevelBudgets(
+  level = RULES.agentLevelMin,
+  { attributeBudgetOverride = null, skillBudgetOverride = null } = {}
+) {
+  const parsed = Math.trunc(Number(level));
+  const safeLevel = Number.isFinite(parsed) && parsed >= RULES.agentLevelMin ? parsed : RULES.agentLevelMin;
+
+  const tableRow = AGENT_LEVEL_TABLE[safeLevel];
+  const baseAttrBudget = tableRow
+    ? tableRow.attributeBudget
+    : RULES.creationAttributeBudget + Math.floor((safeLevel - 1) / 2);
+  const baseSkillBudget = tableRow
+    ? tableRow.skillBudget
+    : RULES.creationSkillBudget + (safeLevel - 1) * 2;
+
+  const hasAttrOverride = attributeBudgetOverride !== null && attributeBudgetOverride !== undefined && Number.isFinite(Number(attributeBudgetOverride));
+  const hasSkillOverride = skillBudgetOverride !== null && skillBudgetOverride !== undefined && Number.isFinite(Number(skillBudgetOverride));
+
+  return {
+    level: safeLevel,
+    attributeBudget: hasAttrOverride ? Math.max(0, Math.trunc(Number(attributeBudgetOverride))) : baseAttrBudget,
+    skillBudget: hasSkillOverride ? Math.max(0, Math.trunc(Number(skillBudgetOverride))) : baseSkillBudget,
+    baseAttributeBudget: baseAttrBudget,
+    baseSkillBudget: baseSkillBudget,
+    allowSkillFive: safeLevel >= 2,
+    maxSkillsAtFour: safeLevel <= 1 ? RULES.creationMaxSkillsAtFour : null,
+    isExtraordinaryLevel: safeLevel > RULES.agentLevelMax,
+    hasOverride: hasAttrOverride || hasSkillOverride
+  };
 }
 
 export function calculateGiftPmMax(degree) {
@@ -203,8 +240,24 @@ export function calculateCharacterDerived(system, items = []) {
 
   const spentAttributePoints = calculateSpentPoints(attributes, ATTRIBUTE_IDS);
   const spentSkillPoints = calculateSpentPoints(skills, SKILL_IDS);
-  const attributeBudget = Number(creation.attributeBudget ?? RULES.creationAttributeBudget);
-  const skillBudget = Number(creation.skillBudget ?? RULES.creationSkillBudget);
+
+  const levelInfo = getAgentLevelBudgets(system?.level ?? RULES.agentLevelMin, {
+    attributeBudgetOverride: creation.attributeBudgetOverride ?? null,
+    skillBudgetOverride: creation.skillBudgetOverride ?? null
+  });
+
+  // Se não houver nível explícito em objeto legado parcial com orçamento customizado, preserva compatibilidade
+  const attributeBudget =
+    system?.level === undefined && creation.attributeBudget !== undefined
+      ? Number(creation.attributeBudget)
+      : levelInfo.attributeBudget;
+  const skillBudget =
+    system?.level === undefined && creation.skillBudget !== undefined
+      ? Number(creation.skillBudget)
+      : levelInfo.skillBudget;
+
+  const remainingAttributePoints = attributeBudget - spentAttributePoints;
+  const remainingSkillPoints = skillBudget - spentSkillPoints;
 
   const skillsAtFour = SKILL_IDS.filter((id) => (Number(skills[id]) || 0) === 4).length;
   const hasSkillFive = SKILL_IDS.some((id) => (Number(skills[id]) || 0) >= 5);
@@ -236,13 +289,31 @@ export function calculateCharacterDerived(system, items = []) {
       physical: physicalThresholds,
       mental: mentalThresholds
     },
+    progression: {
+      level: levelInfo.level,
+      isExtraordinaryLevel: levelInfo.isExtraordinaryLevel,
+      allowSkillFive: levelInfo.allowSkillFive,
+      hasOverride: levelInfo.hasOverride,
+      spentAttributePoints,
+      attributeBudget,
+      remainingAttributePoints,
+      overAttributeBudget: remainingAttributePoints < 0,
+      exceededAttributePoints: remainingAttributePoints < 0 ? Math.abs(remainingAttributePoints) : 0,
+      spentSkillPoints,
+      skillBudget,
+      remainingSkillPoints,
+      overSkillBudget: remainingSkillPoints < 0,
+      exceededSkillPoints: remainingSkillPoints < 0 ? Math.abs(remainingSkillPoints) : 0
+    },
     creation: {
       spentAttributePoints,
       attributeBudget,
-      remainingAttributePoints: attributeBudget - spentAttributePoints,
+      remainingAttributePoints,
+      overAttributeBudget: remainingAttributePoints < 0,
       spentSkillPoints,
       skillBudget,
-      remainingSkillPoints: skillBudget - spentSkillPoints,
+      remainingSkillPoints,
+      overSkillBudget: remainingSkillPoints < 0,
       skillsAtFour,
       hasSkillFive
     }

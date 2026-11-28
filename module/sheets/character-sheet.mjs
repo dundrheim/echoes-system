@@ -93,6 +93,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       rollAttribute: EchoesCharacterSheet.#onRollAttribute,
       rollSkill: EchoesCharacterSheet.#onRollSkill,
       stepStat: EchoesCharacterSheet.#onStepStat,
+      stepLevel: EchoesCharacterSheet.#onStepLevel,
       setDetermination: EchoesCharacterSheet.#onSetDetermination,
       openDetermination: EchoesCharacterSheet.#onOpenDetermination,
       toggleResource: EchoesCharacterSheet.#onToggleResource,
@@ -427,10 +428,39 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       label: game.i18n.localize(key)
     }));
 
-    // Validação do Modo Criação (7 Atributos / 18 Skills / máx. 1 Skill em 4 / sem Skill 5)
-    const creationValidation = validateCreationRules(system.attributes, system.skills, {
+    // Progressão de Nível de Experiência do Agente (Fase H2.1 — separado da Classe/Patente MI13)
+    const currentLevel = Math.max(RULES.agentLevelMin, Math.trunc(Number(system.level) || RULES.agentLevelMin));
+    const progression = derived.progression ?? {
+      level: currentLevel,
       attributeBudget: system.characterCreation.attributeBudget,
-      skillBudget: system.characterCreation.skillBudget
+      skillBudget: system.characterCreation.skillBudget,
+      spentAttributePoints: 0,
+      spentSkillPoints: 0,
+      remainingAttributePoints: 0,
+      remainingSkillPoints: 0,
+      overAttributeBudget: false,
+      overSkillBudget: false,
+      exceededAttributePoints: 0,
+      exceededSkillPoints: 0,
+      allowSkillFive: currentLevel >= 2,
+      isExtraordinaryLevel: currentLevel > RULES.agentLevelMax
+    };
+    context.agentLevel = {
+      value: currentLevel,
+      min: RULES.agentLevelMin,
+      conventionalMax: RULES.agentLevelMax,
+      inputMax: isGM ? null : Math.max(RULES.agentLevelMax, currentLevel),
+      canIncrease: isGM || currentLevel < RULES.agentLevelMax,
+      canDecrease: currentLevel > RULES.agentLevelMin,
+      isExtraordinary: currentLevel > RULES.agentLevelMax,
+      progression
+    };
+
+    // Validação do Modo Criação / Orçamento por Nível (L1: 7/18 + máx. 1 Skill em 4 + sem Skill 5; L2+: libera Skill 5)
+    const creationValidation = validateCreationRules(system.attributes, system.skills, {
+      attributeBudget: progression.attributeBudget,
+      skillBudget: progression.skillBudget,
+      level: currentLevel
     });
     context.creationValidation = {
       ...creationValidation,
@@ -628,9 +658,29 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
 
     const isGM = Boolean(game.user.isGM);
     const creationMode = Boolean(this.document.system.characterCreation.creationMode);
+    const sourceLevel = Math.max(RULES.agentLevelMin, Math.trunc(Number(this.document._source.system.level) || RULES.agentLevelMin));
+
+    // Política de Nível de Agente: não-GM limitado a 1..10 (preserva >10 do GM se inalterado); GM livre (>= 1)
+    if ("level" in submitData.system) {
+      const parsedLevel = Number(submitData.system.level);
+      if (!Number.isSafeInteger(parsedLevel) || parsedLevel < RULES.agentLevelMin) {
+        submitData.system.level = sourceLevel;
+      } else if (!isGM && parsedLevel > RULES.agentLevelMax && parsedLevel > sourceLevel) {
+        submitData.system.level = sourceLevel;
+        ui.notifications.warn(
+          game.i18n.format("ECHOES.PhaseH.levelConventionalCap", { max: RULES.agentLevelMax })
+        );
+      } else {
+        submitData.system.level = parsedLevel;
+      }
+    }
+
+    const effectiveLevel = Number(submitData.system.level ?? sourceLevel) || RULES.agentLevelMin;
+    const prog = this.document.system.derived?.progression;
     const budgets = {
-      attributeBudget: this.document.system.characterCreation.attributeBudget,
-      skillBudget: this.document.system.characterCreation.skillBudget
+      level: effectiveLevel,
+      attributeBudget: prog?.attributeBudget ?? this.document.system.characterCreation.attributeBudget,
+      skillBudget: prog?.skillBudget ?? this.document.system.characterCreation.skillBudget
     };
 
     const sourceAttrs = this.document._source.system.attributes;
@@ -763,6 +813,11 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     const proposed = Math.max(0, current + delta);
     if (proposed === current) return;
 
+    const prog = this.document.system.derived?.progression;
+    const effectiveLevel = Math.max(RULES.agentLevelMin, Math.trunc(Number(this.document.system.level) || RULES.agentLevelMin));
+    const attrBudget = prog?.attributeBudget ?? this.document.system.characterCreation.attributeBudget;
+    const skillBudget = prog?.skillBudget ?? this.document.system.characterCreation.skillBudget;
+
     const res = enforceStatChangePolicy({
       currentValue: current,
       nextValue: proposed,
@@ -773,8 +828,9 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       attributes: this.document.system.attributes,
       skills: this.document.system.skills,
       budgets: {
-        attributeBudget: this.document.system.characterCreation.attributeBudget,
-        skillBudget: this.document.system.characterCreation.skillBudget
+        level: effectiveLevel,
+        attributeBudget: attrBudget,
+        skillBudget: skillBudget
       }
     });
 
@@ -785,15 +841,34 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       ui.notifications.warn(
         game.i18n.format(key, {
           max: isAttr ? RULES.attributeMax : RULES.skillMax,
-          budget: isAttr
-            ? this.document.system.characterCreation.attributeBudget
-            : this.document.system.characterCreation.skillBudget
+          budget: isAttr ? attrBudget : skillBudget
         })
       );
       return;
     }
 
     await this.document.update({ [path]: res.sanitizedValue });
+  }
+
+  static async #onStepLevel(event, target) {
+    if (!this.isEditable) return;
+    const delta = Math.trunc(Number(target.dataset.delta) || 0);
+    if (delta === 0) return;
+
+    const isGM = Boolean(game.user.isGM);
+    const current = Math.max(RULES.agentLevelMin, Math.trunc(Number(this.document.system.level) || RULES.agentLevelMin));
+    const proposed = Math.max(RULES.agentLevelMin, current + delta);
+    if (proposed === current) return;
+
+    if (!isGM && proposed > RULES.agentLevelMax && proposed > current) {
+      ui.notifications.warn(
+        game.i18n.format("ECHOES.PhaseH.levelConventionalCap", { max: RULES.agentLevelMax })
+      );
+      return;
+    }
+
+    // Alterar nível NUNCA modifica atributos, skills ou Dons já comprados
+    await this.document.update({ "system.level": proposed });
   }
 
   static async #onSetDetermination(event, target) {

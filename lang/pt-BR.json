@@ -726,8 +726,8 @@
       "deathSaveFatalPreview": "ATENÇÃO: confirmar este resultado levará o personagem a 3 falhas (MORTO)!",
       "deathSaveStabilizedPreview": "Este resultado estabiliza o personagem (3 sucessos).",
       "confirmDeathSave": "Confirmar Resultado",
-      "rerollDeathSavePd": "Rerrolar com 1 PD",
-      "rerolledWithPdTag": "Rerrolado (1 PD)",
+      "rerollDeathSavePd": "Rerrolar com 2 PD",
+      "rerolledWithPdTag": "Rerrolado (2 PD)",
       "rollDeathSaveBtn": "Rolar Death Save (1d20)",
       "medicineBtn": "Medicina (Dif. 13)",
       "clearDownedBtn": "Remover Downed / Resetar Saves",
@@ -762,7 +762,7 @@
       "previousRollLabel": "Resultado anterior",
       "narrativeDetailLabel": "Detalhe Narrativo Favorável (1 PD)",
       "narrativeDetailPlaceholder": "Ex.: Há uma saída de emergência destrancada no corredor lateral...",
-      "pdSummaryNote": "1 PD: rerrolar teste 2d6, rerrolar Death Save ou propor detalhe narrativo. 2 PD: reduzir consequência iminente em 1 grau.",
+      "pdSummaryNote": "1 PD: rerrolar teste 2d6 ou propor detalhe narrativo. 2 PD: rerrolar Death Save ou reduzir consequência iminente em 1 grau.",
       "spendNarrativeBtn": "Detalhe Narrativo (1 PD)",
       "grantComplicationBtn": "+1 PD (Complicação)",
       "newSessionRestoreBtn": "Nova Sessão (3 PD)",
@@ -954,7 +954,14 @@
       "packArsenalShort": "Arsenal",
       "packArmorsShort": "Armaduras",
       "packGearShort": "Equipamentos",
-      "packNotFound": "Compêndio {pack} não encontrado neste mundo."
+      "packNotFound": "Compêndio {pack} não encontrado neste mundo.",
+      "agentLevelLabel": "Nível de Agente",
+      "agentLevelTooltip": "Nível de experiência do agente (1–10; separado da Classe/Patente MI13). Define os orçamentos de Atributos e Skills sem apagar pontos já comprados.",
+      "levelConventionalCap": "Jogadores podem ajustar o Nível de Agente até {max}. Valores acima são exclusivos do Mestre.",
+      "budgetAvailableShort": "livres",
+      "budgetExceededShort": "excedido",
+      "budgetExceededNotice": "Orçamento do nível excedido — nenhum ponto comprado foi removido automaticamente. Ajuste os pontos manualmente ou eleve o nível.",
+      "deathSavePdInsufficient": "Rerrolagem de Death Save exige {cost} PD (saldo atual: {current} PD)."
     },
     "Settings": {
       "maxShiftDamageBonus": {

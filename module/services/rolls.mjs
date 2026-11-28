@@ -134,9 +134,12 @@ export function validateCreationRules(
   skills = {},
   {
     attributeBudget = RULES.creationAttributeBudget,
-    skillBudget = RULES.creationSkillBudget
+    skillBudget = RULES.creationSkillBudget,
+    level = 1
   } = {}
 ) {
+  const safeLevel = Math.max(1, Math.trunc(Number(level) || 1));
+  const allowSkillFive = safeLevel >= 2;
   const spentAttributes = ATTRIBUTE_IDS.reduce((sum, id) => sum + (Number(attributes[id]) || 0), 0);
   const spentSkills = SKILL_IDS.reduce((sum, id) => sum + (Number(skills[id]) || 0), 0);
 
@@ -161,7 +164,7 @@ export function validateCreationRules(
     warnings.push({ code: "skillsRemaining", remaining: remainingSkills });
   }
 
-  if (skillsAtFour.length > RULES.creationMaxSkillsAtFour) {
+  if (!allowSkillFive && skillsAtFour.length > RULES.creationMaxSkillsAtFour) {
     errors.push({
       code: "tooManySkillsAtFour",
       count: skillsAtFour.length,
@@ -170,7 +173,7 @@ export function validateCreationRules(
     });
   }
 
-  if (skillsAtFive.length > 0) {
+  if (!allowSkillFive && skillsAtFive.length > 0) {
     errors.push({
       code: "skillFiveNotAllowed",
       skills: skillsAtFive
@@ -178,6 +181,8 @@ export function validateCreationRules(
   }
 
   return {
+    level: safeLevel,
+    allowSkillFive,
     spentAttributes,
     attributeBudget,
     remainingAttributes,
@@ -185,7 +190,7 @@ export function validateCreationRules(
     skillBudget,
     remainingSkills,
     skillsAtFourCount: skillsAtFour.length,
-    maxSkillsAtFour: RULES.creationMaxSkillsAtFour,
+    maxSkillsAtFour: allowSkillFive ? null : RULES.creationMaxSkillsAtFour,
     hasSkillFive: skillsAtFive.length > 0,
     errors,
     warnings,
@@ -225,7 +230,8 @@ export function canChangeStatInCreation(
     return { allowed: true, code: null };
   }
 
-  if (kind === "skill" && nextValue > RULES.creationMaxSkill) {
+  const safeLevel = Math.max(1, Math.trunc(Number(budgets.level) || 1));
+  if (kind === "skill" && safeLevel <= 1 && nextValue > RULES.creationMaxSkill) {
     return { allowed: false, code: "skillFiveNotAllowed" };
   }
 

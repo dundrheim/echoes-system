@@ -134,6 +134,25 @@ export const DUEL_STANCES = Object.freeze(["aggressive", "defensive", "technical
 export const DUEL_BIDS = Object.freeze([0, 1, 2]);
 
 /**
+ * Tabela oficial de Níveis de Experiência de Agente (1–10) — Fase H2.1.
+ * Mantém progressão separada da Classe/Patente MI13 (`bio.rank` / `bio.division`).
+ * Nível 1 = criação (7 Atributos / 18 Skills, máx. 1 Skill em 4, sem Skill 5).
+ * Nível 2+ libera Skill 5 normalmente; +2 Skills/nível; +1 Atributo nos níveis 3, 5, 7 e 9.
+ */
+export const AGENT_LEVEL_TABLE = Object.freeze({
+  1: Object.freeze({ level: 1, attributeBudget: 7, skillBudget: 18, allowSkillFive: false, maxSkillsAtFour: 1 }),
+  2: Object.freeze({ level: 2, attributeBudget: 7, skillBudget: 20, allowSkillFive: true, maxSkillsAtFour: null }),
+  3: Object.freeze({ level: 3, attributeBudget: 8, skillBudget: 22, allowSkillFive: true, maxSkillsAtFour: null }),
+  4: Object.freeze({ level: 4, attributeBudget: 8, skillBudget: 24, allowSkillFive: true, maxSkillsAtFour: null }),
+  5: Object.freeze({ level: 5, attributeBudget: 9, skillBudget: 26, allowSkillFive: true, maxSkillsAtFour: null }),
+  6: Object.freeze({ level: 6, attributeBudget: 9, skillBudget: 28, allowSkillFive: true, maxSkillsAtFour: null }),
+  7: Object.freeze({ level: 7, attributeBudget: 10, skillBudget: 30, allowSkillFive: true, maxSkillsAtFour: null }),
+  8: Object.freeze({ level: 8, attributeBudget: 10, skillBudget: 32, allowSkillFive: true, maxSkillsAtFour: null }),
+  9: Object.freeze({ level: 9, attributeBudget: 11, skillBudget: 34, allowSkillFive: true, maxSkillsAtFour: null }),
+  10: Object.freeze({ level: 10, attributeBudget: 11, skillBudget: 36, allowSkillFive: true, maxSkillsAtFour: null })
+});
+
+/**
  * Parâmetros numéricos (decisões confirmadas v0.3 + padrões de criação).
  */
 export const RULES = Object.freeze({
@@ -168,7 +187,14 @@ export const RULES = Object.freeze({
     short: -1,
     long: -2
   }),
+  determinationRerollCheckCost: 1,
+  determinationNarrativeDetailCost: 1,
+  determinationDeathSaveRerollCost: 2,
   determinationMitigateCost: 2,
+
+  // Níveis de experiência de Agente (Fase H2.1)
+  agentLevelMin: 1,
+  agentLevelMax: 10,
 
   // Dons
   giftDegreeMin: 1,

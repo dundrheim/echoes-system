@@ -1,27 +1,95 @@
 <section class="tab echoes-tab-panel {{tab.cssClass}}" data-group="primary" data-tab="stats" data-testid="pc-panel-stats">
   <div class="echoes-creation-bar {{#if system.characterCreation.creationMode}}is-active{{/if}}">
     <div class="echoes-creation-top">
-      <label class="echoes-checkbox-inline">
-        <input type="checkbox" name="system.characterCreation.creationMode" {{checked system.characterCreation.creationMode}} />
-        <span>{{localize "ECHOES.Stats.creationMode"}}</span>
-      </label>
+      <div class="echoes-level-strip" data-testid="pc-level-strip">
+        <span class="echoes-label-caps">{{localize "ECHOES.PhaseH.agentLevelLabel"}}</span>
+        <div class="echoes-stepper">
+          <button
+            type="button"
+            class="echoes-step-btn"
+            data-action="stepLevel"
+            data-delta="-1"
+            data-testid="pc-level-dec"
+            {{#unless agentLevel.canDecrease}}disabled{{/unless}}
+            aria-label="{{localize 'ECHOES.Common.decrease'}}"
+          >−</button>
+          <input
+            type="number"
+            name="system.level"
+            value="{{agentLevel.value}}"
+            min="{{agentLevel.min}}"
+            {{#unless isGM}}max="{{agentLevel.inputMax}}"{{/unless}}
+            step="1"
+            class="echoes-num-input"
+            data-testid="pc-level-input"
+            title="{{localize 'ECHOES.PhaseH.agentLevelTooltip'}}"
+          />
+          <button
+            type="button"
+            class="echoes-step-btn"
+            data-action="stepLevel"
+            data-delta="1"
+            data-testid="pc-level-inc"
+            {{#unless agentLevel.canIncrease}}disabled{{/unless}}
+            aria-label="{{localize 'ECHOES.Common.increase'}}"
+          >+</button>
+        </div>
+        {{#if agentLevel.isExtraordinary}}
+          <span class="echoes-extraordinary-badge" data-testid="pc-level-extraordinary">{{localize "ECHOES.Stats.extraordinary"}}</span>
+        {{/if}}
+        <label class="echoes-checkbox-inline">
+          <input type="checkbox" name="system.characterCreation.creationMode" {{checked system.characterCreation.creationMode}} />
+          <span>{{localize "ECHOES.Stats.creationMode"}}</span>
+        </label>
+      </div>
+
       <div class="echoes-budget-pills">
-        <span class="echoes-pill {{#if (echoesEq derived.creation.remainingAttributePoints 0)}}is-good{{/if}}">
+        <span
+          class="echoes-pill {{#if derived.progression.overAttributeBudget}}is-over{{else if (echoesEq derived.progression.remainingAttributePoints 0)}}is-good{{/if}}"
+          data-testid="pc-attr-budget"
+        >
           {{localize "ECHOES.Stats.attributesBudget"}}:
-          <strong>{{derived.creation.spentAttributePoints}} / {{derived.creation.attributeBudget}}</strong>
+          <strong>{{derived.progression.spentAttributePoints}} / {{derived.progression.attributeBudget}}</strong>
+          {{#if derived.progression.overAttributeBudget}}
+            <em class="echoes-budget-delta is-over" data-testid="pc-attr-budget-over">({{localize "ECHOES.PhaseH.budgetExceededShort"}} +{{derived.progression.exceededAttributePoints}})</em>
+          {{else}}
+            <em class="echoes-budget-delta">({{derived.progression.remainingAttributePoints}} {{localize "ECHOES.PhaseH.budgetAvailableShort"}})</em>
+          {{/if}}
         </span>
-        <span class="echoes-pill {{#if (echoesEq derived.creation.remainingSkillPoints 0)}}is-good{{/if}}">
+        <span
+          class="echoes-pill {{#if derived.progression.overSkillBudget}}is-over{{else if (echoesEq derived.progression.remainingSkillPoints 0)}}is-good{{/if}}"
+          data-testid="pc-skill-budget"
+        >
           {{localize "ECHOES.Stats.skillsBudget"}}:
-          <strong>{{derived.creation.spentSkillPoints}} / {{derived.creation.skillBudget}}</strong>
+          <strong>{{derived.progression.spentSkillPoints}} / {{derived.progression.skillBudget}}</strong>
+          {{#if derived.progression.overSkillBudget}}
+            <em class="echoes-budget-delta is-over" data-testid="pc-skill-budget-over">({{localize "ECHOES.PhaseH.budgetExceededShort"}} +{{derived.progression.exceededSkillPoints}})</em>
+          {{else}}
+            <em class="echoes-budget-delta">({{derived.progression.remainingSkillPoints}} {{localize "ECHOES.PhaseH.budgetAvailableShort"}})</em>
+          {{/if}}
         </span>
         {{#if system.characterCreation.creationMode}}
-          <span class="echoes-pill">
-            {{localize "ECHOES.Creation.skillsAtFour"}}:
-            <strong>{{creationValidation.skillsAtFourCount}} / {{creationValidation.maxSkillsAtFour}}</strong>
-          </span>
+          {{#unless derived.progression.allowSkillFive}}
+            <span class="echoes-pill">
+              {{localize "ECHOES.Creation.skillsAtFour"}}:
+              <strong>{{creationValidation.skillsAtFourCount}} / {{creationValidation.maxSkillsAtFour}}</strong>
+            </span>
+          {{/unless}}
         {{/if}}
       </div>
     </div>
+
+    {{#if derived.progression.overAttributeBudget}}
+      <p class="echoes-creation-alerts is-warning" data-testid="pc-budget-exceeded-alert">
+        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+        {{localize "ECHOES.PhaseH.budgetExceededNotice"}}
+      </p>
+    {{else if derived.progression.overSkillBudget}}
+      <p class="echoes-creation-alerts is-warning" data-testid="pc-budget-exceeded-alert">
+        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+        {{localize "ECHOES.PhaseH.budgetExceededNotice"}}
+      </p>
+    {{/if}}
 
     {{#if system.characterCreation.creationMode}}
       {{#if creationValidation.errorMessages.length}}
