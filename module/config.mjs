@@ -21,6 +21,15 @@ import {
 export const ECHOES_CONFIG = {
   rules: RULES,
 
+  difficulties: [
+    { value: 7, id: "easy", label: "ECHOES.Difficulties.easy" },
+    { value: 10, id: "standard", label: "ECHOES.Difficulties.standard" },
+    { value: 13, id: "hard", label: "ECHOES.Difficulties.hard" },
+    { value: 16, id: "extreme", label: "ECHOES.Difficulties.extreme" },
+    { value: 19, id: "legendary", label: "ECHOES.Difficulties.legendary" },
+    { value: 22, id: "supernatural", label: "ECHOES.Difficulties.supernatural" }
+  ],
+
   defaultImages: {
     actor: "systems/echoes/assets/placeholder-portrait.svg",
     weapon: "systems/echoes/assets/icons/weapon.svg",

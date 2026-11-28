@@ -130,6 +130,13 @@
   gap: 6px;
 }
 
+.echoes-character-sheet .echoes-header-roll-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .echoes-character-sheet .echoes-initiative-box {
   display: flex;
   align-items: center;
@@ -332,15 +339,76 @@
 /* Aba 2 — Atributos e Skills */
 .echoes-creation-bar {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  flex-direction: column;
+  gap: 8px;
   margin-bottom: 12px;
   padding: 8px 12px;
   background: var(--e-surface);
   border: 1px solid var(--e-line);
   border-radius: var(--e-radius-lg);
+}
+
+.echoes-creation-bar.is-active {
+  border-color: var(--e-red);
+}
+
+.echoes-creation-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.echoes-creation-alerts {
+  list-style: none;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: var(--e-radius);
+  font-size: 0.78rem;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.echoes-creation-alerts.is-error {
+  background: var(--e-red-soft);
+  border: 1px solid var(--e-red-bright);
+  color: #ffd5da;
+}
+
+.echoes-creation-alerts.is-warning {
+  background: rgba(216, 161, 95, 0.14);
+  border: 1px solid var(--e-warning);
+  color: #f3d7b0;
+}
+
+.echoes-creation-ok {
+  margin: 0;
+  padding: 5px 10px;
+  border-radius: var(--e-radius);
+  background: rgba(105, 182, 154, 0.14);
+  border: 1px solid var(--e-good);
+  color: var(--e-good);
+  font-size: 0.78rem;
+}
+
+.echoes-attr-trigger {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+}
+
+.echoes-attr-trigger:hover .echoes-attr-name {
+  color: var(--e-red-bright);
 }
 
 .echoes-budget-pills {

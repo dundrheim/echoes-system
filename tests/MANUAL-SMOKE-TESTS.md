@@ -21,7 +21,22 @@
 
 ---
 
-## Parte 2 — Registro de Ambiente
+## Parte 2 — Critério de Aceite da Fase B (Ficha PC, Rolagens 2d6 e Criação 7/18)
+
+| # | Cenário de Teste (Foundry VTT v13) | Resultado Esperado | Status |
+|---|---|---|---|
+| B1 | Na aba **Atributos e Skills**, clicar no nome ou dado de um **Atributo** (ex.: Reflexos) | Abre `DialogV2` "Teste 2d6" com o Atributo pré-selecionado, Skill livre, dificuldades `7/10/13/16/19/22` + Customizada + Aberta, modificador circunstancial, modo de rolagem e prévia ao vivo (`2d6 + ...`) | PENDENTE |
+| B2 | Clicar no botão de dado de uma **Skill** (ex.: Pontaria) e alterar o Atributo e o modificador circunstancial antes de clicar **Rolar** | Atributo sugerido vem pré-selecionado (trocável), a prévia atualiza ao vivo e o card no chat exibe faces individuais dos `2d6`, total, bônus discriminados, dificuldade, badge `SUCESSO`/`FALHA` e `Shifts` (`+N` no sucesso; `0` no empate; sem shifts na falha) | PENDENTE |
+| B3 | Usar o botão **Teste rápido** no cabeçalho permanente e testar dificuldade **Customizada** (ex.: 15) e modo de rolagem **Privado (GM Roll)** | Campo numérico de dificuldade customizada aparece; mensagem no chat respeita o modo privado (`ChatMessage.applyRollMode`) | PENDENTE |
+| B4 | Clicar em **Rolar** na **Iniciativa** no cabeçalho (fora de combate e dentro de um Encounter no Combat Tracker) | Fora de combate publica card `2d6 + Reflexos + Percepção`; com o ator no Combat Tracker rola a iniciativa diretamente no tracker v13 | PENDENTE |
+| B5 | Ativar **Modo Criação (7/18)** na aba **Atributos e Skills** | Exibe contadores de Atributos (`X/7`), Skills (`X/18`) e `Skills em 4 (X/1)`; exibe alertas de erro se exceder orçamento, tentar 2ª Skill em 4 ou Skill 5; exibe mensagem verde de distribuição válida quando 7/18 está completo | PENDENTE |
+| B6 | Testar Modo Criação logado como **Jogador (não-GM)** tentando ultrapassar 7 Atributos, 18 Skills, 2ª Skill em 4 ou Skill 5 (tanto pelos botões `+` quanto digitando no campo) | Incremento ilegal é bloqueado com notificação `warn`; diminuir valores continua sempre permitido; GM continua livre dentro dos limites absolutos `0–3` e `0–5` | PENDENTE |
+| B7 | Criar um Dom ativo com 2 Manifestações ativas do tipo **Bônus em Teste** (+1 e +2 no mesmo escopo) e abrir o dialog de teste correspondente | Dialog exibe apenas o maior bônus (+2), sem empilhar +1 e +2; card no chat discrimina o bônus aplicado e indica a fonte equivalente não empilhada | PENDENTE |
+| B8 | Na ficha de **NPC**, clicar em rolar **Iniciativa** e rolar um **Teste Notável** (`bonusChecks`) | Dialog de NPC rola `2d6 + bonusPronto + circunstancial` e publica card no chat sem exigir 5 atributos ou 15 skills | PENDENTE |
+
+---
+
+## Parte 3 — Registro de Ambiente
 
 - **Versão do Foundry VTT testada:** Foundry VTT v13 (instalação via Manifest URL)
 - **Erros no Console (F12):** nenhum após correção de abas (`17d8530`)

@@ -372,3 +372,74 @@
 .echoes-sheet .echoes-resource-toggle.is-used .echoes-dot {
   background: var(--e-red-bright);
 }
+
+/* Dialogs v13 (DialogV2) */
+.echoes-dialog .window-content {
+  padding: 12px 14px;
+}
+
+.echoes-dialog .echoes-dialog-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.echoes-dialog .echoes-mods-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.echoes-dialog .echoes-npc-roll-headline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+
+.echoes-dialog .echoes-roll-preview-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--e-radius);
+  background: var(--e-surface-raised);
+  border: 1px solid var(--e-red);
+}
+
+.echoes-dialog .echoes-roll-preview-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.echoes-dialog .echoes-roll-preview-meta code {
+  font-family: var(--e-font-mono);
+  font-size: 0.8rem;
+  color: var(--e-muted);
+}
+
+.echoes-dialog .echoes-roll-preview-total {
+  font-family: var(--e-font-mono);
+  font-size: 1rem;
+  color: var(--e-red-bright);
+}
+
+.echoes-dialog .form-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.echoes-sheet .echoes-roll-btn {
+  color: var(--e-red-bright);
+  border-color: var(--e-red-dark);
+}
+
+.echoes-sheet .echoes-roll-btn:hover:not(:disabled) {
+  background: var(--e-red);
+  color: #ffffff;
+  border-color: var(--e-red-bright);
+}

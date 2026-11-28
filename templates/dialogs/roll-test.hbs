@@ -1,0 +1,104 @@
+<div class="echoes-dialog-form">
+  {{#if isNpc}}
+    <div class="echoes-card echoes-npc-roll-summary">
+      <span class="echoes-label-caps">{{localize "ECHOES.Npc.bonusChecks"}}</span>
+      <div class="echoes-npc-roll-headline">
+        <strong>{{npcCheckLabel}}</strong>
+        <span class="echoes-badge">{{npcFlatBonusSigned}}</span>
+      </div>
+    </div>
+  {{else}}
+    <div class="echoes-form-grid echoes-cols-2">
+      <label class="echoes-field">
+        <span>{{localize "ECHOES.Items.attribute"}}</span>
+        <select name="attributeId">
+          <option value="">— {{localize "ECHOES.Rolls.noAttribute"}} —</option>
+          {{#each attributeOptions as |opt|}}
+            <option value="{{opt.value}}" {{#if opt.selected}}selected{{/if}}>{{opt.label}}</option>
+          {{/each}}
+        </select>
+      </label>
+
+      <label class="echoes-field">
+        <span>{{localize "ECHOES.Items.skill"}}</span>
+        <select name="skillId">
+          <option value="">— {{localize "ECHOES.Rolls.noSkill"}} —</option>
+          {{#each skillOptions as |opt|}}
+            <option value="{{opt.value}}" {{#if opt.selected}}selected{{/if}}>{{opt.label}}</option>
+          {{/each}}
+        </select>
+      </label>
+    </div>
+  {{/if}}
+
+  <div class="echoes-form-grid echoes-cols-2">
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Rolls.difficulty"}}</span>
+      <select name="difficultyPreset">
+        {{#each difficultyOptions as |opt|}}
+          <option value="{{opt.value}}" {{#if opt.selected}}selected{{/if}}>{{opt.label}}</option>
+        {{/each}}
+      </select>
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Rolls.situationalBonus"}}</span>
+      <input type="number" name="situationalBonus" value="0" min="-20" max="20" step="1" />
+    </label>
+  </div>
+
+  <div class="echoes-field" data-custom-difficulty-wrap hidden>
+    <span>{{localize "ECHOES.Rolls.customDifficultyValue"}}</span>
+    <input type="number" name="customDifficulty" value="{{customDifficulty}}" min="1" max="40" step="1" />
+  </div>
+
+  {{#unless isNpc}}
+    <div class="echoes-card echoes-dialog-mods">
+      <div class="echoes-subsection-head">
+        <span class="echoes-label-caps">{{localize "ECHOES.Rolls.applicableManifestations"}}</span>
+        <label class="echoes-checkbox-inline">
+          <input type="checkbox" name="includeManifestations" checked />
+          <span>{{localize "ECHOES.Rolls.apply"}}</span>
+        </label>
+      </div>
+      <div class="echoes-mods-badges" data-manifestations-list>
+        {{#if appliedModifiers.length}}
+          {{#each appliedModifiers as |mod|}}
+            <span class="echoes-badge">{{mod.label}} ({{echoesSigned mod.value}})</span>
+          {{/each}}
+        {{else}}
+          <span class="echoes-muted-note">{{localize "ECHOES.Rolls.noActiveManifestations"}}</span>
+        {{/if}}
+      </div>
+    </div>
+
+    {{#if hasConsequencePenalty}}
+      <div class="echoes-card echoes-dialog-consequence">
+        <label class="echoes-checkbox-inline">
+          <input type="checkbox" name="applyConsequencePenalty" {{#if consequenceAutoChecked}}checked{{/if}} />
+          <span>
+            {{localize "ECHOES.Rolls.applyConsequencePenalty"}}
+            <strong>({{consequencePenalty}})</strong>
+          </span>
+        </label>
+      </div>
+    {{/if}}
+  {{/unless}}
+
+  <label class="echoes-field">
+    <span>{{localize "ECHOES.Rolls.rollMode"}}</span>
+    <select name="rollMode">
+      {{#each rollModeOptions as |opt|}}
+        <option value="{{opt.value}}" {{#if opt.selected}}selected{{/if}}>{{opt.label}}</option>
+      {{/each}}
+    </select>
+  </label>
+
+  <div class="echoes-roll-preview-box">
+    <div class="echoes-roll-preview-meta">
+      <span class="echoes-label-caps">{{localize "ECHOES.Rolls.formulaPreview"}}</span>
+      <code data-roll-preview>{{initialPreview}}</code>
+    </div>
+    <strong class="echoes-roll-preview-total" data-roll-total-mod>{{initialPreview}}</strong>
+  </div>
+</div>

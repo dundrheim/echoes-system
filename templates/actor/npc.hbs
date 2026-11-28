@@ -47,10 +47,20 @@
   </header>
 
   <section class="echoes-card echoes-npc-stats-grid">
-    <label class="echoes-field">
+    <div class="echoes-field">
       <span>{{localize "ECHOES.Header.initiative"}}</span>
-      <input type="number" name="system.initiativeBonus" value="{{system.initiativeBonus}}" step="1" />
-    </label>
+      <div class="echoes-npc-init-input-row">
+        <input type="number" name="system.initiativeBonus" value="{{system.initiativeBonus}}" step="1" />
+        <button
+          type="button"
+          class="echoes-icon-btn echoes-roll-btn"
+          data-action="rollInitiative"
+          title="{{localize 'ECHOES.Header.rollInitiativeTooltip'}}"
+        >
+          <i class="fa-solid fa-dice" aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>
     <label class="echoes-field">
       <span>{{localize "ECHOES.Header.physicalDefense"}}</span>
       <input type="number" name="system.defenses.physical" value="{{system.defenses.physical}}" min="0" step="1" />
@@ -195,7 +205,13 @@
             <input type="hidden" name="system.bonusChecks.{{idx}}.id" value="{{check.id}}" />
             <input type="text" name="system.bonusChecks.{{idx}}.label" value="{{check.label}}" placeholder="{{localize 'ECHOES.Npc.checkLabelPlaceholder'}}" />
             <input type="number" name="system.bonusChecks.{{idx}}.bonus" value="{{check.bonus}}" step="1" class="echoes-num-input" />
-            <button type="button" class="echoes-icon-btn" disabled title="{{localize 'ECHOES.Pending.phaseBRoll'}}">
+            <button
+              type="button"
+              class="echoes-icon-btn echoes-roll-btn"
+              data-action="rollBonusCheck"
+              data-index="{{idx}}"
+              title="{{localize 'ECHOES.Rolls.clickToRollNpcCheck'}}"
+            >
               <i class="fa-solid fa-dice" aria-hidden="true"></i>
             </button>
             <button type="button" class="echoes-icon-btn echoes-icon-danger" data-action="removeBonusCheck" data-index="{{idx}}" title="{{localize 'ECHOES.Common.delete'}}">

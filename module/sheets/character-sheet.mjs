@@ -1,6 +1,12 @@
 import { ECHOES_CONFIG } from "../config.mjs";
 import { ATTRIBUTE_IDS, SKILL_IDS, CONSEQUENCE_SLOTS, RULES } from "../constants.mjs";
 import { calculateGiftPmSummary, clampNumber } from "../services/calculations.mjs";
+import {
+  validateCreationRules,
+  canChangeStatInCreation,
+  rollActorInitiative
+} from "../services/rolls.mjs";
+import { openCharacterCheckDialog } from "../ui/dialogs.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
@@ -31,6 +37,10 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     actions: {
       tab: EchoesCharacterSheet.#onSwitchTab,
       editImage: EchoesCharacterSheet.#onEditImage,
+      rollInitiative: EchoesCharacterSheet.#onRollInitiative,
+      quickTest: EchoesCharacterSheet.#onQuickTest,
+      rollAttribute: EchoesCharacterSheet.#onRollAttribute,
+      rollSkill: EchoesCharacterSheet.#onRollSkill,
       stepStat: EchoesCharacterSheet.#onStepStat,
       setDetermination: EchoesCharacterSheet.#onSetDetermination,
       toggleResource: EchoesCharacterSheet.#onToggleResource,
@@ -198,6 +208,21 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       label: game.i18n.localize(key)
     }));
 
+    // Validação do Modo Criação (7 Atributos / 18 Skills / máx. 1 Skill em 4 / sem Skill 5)
+    const creationValidation = validateCreationRules(system.attributes, system.skills, {
+      attributeBudget: system.characterCreation.attributeBudget,
+      skillBudget: system.characterCreation.skillBudget
+    });
+    context.creationValidation = {
+      ...creationValidation,
+      errorMessages: creationValidation.errors.map((err) =>
+        game.i18n.format(`ECHOES.Creation.errors.${err.code}`, err)
+      ),
+      warningMessages: creationValidation.warnings.map((warn) =>
+        game.i18n.format(`ECHOES.Creation.warnings.${warn.code}`, warn)
+      )
+    };
+
     return context;
   }
 
@@ -289,6 +314,75 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     return fp.browse();
   }
 
+  /** @override */
+  _prepareSubmitData(event, form, formData, updateData) {
+    const submitData = super._prepareSubmitData(event, form, formData, updateData);
+
+    // Em Modo Criação, impede que jogadores (não-GM) ultrapassem limites digitando direto no input
+    if (this.document.system.characterCreation.creationMode && !game.user.isGM && submitData.system) {
+      const nextAttrs = {
+        ...this.document.system.attributes,
+        ...(submitData.system.attributes ?? {})
+      };
+      const nextSkills = {
+        ...this.document.system.skills,
+        ...(submitData.system.skills ?? {})
+      };
+      const budgets = {
+        attributeBudget: this.document.system.characterCreation.attributeBudget,
+        skillBudget: this.document.system.characterCreation.skillBudget
+      };
+      const validation = validateCreationRules(nextAttrs, nextSkills, budgets);
+      const currentValidation = validateCreationRules(
+        this.document.system.attributes,
+        this.document.system.skills,
+        budgets
+      );
+
+      // Bloqueia apenas se a submissão introduzir ou agravar erro de criação
+      if (!validation.isValid && validation.errors.length >= currentValidation.errors.length) {
+        const increasedAttr = ATTRIBUTE_IDS.some(
+          (id) => Number(nextAttrs[id]) > Number(this.document.system.attributes[id])
+        );
+        const increasedSkill = SKILL_IDS.some(
+          (id) => Number(nextSkills[id]) > Number(this.document.system.skills[id])
+        );
+        if (increasedAttr || increasedSkill) {
+          if (submitData.system.attributes) {
+            submitData.system.attributes = foundry.utils.deepClone(this.document._source.system.attributes);
+          }
+          if (submitData.system.skills) {
+            submitData.system.skills = foundry.utils.deepClone(this.document._source.system.skills);
+          }
+          const err = validation.errors[0];
+          ui.notifications.warn(game.i18n.format(`ECHOES.Creation.errors.${err.code}`, err));
+        }
+      }
+    }
+
+    return submitData;
+  }
+
+  static async #onRollInitiative() {
+    await rollActorInitiative(this.document);
+  }
+
+  static async #onQuickTest() {
+    await openCharacterCheckDialog(this.document);
+  }
+
+  static async #onRollAttribute(event, target) {
+    const attributeId = target.dataset.attribute;
+    if (!attributeId) return;
+    await openCharacterCheckDialog(this.document, { attributeId });
+  }
+
+  static async #onRollSkill(event, target) {
+    const skillId = target.dataset.skill;
+    if (!skillId) return;
+    await openCharacterCheckDialog(this.document, { skillId });
+  }
+
   static async #onStepStat(event, target) {
     if (!this.isEditable) return;
     const path = target.dataset.path;
@@ -300,6 +394,34 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     const current = Number(foundry.utils.getProperty(this.document, path)) || 0;
     const next = clampNumber(current + delta, min, max);
     if (next === current) return;
+
+    if (this.document.system.characterCreation.creationMode && !game.user.isGM && delta > 0) {
+      const isAttr = path.startsWith("system.attributes.");
+      const statId = path.split(".").pop();
+      const check = canChangeStatInCreation(
+        this.document.system.attributes,
+        this.document.system.skills,
+        isAttr ? "attribute" : "skill",
+        statId,
+        next,
+        {
+          attributeBudget: this.document.system.characterCreation.attributeBudget,
+          skillBudget: this.document.system.characterCreation.skillBudget
+        }
+      );
+      if (!check.allowed) {
+        ui.notifications.warn(
+          game.i18n.format(`ECHOES.Creation.errors.${check.code}`, {
+            budget: isAttr
+              ? this.document.system.characterCreation.attributeBudget
+              : this.document.system.characterCreation.skillBudget,
+            max: RULES.creationMaxSkillsAtFour
+          })
+        );
+        return;
+      }
+    }
+
     await this.document.update({ [path]: next });
   }
 

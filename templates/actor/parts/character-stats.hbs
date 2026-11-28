@@ -1,19 +1,50 @@
 <section class="tab echoes-tab-panel {{tab.cssClass}}" data-group="primary" data-tab="stats">
-  <div class="echoes-creation-bar">
-    <label class="echoes-checkbox-inline">
-      <input type="checkbox" name="system.characterCreation.creationMode" {{checked system.characterCreation.creationMode}} />
-      <span>{{localize "ECHOES.Stats.creationMode"}}</span>
-    </label>
-    <div class="echoes-budget-pills">
-      <span class="echoes-pill {{#if (echoesEq derived.creation.remainingAttributePoints 0)}}is-good{{/if}}">
-        {{localize "ECHOES.Stats.attributesBudget"}}:
-        <strong>{{derived.creation.spentAttributePoints}} / {{derived.creation.attributeBudget}}</strong>
-      </span>
-      <span class="echoes-pill {{#if (echoesEq derived.creation.remainingSkillPoints 0)}}is-good{{/if}}">
-        {{localize "ECHOES.Stats.skillsBudget"}}:
-        <strong>{{derived.creation.spentSkillPoints}} / {{derived.creation.skillBudget}}</strong>
-      </span>
+  <div class="echoes-creation-bar {{#if system.characterCreation.creationMode}}is-active{{/if}}">
+    <div class="echoes-creation-top">
+      <label class="echoes-checkbox-inline">
+        <input type="checkbox" name="system.characterCreation.creationMode" {{checked system.characterCreation.creationMode}} />
+        <span>{{localize "ECHOES.Stats.creationMode"}}</span>
+      </label>
+      <div class="echoes-budget-pills">
+        <span class="echoes-pill {{#if (echoesEq derived.creation.remainingAttributePoints 0)}}is-good{{/if}}">
+          {{localize "ECHOES.Stats.attributesBudget"}}:
+          <strong>{{derived.creation.spentAttributePoints}} / {{derived.creation.attributeBudget}}</strong>
+        </span>
+        <span class="echoes-pill {{#if (echoesEq derived.creation.remainingSkillPoints 0)}}is-good{{/if}}">
+          {{localize "ECHOES.Stats.skillsBudget"}}:
+          <strong>{{derived.creation.spentSkillPoints}} / {{derived.creation.skillBudget}}</strong>
+        </span>
+        {{#if system.characterCreation.creationMode}}
+          <span class="echoes-pill">
+            {{localize "ECHOES.Creation.skillsAtFour"}}:
+            <strong>{{creationValidation.skillsAtFourCount}} / {{creationValidation.maxSkillsAtFour}}</strong>
+          </span>
+        {{/if}}
+      </div>
     </div>
+
+    {{#if system.characterCreation.creationMode}}
+      {{#if creationValidation.errorMessages.length}}
+        <ul class="echoes-creation-alerts is-error">
+          {{#each creationValidation.errorMessages as |msg|}}
+            <li><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> {{msg}}</li>
+          {{/each}}
+        </ul>
+      {{else}}
+        {{#if creationValidation.warningMessages.length}}
+          <ul class="echoes-creation-alerts is-warning">
+            {{#each creationValidation.warningMessages as |msg|}}
+              <li><i class="fa-solid fa-circle-info" aria-hidden="true"></i> {{msg}}</li>
+            {{/each}}
+          </ul>
+        {{else}}
+          <p class="echoes-creation-ok">
+            <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+            {{localize "ECHOES.Creation.validSummary"}}
+          </p>
+        {{/if}}
+      {{/if}}
+    {{/if}}
   </div>
 
   <div class="echoes-stats-layout">
@@ -22,10 +53,16 @@
       <div class="echoes-attributes-list">
         {{#each attributeList as |attr|}}
           <div class="echoes-attr-card">
-            <div class="echoes-attr-info">
+            <button
+              type="button"
+              class="echoes-attr-trigger"
+              data-action="rollAttribute"
+              data-attribute="{{attr.id}}"
+              title="{{localize 'ECHOES.Rolls.clickToRollAttribute'}}"
+            >
               <strong class="echoes-attr-name">{{attr.label}}</strong>
               <span class="echoes-attr-desc">{{attr.description}}</span>
-            </div>
+            </button>
             <div class="echoes-stepper">
               <button
                 type="button"
@@ -59,9 +96,10 @@
             </div>
             <button
               type="button"
-              class="echoes-icon-btn"
-              disabled
-              title="{{localize 'ECHOES.Pending.phaseBRoll'}}"
+              class="echoes-icon-btn echoes-roll-btn"
+              data-action="rollAttribute"
+              data-attribute="{{attr.id}}"
+              title="{{localize 'ECHOES.Rolls.clickToRollAttribute'}}"
             >
               <i class="fa-solid fa-dice-d6" aria-hidden="true"></i>
             </button>
@@ -112,9 +150,10 @@
             </div>
             <button
               type="button"
-              class="echoes-icon-btn"
-              disabled
-              title="{{localize 'ECHOES.Pending.phaseBRoll'}}"
+              class="echoes-icon-btn echoes-roll-btn"
+              data-action="rollSkill"
+              data-skill="{{skill.id}}"
+              title="{{localize 'ECHOES.Rolls.clickToRollSkill'}}"
             >
               <i class="fa-solid fa-dice" aria-hidden="true"></i>
             </button>

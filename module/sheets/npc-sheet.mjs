@@ -1,5 +1,7 @@
 import { ECHOES_CONFIG } from "../config.mjs";
 import { CONSEQUENCE_SLOTS, RULES } from "../constants.mjs";
+import { rollActorInitiative } from "../services/rolls.mjs";
+import { openNpcCheckDialog } from "../ui/dialogs.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
@@ -25,6 +27,8 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     },
     actions: {
       editImage: EchoesNpcSheet.#onEditImage,
+      rollInitiative: EchoesNpcSheet.#onRollInitiative,
+      rollBonusCheck: EchoesNpcSheet.#onRollBonusCheck,
       toggleResource: EchoesNpcSheet.#onToggleResource,
       addBonusCheck: EchoesNpcSheet.#onAddBonusCheck,
       removeBonusCheck: EchoesNpcSheet.#onRemoveBonusCheck,
@@ -111,6 +115,20 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       callback: (path) => this.document.update({ [field]: path })
     });
     return fp.browse();
+  }
+
+  static async #onRollInitiative() {
+    await rollActorInitiative(this.document);
+  }
+
+  static async #onRollBonusCheck(event, target) {
+    const index = Number(target.dataset.index);
+    const check = this.document.system.bonusChecks?.[index];
+    if (!check) return;
+    await openNpcCheckDialog(this.document, {
+      label: check.label,
+      bonus: check.bonus
+    });
   }
 
   static async #onToggleResource(event, target) {

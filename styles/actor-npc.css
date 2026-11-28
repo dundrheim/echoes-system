@@ -58,6 +58,12 @@
   gap: 8px;
 }
 
+.echoes-npc-init-input-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .echoes-npc-resources {
   grid-column: 1 / -1;
   display: flex;

@@ -59,6 +59,9 @@
       "reaction": "Reação",
       "initiative": "Iniciativa",
       "rollInitiative": "Rolar",
+      "rollInitiativeTooltip": "Rolar Iniciativa (2d6 + bônus)",
+      "quickTest": "Teste rápido",
+      "quickTestTooltip": "Abrir janela de teste 2d6 livre",
       "physicalDefense": "Defesa Física",
       "mentalDefense": "Defesa Mental",
       "defensePhysicalBreakdown": "Defesa Física: Base {base} + Armadura {armor}",
@@ -322,6 +325,59 @@
       "deleteGiftMessage": "O Dom \"{name}\" possui {count} Manifestação(ões) associada(s). Como deseja proceder?",
       "deleteGiftWithManifestations": "Excluir Dom e Manifestações",
       "deleteGiftKeepManifestations": "Excluir Dom e desvincular Manifestações"
+    },
+    "Difficulties": {
+      "easy": "Fácil",
+      "standard": "Padrão",
+      "hard": "Difícil",
+      "extreme": "Extrema",
+      "legendary": "Lendária",
+      "supernatural": "Sobrenatural",
+      "custom": "Customizada",
+      "none": "Sem dificuldade (rolagem aberta)"
+    },
+    "Rolls": {
+      "dialogTitle": "Teste 2d6",
+      "rollButton": "Rolar",
+      "noAttribute": "Sem Atributo",
+      "noSkill": "Sem Skill",
+      "difficulty": "Dificuldade",
+      "customDifficultyValue": "Valor da Dificuldade Customizada",
+      "situationalBonus": "Modificador Circunstancial",
+      "applicableManifestations": "Manifestações Ativas Aplicáveis",
+      "apply": "Aplicar",
+      "noActiveManifestations": "Nenhuma manifestação aplicável ativa para este teste.",
+      "applyConsequencePenalty": "Aplicar penalidade de Consequências",
+      "rollMode": "Modo de Rolagem",
+      "formulaPreview": "Prévia da Rolagem",
+      "clickToRollAttribute": "Clique para abrir teste com este Atributo",
+      "clickToRollSkill": "Clique para abrir teste com esta Skill",
+      "clickToRollNpcCheck": "Rolar este teste notável do NPC (2d6 + bônus)",
+      "genericCheck": "Teste 2d6",
+      "testCardSubtitle": "TESTE DE AGENTE",
+      "npcCheckSubtitle": "TESTE DE NPC",
+      "initiativeSubtitle": "ROLAGEM DE INICIATIVA",
+      "diceFaces": "Faces dos dados 2d6",
+      "total": "Total",
+      "success": "SUCESSO",
+      "failure": "FALHA",
+      "shifts": "Shifts",
+      "suppressedNote": "Bônus equivalentes não empilhados"
+    },
+    "Creation": {
+      "skillsAtFour": "Skills em 4",
+      "validSummary": "Distribuição de criação válida (7 Atributos, 18 Skills, máx. 1 Skill em 4).",
+      "errors": {
+        "attributeOverBudget": "Orçamento de Atributos excedido ({spent}/{budget}).",
+        "skillOverBudget": "Orçamento de Skills excedido ({spent}/{budget}).",
+        "tooManySkillsAtFour": "Na criação, no máximo {max} Skill pode iniciar em 4.",
+        "skillFiveNotAllowed": "Skills em nível 5 não são permitidas na criação inicial.",
+        "outOfBounds": "Valor fora dos limites permitidos."
+      },
+      "warnings": {
+        "attributesRemaining": "Faltam {remaining} ponto(s) de Atributo para distribuir.",
+        "skillsRemaining": "Faltam {remaining} ponto(s) de Skill para distribuir."
+      }
     }
   }
 }

@@ -2,6 +2,17 @@
 
 Todas as alterações notáveis no sistema **Echoes** para Foundry VTT v13 serão documentadas neste arquivo.
 
+## [0.1.0-alpha.2] — Fase B (Ficha PC, Rolagens 2d6 e Modo Criação 7/18)
+
+### Adicionado
+- Serviço puro de modificadores rastreáveis (`module/services/modifiers.mjs`): coleta Manifestações ativas respeitando `gift.active && manifestation.active`, escopos de Atributo/Skill, regra de maior magnitude por categoria (sem empilhamento duplicado) e penalidade contextual de Consequências (teto `-2`).
+- Serviço puro + adapters v13 de rolagens (`module/services/rolls.mjs`): execução com `Roll` real do Foundry (`2d6 + Atributo + Skill + mods`), avaliação de sucesso/shifts sem críticos arbitrários em 2/12, dificuldades protótipo (`7/10/13/16/19/22`, customizada e aberta), preservação de `RollMode` via `ChatMessage.applyRollMode`, rolagem de testes notáveis de NPC e rolagem de Iniciativa (integrada ao Combat Tracker quando em combate).
+- Dialog de teste em `DialogV2` (`module/ui/dialogs.mjs`, `templates/dialogs/roll-test.hbs`) com prévia dinâmica da fórmula e inspeção ao vivo de Manifestações aplicáveis.
+- Card estilizado de rolagem no chat (`templates/chat/roll-card.hbs`, `styles/chat.css`) exibindo faces individuais dos `2d6`, total, bônus discriminados, dificuldade, badge de sucesso/falha e shifts.
+- Modo Criação (`7` pontos de Atributo, `18` de Skill, máx. `1` Skill em 4, sem Skill 5) com contadores, alertas visuais e bloqueio para jogadores não-GM mantendo flexibilidade do GM.
+- Botão **Teste rápido** no cabeçalho permanente da ficha PC e ativação dos botões de rolagem de Iniciativa, Atributos, Skills e testes notáveis de NPC.
+- Suíte unitária `tests/rolls.test.mjs`, extensões no validador automatizado (`tests/validate-phase-a.py`) e checklist `B1–B8` em `tests/MANUAL-SMOKE-TESTS.md`.
+
 ## [0.1.0-alpha.1] — Fase A (Esqueleto Executável)
 
 ### Adicionado

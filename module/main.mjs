@@ -21,7 +21,9 @@ import {
 
 const PARTIAL_TEMPLATES = [
   "systems/echoes/templates/actor/parts/consequences.hbs",
-  "systems/echoes/templates/actor/parts/determination.hbs"
+  "systems/echoes/templates/actor/parts/determination.hbs",
+  "systems/echoes/templates/dialogs/roll-test.hbs",
+  "systems/echoes/templates/chat/roll-card.hbs"
 ];
 
 Hooks.once("init", async () => {
@@ -105,5 +107,5 @@ Hooks.once("init", async () => {
 });
 
 Hooks.once("ready", () => {
-  console.info("Echoes | Sistema pronto (Fase A — Esqueleto Executável v13)");
+  console.info("Echoes | Sistema pronto (Fase B — Ficha PC, Rolagens 2d6 e Criação 7/18)");
 });

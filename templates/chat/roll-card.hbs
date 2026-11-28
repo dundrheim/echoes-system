@@ -1,0 +1,66 @@
+<div class="echoes-chat-card echoes-roll-card">
+  <header class="echoes-chat-card-header">
+    <div class="echoes-chat-actor">
+      {{#if actorImg}}
+        <img class="echoes-chat-portrait" src="{{actorImg}}" alt="{{actorName}}" />
+      {{/if}}
+      <div class="echoes-chat-titles">
+        <span class="echoes-chat-subtitle">{{subtitle}}</span>
+        <strong class="echoes-chat-title">{{checkTitle}}</strong>
+      </div>
+    </div>
+    <code class="echoes-chat-formula">{{formula}}</code>
+  </header>
+
+  <div class="echoes-chat-roll-body">
+    <div class="echoes-chat-dice-row">
+      <div class="echoes-chat-faces" aria-label="{{localize 'ECHOES.Rolls.diceFaces'}}">
+        {{#each faces as |face|}}
+          <span class="echoes-die-face">{{face}}</span>
+        {{/each}}
+      </div>
+      <div class="echoes-chat-total-box {{#if hasDifficulty}}{{#if success}}is-success{{else}}is-failure{{/if}}{{/if}}">
+        <span class="echoes-chat-total-label">{{localize "ECHOES.Rolls.total"}}</span>
+        <strong class="echoes-chat-total-value">{{total}}</strong>
+      </div>
+    </div>
+
+    {{#if breakdown.length}}
+      <ul class="echoes-chat-breakdown">
+        {{#each breakdown as |entry|}}
+          <li class="echoes-breakdown-item {{#if entry.isPenalty}}is-penalty{{/if}} {{#if entry.isGift}}is-gift{{/if}}">
+            <span>{{entry.label}}</span>
+            <strong>{{entry.signed}}</strong>
+          </li>
+        {{/each}}
+      </ul>
+    {{/if}}
+
+    {{#if suppressedModifiers.length}}
+      <p class="echoes-chat-suppressed">
+        {{localize "ECHOES.Rolls.suppressedNote"}}:
+        {{#each suppressedModifiers as |sup|}}
+          <span>{{sup.label}} ({{echoesSigned sup.value}})</span>
+        {{/each}}
+      </p>
+    {{/if}}
+  </div>
+
+  {{#if hasDifficulty}}
+    <footer class="echoes-chat-footer">
+      <div class="echoes-chat-diff">
+        <span>{{localize "ECHOES.Rolls.difficulty"}}</span>
+        <strong>{{difficulty}} ({{difficultyLabel}})</strong>
+      </div>
+
+      <div class="echoes-chat-outcome">
+        {{#if success}}
+          <span class="echoes-outcome-badge is-success">{{localize "ECHOES.Rolls.success"}}</span>
+          <span class="echoes-shifts-badge">{{localize "ECHOES.Rolls.shifts"}}: <strong>+{{shifts}}</strong></span>
+        {{else}}
+          <span class="echoes-outcome-badge is-failure">{{localize "ECHOES.Rolls.failure"}}</span>
+        {{/if}}
+      </div>
+    </footer>
+  {{/if}}
+</div>

@@ -164,6 +164,8 @@ def check_esm_imports_and_v13_rules() -> None:
         (re.compile(r'\beval\s*\('), "Uso de eval() proibido"),
         (re.compile(r'\bnew\s+Function\b'), "Uso de new Function() proibido"),
         (re.compile(r'(?<!handlebars\.)\bloadTemplates\s*\('), "Use foundry.applications.handlebars.loadTemplates em v13"),
+        (re.compile(r'(?<!handlebars\.)\brenderTemplate\s*\('), "Use foundry.applications.handlebars.renderTemplate em v13"),
+        (re.compile(r'\bMath\.random\s*\('), "Nunca usar Math.random() para dados de jogo (use Roll do Foundry)"),
     ]
 
     for file_path in mjs_files:
@@ -302,8 +304,35 @@ def check_canonical_ids(lang_keys: set[str]) -> None:
         ok("Todos os 5 atributos e 15 skills canônicos estão localizados em pt-BR")
 
 
+def check_phase_b_components() -> None:
+    required_phase_b = [
+        "module/services/rolls.mjs",
+        "module/services/modifiers.mjs",
+        "module/ui/dialogs.mjs",
+        "templates/dialogs/roll-test.hbs",
+        "templates/chat/roll-card.hbs",
+        "tests/rolls.test.mjs",
+    ]
+    missing = [rel for rel in required_phase_b if not (ROOT / rel).is_file()]
+    if missing:
+        fail(f"Arquivos obrigatórios da Fase B ausentes: {', '.join(missing)}")
+        return
+
+    rolls_src = (ROOT / "module/services/rolls.mjs").read_text(encoding="utf-8")
+    if "new Roll(" not in rolls_src or "ChatMessage.applyRollMode" not in rolls_src:
+        fail("module/services/rolls.mjs deve usar Roll real do Foundry e ChatMessage.applyRollMode")
+    else:
+        ok("Fase B: rolls.mjs utiliza Roll real do Foundry v13 e preserva RollMode")
+
+    dialogs_src = (ROOT / "module/ui/dialogs.mjs").read_text(encoding="utf-8")
+    if "foundry.applications.api.DialogV2" not in dialogs_src:
+        fail("module/ui/dialogs.mjs deve usar foundry.applications.api.DialogV2")
+    else:
+        ok("Fase B: dialogs.mjs utiliza DialogV2 nativo v13")
+
+
 def main() -> int:
-    print("=== Echoes — Validação Automatizada da Fase A ===\n")
+    print("=== Echoes — Validação Automatizada (Fases A–B) ===\n")
     check_required_root_files()
     check_system_manifest()
     lang_keys = check_json_files()
@@ -311,6 +340,7 @@ def main() -> int:
     check_character_tabs_and_gift_fields()
     check_templates_and_localization(lang_keys)
     check_canonical_ids(lang_keys)
+    check_phase_b_components()
 
     for msg in PASSED:
         print(f"[PASS] {msg}")
