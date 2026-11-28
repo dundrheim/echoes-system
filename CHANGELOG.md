@@ -19,6 +19,11 @@ Todas as alterações notáveis no sistema **Echoes** para Foundry VTT v13 serã
 - Tema visual preto, grafite e vermelho-sangue (estética MI13 / C.O.P.S.) em CSS encapsulado (`.echoes-...`) e ícones SVG locais.
 - Script de validação automatizada da Fase A (`tests/validate-phase-a.py`) e checklist de smoke test no Foundry v13 (`tests/MANUAL-SMOKE-TESTS.md`).
 
+### Corrigido e Otimizado (Validação Foundry VTT v13)
+- Adicionadas URLs reais de `url`, `manifest` e `download` em `system.json` para instalação direta via Manifest URL.
+- Corrigida alternância das 4 abas principais na `EchoesCharacterSheet` (`sheet-tabs tabs` + `actions.tab` em `ApplicationV2`).
+- Substituídas media queries de viewport por CSS Container Queries (`@container`) + `contain: layout style` nas fichas PC e NPC para redimensionamento fluido.
+- Todos os 10 smoke tests da Fase A (`A1–A10`) validados em instância real do Foundry VTT v13.
+
 ### Notas de Protótipo / Pendências
 - Controles de rolagem, combate tático, aplicação automática de consequências, Death Saves e arena de Duelos pertencem às Fases B–G e aparecem explicitamente identificados como pendentes na interface (sem botões inertes silenciosos).
-- Validação em instância real do Foundry VTT v13 pendente de execução manual.

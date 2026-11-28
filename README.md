@@ -10,7 +10,7 @@
 
 | Fase | Escopo | Status |
 |---|---|---|
-| **Fase A** | Esqueleto executável v13 (`system.json`, DataModels, Documents, ActorSheetV2 PC/NPC, ItemSheetV2, templates, CSS, testes de validação) | **Implementada (validação manual no Foundry v13 pendente)** |
+| **Fase A** | Esqueleto executável v13 (`system.json`, DataModels, Documents, ActorSheetV2 PC/NPC, ItemSheetV2, templates, CSS, testes de validação) | **Concluída e validada no Foundry v13 (`A1–A10 PASS`)** |
 | **Fase B** | Rolagens 2d6, dificuldades, modo criação (7/18), cards de teste | Pendente |
 | **Fase C** | Fluxo completo de ataques PC/NPC, dano, armaduras, alcance abstrato | Pendente |
 | **Fase D** | Agravamento de consequências, Downed, PD, Death Saves 1d20, Medicina | Pendente |
