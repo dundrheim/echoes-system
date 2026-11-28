@@ -1,12 +1,14 @@
 import { SYSTEM_ID, RULES, DUEL_STANCES, DUEL_BIDS } from "../constants.mjs";
 import { ECHOES_CONFIG } from "../config.mjs";
 import {
+  buildExchangeNarrativeSummary,
   createDuelSessionState,
   resolveDuelExchange,
   resolveDuelTiebreaker,
   validateChoiceSubmission
 } from "./duel-engine.mjs";
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
+import { resolveLiveActorSync, resolveLiveDisplayName } from "./rename-sync.mjs";
 
 /**
  * Controlador Autoritativo Multiplayer de Duelos 1.0 (Foundry VTT v14).
@@ -32,6 +34,48 @@ const gmSecretChoices = new Map();
 
 /** @type {Set<string>} Trava anti-duplicação de resolução de rodada no GM */
 const gmResolvingLocks = new Set();
+
+/** @type {Set<string>} Idempotência de cards de Troca publicados no chat (duelId:rN) */
+const gmPostedExchangeIds = new Set();
+
+/** @type {Set<string>} Sessões que o cliente fechou manualmente (evita reabrir sem novo toggle) */
+const clientDismissedBroadcastIds = new Set();
+
+let broadcastOpenHandler = null;
+let lastObservedShowToAll = false;
+
+export function registerDuelBroadcastOpenHandler(fn) {
+  broadcastOpenHandler = typeof fn === "function" ? fn : null;
+}
+
+export function markDuelBroadcastDismissed(duelId) {
+  if (duelId) clientDismissedBroadcastIds.add(String(duelId));
+}
+
+function maybeOpenArenaForBroadcast(state, { forceOnToggle = false } = {}) {
+  const show = Boolean(state?.showToAll) && state.status !== "cancelled";
+  const toggledOn = show && !lastObservedShowToAll;
+  lastObservedShowToAll = show;
+
+  if (!show || !broadcastOpenHandler) return;
+  if (toggledOn || forceOnToggle) {
+    clientDismissedBroadcastIds.delete(String(state.id));
+  }
+  if (!clientDismissedBroadcastIds.has(String(state.id))) {
+    try {
+      broadcastOpenHandler(state);
+    } catch (err) {
+      console.error("Echoes | Erro ao abrir Arena de Duelo em modo broadcast:", err);
+    }
+  }
+}
+
+export function checkBroadcastDuelOnReady() {
+  const state = getActiveDuelState();
+  if (state?.showToAll && state.status !== "cancelled") {
+    maybeOpenArenaForBroadcast(state, { forceOnToggle: false });
+  }
+}
 
 const listeners = new Set();
 
@@ -76,7 +120,9 @@ export function registerDuelSettingsAndQueries() {
     type: Object,
     default: null,
     onChange: (value) => {
-      notifyDuelStateListeners(value ?? null);
+      const next = value ?? null;
+      notifyDuelStateListeners(next);
+      maybeOpenArenaForBroadcast(next);
     }
   });
 
@@ -171,7 +217,9 @@ export async function startDuelSession({
   attributeB = "physical",
   skillB = "melee",
   ownerAUserId = "",
-  ownerBUserId = ""
+  ownerBUserId = "",
+  showToAll = false,
+  publishExchangeCards = true
 } = {}) {
   if (!game.user?.isGM) {
     ui.notifications.warn(game.i18n.localize("ECHOES.PhaseG.errors.gmOnlyStart"));
@@ -216,11 +264,14 @@ export async function startDuelSession({
     baseInitiativeA: initRollA.total,
     baseInitiativeB: initRollB.total,
     competencyA: { attributeId: attributeA, skillId: skillA, ...compA },
-    competencyB: { attributeId: attributeB, skillId: skillB, ...compB }
+    competencyB: { attributeId: attributeB, skillId: skillB, ...compB },
+    showToAll: Boolean(showToAll),
+    publishExchangeCards: publishExchangeCards !== false
   });
 
   gmSecretChoices.clear();
   gmResolvingLocks.clear();
+  gmPostedExchangeIds.clear();
   await saveActiveDuelState(session);
 
   await postDuelSummaryChat(session, {
@@ -489,6 +540,20 @@ export async function gmAdjustDuelState(patch = {}) {
   return saveActiveDuelState(next);
 }
 
+export async function gmSetDuelOptions({ showToAll, publishExchangeCards } = {}) {
+  if (!game.user?.isGM) return null;
+  const state = getActiveDuelState();
+  if (!state) return null;
+  const next = {
+    ...state,
+    showToAll: showToAll !== undefined ? Boolean(showToAll) : Boolean(state.showToAll),
+    publishExchangeCards:
+      publishExchangeCards !== undefined ? Boolean(publishExchangeCards) : state.publishExchangeCards !== false,
+    stateVersion: state.stateVersion + 1
+  };
+  return saveActiveDuelState(next);
+}
+
 export async function gmResetRoundLocks() {
   if (!game.user?.isGM) return null;
   const state = getActiveDuelState();
@@ -541,30 +606,72 @@ export async function exportDuelHistoryToChat() {
   });
 }
 
+function resolveDuelLiveNames(state) {
+  const liveA = resolveLiveActorSync({ actorId: state.actorAId, actorUuid: state.actorAUuid, tokenUuid: state.tokenAUuid });
+  const liveB = resolveLiveActorSync({ actorId: state.actorBId, actorUuid: state.actorBUuid, tokenUuid: state.tokenBUuid });
+  return {
+    nameA: resolveLiveDisplayName({ actor: liveA.actor, token: liveA.token, fallback: state.actorAName }),
+    nameB: resolveLiveDisplayName({ actor: liveB.actor, token: liveB.token, fallback: state.actorBName })
+  };
+}
+
 async function postDuelExchangeChat(state, result, rolls = []) {
+  if (!game.user?.isGM) return null;
+  if (state.publishExchangeCards === false) return null;
+
+  const exchangeId = result.exchangeId || `${state.id}:r${result.round}`;
+  if (gmPostedExchangeIds.has(exchangeId)) return null;
+
+  // Idempotência verificada também contra o histórico real de ChatMessages do mundo
+  const alreadyInChat = Array.from(game.messages ?? []).some(
+    (m) =>
+      m.flags?.echoes?.cardType === "duelExchange" &&
+      (m.flags?.echoes?.exchangeId === exchangeId ||
+        (m.flags?.echoes?.duelId === state.id && Number(m.flags?.echoes?.round) === Number(result.round)))
+  );
+  if (alreadyInChat) {
+    gmPostedExchangeIds.add(exchangeId);
+    return null;
+  }
+  gmPostedExchangeIds.add(exchangeId);
+
+  const { nameA, nameB } = resolveDuelLiveNames(state);
+  const liveState = { ...state, actorAName: nameA, actorBName: nameB };
+  const stanceLabels = {
+    aggressive: game.i18n.localize("ECHOES.PhaseG.stances.aggressive"),
+    defensive: game.i18n.localize("ECHOES.PhaseG.stances.defensive"),
+    technical: game.i18n.localize("ECHOES.PhaseG.stances.technical")
+  };
+  const narrativeSummary = buildExchangeNarrativeSummary(result, {
+    nameA,
+    nameB,
+    stanceLabels
+  });
+
   const content = await foundry.applications.handlebars.renderTemplate(
     "systems/echoes/templates/chat/duel-card.hbs",
     {
       isExchange: true,
-      state,
+      state: liveState,
       result,
-      stanceALabel: game.i18n.localize(`ECHOES.PhaseG.stances.${result.stanceA}`),
-      stanceBLabel: game.i18n.localize(`ECHOES.PhaseG.stances.${result.stanceB}`),
+      stanceALabel: stanceLabels[result.stanceA] ?? result.stanceA,
+      stanceBLabel: stanceLabels[result.stanceB] ?? result.stanceB,
       bidALabel: game.i18n.localize(`ECHOES.PhaseG.bids.${result.bidA}`),
       bidBLabel: game.i18n.localize(`ECHOES.PhaseG.bids.${result.bidB}`),
       winnerName: result.exchangeWinner === "A"
-        ? state.actorAName
+        ? nameA
         : result.exchangeWinner === "B"
-          ? state.actorBName
+          ? nameB
           : null,
       decisiveWinnerName: state.winnerSide === "A"
-        ? state.actorAName
+        ? nameA
         : state.winnerSide === "B"
-          ? state.actorBName
+          ? nameB
           : null,
       victoryReasonLabel: state.victoryReason
         ? game.i18n.localize(`ECHOES.PhaseG.victoryReasons.${state.victoryReason}`)
-        : ""
+        : "",
+      narrativeSummary
     }
   );
   return createEchoesChatMessage(
@@ -575,6 +682,7 @@ async function postDuelExchangeChat(state, result, rolls = []) {
         echoes: {
           cardType: "duelExchange",
           duelId: state.id,
+          exchangeId,
           round: result.round
         }
       }
@@ -584,11 +692,13 @@ async function postDuelExchangeChat(state, result, rolls = []) {
 }
 
 async function postDuelSummaryChat(state, { eventType, headline }) {
+  const { nameA, nameB } = resolveDuelLiveNames(state);
+  const liveState = { ...state, actorAName: nameA, actorBName: nameB };
   const content = await foundry.applications.handlebars.renderTemplate(
     "systems/echoes/templates/chat/duel-card.hbs",
     {
       isExchange: false,
-      state,
+      state: liveState,
       eventType,
       headline
     }

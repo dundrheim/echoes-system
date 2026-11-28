@@ -162,5 +162,142 @@
 }
 
 .echoes-duel-history-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
   font-size: 0.8rem;
+  padding: 8px 10px;
+}
+
+.echoes-duel-setup-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 6px 2px;
+}
+
+.echoes-spectator-badge {
+  border-color: var(--e-warning);
+  color: var(--e-warning);
+  background: rgba(216, 161, 95, 0.14);
+}
+
+.echoes-duel-exchange-popup {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 2px solid var(--e-red-bright);
+  background: linear-gradient(135deg, rgba(181, 31, 48, 0.22), var(--e-surface-raised));
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+.echoes-duel-popup-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.echoes-duel-popup-portraits {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.echoes-duel-popup-avatar {
+  width: 42px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: 50%;
+  border: 2px solid var(--e-line-strong);
+  opacity: 0.72;
+}
+
+.echoes-duel-popup-avatar.is-winner {
+  border-color: var(--e-good);
+  box-shadow: 0 0 0 2px rgba(105, 182, 154, 0.35);
+  opacity: 1;
+}
+
+.echoes-duel-popup-score {
+  font-family: var(--e-font-mono);
+  font-size: 1rem;
+  padding: 2px 8px;
+  border-radius: var(--e-radius);
+  background: var(--e-bg);
+  border: 1px solid var(--e-line-strong);
+}
+
+.echoes-duel-popup-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.echoes-duel-popup-title {
+  font-size: 0.96rem;
+  color: var(--e-text);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.echoes-duel-history-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.echoes-duel-history-winner {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.76rem;
+}
+
+.echoes-duel-history-winner.is-win {
+  background: rgba(105, 182, 154, 0.16);
+  border: 1px solid var(--e-good);
+  color: var(--e-good);
+}
+
+.echoes-duel-history-winner.is-tie {
+  background: rgba(216, 161, 95, 0.14);
+  border: 1px solid var(--e-warning);
+  color: var(--e-warning);
+}
+
+.echoes-duel-history-totals {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--e-font-mono);
+}
+
+.echoes-duel-history-totals .is-winning-score {
+  color: var(--e-good);
+  text-decoration: underline;
+}
+
+.echoes-duel-history-narrative {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--e-text);
+}
+
+.echoes-duel-history-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 0.74rem;
+  color: var(--e-muted);
 }

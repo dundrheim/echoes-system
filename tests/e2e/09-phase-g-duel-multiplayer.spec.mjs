@@ -73,8 +73,9 @@ test.describe("Echoes Fase G (Foundry v14) — Duelos 1.0 Multiplayer (Segredo, 
       // Jogador entra em seu próprio navegador
       await loginToFoundryWorld(playerPage, { desiredUser: PLAYER_USER });
 
-      // GM abre Arena de Duelo e inicia duelo A (Player) vs B (GM)
-      await gmPage.evaluate(() => {
+      // GM abre Arena de Duelo (garantindo estado limpo) e inicia duelo A (Player) vs B (GM)
+      await gmPage.evaluate(async () => {
+        await game.echoes.gmCancelOrCloseDuel({ clear: true });
         game.echoes.openDuelArena();
       });
       const gmArena = gmPage.locator("#echoes-duel-app");

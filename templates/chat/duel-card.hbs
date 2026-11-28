@@ -34,6 +34,10 @@
         </span>
       </div>
 
+      {{#if narrativeSummary}}
+        <p class="echoes-chat-detail-line" data-testid="chat-duel-narrative">{{narrativeSummary}}</p>
+      {{/if}}
+
       {{#if decisiveWinnerName}}
         <div class="echoes-chat-outcome">
           <span class="echoes-outcome-badge is-failure">{{localize "ECHOES.PhaseG.decisiveStrikeTag"}}: {{decisiveWinnerName}}</span>

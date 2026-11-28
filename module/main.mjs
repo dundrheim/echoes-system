@@ -54,13 +54,16 @@ import {
 } from "./ui/tactical-panel.mjs";
 import {
   registerDuelSettingsAndQueries,
+  registerDuelBroadcastOpenHandler,
+  checkBroadcastDuelOnReady,
   getActiveDuelState,
   startDuelSession,
   submitDuelSecretChoice,
   executeDecisiveStrike,
   gmCancelOrCloseDuel,
   gmResetRoundLocks,
-  gmAdjustDuelState
+  gmAdjustDuelState,
+  gmSetDuelOptions
 } from "./services/duel-controller.mjs";
 import { openDuelArena, refreshDuelArenaIfOpen } from "./ui/duel-app.mjs";
 import { resolveLiveDisplayName, sortLocalizedEntries } from "./services/rename-sync.mjs";
@@ -173,8 +176,9 @@ Hooks.once("init", async () => {
     default: "0.0.0"
   });
 
-  // Registro de configurações e queries ponto-a-ponto v14 do Sistema de Duelos (Fase G)
+  // Registro de configurações e queries ponto-a-ponto v14 do Sistema de Duelos (Fase G / H3)
   registerDuelSettingsAndQueries();
+  registerDuelBroadcastOpenHandler(() => openDuelArena());
 
   // Helpers Handlebars mínimos e seguros
   Handlebars.registerHelper("echoesSigned", (value) => {
@@ -216,6 +220,7 @@ Hooks.once("init", async () => {
     gmCancelOrCloseDuel,
     gmResetRoundLocks,
     gmAdjustDuelState,
+    gmSetDuelOptions,
     sortLocalizedEntries,
     resolveLiveDisplayName
   };
@@ -245,7 +250,8 @@ Hooks.once("ready", async () => {
   if (game.user?.isGM) {
     await migrateWorldToV03();
   }
-  console.info(`Echoes | Sistema pronto v${SYSTEM_VERSION} (Foundry VTT v14 — Fase D)`);
+  checkBroadcastDuelOnReady();
+  console.info(`Echoes | Sistema pronto v${SYSTEM_VERSION} (Foundry VTT v14)`);
 });
 
 /**

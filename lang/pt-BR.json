@@ -961,7 +961,18 @@
       "budgetAvailableShort": "livres",
       "budgetExceededShort": "excedido",
       "budgetExceededNotice": "Orçamento do nível excedido — nenhum ponto comprado foi removido automaticamente. Ajuste os pontos manualmente ou eleve o nível.",
-      "deathSavePdInsufficient": "Rerrolagem de Death Save exige {cost} PD (saldo atual: {current} PD)."
+      "deathSavePdInsufficient": "Rerrolagem de Death Save exige {cost} PD (saldo atual: {current} PD).",
+      "showDuelToAllOption": "Mostrar Duelo para Todos (espectadores em modo somente leitura)",
+      "publishExchangeChatOption": "Publicar resumos das Trocas no Chat",
+      "showToAllBtn": "Mostrar p/ Todos",
+      "publishChatBtn": "Chat das Trocas",
+      "spectatorModeBadge": "MODO ESPECTADOR (Somente leitura)",
+      "exchangePopupTag": "RESULTADO DA TROCA",
+      "exchangeTieHeadline": "EMPATE NA TROCA",
+      "postureShort": "Postura",
+      "bidShort": "Aposta",
+      "milestoneShort": "Marco 3",
+      "priorityShort": "Prioridade"
     },
     "Settings": {
       "maxShiftDamageBonus": {

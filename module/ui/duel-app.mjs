@@ -4,6 +4,7 @@ import {
   resolveLiveDisplayName,
   sortLocalizedEntries
 } from "../services/rename-sync.mjs";
+import { buildExchangeNarrativeSummary } from "../services/duel-engine.mjs";
 import {
   canUserControlDuelSide,
   executeDecisiveStrike,
@@ -12,6 +13,8 @@ import {
   gmAdjustDuelState,
   gmCancelOrCloseDuel,
   gmResetRoundLocks,
+  gmSetDuelOptions,
+  markDuelBroadcastDismissed,
   onDuelStateChange,
   runDuelTiebreakerAuthoritative,
   startDuelSession,
@@ -21,6 +24,41 @@ import {
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
 let activeDuelAppInstance = null;
+
+const SEEN_POPUPS_STORAGE_KEY = "echoes.duel.seenPopups.v1";
+const seenExchangePopupsMem = new Set();
+
+function readSeenExchangePopups() {
+  try {
+    const raw = globalThis.sessionStorage?.getItem(SEEN_POPUPS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        for (const id of parsed) seenExchangePopupsMem.add(String(id));
+      }
+    }
+  } catch {
+    // sessionStorage indisponível em contextos restritos
+  }
+  return seenExchangePopupsMem;
+}
+
+function hasSeenExchangePopup(exchangeId) {
+  if (!exchangeId) return true;
+  return readSeenExchangePopups().has(String(exchangeId));
+}
+
+function markExchangePopupSeen(exchangeId) {
+  if (!exchangeId) return;
+  const set = readSeenExchangePopups();
+  set.add(String(exchangeId));
+  const recent = Array.from(set).slice(-60);
+  try {
+    globalThis.sessionStorage?.setItem(SEEN_POPUPS_STORAGE_KEY, JSON.stringify(recent));
+  } catch {
+    // noop
+  }
+}
 
 /**
  * Arena Dedicada de Duelos 1.0 (ApplicationV2 — Foundry VTT v14 — Fase G).
@@ -39,6 +77,8 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
   };
 
   #unsubscribe = null;
+  #activePopupExchangeId = null;
+  #popupTimer = null;
 
   static DEFAULT_OPTIONS = {
     id: "echoes-duel-app",
@@ -48,8 +88,8 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
       resizable: true
     },
     position: {
-      width: 980,
-      height: 680
+      width: 1020,
+      height: 720
     },
     actions: {
       startDuel: EchoesDuelApp.#onStartDuel,
@@ -61,9 +101,12 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
       decisiveLethal: EchoesDuelApp.#onDecisiveLethal,
       gmResetLocks: EchoesDuelApp.#onGmResetLocks,
       gmAdjustPoints: EchoesDuelApp.#onGmAdjustPoints,
+      gmToggleShowToAll: EchoesDuelApp.#onGmToggleShowToAll,
+      gmTogglePublishChat: EchoesDuelApp.#onGmTogglePublishChat,
       gmCancelDuel: EchoesDuelApp.#onGmCancelDuel,
       gmNewDuel: EchoesDuelApp.#onGmNewDuel,
-      exportHistory: EchoesDuelApp.#onExportHistory
+      exportHistory: EchoesDuelApp.#onExportHistory,
+      dismissExchangePopup: EchoesDuelApp.#onDismissExchangePopup
     }
   };
 
@@ -74,16 +117,51 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
     }
   };
 
+  #clearPopupTimer() {
+    if (this.#popupTimer) {
+      clearTimeout(this.#popupTimer);
+      this.#popupTimer = null;
+    }
+  }
+
+  #inspectExchangePopup(state) {
+    const last = state?.lastResult;
+    if (!state || !last) {
+      this.#activePopupExchangeId = null;
+      this.#clearPopupTimer();
+      return;
+    }
+    const exId = last.exchangeId || `${state.id}:r${last.round}`;
+    if (!hasSeenExchangePopup(exId)) {
+      markExchangePopupSeen(exId);
+      this.#activePopupExchangeId = exId;
+      this.#clearPopupTimer();
+      this.#popupTimer = setTimeout(() => {
+        this.#popupTimer = null;
+        if (this.#activePopupExchangeId === exId) {
+          this.#activePopupExchangeId = null;
+          if (this.rendered) this.render();
+        }
+      }, 6500);
+    }
+  }
+
   async _onFirstRender(context, options) {
     await super._onFirstRender(context, options);
     if (!this.#unsubscribe) {
-      this.#unsubscribe = onDuelStateChange(() => {
+      this.#unsubscribe = onDuelStateChange((nextState) => {
+        this.#inspectExchangePopup(nextState);
         if (this.rendered) this.render();
       });
     }
   }
 
   async _onClose(options) {
+    this.#clearPopupTimer();
+    const state = getActiveDuelState();
+    if (state?.showToAll && !game.user?.isGM) {
+      markDuelBroadcastDismissed(state.id);
+    }
     if (this.#unsubscribe) {
       this.#unsubscribe();
       this.#unsubscribe = null;
@@ -134,6 +212,16 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     const canControlA = await canUserControlDuelSide(game.user, state, "A");
     const canControlB = await canUserControlDuelSide(game.user, state, "B");
+    const isSpectator = !isGM && !canControlA && !canControlB;
+
+    // Verifica se há uma Troca recém-resolvida ainda não exibida em popup nesta sessão
+    this.#inspectExchangePopup(state);
+
+    const stanceLabels = {
+      aggressive: game.i18n.localize("ECHOES.PhaseG.stances.aggressive"),
+      defensive: game.i18n.localize("ECHOES.PhaseG.stances.defensive"),
+      technical: game.i18n.localize("ECHOES.PhaseG.stances.technical")
+    };
 
     const buildPips = (value, max) =>
       Array.from({ length: max }, (_, idx) => ({ index: idx + 1, filled: idx < value }));
@@ -141,7 +229,7 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const buildStanceOpts = (side) =>
       DUEL_STANCES.map((s) => ({
         value: s,
-        label: game.i18n.localize(`ECHOES.PhaseG.stances.${s}`),
+        label: stanceLabels[s],
         selected: this.#draft[side].stance === s
       }));
 
@@ -152,18 +240,63 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
         selected: this.#draft[side].bid === b
       }));
 
-    const historyView = (state.history ?? []).map((h) => ({
-      ...h,
-      stanceALabel: game.i18n.localize(`ECHOES.PhaseG.stances.${h.stanceA}`),
-      stanceBLabel: game.i18n.localize(`ECHOES.PhaseG.stances.${h.stanceB}`),
-      bidALabel: game.i18n.localize(`ECHOES.PhaseG.bids.${h.bidA}`),
-      bidBLabel: game.i18n.localize(`ECHOES.PhaseG.bids.${h.bidB}`),
-      winnerName: h.exchangeWinner === "A"
-        ? liveNameA
+    const historyView = (state.history ?? []).map((h) => {
+      const exId = h.exchangeId || `${state.id}:r${h.round}`;
+      const momGain = h.exchangeWinner === "A"
+        ? h.momentumGainA
         : h.exchangeWinner === "B"
-          ? liveNameB
-          : game.i18n.localize("ECHOES.PhaseG.tieShort")
-    }));
+          ? h.momentumGainB
+          : 0;
+      const bonusTagsA = [];
+      if (h.jokenpoBonusA) bonusTagsA.push(`+${h.jokenpoBonusA} ${game.i18n.localize("ECHOES.PhaseH.postureShort")}`);
+      if (h.bidRollBonusA) bonusTagsA.push(`+${h.bidRollBonusA} ${game.i18n.localize("ECHOES.PhaseH.bidShort")}`);
+      if (h.advBonusA) bonusTagsA.push(`+${h.advBonusA} ${game.i18n.localize("ECHOES.PhaseH.milestoneShort")}`);
+      if (h.firstRoundPrioA) bonusTagsA.push(`+${h.firstRoundPrioA} ${game.i18n.localize("ECHOES.PhaseH.priorityShort")}`);
+
+      const bonusTagsB = [];
+      if (h.jokenpoBonusB) bonusTagsB.push(`+${h.jokenpoBonusB} ${game.i18n.localize("ECHOES.PhaseH.postureShort")}`);
+      if (h.bidRollBonusB) bonusTagsB.push(`+${h.bidRollBonusB} ${game.i18n.localize("ECHOES.PhaseH.bidShort")}`);
+      if (h.advBonusB) bonusTagsB.push(`+${h.advBonusB} ${game.i18n.localize("ECHOES.PhaseH.milestoneShort")}`);
+      if (h.firstRoundPrioB) bonusTagsB.push(`+${h.firstRoundPrioB} ${game.i18n.localize("ECHOES.PhaseH.priorityShort")}`);
+
+      return {
+        ...h,
+        exchangeId: exId,
+        stanceALabel: stanceLabels[h.stanceA] ?? h.stanceA,
+        stanceBLabel: stanceLabels[h.stanceB] ?? h.stanceB,
+        bidALabel: game.i18n.localize(`ECHOES.PhaseG.bids.${h.bidA}`),
+        bidBLabel: game.i18n.localize(`ECHOES.PhaseG.bids.${h.bidB}`),
+        isWinnerA: h.exchangeWinner === "A",
+        isWinnerB: h.exchangeWinner === "B",
+        isTie: !h.exchangeWinner,
+        momentumGain: momGain,
+        bonusTagsA,
+        bonusTagsB,
+        winnerName: h.exchangeWinner === "A"
+          ? liveNameA
+          : h.exchangeWinner === "B"
+            ? liveNameB
+            : game.i18n.localize("ECHOES.PhaseG.tieShort"),
+        narrativeSummary: buildExchangeNarrativeSummary(h, {
+          nameA: liveNameA,
+          nameB: liveNameB,
+          stanceLabels
+        })
+      };
+    });
+
+    const lastResultView = historyView.length > 0 ? historyView[historyView.length - 1] : null;
+    const exchangePopup =
+      lastResultView && this.#activePopupExchangeId && lastResultView.exchangeId === this.#activePopupExchangeId
+        ? {
+            ...lastResultView,
+            actorAName: liveNameA,
+            actorBName: liveNameB,
+            actorAImg: state.actorAImg,
+            actorBImg: state.actorBImg,
+            triggeredDecisive: Boolean(lastResultView.victoryReason)
+          }
+        : null;
 
     const statusLabel = game.i18n.localize(`ECHOES.PhaseG.statuses.${state.status}`);
     const winnerName = state.winnerSide === "A"
@@ -176,11 +309,15 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
       : "";
 
     const canExecuteDecisive = state.status === "decisiveStrike"
+      && !isSpectator
       && (isGM || (state.winnerSide === "A" && canControlA) || (state.winnerSide === "B" && canControlB));
 
     return {
       hasDuel: true,
       isGM,
+      isSpectator,
+      showToAll: Boolean(state.showToAll),
+      publishExchangeCards: state.publishExchangeCards !== false,
       state: liveState,
       statusLabel,
       isWaiting: state.status === "waiting",
@@ -203,7 +340,8 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
       bidOptionsA: buildBidOpts("A"),
       bidOptionsB: buildBidOpts("B"),
       historyView,
-      lastResult: historyView.length > 0 ? historyView[historyView.length - 1] : null
+      lastResult: lastResultView,
+      exchangePopup
     };
   }
 
@@ -219,7 +357,19 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     const actorA = game.actors.get(actorAId);
     const actorB = game.actors.get(actorBId);
-    await startDuelSession({ actorA, actorB, attributeA, skillA, attributeB, skillB });
+    const showToAll = Boolean(el.querySelector('[name="duelShowToAll"]')?.checked);
+    const publishEl = el.querySelector('[name="duelPublishChat"]');
+    const publishExchangeCards = publishEl ? Boolean(publishEl.checked) : true;
+    await startDuelSession({
+      actorA,
+      actorB,
+      attributeA,
+      skillA,
+      attributeB,
+      skillB,
+      showToAll,
+      publishExchangeCards
+    });
   }
 
   static #onSelectStance(event, target) {
@@ -325,6 +475,26 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
     });
 
     if (patch) await gmAdjustDuelState(patch);
+  }
+
+  static async #onGmToggleShowToAll() {
+    if (!game.user?.isGM) return;
+    const state = getActiveDuelState();
+    if (!state) return;
+    await gmSetDuelOptions({ showToAll: !state.showToAll });
+  }
+
+  static async #onGmTogglePublishChat() {
+    if (!game.user?.isGM) return;
+    const state = getActiveDuelState();
+    if (!state) return;
+    await gmSetDuelOptions({ publishExchangeCards: !(state.publishExchangeCards !== false) });
+  }
+
+  static #onDismissExchangePopup() {
+    this.#clearPopupTimer();
+    this.#activePopupExchangeId = null;
+    if (this.rendered) this.render();
   }
 
   static async #onGmCancelDuel() {

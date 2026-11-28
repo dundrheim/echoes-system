@@ -68,6 +68,17 @@
           </div>
         </div>
 
+        <div class="echoes-duel-setup-options">
+          <label class="echoes-checkbox-inline">
+            <input type="checkbox" name="duelShowToAll" data-testid="duel-setup-show-to-all" />
+            <span>{{localize "ECHOES.PhaseH.showDuelToAllOption"}}</span>
+          </label>
+          <label class="echoes-checkbox-inline">
+            <input type="checkbox" name="duelPublishChat" checked data-testid="duel-setup-publish-chat" />
+            <span>{{localize "ECHOES.PhaseH.publishExchangeChatOption"}}</span>
+          </label>
+        </div>
+
         <div class="echoes-duel-setup-actions">
           <button type="button" class="echoes-btn echoes-btn-primary" data-action="startDuel" data-testid="duel-start-btn">
             <i class="fa-solid fa-swords" aria-hidden="true"></i>
@@ -87,13 +98,41 @@
         <span class="echoes-dossier-tag">{{localize "ECHOES.PhaseG.arenaTag"}}</span>
         <strong data-testid="duel-round-indicator">{{localize "ECHOES.PhaseG.exchangeLabel"}} {{state.round}}</strong>
         <span class="echoes-badge" data-testid="duel-status-badge">{{statusLabel}}</span>
+        {{#if isSpectator}}
+          <span class="echoes-badge echoes-spectator-badge" data-testid="duel-spectator-badge">
+            <i class="fa-solid fa-eye" aria-hidden="true"></i>
+            {{localize "ECHOES.PhaseH.spectatorModeBadge"}}
+          </span>
+        {{/if}}
       </div>
       <div class="echoes-duel-top-actions">
-        <button type="button" class="echoes-btn echoes-btn-ghost echoes-btn-compact" data-action="exportHistory" data-testid="duel-export-history">
-          <i class="fa-solid fa-scroll" aria-hidden="true"></i>
-          <span>{{localize "ECHOES.PhaseG.exportHistoryBtn"}}</span>
-        </button>
+        {{#unless isSpectator}}
+          <button type="button" class="echoes-btn echoes-btn-ghost echoes-btn-compact" data-action="exportHistory" data-testid="duel-export-history">
+            <i class="fa-solid fa-scroll" aria-hidden="true"></i>
+            <span>{{localize "ECHOES.PhaseG.exportHistoryBtn"}}</span>
+          </button>
+        {{/unless}}
         {{#if isGM}}
+          <button
+            type="button"
+            class="echoes-btn echoes-btn-compact {{#if showToAll}}echoes-btn-primary{{else}}echoes-btn-secondary{{/if}}"
+            data-action="gmToggleShowToAll"
+            data-testid="duel-gm-toggle-show-all"
+            title="{{localize 'ECHOES.PhaseH.showDuelToAllOption'}}"
+          >
+            <i class="fa-solid {{#if showToAll}}fa-eye{{else}}fa-eye-slash{{/if}}" aria-hidden="true"></i>
+            <span>{{localize "ECHOES.PhaseH.showToAllBtn"}}</span>
+          </button>
+          <button
+            type="button"
+            class="echoes-btn echoes-btn-compact {{#if publishExchangeCards}}echoes-btn-primary{{else}}echoes-btn-secondary{{/if}}"
+            data-action="gmTogglePublishChat"
+            data-testid="duel-gm-toggle-publish-chat"
+            title="{{localize 'ECHOES.PhaseH.publishExchangeChatOption'}}"
+          >
+            <i class="fa-solid fa-comment-dots" aria-hidden="true"></i>
+            <span>{{localize "ECHOES.PhaseH.publishChatBtn"}}</span>
+          </button>
           <button type="button" class="echoes-btn echoes-btn-secondary echoes-btn-compact" data-action="gmResetLocks" data-testid="duel-gm-reset-locks">
             {{localize "ECHOES.PhaseG.gmResetLocksBtn"}}
           </button>
@@ -111,6 +150,55 @@
         {{/if}}
       </div>
     </header>
+
+    <!-- Popup/Toast Dedicado de Vencedor da Troca (Fase H3.1 — distinto da vitória final) -->
+    {{#if exchangePopup}}
+      <aside class="echoes-card echoes-duel-exchange-popup" role="status" aria-live="polite" data-testid="duel-exchange-popup" data-exchange-id="{{exchangePopup.exchangeId}}">
+        <div class="echoes-duel-popup-main">
+          <div class="echoes-duel-popup-portraits">
+            <img
+              class="echoes-duel-popup-avatar {{#if exchangePopup.isWinnerA}}is-winner{{/if}}"
+              src="{{exchangePopup.actorAImg}}"
+              alt="{{exchangePopup.actorAName}}"
+            />
+            <span class="echoes-duel-popup-score" data-testid="duel-popup-score">
+              <strong>{{exchangePopup.totalA}}</strong> × <strong>{{exchangePopup.totalB}}</strong>
+            </span>
+            <img
+              class="echoes-duel-popup-avatar {{#if exchangePopup.isWinnerB}}is-winner{{/if}}"
+              src="{{exchangePopup.actorBImg}}"
+              alt="{{exchangePopup.actorBName}}"
+            />
+          </div>
+          <div class="echoes-duel-popup-info">
+            <span class="echoes-dossier-tag">{{localize "ECHOES.PhaseH.exchangePopupTag"}} · {{localize "ECHOES.PhaseG.exchangeLabel"}} {{exchangePopup.round}}</span>
+            <strong class="echoes-duel-popup-title" data-testid="duel-popup-winner">
+              {{#if exchangePopup.isTie}}
+                <i class="fa-solid fa-scale-balanced" aria-hidden="true"></i>
+                {{localize "ECHOES.PhaseH.exchangeTieHeadline"}}
+              {{else}}
+                <i class="fa-solid fa-trophy" aria-hidden="true"></i>
+                {{exchangePopup.winnerName}} (+{{exchangePopup.momentumGain}} {{localize "ECHOES.PhaseG.momentumLabel"}})
+              {{/if}}
+            </strong>
+            <div class="echoes-item-meta">
+              {{localize "ECHOES.PhaseG.momentumLabel"}}: {{exchangePopup.momentumA}}–{{exchangePopup.momentumB}} ·
+              {{localize "ECHOES.PhaseG.tensionLabel"}}: {{exchangePopup.tensionA}}–{{exchangePopup.tensionB}}
+              {{#if exchangePopup.triggeredDecisive}} · <strong>{{localize "ECHOES.PhaseG.decisiveStrikeTag"}}!</strong>{{/if}}
+            </div>
+          </div>
+        </div>
+        <button
+          type="button"
+          class="echoes-icon-btn"
+          data-action="dismissExchangePopup"
+          data-testid="duel-popup-close"
+          aria-label="{{localize 'ECHOES.Common.cancel'}}"
+        >
+          <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
+      </aside>
+    {{/if}}
 
     <!-- Painéis Espelhados A vs B -->
     <div class="echoes-duel-grid">
@@ -334,24 +422,42 @@
       </section>
     {{/if}}
 
-    <!-- Histórico das Trocas -->
+    <!-- Histórico Narrativo das Trocas (Fase H3.4) -->
     <section class="echoes-card" data-testid="duel-history-section">
       <h3 class="echoes-section-title">{{localize "ECHOES.PhaseG.historyTitle"}} ({{historyView.length}})</h3>
       {{#if historyView.length}}
         <ul class="echoes-item-list">
           {{#each historyView as |h|}}
             <li class="echoes-item-row echoes-duel-history-row" data-testid="duel-history-round-{{h.round}}">
-              <span class="echoes-badge">T{{h.round}}</span>
-              <div class="echoes-item-main">
-                <strong>
-                  {{../state.actorAName}}: {{h.stanceALabel}} / {{h.bidALabel}} = {{h.totalA}}
-                  &nbsp;vs&nbsp;
-                  {{../state.actorBName}}: {{h.stanceBLabel}} / {{h.bidBLabel}} = {{h.totalB}}
-                </strong>
-                <span class="echoes-item-meta">
-                  {{localize "ECHOES.PhaseG.roundWinnerLabel"}}: <strong>{{h.winnerName}}</strong>
-                  · Momentum {{h.momentumA}}–{{h.momentumB}} · Tensão {{h.tensionA}}–{{h.tensionB}}
+              <div class="echoes-duel-history-head">
+                <span class="echoes-badge">T{{h.round}}</span>
+                <span
+                  class="echoes-duel-history-winner {{#if h.isTie}}is-tie{{else}}is-win{{/if}}"
+                  data-testid="duel-history-winner-{{h.round}}"
+                >
+                  {{#if h.isTie}}
+                    <i class="fa-solid fa-scale-balanced" aria-hidden="true"></i>
+                    {{localize "ECHOES.PhaseG.tieShort"}}
+                  {{else}}
+                    <i class="fa-solid fa-trophy" aria-hidden="true"></i>
+                    {{h.winnerName}} (+{{h.momentumGain}} Mom.{{#if h.margin}} · Δ+{{h.margin}}{{/if}})
+                  {{/if}}
                 </span>
+                <span class="echoes-duel-history-totals">
+                  <span class="{{#if h.isWinnerA}}is-winning-score{{/if}}">{{../state.actorAName}} <strong>{{h.totalA}}</strong></span>
+                  <em>vs</em>
+                  <span class="{{#if h.isWinnerB}}is-winning-score{{/if}}">{{../state.actorBName}} <strong>{{h.totalB}}</strong></span>
+                </span>
+                <span class="echoes-item-meta">
+                  Mom. {{h.momentumA}}–{{h.momentumB}} · Tens. {{h.tensionA}}–{{h.tensionB}}
+                </span>
+              </div>
+              <p class="echoes-duel-history-narrative" data-testid="duel-history-narrative-{{h.round}}">
+                {{h.narrativeSummary}}
+              </p>
+              <div class="echoes-duel-history-meta">
+                <span><strong>{{../state.actorAName}}:</strong> {{h.stanceALabel}} / {{h.bidALabel}}{{#if h.bonusTagsA.length}} [{{#each h.bonusTagsA as |t|}}{{t}}{{#unless @last}}, {{/unless}}{{/each}}]{{/if}}</span>
+                <span><strong>{{../state.actorBName}}:</strong> {{h.stanceBLabel}} / {{h.bidBLabel}}{{#if h.bonusTagsB.length}} [{{#each h.bonusTagsB as |t|}}{{t}}{{#unless @last}}, {{/unless}}{{/each}}]{{/if}}</span>
               </div>
             </li>
           {{/each}}

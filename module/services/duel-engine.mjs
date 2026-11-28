@@ -81,7 +81,9 @@ export function createDuelSessionState({
   baseInitiativeA = 0,
   baseInitiativeB = 0,
   competencyA = { attributeId: "physical", skillId: "melee", label: "Físico + Armas Brancas", bonus: 0 },
-  competencyB = { attributeId: "physical", skillId: "melee", label: "Físico + Armas Brancas", bonus: 0 }
+  competencyB = { attributeId: "physical", skillId: "melee", label: "Físico + Armas Brancas", bonus: 0 },
+  showToAll = false,
+  publishExchangeCards = true
 } = {}) {
   const initA = Number(baseInitiativeA) || 0;
   const initB = Number(baseInitiativeB) || 0;
@@ -91,6 +93,8 @@ export function createDuelSessionState({
     id: id || `duel_${Date.now().toString(36)}`,
     status: "waiting", // waiting | decisiveStrike | tiebreaker | finished | cancelled
     round: 1,
+    showToAll: Boolean(showToAll),
+    publishExchangeCards: publishExchangeCards !== false,
     actorAUuid: String(actorAUuid || ""),
     actorBUuid: String(actorBUuid || ""),
     actorAId: String(actorAId || ""),
@@ -331,6 +335,7 @@ export function resolveDuelExchange(
   }
 
   const exchangeResult = {
+    exchangeId: `${state.id}:r${state.round}`,
     round: state.round,
     stanceA,
     bidA: Math.trunc(Number(bidA)),
@@ -422,4 +427,86 @@ export function resolveDuelTiebreaker(state, { totalA, totalB }) {
       stateVersion: state.stateVersion + 1
     }
   };
+}
+
+const DEFAULT_STANCE_LABELS_PT = Object.freeze({
+  aggressive: "Agressiva",
+  defensive: "Defensiva",
+  technical: "Técnica"
+});
+
+/**
+ * Gera resumo narrativo determinístico em português para uma Troca de Duelo (Fase H3.4).
+ * Função pura testável fora do Foundry, cobrindo vitória por margem, empate com prioridade,
+ * empate puro, leitura de Jokenpô, marco de 3 Momentum, Exposição, Dupla Exposição e 5 Momentum.
+ */
+export function buildExchangeNarrativeSummary(
+  result,
+  {
+    nameA = "Duelista A",
+    nameB = "Duelista B",
+    stanceLabels = DEFAULT_STANCE_LABELS_PT
+  } = {}
+) {
+  if (!result) return "";
+  const stanceA = stanceLabels[result.stanceA] ?? result.stanceA;
+  const stanceB = stanceLabels[result.stanceB] ?? result.stanceB;
+  const parts = [];
+
+  if (result.exchangeWinner === "A" || result.exchangeWinner === "B") {
+    const isA = result.exchangeWinner === "A";
+    const winnerName = isA ? nameA : nameB;
+    const loserName = isA ? nameB : nameA;
+    const winnerTotal = isA ? result.totalA : result.totalB;
+    const loserTotal = isA ? result.totalB : result.totalA;
+    const winnerStance = isA ? stanceA : stanceB;
+    const loserStance = isA ? stanceB : stanceA;
+    const momGain = isA ? result.momentumGainA : result.momentumGainB;
+
+    if (result.wonByPriorityTie) {
+      parts.push(
+        `Empate numérico (${result.totalA} vs ${result.totalB}) na Troca ${result.round}: ${winnerName} prevalece pela Prioridade e garante +${momGain} Momentum.`
+      );
+    } else {
+      parts.push(
+        `${winnerName} vence a Troca ${result.round} (${winnerTotal} vs ${loserTotal}, margem +${result.margin}) com postura ${winnerStance} diante da postura ${loserStance} de ${loserName}, conquistando +${momGain} Momentum.`
+      );
+    }
+  } else {
+    parts.push(
+      `Troca ${result.round} empatada (${result.totalA} vs ${result.totalB}) entre ${nameA} (${stanceA}) e ${nameB} (${stanceB}); ninguém conquista Momentum.`
+    );
+  }
+
+  if (result.jokenpoWinner === "A") {
+    parts.push(`${nameA} obteve leitura tática superior (+${result.jokenpoBonusA || 2}).`);
+  } else if (result.jokenpoWinner === "B") {
+    parts.push(`${nameB} obteve leitura tática superior (+${result.jokenpoBonusB || 2}).`);
+  }
+
+  if (result.triggeredMilestoneA) {
+    parts.push(`${nameA} atingiu o marco de 3 Momentum (+2 na próxima Troca).`);
+  }
+  if (result.triggeredMilestoneB) {
+    parts.push(`${nameB} atingiu o marco de 3 Momentum (+2 na próxima Troca).`);
+  }
+
+  if (result.victoryReason === "momentum5" && result.winnerSide) {
+    const champ = result.winnerSide === "A" ? nameA : nameB;
+    parts.push(`${champ} alcançou 5 Momentum e conquistou o Golpe Decisivo!`);
+  } else if (result.victoryReason === "tensionExposureA") {
+    parts.push(`${nameA} atingiu Tensão 6 e ficou Exposto — ${nameB} conquista o Golpe Decisivo!`);
+  } else if (result.victoryReason === "tensionExposureB") {
+    parts.push(`${nameB} atingiu Tensão 6 e ficou Exposto — ${nameA} conquista o Golpe Decisivo!`);
+  } else if (
+    result.victoryReason === "doubleExposure" ||
+    result.victoryReason === "doubleExposurePriority"
+  ) {
+    const champ = result.winnerSide === "A" ? nameA : nameB;
+    parts.push(`Dupla Exposição (ambos em Tensão 6): ${champ} conquista o Golpe Decisivo!`);
+  } else if (result.victoryReason === "doubleExposureTiebreaker") {
+    parts.push("Dupla Exposição empatada sem Prioridade: rolagem final de desempate necessária!");
+  }
+
+  return parts.join(" ");
 }
