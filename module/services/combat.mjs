@@ -6,7 +6,13 @@ import {
 } from "./calculations.mjs";
 import { collectActiveManifestationModifiers, resolveStackedModifiers } from "./modifiers.mjs";
 import { evaluateRange } from "./ranges.mjs";
-import { buildCheckFormula, formatSigned } from "./rolls.mjs";
+import {
+  buildCheckFormula,
+  evaluateNatural2d6Faces,
+  formatSigned,
+  getConfiguredNaturalCritBonusDice,
+  getConfiguredRecklessAttackBonus
+} from "./rolls.mjs";
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
 
 /**
@@ -238,24 +244,66 @@ export function resolveTargetThresholds(
  * Avalia acerto e shifts de um ataque contra Defesa fixa.
  * Empate (`attackTotal === targetDefense`) acerta com 0 shifts; falha não gera dano.
  */
+/**
+ * Avalia elegibilidade do Ataque Inconsequente (Echoes v1.0 — Seção 5):
+ * - Exige Guarda Alta do atacante (`attackerGuardHigh === true`).
+ * - Concede bônus experimental configurável (padrão +2) APENAS na rolagem de ataque (nunca no dano).
+ * - Abre voluntariamente a Guarda do atacante no momento em que o ataque é rolado.
+ * - Não pode ser acumulado mais de uma vez na mesma ação.
+ */
+export function resolveRecklessAttackChoice({
+  requested = false,
+  attackerGuardHigh = true,
+  bonus = RULES.recklessAttackBonusDefault
+} = {}) {
+  if (!requested) {
+    return {
+      requested: false,
+      applied: false,
+      attackBonus: 0,
+      opensAttackerGuard: false,
+      blockedReason: null
+    };
+  }
+  if (!attackerGuardHigh) {
+    return {
+      requested: true,
+      applied: false,
+      attackBonus: 0,
+      opensAttackerGuard: false,
+      blockedReason: "guardAlreadyOpen"
+    };
+  }
+  const safeBonus = Math.max(0, Math.min(6, Math.trunc(Number(bonus) ?? RULES.recklessAttackBonusDefault)));
+  return {
+    requested: true,
+    applied: true,
+    attackBonus: safeBonus,
+    opensAttackerGuard: true,
+    blockedReason: null
+  };
+}
+
 export function calculateHit({
   attackTotal,
   targetDefense = null,
-  maxShiftDamageBonus = RULES.maxShiftDamageBonus
-}) {
+  maxShiftDamageBonus = RULES.maxShiftDamageBonus,
+  isNaturalFumble = false
+} = {}) {
   const total = Number(attackTotal) || 0;
   if (targetDefense === null || targetDefense === undefined) {
     return {
       hasTarget: false,
-      hit: null,
+      hit: isNaturalFumble ? false : null,
       targetDefense: null,
       shifts: 0,
-      shiftDamageBonus: 0
+      shiftDamageBonus: 0,
+      isNaturalFumble: Boolean(isNaturalFumble)
     };
   }
 
   const def = Number(targetDefense);
-  const hit = total >= def;
+  const hit = isNaturalFumble ? false : total >= def;
   const shifts = hit ? Math.max(0, total - def) : 0;
   const shiftDamageBonus = hit ? Math.min(shifts, Math.max(0, Number(maxShiftDamageBonus) || 0)) : 0;
 
@@ -264,16 +312,18 @@ export function calculateHit({
     hit,
     targetDefense: def,
     shifts,
-    shiftDamageBonus
+    shiftDamageBonus,
+    isNaturalFumble: Boolean(isNaturalFumble)
   };
 }
 
 /**
- * Calcula dano total conforme revisão v0.3.0 (Parte I, seção 1.3):
- * - NENHUM Atributo é somado diretamente ao dano (mesmo que `usesAttributeInDamage: true` legado seja passado).
+ * Calcula dano total conforme Echoes v1.0 (sem Atributo no dano; sem Armadura no dano):
+ * - NENHUM Atributo é somado diretamente ao dano.
  * - Armadura JAMAIS é subtraída do dano.
  * - Surpresa adiciona exatamente +4 ao DANO (nunca ao ataque).
  * - Shifts limitados a `maxShiftDamageBonus` (padrão +3).
+ * - Crítico natural (6,6) em ataque acertado adiciona `critBonusTotal` (+1d6 ou +2d6 experimental).
  */
 export function calculateDamage({
   weaponRollTotal = 0,
@@ -282,7 +332,8 @@ export function calculateDamage({
   maxShiftDamageBonus = RULES.maxShiftDamageBonus,
   surprise = false,
   manifestationDamageBonus = 0,
-  situationalDamageBonus = 0
+  situationalDamageBonus = 0,
+  critBonusTotal = 0
 } = {}) {
   const diceTotal = Number(weaponRollTotal) || 0;
   const flatBonus = Number(flatDamageBonus) || 0;
@@ -293,10 +344,11 @@ export function calculateDamage({
   const surpriseBonus = surprise ? RULES.surpriseDamageBonus : 0;
   const manBonus = Number(manifestationDamageBonus) || 0;
   const sitBonus = Number(situationalDamageBonus) || 0;
+  const critBonus = Math.max(0, Number(critBonusTotal) || 0);
 
   const total = Math.max(
     0,
-    diceTotal + flatBonus + shiftBonus + surpriseBonus + manBonus + sitBonus
+    diceTotal + flatBonus + shiftBonus + surpriseBonus + manBonus + sitBonus + critBonus
   );
 
   return {
@@ -307,7 +359,8 @@ export function calculateDamage({
     shiftBonus,
     surpriseBonus,
     manifestationDamageBonus: manBonus,
-    situationalDamageBonus: sitBonus
+    situationalDamageBonus: sitBonus,
+    critBonusTotal: critBonus
   };
 }
 
@@ -654,6 +707,7 @@ export async function rollWeaponAttack(
     armorApplicable = true,
     defenseOverride = null,
     surprise = false,
+    recklessAttack = false,
     flankBonus = 0,
     situationalAttackBonus = 0,
     situationalDamageBonus = 0,
@@ -708,15 +762,27 @@ export async function rollWeaponAttack(
   const sitAtk = Math.trunc(Number(situationalAttackBonus) || 0);
   const sitDmg = Math.trunc(Number(situationalDamageBonus) || 0);
 
+  // Ataque Inconsequente (Echoes v1.0): exige Guarda Alta do atacante, soma bônus APENAS no ataque e abre a Guarda ao rolar
+  const attackerGuardBefore = actor.system?.guard?.high !== false;
+  const recklessRes = resolveRecklessAttackChoice({
+    requested: Boolean(recklessAttack),
+    attackerGuardHigh: attackerGuardBefore,
+    bonus: getConfiguredRecklessAttackBonus()
+  });
+  if (recklessAttack && !recklessRes.applied) {
+    ui.notifications.warn(game.i18n.localize("ECHOES.V1.recklessRequiresHighGuard"));
+  }
+
   // Monta fórmula de ataque
   const attackTerms = isNpc
-    ? [preview.attackBonus, rangeEval.penalty, engagedPenalty, clampedFlank, sitAtk]
+    ? [preview.attackBonus, rangeEval.penalty, engagedPenalty, clampedFlank, recklessRes.attackBonus, sitAtk]
     : [
         Number(actor.system.attributes[sys.attributeId] ?? 0),
         Number(actor.system.skills[sys.skillId] ?? 0),
         rangeEval.penalty,
         engagedPenalty,
         clampedFlank,
+        recklessRes.attackBonus,
         attackMods.total,
         sitAtk
       ];
@@ -726,7 +792,17 @@ export async function rollWeaponAttack(
   await attackRoll.evaluate();
   const attackFaces = extractDieFaces(attackRoll);
 
-  // Defesa do alvo (SEM armadura) e acerto
+  // Consome Guarda Alta do atacante somente após a rolagem real ter sido executada (cancelar o diálogo nunca abre Guarda)
+  if (recklessRes.applied && (game.user.isGM || actor.isOwner)) {
+    await actor.update({ "system.guard.high": false });
+  }
+
+  // Avaliação de Crítico Natural (6,6) e Falha Crítica (1,1) estritamente sobre os 2 dados naturais do ataque
+  const natEval = evaluateNatural2d6Faces(attackFaces, {
+    bonusDice: getConfiguredNaturalCritBonusDice()
+  });
+
+  // Defesa do alvo (SEM armadura) e acerto (1,1 força erro automático; 6,6 NÃO soma no acerto!)
   const maxShiftBonus = getConfiguredMaxShiftBonus();
   const targetDefenseInfo = targetActor
     ? resolveTargetDefense(targetActor, {
@@ -746,7 +822,8 @@ export async function rollWeaponAttack(
   const hitInfo = calculateHit({
     attackTotal: attackRoll.total,
     targetDefense: targetDefenseInfo?.total ?? null,
-    maxShiftDamageBonus: maxShiftBonus
+    maxShiftDamageBonus: maxShiftBonus,
+    isNaturalFumble: natEval.isNaturalFumble
   });
 
   // Breakdown de ataque
@@ -786,6 +863,13 @@ export async function rollWeaponAttack(
       signed: formatSigned(clampedFlank)
     });
   }
+  if (recklessRes.applied) {
+    attackBreakdown.push({
+      label: game.i18n.localize("ECHOES.V1.recklessAttackLabel"),
+      signed: formatSigned(recklessRes.attackBonus),
+      isGift: true
+    });
+  }
   for (const mod of attackMods.applied) {
     attackBreakdown.push({
       label: mod.label,
@@ -800,19 +884,29 @@ export async function rollWeaponAttack(
     });
   }
 
-  // Rola dano se acertou (ou modo sem alvo com rolagem de dano habilitada)
+  // Rola dano se acertou (1,1 nunca rola dano; 6,6 soma +1d6/+2d6 APENAS no dano de ataque acertado)
   let damageRoll = null;
+  let critDamageRoll = null;
   let damageFaces = [];
+  let critDamageFaces = [];
+  let critDamageTotal = 0;
   let damageCalc = null;
   let damageBreakdown = [];
   let consequencePreview = null;
 
-  const shouldRollDamage = hitInfo.hit === true || (!hitInfo.hasTarget && rollDamageOnNoTarget);
+  const shouldRollDamage = !natEval.isNaturalFumble && (hitInfo.hit === true || (!hitInfo.hasTarget && rollDamageOnNoTarget));
   if (shouldRollDamage) {
     const diceFormula = (sys.damageFormula || "1d6").trim();
     damageRoll = new foundry.dice.Roll(diceFormula);
     await damageRoll.evaluate();
     damageFaces = extractDieFaces(damageRoll);
+
+    if (natEval.isNaturalCrit && natEval.bonusFormula) {
+      critDamageRoll = new foundry.dice.Roll(natEval.bonusFormula);
+      await critDamageRoll.evaluate();
+      critDamageFaces = extractDieFaces(critDamageRoll);
+      critDamageTotal = Number(critDamageRoll.total) || 0;
+    }
 
     damageCalc = calculateDamage({
       weaponRollTotal: damageRoll.total,
@@ -821,13 +915,21 @@ export async function rollWeaponAttack(
       maxShiftDamageBonus: maxShiftBonus,
       surprise,
       manifestationDamageBonus: damageMods.total,
-      situationalDamageBonus: sitDmg
+      situationalDamageBonus: sitDmg,
+      critBonusTotal: critDamageTotal
     });
 
     damageBreakdown.push({
       label: `${game.i18n.localize("ECHOES.Combat.weaponDice")} (${diceFormula})`,
       signed: `${damageCalc.weaponRollTotal}`
     });
+    if (critDamageTotal > 0) {
+      damageBreakdown.push({
+        label: `${game.i18n.localize("ECHOES.V1.naturalCritLabel")} (+${natEval.bonusFormula})`,
+        signed: formatSigned(critDamageTotal),
+        isGift: true
+      });
+    }
     if (damageCalc.flatDamageBonus !== 0) {
       damageBreakdown.push({
         label: game.i18n.localize("ECHOES.Items.flatDamageBonus"),
@@ -915,6 +1017,14 @@ export async function rollWeaponAttack(
       attackBreakdown,
       hitInfo,
       surprise,
+      recklessApplied: recklessRes.applied,
+      recklessBonus: recklessRes.attackBonus,
+      isNaturalCrit: natEval.isNaturalCrit,
+      isNaturalFumble: natEval.isNaturalFumble,
+      naturalCritMissed: Boolean(natEval.isNaturalCrit && hitInfo.hasTarget && hitInfo.hit === false),
+      critBonusFormula: natEval.bonusFormula,
+      critDamageFaces,
+      critDamageTotal,
       hasDamage: Boolean(damageCalc),
       damageFaces,
       damageCalc,
@@ -929,16 +1039,21 @@ export async function rollWeaponAttack(
     }
   );
 
+  const rollsArray = [attackRoll];
+  if (damageRoll) rollsArray.push(damageRoll);
+  if (critDamageRoll) rollsArray.push(critDamageRoll);
+
   const message = await createEchoesChatMessage(
     {
       speaker: foundry.documents.ChatMessage.getSpeaker({ actor }),
-      rolls: damageRoll ? [attackRoll, damageRoll] : [attackRoll],
+      rolls: rollsArray,
       content,
       flags: {
         echoes: {
           cardType: "attack",
           rulesVersion: "1.0",
           actorId: actor.id,
+          actorUuid: actor.uuid,
           weaponId: weapon.id,
           weaponName: weapon.name,
           targetActorId: targetActor?.id ?? null,
@@ -948,6 +1063,16 @@ export async function rollWeaponAttack(
           shifts: hitInfo.shifts,
           engaged: Boolean(engaged),
           engagedPenalty,
+          recklessAttack: {
+            applied: recklessRes.applied,
+            bonus: recklessRes.attackBonus,
+            attackerGuardBefore
+          },
+          naturalFaces: natEval.naturalFaces,
+          isNaturalCrit: natEval.isNaturalCrit,
+          isNaturalFumble: natEval.isNaturalFumble,
+          critBonusFormula: natEval.bonusFormula,
+          critDamageTotal,
           damageTotal: damageCalc?.total ?? null,
           damageType: sys.damageType,
           predictedTier: consequencePreview?.tier ?? (targetGuardOpenOnMiss ? "miss" : null),
@@ -960,7 +1085,18 @@ export async function rollWeaponAttack(
     activeMessageMode
   );
 
-  return { attackRoll, damageRoll, hitInfo, damageCalc, consequencePreview, targetThresholdsInfo, message };
+  return {
+    attackRoll,
+    damageRoll,
+    critDamageRoll,
+    naturalCrit: natEval,
+    recklessAttack: recklessRes,
+    hitInfo,
+    damageCalc,
+    consequencePreview,
+    targetThresholdsInfo,
+    message
+  };
 }
 
 /**

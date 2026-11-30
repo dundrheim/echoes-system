@@ -16,14 +16,32 @@
     <div class="echoes-chat-dice-row">
       <div class="echoes-chat-faces" aria-label="{{localize 'ECHOES.Rolls.diceFaces'}}">
         {{#each faces as |face|}}
-          <span class="echoes-die-face">{{face}}</span>
+          <span class="echoes-die-face {{#if ../isNaturalCrit}}is-crit{{/if}} {{#if ../isNaturalFumble}}is-fumble{{/if}}">{{face}}</span>
         {{/each}}
+        {{#if critBonusFaces.length}}
+          <span class="echoes-die-plus">+</span>
+          {{#each critBonusFaces as |cface|}}
+            <span class="echoes-die-face is-crit-bonus">{{cface}}</span>
+          {{/each}}
+        {{/if}}
       </div>
-      <div class="echoes-chat-total-box {{#if hasDifficulty}}{{#if success}}is-success{{else}}is-failure{{/if}}{{/if}}">
+      <div class="echoes-chat-total-box {{#if isNaturalFumble}}is-failure{{else if hasDifficulty}}{{#if success}}is-success{{else}}is-failure{{/if}}{{/if}}">
         <span class="echoes-chat-total-label">{{localize "ECHOES.Rolls.total"}}</span>
         <strong class="echoes-chat-total-value">{{total}}</strong>
       </div>
     </div>
+
+    {{#if isNaturalCrit}}
+      <div class="echoes-chat-crit-banner is-crit" data-testid="chat-natural-crit-banner">
+        <strong>{{localize "ECHOES.V1.naturalCritBadge"}}</strong>
+        <span>+{{critBonusFormula}} (+{{critBonusTotal}})</span>
+      </div>
+    {{else if isNaturalFumble}}
+      <div class="echoes-chat-crit-banner is-fumble" data-testid="chat-natural-fumble-banner">
+        <strong>{{localize "ECHOES.V1.naturalFumbleBadge"}}</strong>
+        <span>{{localize "ECHOES.V1.naturalFumbleHint"}}</span>
+      </div>
+    {{/if}}
 
     {{#if breakdown.length}}
       <ul class="echoes-chat-breakdown">

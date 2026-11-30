@@ -65,6 +65,21 @@
   </div>
 
   <div class="echoes-card echoes-attack-flags">
+    <label class="echoes-checkbox-inline {{#unless canReckless}}is-disabled{{/unless}}" title="{{#unless canReckless}}{{localize 'ECHOES.V1.recklessRequiresHighGuard'}}{{/unless}}">
+      <input
+        type="checkbox"
+        name="recklessAttack"
+        data-testid="attack-reckless-checkbox"
+        {{#unless canReckless}}disabled{{/unless}}
+      />
+      <span>
+        {{localize "ECHOES.V1.recklessOption" bonus=recklessBonus}}
+        {{#unless canReckless}}
+          <em class="echoes-item-meta">({{localize "ECHOES.V1.guardOpenLabel"}})</em>
+        {{/unless}}
+      </span>
+    </label>
+
     <label class="echoes-checkbox-inline">
       <input type="checkbox" name="engaged" data-testid="attack-engaged-checkbox" />
       <span>

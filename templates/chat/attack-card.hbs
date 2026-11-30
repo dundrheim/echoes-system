@@ -15,6 +15,9 @@
       {{#if engagedPenalty}}
         <span class="echoes-chat-tag is-alert">{{localize "ECHOES.Combat.engagedShort"}} {{engagedPenalty}}</span>
       {{/if}}
+      {{#if recklessApplied}}
+        <span class="echoes-chat-tag is-alert" data-testid="chat-reckless-tag">{{localize "ECHOES.V1.recklessTag" bonus=recklessBonus}}</span>
+      {{/if}}
       {{#if surprise}}
         <span class="echoes-chat-tag is-alert">{{localize "ECHOES.Combat.surprise"}} +4</span>
       {{/if}}
@@ -52,14 +55,30 @@
     <div class="echoes-chat-dice-row">
       <div class="echoes-chat-faces" aria-label="{{localize 'ECHOES.Rolls.diceFaces'}}">
         {{#each attackFaces as |face|}}
-          <span class="echoes-die-face">{{face}}</span>
+          <span class="echoes-die-face {{#if ../isNaturalCrit}}is-crit{{/if}} {{#if ../isNaturalFumble}}is-fumble{{/if}}">{{face}}</span>
         {{/each}}
       </div>
-      <div class="echoes-chat-total-box {{#if hitInfo.hasTarget}}{{#if hitInfo.hit}}is-success{{else}}is-failure{{/if}}{{/if}}">
+      <div class="echoes-chat-total-box {{#if isNaturalFumble}}is-failure{{else if hitInfo.hasTarget}}{{#if hitInfo.hit}}is-success{{else}}is-failure{{/if}}{{/if}}">
         <span class="echoes-chat-total-label">{{localize "ECHOES.Combat.attackLabel"}}</span>
         <strong class="echoes-chat-total-value">{{attackTotal}}</strong>
       </div>
     </div>
+
+    {{#if isNaturalCrit}}
+      <div class="echoes-chat-crit-banner is-crit" data-testid="chat-natural-crit-banner">
+        <strong>{{localize "ECHOES.V1.naturalCritBadge"}}</strong>
+        {{#if naturalCritMissed}}
+          <span>{{localize "ECHOES.V1.naturalCritAttackMissedHint"}}</span>
+        {{else}}
+          <span>{{localize "ECHOES.V1.naturalCritDamageHint" formula=critBonusFormula}}</span>
+        {{/if}}
+      </div>
+    {{else if isNaturalFumble}}
+      <div class="echoes-chat-crit-banner is-fumble" data-testid="chat-natural-fumble-banner">
+        <strong>{{localize "ECHOES.V1.naturalFumbleBadge"}}</strong>
+        <span>{{localize "ECHOES.V1.naturalFumbleHint"}}</span>
+      </div>
+    {{/if}}
 
     {{#if attackBreakdown.length}}
       <ul class="echoes-chat-breakdown">
@@ -91,6 +110,12 @@
           {{#each damageFaces as |face|}}
             <span class="echoes-die-face is-damage">{{face}}</span>
           {{/each}}
+          {{#if critDamageFaces.length}}
+            <span class="echoes-die-plus">+</span>
+            {{#each critDamageFaces as |cface|}}
+              <span class="echoes-die-face is-crit-bonus">{{cface}}</span>
+            {{/each}}
+          {{/if}}
         </div>
         <div class="echoes-chat-total-box is-damage">
           <span class="echoes-chat-total-label">{{localize "ECHOES.Combat.damageLabel"}}</span>

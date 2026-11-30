@@ -1,6 +1,12 @@
 import { RULES } from "../constants.mjs";
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
-import { evaluateCheckResult, getDifficultyMeta } from "./rolls.mjs";
+import {
+  evaluateCheckResult,
+  evaluateNatural2d6Faces,
+  formatSigned,
+  getConfiguredNaturalCritBonusDice,
+  getDifficultyMeta
+} from "./rolls.mjs";
 import { bindDialogRenameHooks, resolveLiveDisplayName } from "./rename-sync.mjs";
 
 /**
@@ -154,8 +160,40 @@ export async function rerollCheckWithDetermination(chatMessage) {
     }
   }
 
-  const evaluation = evaluateCheckResult(roll.total, flags.difficulty ?? null);
+  const natEval = evaluateNatural2d6Faces(faces, { bonusDice: getConfiguredNaturalCritBonusDice() });
+  let critBonusRoll = null;
+  let critBonusFaces = [];
+  let critBonusTotal = 0;
+  if (natEval.isNaturalCrit && natEval.bonusFormula) {
+    critBonusRoll = new foundry.dice.Roll(natEval.bonusFormula);
+    await critBonusRoll.evaluate();
+    for (const die of critBonusRoll.dice ?? []) {
+      for (const r of die.results ?? []) {
+        if (r.active !== false) critBonusFaces.push(r.result);
+      }
+    }
+    critBonusTotal = Number(critBonusRoll.total) || 0;
+  }
+
+  const finalTotal = roll.total + critBonusTotal;
+  const evaluation = evaluateCheckResult(finalTotal, flags.difficulty ?? null, {
+    isNaturalFumble: natEval.isNaturalFumble
+  });
   const diffMeta = getDifficultyMeta(evaluation.difficulty);
+
+  const breakdown = [
+    {
+      label: game.i18n.localize("ECHOES.PhaseD.previousRollLabel"),
+      signed: String(flags.total ?? "—")
+    }
+  ];
+  if (natEval.isNaturalCrit && critBonusTotal > 0) {
+    breakdown.push({
+      label: `${game.i18n.localize("ECHOES.V1.naturalCritLabel")} (+${natEval.bonusFormula})`,
+      signed: formatSigned(critBonusTotal),
+      isGift: true
+    });
+  }
 
   const content = await foundry.applications.handlebars.renderTemplate(
     "systems/echoes/templates/chat/roll-card.hbs",
@@ -166,13 +204,13 @@ export async function rerollCheckWithDetermination(chatMessage) {
       subtitle: `${game.i18n.localize("ECHOES.Header.determination")} (−1 PD · ${checkSpend.next}/${actor.system.determination.max})`,
       formula: originalFormula,
       faces,
-      total: roll.total,
-      breakdown: [
-        {
-          label: game.i18n.localize("ECHOES.PhaseD.previousRollLabel"),
-          signed: String(flags.total ?? "—")
-        }
-      ],
+      critBonusFaces,
+      isNaturalCrit: natEval.isNaturalCrit,
+      isNaturalFumble: natEval.isNaturalFumble,
+      critBonusFormula: natEval.bonusFormula,
+      critBonusTotal,
+      total: finalTotal,
+      breakdown,
       suppressedModifiers: [],
       hasDifficulty: evaluation.hasDifficulty,
       difficulty: evaluation.difficulty,
@@ -186,14 +224,20 @@ export async function rerollCheckWithDetermination(chatMessage) {
   const message = await createEchoesChatMessage(
     {
       speaker: foundry.documents.ChatMessage.getSpeaker({ actor }),
-      rolls: [roll],
+      rolls: critBonusRoll ? [roll, critBonusRoll] : [roll],
       content,
       flags: {
         echoes: {
           cardType: "check",
           actorId: actor.id,
+          actorUuid: actor.uuid,
           difficulty: evaluation.difficulty,
-          total: roll.total,
+          baseTotal: roll.total,
+          critBonusTotal,
+          total: finalTotal,
+          naturalFaces: natEval.naturalFaces,
+          isNaturalCrit: natEval.isNaturalCrit,
+          isNaturalFumble: natEval.isNaturalFumble,
           success: evaluation.success,
           shifts: evaluation.shifts,
           pdRerolled: true,

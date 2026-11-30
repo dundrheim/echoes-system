@@ -26,7 +26,8 @@ import {
   openApplyConsequenceDialog,
   openResolveCriticalInjuryDialog
 } from "./services/consequences.mjs";
-import { classifyDamageTier } from "./services/combat.mjs";
+import { classifyDamageTier, resolveRecklessAttackChoice } from "./services/combat.mjs";
+import { evaluateNatural2d6Faces } from "./services/rolls.mjs";
 import {
   openDeathSavePanel,
   openMedicineStabilizeDialog,
@@ -170,6 +171,29 @@ Hooks.once("init", async () => {
     range: { min: 0, max: 10, step: 1 }
   });
 
+  game.settings.register(SYSTEM_ID, "recklessAttackBonus", {
+    name: "ECHOES.Settings.recklessAttackBonus.name",
+    hint: "ECHOES.Settings.recklessAttackBonus.hint",
+    scope: "world",
+    config: true,
+    type: Number,
+    default: RULES.recklessAttackBonusDefault,
+    range: { min: 0, max: 6, step: 1 }
+  });
+
+  game.settings.register(SYSTEM_ID, "naturalCritBonusDice", {
+    name: "ECHOES.Settings.naturalCritBonusDice.name",
+    hint: "ECHOES.Settings.naturalCritBonusDice.hint",
+    scope: "world",
+    config: true,
+    type: Number,
+    default: RULES.naturalCritBonusDiceDefault,
+    choices: {
+      1: "ECHOES.Settings.naturalCritBonusDice.one",
+      2: "ECHOES.Settings.naturalCritBonusDice.two"
+    }
+  });
+
   game.settings.register(SYSTEM_ID, "systemMigrationVersion", {
     name: "Versão da Migração de Dados",
     scope: "world",
@@ -201,6 +225,8 @@ Hooks.once("init", async () => {
     openLegacyHpMigrationWizard,
     applyV1DamagePlan,
     classifyDamageTier,
+    resolveRecklessAttackChoice,
+    evaluateNatural2d6Faces,
     openApplyConsequenceDialog,
     openResolveCriticalInjuryDialog,
     openDeathSavePanel,

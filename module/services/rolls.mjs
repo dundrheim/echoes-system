@@ -1,4 +1,4 @@
-import { ATTRIBUTE_IDS, SKILL_IDS, RULES } from "../constants.mjs";
+import { ATTRIBUTE_IDS, SKILL_IDS, RULES, SYSTEM_ID } from "../constants.mjs";
 import { ECHOES_CONFIG } from "../config.mjs";
 import {
   collectActiveManifestationModifiers,
@@ -270,21 +270,97 @@ export function buildCheckFormula(terms = []) {
   return parts.join(" ");
 }
 
-export function evaluateCheckResult(total, difficulty) {
+/**
+ * Lê a quantidade configurada de dados bônus para Crítico Natural (6,6): 1 (+1d6 padrão) ou 2 (+2d6 experimental).
+ */
+export function getConfiguredNaturalCritBonusDice() {
+  try {
+    const val = game?.settings?.get(SYSTEM_ID, "naturalCritBonusDice");
+    const num = Math.trunc(Number(val));
+    if (num === 1 || num === 2) return num;
+  } catch {
+    // fallback fora do Foundry
+  }
+  return RULES.naturalCritBonusDiceDefault;
+}
+
+/**
+ * Lê o bônus experimental configurável do Ataque Inconsequente (padrão +2 no ataque).
+ */
+export function getConfiguredRecklessAttackBonus() {
+  try {
+    const val = game?.settings?.get(SYSTEM_ID, "recklessAttackBonus");
+    if (Number.isFinite(Number(val))) {
+      return Math.max(0, Math.min(6, Math.trunc(Number(val))));
+    }
+  } catch {
+    // fallback fora do Foundry
+  }
+  return RULES.recklessAttackBonusDefault;
+}
+
+/**
+ * Avalia estritamente os 2 dados naturais originais de uma rolagem 2d6 (Echoes v1.0 — Seção 6):
+ * - `[6, 6]` => Crítico Natural (`isNaturalCrit: true`, `+1d6` padrão ou `+2d6` experimental, nunca explode).
+ * - `[1, 1]` => Falha Crítica Natural (`isNaturalFumble: true`, falha automática + complicação narrativa do GM).
+ * - Nunca dispara por soma modificada (ex.: 5 + 5 + 2 = 12 não é 6,6) nem em Death Save (1d20).
+ */
+export function evaluateNatural2d6Faces(faces = [], { bonusDice = RULES.naturalCritBonusDiceDefault } = {}) {
+  const arr = Array.isArray(faces) ? faces.slice(0, 2).map((f) => Math.trunc(Number(f))) : [];
+  if (arr.length < 2 || arr.some((n) => !Number.isFinite(n))) {
+    return {
+      isNaturalCrit: false,
+      isNaturalFumble: false,
+      naturalFaces: arr,
+      bonusDice: 0,
+      bonusFormula: null
+    };
+  }
+  const [d1, d2] = arr;
+  if (d1 === 6 && d2 === 6) {
+    const count = Math.max(1, Math.min(2, Math.trunc(Number(bonusDice) || RULES.naturalCritBonusDiceDefault)));
+    return {
+      isNaturalCrit: true,
+      isNaturalFumble: false,
+      naturalFaces: [d1, d2],
+      bonusDice: count,
+      bonusFormula: `${count}d6`
+    };
+  }
+  if (d1 === 1 && d2 === 1) {
+    return {
+      isNaturalCrit: false,
+      isNaturalFumble: true,
+      naturalFaces: [d1, d2],
+      bonusDice: 0,
+      bonusFormula: null
+    };
+  }
+  return {
+    isNaturalCrit: false,
+    isNaturalFumble: false,
+    naturalFaces: [d1, d2],
+    bonusDice: 0,
+    bonusFormula: null
+  };
+}
+
+export function evaluateCheckResult(total, difficulty, { isNaturalFumble = false } = {}) {
   const numericTotal = Number(total) || 0;
   if (difficulty === null || difficulty === undefined || difficulty === "") {
     return {
       total: numericTotal,
       difficulty: null,
       hasDifficulty: false,
-      success: null,
+      success: isNaturalFumble ? false : null,
       shifts: 0,
-      margin: 0
+      margin: 0,
+      isNaturalFumble: Boolean(isNaturalFumble)
     };
   }
 
   const numericDiff = Number(difficulty);
-  const success = numericTotal >= numericDiff;
+  const success = isNaturalFumble ? false : numericTotal >= numericDiff;
   const shifts = success ? Math.max(0, numericTotal - numericDiff) : 0;
 
   return {
@@ -293,7 +369,8 @@ export function evaluateCheckResult(total, difficulty) {
     hasDifficulty: true,
     success,
     shifts,
-    margin: numericTotal - numericDiff
+    margin: numericTotal - numericDiff,
+    isNaturalFumble: Boolean(isNaturalFumble)
   };
 }
 
@@ -406,7 +483,12 @@ export async function rollCharacterCheck(
     : [];
   const stacked = resolveStackedModifiers(rawMods);
 
-  const woundData = getConsequencePenalty(actor.system.wounds, skillId);
+  const activeSequelas = Array.isArray(actor.system.sequelas)
+    ? actor.system.sequelas.filter((s) => s && s.active !== false)
+    : [];
+  const woundData = activeSequelas.length > 0
+    ? getConsequencePenalty(activeSequelas, skillId)
+    : getConsequencePenalty(actor.system.wounds, skillId);
   const consequencePenalty = applyConsequencePenalty ? woundData.penalty : 0;
 
   const sitBonus = Number.isFinite(Number(situationalBonus)) ? Math.trunc(Number(situationalBonus)) : 0;
@@ -416,7 +498,23 @@ export async function rollCharacterCheck(
   await roll.evaluate();
 
   const faces = extractDieFaces(roll);
-  const evaluation = evaluateCheckResult(roll.total, difficulty);
+  const critDiceSetting = getConfiguredNaturalCritBonusDice();
+  const natEval = evaluateNatural2d6Faces(faces, { bonusDice: critDiceSetting });
+
+  let critBonusRoll = null;
+  let critBonusFaces = [];
+  let critBonusTotal = 0;
+  if (natEval.isNaturalCrit && natEval.bonusFormula) {
+    critBonusRoll = new foundry.dice.Roll(natEval.bonusFormula);
+    await critBonusRoll.evaluate();
+    critBonusFaces = extractDieFaces(critBonusRoll);
+    critBonusTotal = Number(critBonusRoll.total) || 0;
+  }
+
+  const finalTotal = roll.total + critBonusTotal;
+  const evaluation = evaluateCheckResult(finalTotal, difficulty, {
+    isNaturalFumble: natEval.isNaturalFumble
+  });
   const diffMeta = getDifficultyMeta(evaluation.difficulty);
 
   const titleParts = [attributeLabel, skillLabel].filter(Boolean);
@@ -431,10 +529,18 @@ export async function rollCharacterCheck(
     skillValue,
     appliedModifiers: stacked.applied,
     consequencePenalty,
-    consequenceLabel: game.i18n.localize("ECHOES.Header.consequences"),
+    consequenceLabel: game.i18n.localize("ECHOES.V1.sequelasTitle"),
     situationalBonus: sitBonus,
     situationalLabel: game.i18n.localize("ECHOES.Rolls.situationalBonus")
   });
+  if (natEval.isNaturalCrit && critBonusTotal > 0) {
+    breakdown.push({
+      label: `${game.i18n.localize("ECHOES.V1.naturalCritLabel")} (+${natEval.bonusFormula})`,
+      value: critBonusTotal,
+      signed: formatSigned(critBonusTotal),
+      isGift: true
+    });
+  }
 
   const activeMessageMode = messageMode || rollMode || getCurrentMessageMode();
   const content = await foundry.applications.handlebars.renderTemplate(
@@ -446,7 +552,12 @@ export async function rollCharacterCheck(
       subtitle: game.i18n.localize("ECHOES.Rolls.testCardSubtitle"),
       formula,
       faces,
-      total: roll.total,
+      critBonusFaces,
+      isNaturalCrit: natEval.isNaturalCrit,
+      isNaturalFumble: natEval.isNaturalFumble,
+      critBonusFormula: natEval.bonusFormula,
+      critBonusTotal,
+      total: finalTotal,
       breakdown,
       suppressedModifiers: stacked.suppressed,
       hasDifficulty: evaluation.hasDifficulty,
@@ -461,7 +572,7 @@ export async function rollCharacterCheck(
   const message = await createEchoesChatMessage(
     {
       speaker: foundry.documents.ChatMessage.getSpeaker({ actor }),
-      rolls: [roll],
+      rolls: critBonusRoll ? [roll, critBonusRoll] : [roll],
       content,
       flags: {
         echoes: {
@@ -471,7 +582,13 @@ export async function rollCharacterCheck(
           attributeId,
           skillId,
           difficulty: evaluation.difficulty,
-          total: roll.total,
+          baseTotal: roll.total,
+          critBonusTotal,
+          total: finalTotal,
+          naturalFaces: natEval.naturalFaces,
+          isNaturalCrit: natEval.isNaturalCrit,
+          isNaturalFumble: natEval.isNaturalFumble,
+          critBonusFormula: natEval.bonusFormula,
           success: evaluation.success,
           shifts: evaluation.shifts
         }
@@ -480,7 +597,7 @@ export async function rollCharacterCheck(
     activeMessageMode
   );
 
-  return { roll, evaluation, message };
+  return { roll, critBonusRoll, naturalCrit: natEval, evaluation, message };
 }
 
 export async function rollNpcBonusCheck(
@@ -506,7 +623,21 @@ export async function rollNpcBonusCheck(
   await roll.evaluate();
 
   const faces = extractDieFaces(roll);
-  const evaluation = evaluateCheckResult(roll.total, difficulty);
+  const natEval = evaluateNatural2d6Faces(faces, { bonusDice: getConfiguredNaturalCritBonusDice() });
+  let critBonusRoll = null;
+  let critBonusFaces = [];
+  let critBonusTotal = 0;
+  if (natEval.isNaturalCrit && natEval.bonusFormula) {
+    critBonusRoll = new foundry.dice.Roll(natEval.bonusFormula);
+    await critBonusRoll.evaluate();
+    critBonusFaces = extractDieFaces(critBonusRoll);
+    critBonusTotal = Number(critBonusRoll.total) || 0;
+  }
+
+  const finalTotal = roll.total + critBonusTotal;
+  const evaluation = evaluateCheckResult(finalTotal, difficulty, {
+    isNaturalFumble: natEval.isNaturalFumble
+  });
   const diffMeta = getDifficultyMeta(evaluation.difficulty);
   const checkTitle = label || game.i18n.localize("ECHOES.Npc.bonusChecks");
 
@@ -516,6 +647,14 @@ export async function rollNpcBonusCheck(
     situationalBonus: sitBonus,
     situationalLabel: game.i18n.localize("ECHOES.Rolls.situationalBonus")
   });
+  if (natEval.isNaturalCrit && critBonusTotal > 0) {
+    breakdown.push({
+      label: `${game.i18n.localize("ECHOES.V1.naturalCritLabel")} (+${natEval.bonusFormula})`,
+      value: critBonusTotal,
+      signed: formatSigned(critBonusTotal),
+      isGift: true
+    });
+  }
 
   const activeMessageMode = messageMode || rollMode || getCurrentMessageMode();
   const content = await foundry.applications.handlebars.renderTemplate(
@@ -527,7 +666,12 @@ export async function rollNpcBonusCheck(
       subtitle: game.i18n.localize("ECHOES.Rolls.npcCheckSubtitle"),
       formula,
       faces,
-      total: roll.total,
+      critBonusFaces,
+      isNaturalCrit: natEval.isNaturalCrit,
+      isNaturalFumble: natEval.isNaturalFumble,
+      critBonusFormula: natEval.bonusFormula,
+      critBonusTotal,
+      total: finalTotal,
       breakdown,
       suppressedModifiers: [],
       hasDifficulty: evaluation.hasDifficulty,
@@ -541,14 +685,19 @@ export async function rollNpcBonusCheck(
   const message = await createEchoesChatMessage(
     {
       speaker: foundry.documents.ChatMessage.getSpeaker({ actor }),
-      rolls: [roll],
+      rolls: critBonusRoll ? [roll, critBonusRoll] : [roll],
       content,
       flags: {
         echoes: {
           cardType: "npcCheck",
           actorId: actor.id,
           difficulty: evaluation.difficulty,
-          total: roll.total,
+          baseTotal: roll.total,
+          critBonusTotal,
+          total: finalTotal,
+          naturalFaces: natEval.naturalFaces,
+          isNaturalCrit: natEval.isNaturalCrit,
+          isNaturalFumble: natEval.isNaturalFumble,
           success: evaluation.success,
           shifts: evaluation.shifts
         }
@@ -557,7 +706,7 @@ export async function rollNpcBonusCheck(
     activeMessageMode
   );
 
-  return { roll, evaluation, message };
+  return { roll, critBonusRoll, naturalCrit: natEval, evaluation, message };
 }
 
 export async function rollActorInitiative(actor) {

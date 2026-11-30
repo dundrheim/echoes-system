@@ -8,6 +8,7 @@ import {
 import {
   buildCheckFormula,
   formatSigned,
+  getConfiguredRecklessAttackBonus,
   rollCharacterCheck,
   rollNpcBonusCheck
 } from "../services/rolls.mjs";
@@ -452,6 +453,9 @@ export async function openAttackDialog(
     selected: band === initialRange
   }));
 
+  const attackerGuardHigh = actor.system?.guard?.high !== false;
+  const recklessBonus = getConfiguredRecklessAttackBonus();
+
   const content = await foundry.applications.handlebars.renderTemplate(
     "systems/echoes/templates/dialogs/attack.hbs",
     {
@@ -461,6 +465,8 @@ export async function openAttackDialog(
       firearmSize,
       firearmSizeLabel: firearmSize ? game.i18n.localize(`ECHOES.FirearmSizes.${firearmSize}`) : null,
       firearmPenaltyIfEngaged,
+      canReckless: attackerGuardHigh,
+      recklessBonus,
       targetOptions,
       rangeOptions,
       damageTypeLabel: game.i18n.localize(`ECHOES.DamageTypes.${sys.damageType}`),
@@ -494,6 +500,7 @@ export async function openAttackDialog(
       const rangeEl = root.querySelector('[name="targetRange"]');
       const gmOverrideEl = root.querySelector('[name="gmRangeOverride"]');
       const engagedEl = root.querySelector('[name="engaged"]');
+      const recklessEl = root.querySelector('[name="recklessAttack"]');
       const armorAppEl = root.querySelector('[name="armorApplicable"]');
       const flankEl = root.querySelector('[name="flankBonus"]');
       const surpriseEl = root.querySelector('[name="surprise"]');
@@ -510,6 +517,7 @@ export async function openAttackDialog(
         const chosenRange = rangeEl?.value || effectiveRange;
         const gmOverride = Boolean(gmOverrideEl?.checked);
         const engaged = Boolean(engagedEl?.checked);
+        const recklessAtkBonus = Boolean(recklessEl?.checked && !recklessEl?.disabled) ? recklessBonus : 0;
         const armorApplicable = armorAppEl ? armorAppEl.checked : true;
         const rangeEval = evaluateRange(effectiveRange, chosenRange, { gmOverride });
         const engPen = getEngagedFirearmPenalty(weapon, { engaged });
@@ -536,6 +544,7 @@ export async function openAttackDialog(
               rangeEval.penalty,
               engPen,
               flank,
+              recklessAtkBonus,
               sitAtk
             ]);
           }
@@ -562,7 +571,7 @@ export async function openAttackDialog(
             const armorNote = thr.armorBonus > 0
               ? ` (${game.i18n.localize("ECHOES.Header.armorShort")} +${thr.armorBonus})`
               : "";
-            targetThrValue.textContent = `L ${thr.light} · M ${thr.moderate} · S ${thr.severe} · C ${thr.critical}${armorNote}`;
+            targetThrValue.textContent = `M ${thr.major} · S ${thr.severe} · R ${thr.rupture}${armorNote}`;
             targetThrWrap.hidden = false;
           } else {
             targetThrWrap.hidden = true;
@@ -594,7 +603,7 @@ export async function openAttackDialog(
         if (rangeEl && tact.declaredRange) rangeEl.value = tact.declaredRange;
       });
 
-      for (const el of [targetEl, rangeEl, gmOverrideEl, engagedEl, armorAppEl, flankEl, surpriseEl, sitAtkEl, sitDmgEl]) {
+      for (const el of [targetEl, rangeEl, gmOverrideEl, engagedEl, recklessEl, armorAppEl, flankEl, surpriseEl, sitAtkEl, sitDmgEl]) {
         el?.addEventListener("change", updatePreview);
         el?.addEventListener("input", updatePreview);
       }
@@ -639,6 +648,7 @@ export async function openAttackDialog(
             targetRange: fd.get("targetRange") || effectiveRange,
             gmRangeOverride: fd.get("gmRangeOverride") === "on",
             engaged: fd.get("engaged") === "on",
+            recklessAttack: fd.get("recklessAttack") === "on",
             flankBonus: isMeleeWeapon ? Math.trunc(Number(fd.get("flankBonus") ?? 0)) : 0,
             surprise: fd.get("surprise") === "on",
             armorApplicable: fd.get("armorApplicable") === "on",

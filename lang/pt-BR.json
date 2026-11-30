@@ -1050,12 +1050,32 @@
       "migrationOptionalSequelaLabel": "Converter descrições legadas em Sequela descritiva (opcional)",
       "migrationSequelaSource": "Migração v1.0 (Consequências legadas)",
       "migrationConfirmBtn": "Confirmar Migração e Desbloquear",
-      "migrationCompletedNotice": "Migração v1.0 concluída para {name} ({hp}/{max} PV)."
+      "migrationCompletedNotice": "Migração v1.0 concluída para {name} ({hp}/{max} PV).",
+      "recklessAttackLabel": "Ataque Inconsequente",
+      "recklessOption": "Ataque Inconsequente (+{bonus} no ataque; abre sua Guarda)",
+      "recklessTag": "Inconsequente +{bonus}",
+      "recklessRequiresHighGuard": "Ataque Inconsequente exige Guarda Alta disponível.",
+      "naturalCritLabel": "Crítico Natural (6,6)",
+      "naturalCritBadge": "CRÍTICO NATURAL (6,6)",
+      "naturalCritDamageHint": "+{formula} no dano se o ataque acertar (não altera o acerto).",
+      "naturalCritAttackMissedHint": "6,6 natural não converte erro em acerto (sem dano crítico).",
+      "naturalFumbleBadge": "FALHA CRÍTICA (1,1)",
+      "naturalFumbleHint": "Falha automática · Complicação narrativa do Mestre."
     },
     "Settings": {
       "maxShiftDamageBonus": {
         "name": "Bônus máximo de dano por Shifts",
-        "hint": "Teto de dano adicional proveniente de Shifts em um acerto (padrão v0.3: +3)."
+        "hint": "Teto de dano adicional proveniente de Shifts em um acerto (padrão: +3)."
+      },
+      "recklessAttackBonus": {
+        "name": "Bônus de Ataque Inconsequente (Experimental)",
+        "hint": "Bônus concedido apenas na rolagem de ataque ao abrir voluntariamente a própria Guarda Alta (padrão experimental: +2)."
+      },
+      "naturalCritBonusDice": {
+        "name": "Dados bônus de Crítico Natural (6,6)",
+        "hint": "Quantidade de d6 adicionais em 6,6 natural (testes, dano de ataque acertado e Troca de Duelo). Nunca explode.",
+        "one": "+1d6 (Padrão Echoes 1.0)",
+        "two": "+2d6 (Variante Experimental)"
       }
     }
   }
