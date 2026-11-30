@@ -67,56 +67,29 @@ test.describe("Echoes v0.3 (Foundry v14) — GM Extraordinário, Consequências 
       await meleeInput.press("Enter");
       await expect(gmSheet.locator('[data-testid="pc-skill-extraordinary-melee"]')).toBeVisible();
 
-      // Verifica recálculo exato: Físico 7 -> 13/16/19/22; Espírito 10 -> Defesa Mental 19 e 16/19/22/25
+      // Verifica recálculo exato v1.0: Físico 7 -> 16/19/22; Espírito 10 -> Defesa Mental 19 e 19/22/25
       await expect(gmSheet.locator('[data-testid="pc-defense-mental-value"]')).toHaveText("19");
       const physThr = gmSheet.locator('[data-testid="pc-thresholds-physical"]');
-      await expect(physThr).toContainText("13");
+      await expect(physThr).toContainText("16");
       await expect(physThr).toContainText("22");
       const mentThr = gmSheet.locator('[data-testid="pc-thresholds-mental"]');
-      await expect(mentThr).toContainText("16");
+      await expect(mentThr).toContainText("19");
       await expect(mentThr).toContainText("25");
 
-      // 2. Consequências com texto individual: exatamente 3 slots (sem 4º slot para Crítico)
-      await expect(gmSheet.locator('[data-testid^="consequence-slot-"]')).toHaveCount(3);
-      const lightDesc = gmSheet.locator('[data-testid="consequence-desc-light"]');
-      const modDesc = gmSheet.locator('[data-testid="consequence-desc-moderate"]');
-      const sevDesc = gmSheet.locator('[data-testid="consequence-desc-severe"]');
+      // 2. PV Unificados (3/3), Guarda Alta e Sequelas descritivas individuais (v1.0)
+      await expect(gmSheet.locator('[data-testid="hp-count"]')).toHaveText("3 / 3");
+      await expect(gmSheet.locator('[data-testid="guard-status-toggle"]')).toContainText("Guarda Alta");
+      await gmSheet.locator('[data-testid="add-sequela-btn"]').click();
+      const firstSeq = gmSheet.locator('[data-testid="sequelas-list"] input').first();
+      await expect(firstSeq).toBeVisible();
+      await firstSeq.fill("Fratura exposta no antebraço");
+      await firstSeq.press("Enter");
 
-      await expect(lightDesc).toBeDisabled();
-      await expect(modDesc).toBeDisabled();
-      await expect(sevDesc).toBeDisabled();
-
-      // Marca Leve e preenche descrição; Moderada continua desabilitada
-      await gmSheet.locator('[data-testid="consequence-toggle-light"]').click();
-      await expect(lightDesc).toBeEnabled();
-      await expect(modDesc).toBeDisabled();
-      await lightDesc.fill("Corte superficial no ombro");
-      await lightDesc.press("Enter");
-
-      // Marca Severa e preenche descrição independente
-      await gmSheet.locator('[data-testid="consequence-toggle-severe"]').click();
-      await expect(sevDesc).toBeEnabled();
-      await sevDesc.fill("Fratura exposta no antebraço");
-      await sevDesc.press("Enter");
-
-      // Desmarcar Leve desabilita o campo SEM apagar o texto salvo
-      await gmSheet.locator('[data-testid="consequence-toggle-light"]').click();
-      await expect(lightDesc).toBeDisabled();
-      await expect(lightDesc).toHaveValue("Corte superficial no ombro");
-
-      // Recarrega GM (F5) e valida persistência dos valores extraordinários e das descrições
+      // Recarrega GM (F5) e valida persistência dos valores extraordinários e da Sequela
       await reloadAndWaitReady(gmPage);
       await openActorSheet(gmPage, pc.id);
       const gmReloaded = gmPage.locator(".echoes-character-sheet").last();
-      await expect(gmReloaded.locator('[data-testid="consequence-desc-light"]')).toBeDisabled();
-      await expect(gmReloaded.locator('[data-testid="consequence-desc-light"]')).toHaveValue("Corte superficial no ombro");
-      await expect(gmReloaded.locator('[data-testid="consequence-desc-severe"]')).toBeEnabled();
-      await expect(gmReloaded.locator('[data-testid="consequence-desc-severe"]')).toHaveValue("Fratura exposta no antebraço");
-
-      // Remarcar Leve restaura o texto anterior intacto para edição
-      await gmReloaded.locator('[data-testid="consequence-toggle-light"]').click();
-      await expect(gmReloaded.locator('[data-testid="consequence-desc-light"]')).toBeEnabled();
-      await expect(gmReloaded.locator('[data-testid="consequence-desc-light"]')).toHaveValue("Corte superficial no ombro");
+      await expect(gmReloaded.locator('[data-testid="sequelas-list"] input').first()).toHaveValue("Fratura exposta no antebraço");
 
       // 3. Jogador proprietário abre a mesma ficha: vê 7/10/8, não consegue elevar acima do teto pela UI,
       // e salvar outro campo (Codinome) NÃO trunca Físico=7 nem Armas Brancas=8!
@@ -191,7 +164,7 @@ test.describe("Echoes v0.3 (Foundry v14) — GM Extraordinário, Consequências 
       await manSheet.locator('[data-testid="man-add-effect"]').click();
       const picker = page.locator('[data-testid="effect-picker-dialog"]');
       await expect(picker).toBeVisible();
-      await expect(picker.locator('[data-effect-card]')).toHaveCount(30);
+      await expect(picker.locator('[data-effect-card]')).toHaveCount(31);
 
       // Valida scroll interno com roda do mouse e rodapé sempre visível dentro do diálogo
       const scrollBox = picker.locator(".echoes-effect-picker-scroll");
@@ -205,7 +178,7 @@ test.describe("Echoes v0.3 (Foundry v14) — GM Extraordinário, Consequências 
       await picker.locator('[data-category-filter="mobilityTransformation"]').click();
       await expect(picker.locator('[data-effect-visible-total]')).toHaveText("6");
       await picker.locator('[data-category-filter="all"]').click();
-      await expect(picker.locator('[data-effect-visible-total]')).toHaveText("30");
+      await expect(picker.locator('[data-effect-visible-total]')).toHaveText("31");
 
       // Busca tolerante a acentos: "imobilizacao" encontra "Imobilização"
       const searchInput = picker.locator('[data-testid="effect-picker-search"]');
@@ -226,10 +199,10 @@ test.describe("Echoes v0.3 (Foundry v14) — GM Extraordinário, Consequências 
       await expect(manSheet.locator('[data-testid="man-effect-tag-amplifyInitiative"]')).toBeVisible();
       await expect(manSheet.locator('[data-testid="man-pm-cost"]')).toHaveValue("3");
 
-      // Defesa Física subiu +1 (11 -> 12), Iniciativa subiu +1 (+5 -> +6), Limiares Físicos intocados (8/11/14/17)
+      // Defesa Física subiu +1 (11 -> 12), Iniciativa subiu +1 (+5 -> +6), Limiares Físicos intocados (11/14/17)
       await expect(physDefValue).toHaveText("12");
       await expect(initValue).toHaveText("+6");
-      await expect(sheet.locator('[data-testid="pc-thresholds-physical"]')).toContainText("8");
+      await expect(sheet.locator('[data-testid="pc-thresholds-physical"]')).toContainText("11");
       await expect(sheet.locator('[data-testid="pc-thresholds-physical"]')).toContainText("17");
 
       // Edita todas as 7 Dimensões independentes na Manifestação

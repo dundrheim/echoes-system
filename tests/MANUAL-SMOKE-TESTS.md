@@ -74,3 +74,26 @@
 - **Observações / Otimizações aplicadas:**
   - Corrigida navegação das 4 abas `ApplicationV2` (`sheet-tabs tabs` + `actions.tab`).
   - Substituído `@media` por `@container` (`container-type: inline-size`) e adicionado `contain: layout style` nas fichas PC e NPC para fluidez ao redimensionar até ~720px.
+
+
+---
+
+## Smoke Tests — Echoes v1.0.0-rc.1 (Foundry VTT v14)
+
+- **G1 — PV Unificados, Limiares M/S/R, Sequelas, Dom +PV e Migração:**
+  1. Criar Agente PC com Físico 2 + armadura `+2`: confirmar `3 / 3 PV`, Guarda Alta, Defesa inalterada e Limiares Físicos `13 / 16 / 19`.
+  2. Aplicar Maior físico (`−1 PV`) + Severa mental (`−2 PV + Sequela`): confirmar queda para `0 / 3 PV`, Downed automático, Sequela descritiva editável e ausência de mitigação por PD.
+  3. Ativar Manifestação com efeito `increaseMaxHP` (`+2 PV`): confirmar `3/5` (nunca cura ao ativar); preencher `5/5`, desativar (`3/3`) e reativar (`3/5`).
+  4. Em ficha legada com Consequências ocupadas, confirmar banner de migração pendente, bloqueio de dano automático e conclusão pelo Assistente do GM preservando `flags.echoes.legacyConsequenceBackup`.
+- **G2 — Guarda Alta, Ataque Inconsequente e Críticos Naturais 2d6:**
+  1. Acerto abaixo de Maior abre a Guarda (`0 PV`); segundo acerto abaixo de Maior garante `−1 PV` e restaura a Guarda; erro contra Guarda Aberta restaura a Guarda (`0 PV`); virada de turno no Combat Tracker nunca reseta a Guarda.
+  2. Marcar Ataque Inconsequente e cancelar diálogo: Guarda permanece Alta; rolar abre Guarda do atacante e soma `+2` apenas no ataque; reabrir com Guarda Aberta exibe opção desabilitada.
+  3. Verificar `6,6` (`+1d6` em testes/dano acertado/duelo; jamais converte erro em acerto) e `1,1` (falha automática + aviso de complicação narrativa; Death Save `1d20` intacto).
+- **G3 — Rerrolar (GM), Ataque Sem Alvo e Hotbar de Armas:**
+  1. Clique direito em card de rolagem: opção **Rerrolar (GM)** visível apenas para GM; testar blind/gm roll sem vazamento para jogadores e Death Save GM reroll a `0 PD`.
+  2. Atacar sem alvo marcado: confirmar apenas 1 rolagem (ataque) + botão **Rolar dano** de uso único (`Shifts +0`, card vinculado, zero alteração em atores).
+  3. Arrastar arma do Inventário para Hotbar: confirmar macro de ataque (jamais abre editor), renomear arma/ator, testar disparo e testar aviso limpo após deletar a arma.
+- **G4 — Duelo 10 Momentum, `+1/+2` Progressivo e Tensão `6`/`9`:**
+  1. Iniciar Duelo multiplayer (GM + Jogador): validar barra `0/10` com marcadores em `3` e `5`, badges `Vantagem +1` (3–4) e `Vantagem +2` (5–9), escolhas secretas sem vazamento e isolamento de snapshot ao alternar `duelTensionLimit` entre `6` e `9`.
+- **G5 — Botão Death Save:**
+  1. Verificar centralização do ícone de coração dentro do botão **Death Save** em zoom `100%`, `125%` e ficha estreita (`~700px`).

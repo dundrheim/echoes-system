@@ -150,11 +150,14 @@ test.describe("Echoes v1.0 Gate G1 (Foundry v14) — PV Unificados, Limiares M/S
             }
           ]);
           const { rollWeaponAttack } = await import("/systems/echoes/module/services/combat.mjs");
-          await rollWeaponAttack(atkActor, weapon, {
-            targetActor: tgtActor,
-            targetRange: "short",
-            armorApplicable: true
-          });
+          for (let attempt = 0; attempt < 6; attempt++) {
+            const res = await rollWeaponAttack(atkActor, weapon, {
+              targetActor: tgtActor,
+              targetRange: "short",
+              armorApplicable: true
+            });
+            if (res?.hitInfo?.hit === true) break;
+          }
         },
         { attackerId: attacker.id, targetId: target.id }
       );
@@ -193,11 +196,14 @@ test.describe("Echoes v1.0 Gate G1 (Foundry v14) — PV Unificados, Limiares M/S
             }
           ]);
           const { rollWeaponAttack } = await import("/systems/echoes/module/services/combat.mjs");
-          await rollWeaponAttack(atkActor, mentalWep, {
-            targetActor: tgtActor,
-            targetRange: "short",
-            armorApplicable: false
-          });
+          for (let attempt = 0; attempt < 6; attempt++) {
+            const res = await rollWeaponAttack(atkActor, mentalWep, {
+              targetActor: tgtActor,
+              targetRange: "short",
+              armorApplicable: false
+            });
+            if (res?.hitInfo?.hit === true) break;
+          }
         },
         { attackerId: attacker.id, targetId: target.id }
       );

@@ -2,6 +2,29 @@
 
 Todas as alterações notáveis no sistema **Echoes** para Foundry VTT serão documentadas neste arquivo.
 
+## [1.0.0-rc.1] — Echoes 1.0 Release Candidate (Foundry VTT v14)
+
+### Adicionado e Alterado — Gates G0–G5
+- **G1 — Núcleo PV Unificados, Limiares M/S/R, Sequelas, Dom `+PV` e Migração Segura:**
+  - Substituídos os 3 slots legados de Consequência por **3 PV base compartilhados** entre danos físicos e mentais (sem HP/Stress separados; PV editável em NPCs/monstros).
+  - Novos **3 Limiares**: **Maior** (`9 + Atributo + mods`) = `−1 PV`, **Severa** (`12 + Atributo + mods`) = `−2 PV + Sequela`, **Ruptura** (`15 + Atributo + mods`) = **Downed instantâneo + avaliação manual de Ferimento Permanente**. Armadura permanece passiva nos Limiares Físicos (jamais na Defesa nem absorvendo Ruptura).
+  - **Sequelas descritivas contextuais** com teto máximo `−2` não cumulativo e recuperação narrativa; remoção de mitigação de gravidade por PD (mantidos `1 PD` reroll 2d6 / detalhe narrativo e `2 PD` reroll de Death Save).
+  - **31º Efeito Canônico (`increaseMaxHP` — Ampliar Pontos de Vida):** `+1/+2/+3` PV máximo (custo experimental `3/7/12 PM` já incluindo passivo, sem empilhar por padrão), jamais curando ao ativar e aplicando clamp persistido ao desativar.
+  - **Migração não destrutiva e idempotente (`schemaVersion: 3`):** preserva Consequências legadas ocupadas em `flags.echoes.legacyConsequenceBackup`, bloqueia aplicação automática de dano enquanto `needsHpMigration === true` e disponibiliza Assistente de Migração (Wizard GM).
+- **G2 — Guarda Alta Universal, Ataque Inconsequente e Críticos Naturais 2d6:**
+  - **Guarda Alta universal** (Alta/Aberta): acerto abaixo de Maior abre a Guarda (`0 PV`); o próximo ataque recebido (acerto ou erro) restaura a Guarda; acerto `< Maior` contra Guarda Aberta garante Maior (`−1 PV`); jamais reseta automaticamente no início do turno.
+  - **Ataque Inconsequente:** opção de abrir voluntariamente a própria Guarda Alta para bônus experimental configurável no ataque (`recklessAttackBonus`, padrão `+2`, jamais no dano, desabilitado com Guarda Aberta, nunca consumido ao cancelar o diálogo).
+  - **Críticos Naturais 2d6 (`6,6` / `1,1`):** `6,6` concede `+1d6` (ou `+2d6` experimental via `naturalCritBonusDice`, nunca explode) em testes comuns, dano de ataque acertado (jamais converte erro em acerto) e Troca de Duelo; `1,1` impõe falha automática + complicação narrativa do Mestre; Death Saves `1d20` intactos.
+- **G3 — Rerrolar (GM) no Chat, Ataque Sem Alvo (Dano Diferido) e Hotbar de Armas:**
+  - **Rerrolar (GM) (`module/services/chat-reroll.mjs`):** menu de contexto nativo v14 (`getChatMessageContextOptions`) exclusivo para GM em mensagens com `Roll` real, preservando rolagem original imutável, autor e visibilidade exata (`whisper`/`blind`/`self`, compatível com `Set`/`Array` do v14), seletor multi-roll, modo comparativo vs reconciliação segura (bloqueando substituição sem snapshot) e Death Save GM reroll a `0 PD`.
+  - **Ataque Sem Alvo — Dano Diferido (`module/services/combat.mjs`):** rola apenas o ataque (`rolls.length === 1`) com botão de uso único **`Rolar dano`** (`Shifts +0`, snapshot imutável, reserva `6,6`, bloqueia `1,1`, preserva visibilidade, altera zero atores).
+  - **Drag-to-Hotbar de Armas (`module/services/hotbar.mjs`):** intercepta via `hotbarDrop` apenas itens `weapon` embutidos, cria macro JSON segura por `actorUuid`/`itemUuid` (suporta tokens sintéticos e renomeações), abre o fluxo de ataque (jamais o editor do item) e avisa limpamente se a arma for removida.
+- **G4 — Duelo 10 Momentum, Bônus Progressivo `+1/+2` e Tensão `6` / `9`:**
+  - Vitória por Momentum ampliada para **10** (`0/10` com marcadores visuais em `3` e `5`); bônus progressivo contínuo `0..2 = +0`, `3..4 = +1`, `5..9 = +2` (substitui `+1`, jamais `+3`), aplicado a partir da Troca seguinte.
+  - Configuração de mundo `duelTensionLimit` (`6` padrão vs `9` experimental, snapshottada por sessão de duelo) + integração `6,6` (`+1d6` na Troca) e `1,1` (derrota automática da Troca) + comparativo estatístico determinístico (400 simulações).
+- **G5 — Correção Visual do Ícone Death Save, Regressão Completa e Pacote RC1:**
+  - Corrigido enquadramento do botão **Death Save** (`.echoes-sheet .echoes-death-save-trigger { height: auto; }`) validado geometricamente sem overflow em zoom `100%`, `125%` e ficha estreita (`700px`).
+
 ## [0.4.0-alpha.1] — Fase H Consolidada (Estabilização Alpha + Fases D, E, F, G e H | Foundry VTT v14)
 
 ### Adicionado e Alterado — Fase H (H1, H2, H3 e H4)

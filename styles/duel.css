@@ -184,8 +184,14 @@
 }
 
 .echoes-duel-momentum-pips {
-  flex-wrap: wrap;
-  gap: 5px;
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+
+.echoes-duel-momentum-pips .echoes-ds-pip {
+  width: 11px;
+  height: 11px;
+  flex: 0 0 11px;
 }
 
 .echoes-ds-pip.is-milestone-3 {

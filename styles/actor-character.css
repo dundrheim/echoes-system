@@ -910,18 +910,20 @@
   font-size: 0.72rem;
 }
 
+.echoes-sheet .echoes-death-save-trigger,
 .echoes-death-save-trigger {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  min-width: 108px;
+  gap: 3px;
+  height: auto;
+  min-width: 112px;
   min-height: 36px;
-  padding: 5px 10px;
+  padding: 6px 11px;
   box-sizing: border-box;
   overflow: hidden;
-  line-height: 1.15;
+  line-height: 1.2;
 }
 
 .echoes-ds-trigger-main {

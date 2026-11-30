@@ -100,12 +100,12 @@ test.describe("Echoes v14 — Inicialização, Fichas PC/NPC, 4 Abas e Persistê
       await expect(metricValues.nth(1)).toHaveText("10");
 
       const thresholdCards = sheet.locator(".echoes-thresholds-card");
-      await expect(thresholdCards.nth(0)).toContainText("8");
       await expect(thresholdCards.nth(0)).toContainText("11");
       await expect(thresholdCards.nth(0)).toContainText("14");
-      await expect(thresholdCards.nth(1)).toContainText("7");
+      await expect(thresholdCards.nth(0)).toContainText("17");
       await expect(thresholdCards.nth(1)).toContainText("10");
       await expect(thresholdCards.nth(1)).toContainText("13");
+      await expect(thresholdCards.nth(1)).toContainText("16");
 
       // Aba 3: Dons e Aba 4: Inventário abrem normalmente
       await sheet.locator('nav.echoes-tabs [data-tab="gifts"]').click();

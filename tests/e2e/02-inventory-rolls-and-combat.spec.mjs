@@ -32,7 +32,6 @@ test.describe("Echoes v0.3 (Foundry v14) — Inventário, Armaduras nos Limiares
       const physDefValue = sheet.locator('[data-testid="pc-defense-physical-value"]');
       const physThresholds = sheet.locator('[data-testid="pc-thresholds-physical"]');
       await expect(physDefValue).toHaveText("11");
-      await expect(physThresholds).toContainText("8");
       await expect(physThresholds).toContainText("11");
       await expect(physThresholds).toContainText("14");
       await expect(physThresholds).toContainText("17");
@@ -41,7 +40,7 @@ test.describe("Echoes v0.3 (Foundry v14) — Inventário, Armaduras nos Limiares
       await sheet.locator('nav.echoes-tabs [data-tab="inventory"]').click();
       await expect(sheet.locator('section.tab[data-tab="inventory"]')).toBeVisible();
 
-      // Cria Armadura v0.3 (+2 Limiares Físicos)
+      // Cria Armadura v1.0 (+2 Limiares Físicos)
       await sheet.locator('button[data-action="createItem"][data-type="armor"]').click();
       const armorSheet = page.locator(".echoes-item-sheet").last();
       await expect(armorSheet).toBeVisible();
@@ -57,18 +56,17 @@ test.describe("Echoes v0.3 (Foundry v14) — Inventário, Armaduras nos Limiares
       await expect(armorRow).toContainText("+2");
       await armorSheet.locator('button[data-action="close"]').click();
 
-      // Equipa Armadura -> Defesa Física PERMANECE 11; Limiares Físicos sobem +2 (10 / 13 / 16 / 19)
+      // Equipa Armadura -> Defesa Física PERMANECE 11; Limiares Físicos sobem +2 (13 / 16 / 19)
       await armorRow.locator('[data-action="toggleItemActive"]').click();
       await expect(physDefValue).toHaveText("11");
-      await expect(physThresholds).toContainText("10");
       await expect(physThresholds).toContainText("13");
       await expect(physThresholds).toContainText("16");
       await expect(physThresholds).toContainText("19");
 
-      // Desequipa -> Limiares Físicos voltam para 8 / 11 / 14 / 17 e Defesa continua 11
+      // Desequipa -> Limiares Físicos voltam para 11 / 14 / 17 e Defesa continua 11
       await armorRow.locator('[data-action="toggleItemActive"]').click();
       await expect(physDefValue).toHaveText("11");
-      await expect(physThresholds).toContainText("8");
+      await expect(physThresholds).toContainText("11");
       await expect(physThresholds).toContainText("17");
 
       // Cria Equipamento pela UI

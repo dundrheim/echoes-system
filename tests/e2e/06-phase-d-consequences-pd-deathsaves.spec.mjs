@@ -76,14 +76,16 @@ test.describe("Echoes Fase D (Foundry v14) — Consequências, Agravamento, PD, 
       await expect(applyBtn).toBeVisible();
       await expect(applyBtn).toBeEnabled();
 
-      // 1. Clica no botão real do card de chat e aplica Moderada com descrição
+      // 1. Clica no botão real do card de chat e aplica Severa (-2 PV + Sequela) com descrição
       const beforeConsCards = await page.locator('[data-testid="chat-consequence-card"]').count();
       await applyBtn.click();
 
       const applyDialog = page.locator(".echoes-dialog").last();
       await expect(applyDialog.locator('[data-testid="apply-consequence-dialog"]')).toBeVisible();
-      await applyDialog.locator('[data-testid="apply-severity-select"]').selectOption("moderate");
-      await expect(applyDialog.locator('[data-testid="apply-consequence-preview"]')).toContainText("Ocupa slot Moderada");
+      // v1.0: sem mitigação de dano por PD
+      await expect(applyDialog.locator('[data-testid="apply-mitigate-pd"]')).toHaveCount(0);
+      await applyDialog.locator('[data-testid="apply-severity-select"]').selectOption("severe");
+      await expect(applyDialog.locator('[data-testid="apply-consequence-preview"]')).toContainText("3/3 → 1/3");
       await applyDialog.locator('[data-testid="apply-description-input"]').fill("Corte profundo no braço");
       await applyDialog.locator('button[data-action="apply"]').click();
 
@@ -92,19 +94,19 @@ test.describe("Echoes Fase D (Foundry v14) — Consequências, Agravamento, PD, 
       await expect(applyBtn).toBeDisabled();
       await expect(applyBtn).toContainText("Aplicada");
 
-      // Verifica ficha do alvo
+      // Verifica ficha do alvo (1/3 PV + Sequela salva)
       await openActorSheet(page, target.id);
       const sheet = page.locator(".echoes-character-sheet").last();
       await expect(sheet).toBeVisible();
-      await expect(sheet.locator('[data-testid="consequence-desc-moderate"]')).toBeEnabled();
-      await expect(sheet.locator('[data-testid="consequence-desc-moderate"]')).toHaveValue("Corte profundo no braço");
+      await expect(sheet.locator('[data-testid="hp-count"]')).toHaveText("1 / 3");
+      await expect(sheet.locator('[data-testid="sequelas-list"] input').first()).toHaveValue("Corte profundo no braço");
 
-      // 2. Segunda Moderada -> agrava Moderada -> Severa e libera Moderada (sem duplicar ferimento)
+      // 2. Novo dano Maior (-1 PV) leva PV 1 -> 0 e dispara Downed + Ferimento Permanente pendente!
       await page.evaluate((targetId) => {
         const tgtActor = game.actors.get(targetId);
         void game.echoes.openApplyConsequenceDialog({
           targetActor: tgtActor,
-          predictedSeverity: "moderate",
+          predictedTier: "major",
           damageTotal: 11,
           damageType: "physical",
           source: "Segundo Disparo",
@@ -114,43 +116,17 @@ test.describe("Echoes Fase D (Foundry v14) — Consequências, Agravamento, PD, 
 
       const escDialog = page.locator(".echoes-dialog").last();
       await expect(escDialog.locator('[data-testid="apply-consequence-dialog"]')).toBeVisible();
-      await expect(escDialog.locator('[data-testid="apply-consequence-preview"]')).toContainText("Agrava Moderada → Severa");
-      await expect(escDialog.locator('[data-testid="apply-consequence-preview"]')).toContainText("Libera slot Moderada");
+      await expect(escDialog.locator('[data-testid="apply-consequence-preview"]')).toContainText("Downed");
       await escDialog.locator('button[data-action="apply"]').click();
 
-      await expect(sheet.locator('[data-testid="consequence-desc-severe"]')).toBeEnabled();
-      await expect(sheet.locator('[data-testid="consequence-desc-severe"]')).toHaveValue("Corte profundo no braço");
-      await expect(sheet.locator('[data-testid="consequence-desc-moderate"]')).toBeDisabled();
+      await expect(sheet.locator('[data-testid="hp-count"]')).toHaveText("0 / 3");
+      await expect(sheet.locator('[data-testid="status-downed-badge"]')).toBeVisible();
 
-      // 3. Mitigação com 2 PD: Severa iminente -> reduz para Moderada, PD cai 3 -> 1, sem Downed
-      await page.evaluate((targetId) => {
-        const tgtActor = game.actors.get(targetId);
-        void game.echoes.openApplyConsequenceDialog({
-          targetActor: tgtActor,
-          predictedSeverity: "severe",
-          damageTotal: 14,
-          damageType: "physical",
-          source: "Disparo Pesado",
-          attackId: "e2e-mit-3"
-        });
-      }, target.id);
-
-      const mitDialog = page.locator(".echoes-dialog").last();
-      await expect(mitDialog.locator('[data-testid="apply-mitigate-pd"]')).toBeVisible();
-      await mitDialog.locator('[data-testid="apply-mitigate-pd"]').check();
-      await expect(mitDialog.locator('[data-testid="apply-consequence-preview"]')).toContainText("Mitigada");
-      await expect(mitDialog.locator('[data-testid="apply-consequence-preview"]')).toContainText("Moderada");
-      await mitDialog.locator('button[data-action="apply"]').click();
-
-      await expect(sheet.locator('[data-testid="pd-count"]')).toHaveText("1/3");
-      await expect(sheet.locator('[data-testid="consequence-desc-moderate"]')).toBeEnabled();
-      await expect(sheet.locator('[data-testid="consequence-desc-severe"]')).toBeEnabled();
-
-      // 4. Recuperação narrativa individual na ficha: libera Severa preservando texto arquivado
-      await sheet.locator('[data-testid="consequence-recover-severe"]').click();
-      await expect(sheet.locator('[data-testid="consequence-desc-severe"]')).toBeDisabled();
-      const archived = await page.evaluate((id) => game.actors.get(id)?.system.wounds.severe.archivedDescription, target.id);
-      expect(archived).toBe("Corte profundo no braço");
+      // 3. Recuperação narrativa na ficha: restaura PV ao máximo e resolve a Sequela
+      await sheet.locator('[data-testid="hp-recover-all"]').click();
+      await expect(sheet.locator('[data-testid="hp-count"]')).toHaveText("3 / 3");
+      await sheet.locator('[data-testid="sequelas-list"] [data-action="recoverSequela"]').first().click();
+      await expect(sheet.locator('[data-testid="sequelas-list"]')).toHaveCount(0);
 
       errors.assertNoErrors("phase-d-consequences-escalation");
     } finally {
