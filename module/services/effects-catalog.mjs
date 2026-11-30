@@ -10,7 +10,7 @@ export const EFFECT_CATEGORIES = Object.freeze([
   Object.freeze({
     id: "amplificationResistance",
     labelKey: "ECHOES.Effects.Categories.amplificationResistance",
-    expectedCount: 8
+    expectedCount: 9
   }),
   Object.freeze({
     id: "offensiveControl",
@@ -136,6 +136,21 @@ export const EFFECT_CATALOG = Object.freeze([
     supportsMultipleInstances: true,
     configFields: ["threatCategory", "scope", "notes"],
     defaultConfig: { threatCategory: "", scope: "", notes: "" }
+  }),
+  Object.freeze({
+    id: "increaseMaxHP",
+    category: "amplificationResistance",
+    label: "Ampliar Pontos de Vida",
+    labelKey: "ECHOES.Effects.Items.increaseMaxHP.label",
+    description: "Passivo: aumenta PV máximos em +1 (Menor / 3 PM), +2 (Maior / 7 PM) ou +3 (Extremo / 12 PM — custos experimentais já com passivo embutido). Nunca cura automaticamente ao ativar.",
+    descriptionKey: "ECHOES.Effects.Items.increaseMaxHP.description",
+    automationStatus: "automated",
+    applicability: "hp",
+    includesPassiveCost: true,
+    experimentalPmCosts: RULES.increaseMaxHpPmCosts,
+    supportsMultipleInstances: true,
+    configFields: ["intensity", "scope", "notes"],
+    defaultConfig: { intensity: "minor", bonus: 1, scope: "", notes: "" }
   }),
 
   // =========================================================================
@@ -555,6 +570,8 @@ export function resolveInstanceAutomationStatus(instance) {
     case "strengthenThresholds":
       return cfg.thresholdKind === "physical" || cfg.thresholdKind === "mental" ? "automated" : "manual";
     case "amplifyInitiative":
+      return resolveEffectIntensityBonus(cfg) !== 0 ? "automated" : "manual";
+    case "increaseMaxHP":
       return resolveEffectIntensityBonus(cfg) !== 0 ? "automated" : "manual";
     case "amplifyDamage":
       return resolveEffectIntensityBonus(cfg) !== 0 ? "automated" : "manual";

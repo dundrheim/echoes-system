@@ -23,22 +23,27 @@ export function calculateDefenseBase(attributeValue) {
 }
 
 /**
- * Calcula os 4 limiares (Leve, Moderada, Severa, Crítico) a partir do Atributo e bônus aplicáveis.
+ * Calcula os 3 limiares v1.0 (Maior, Severa, Ruptura) a partir do Atributo e bônus aplicáveis.
+ * Mantém aliases de leitura legados (`moderate`, `critical`, `light`) apenas para compatibilidade
+ * com testes antigos e migração não destrutiva.
  */
 export function calculateThresholds(attributeValue, { bonus = 0, overrides = null } = {}) {
   const attr = Number(attributeValue) || 0;
   const extra = Number(bonus) || 0;
 
-  const baseLight = overrides?.light ?? (RULES.thresholdBases.light + attr);
-  const baseModerate = overrides?.moderate ?? (RULES.thresholdBases.moderate + attr);
+  const baseMajor = overrides?.major ?? overrides?.moderate ?? (RULES.thresholdBases.major + attr);
   const baseSevere = overrides?.severe ?? (RULES.thresholdBases.severe + attr);
-  const baseCritical = overrides?.critical ?? (baseSevere + RULES.criticalThresholdStep);
+  const baseRupture = overrides?.rupture ?? overrides?.critical ?? (baseSevere + RULES.ruptureThresholdStep);
+  const baseLight = overrides?.light ?? (RULES.thresholdBases.light + attr);
 
   return {
-    light: baseLight + extra,
-    moderate: baseModerate + extra,
+    major: baseMajor + extra,
     severe: baseSevere + extra,
-    critical: baseCritical + extra
+    rupture: baseRupture + extra,
+    // Aliases legados de leitura
+    light: baseLight + extra,
+    moderate: baseMajor + extra,
+    critical: baseRupture + extra
   };
 }
 
@@ -189,6 +194,21 @@ export function calculateCharacterDerived(system, items = []) {
   const mobilityMods = resolveStackedModifiers(
     collectActiveManifestationModifiers(items, { effectTypes: ["mobilityBonus"] })
   );
+  const maxHpMods = resolveStackedModifiers(
+    collectActiveManifestationModifiers(items, { effectTypes: ["maxHpBonus"] })
+  );
+
+  // PV únicos v1.0: 3 base + maior bônus passivo de Dom (sem acumular) + modifier GM; NUNCA cura ao aumentar máximo
+  const hpBase = Math.max(0, Math.trunc(Number(system?.hp?.base ?? RULES.hpBaseDefault)));
+  const hpModifier = Math.trunc(Number(system?.hp?.modifier ?? 0));
+  const hpMax = Math.max(0, hpBase + maxHpMods.total + hpModifier);
+  const hpRawVal = system?.hp?.value !== undefined && system?.hp?.value !== null
+    ? Math.trunc(Number(system.hp.value))
+    : hpMax;
+  const hpCurrent = clampNumber(Number.isFinite(hpRawVal) ? hpRawVal : hpMax, 0, hpMax);
+  const activeSequelas = Array.isArray(system?.sequelas)
+    ? system.sequelas.filter((s) => s && s.active !== false)
+    : [];
 
   const initiativeBase = calculateCharacterInitiativeBonus(reflexes, perception, 0);
   const initiativeBonus = initiativeBase + initMods.total;
@@ -217,10 +237,12 @@ export function calculateCharacterDerived(system, items = []) {
   const mentThresholdTotalBonus = mentalArmor.bonus + mentThrMods.total;
 
   const physicalThresholds = {
-    light: physicalThresholdsBase.light + physThresholdTotalBonus,
-    moderate: physicalThresholdsBase.moderate + physThresholdTotalBonus,
+    major: physicalThresholdsBase.major + physThresholdTotalBonus,
     severe: physicalThresholdsBase.severe + physThresholdTotalBonus,
-    critical: physicalThresholdsBase.critical + physThresholdTotalBonus,
+    rupture: physicalThresholdsBase.rupture + physThresholdTotalBonus,
+    light: physicalThresholdsBase.light + physThresholdTotalBonus,
+    moderate: physicalThresholdsBase.major + physThresholdTotalBonus,
+    critical: physicalThresholdsBase.rupture + physThresholdTotalBonus,
     base: physicalThresholdsBase,
     armor: physicalArmor.bonus,
     armorSource: physicalArmor.sourceName,
@@ -228,10 +250,12 @@ export function calculateCharacterDerived(system, items = []) {
   };
 
   const mentalThresholds = {
-    light: mentalThresholdsBase.light + mentThresholdTotalBonus,
-    moderate: mentalThresholdsBase.moderate + mentThresholdTotalBonus,
+    major: mentalThresholdsBase.major + mentThresholdTotalBonus,
     severe: mentalThresholdsBase.severe + mentThresholdTotalBonus,
-    critical: mentalThresholdsBase.critical + mentThresholdTotalBonus,
+    rupture: mentalThresholdsBase.rupture + mentThresholdTotalBonus,
+    light: mentalThresholdsBase.light + mentThresholdTotalBonus,
+    moderate: mentalThresholdsBase.major + mentThresholdTotalBonus,
+    critical: mentalThresholdsBase.rupture + mentThresholdTotalBonus,
     base: mentalThresholdsBase,
     armor: mentalArmor.bonus,
     armorSource: mentalArmor.sourceName,
@@ -267,6 +291,23 @@ export function calculateCharacterDerived(system, items = []) {
     initiativeBase,
     initiativeManifestation: initMods.total,
     mobilityBonusBands: mobilityMods.total,
+    hp: {
+      base: hpBase,
+      modifier: hpModifier,
+      giftBonus: maxHpMods.total,
+      appliedMods: maxHpMods.applied,
+      suppressedMods: maxHpMods.suppressed,
+      max: hpMax,
+      value: hpCurrent
+    },
+    guard: {
+      high: system?.guard?.high !== false,
+      ignoreGuard: Boolean(system?.guard?.ignoreGuard)
+    },
+    sequelas: {
+      activeCount: activeSequelas.length,
+      maxPenalty: activeSequelas.length > 0 ? RULES.sequelaMaxPenalty : 0
+    },
     defenses: {
       physical: {
         base: physicalDefenseBase,

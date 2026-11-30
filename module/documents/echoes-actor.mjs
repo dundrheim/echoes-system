@@ -44,6 +44,18 @@ export class EchoesActor extends foundry.documents.Actor {
       isToken: Boolean(this.isToken)
     });
 
+    // Clamping não-curativo de PV se base/modifier for reduzido abaixo do valor atual
+    if (changed?.system?.hp && ("base" in changed.system.hp || "modifier" in changed.system.hp)) {
+      const nextBase = Math.max(0, Math.trunc(Number(changed.system.hp.base ?? this._source.system.hp?.base ?? 3)));
+      const nextMod = Math.trunc(Number(changed.system.hp.modifier ?? this._source.system.hp?.modifier ?? 0));
+      const giftBonus = Number(this.system?.derived?.hp?.giftBonus) || 0;
+      const nextMax = Math.max(0, nextBase + nextMod + giftBonus);
+      const curVal = Math.max(0, Math.trunc(Number(changed.system.hp.value ?? this._source.system.hp?.value ?? nextMax)));
+      if (curVal > nextMax) {
+        changed.system.hp.value = nextMax;
+      }
+    }
+
     if (this.type === "character" && changed?.system) {
       const isGM = Boolean(user?.isGM);
       const creationMode = Boolean(this.system?.characterCreation?.creationMode);
@@ -109,13 +121,17 @@ export class EchoesActor extends foundry.documents.Actor {
         mental: { total: 9 }
       };
       data.thresholds = this.system.derived?.thresholds ?? {
-        physical: { light: 6, moderate: 9, severe: 12, critical: 15 },
-        mental: { light: 6, moderate: 9, severe: 12, critical: 15 }
+        physical: { major: 9, severe: 12, rupture: 15, moderate: 9, critical: 15 },
+        mental: { major: 9, severe: 12, rupture: 15, moderate: 9, critical: 15 }
       };
+      data.hp = this.system.derived?.hp ?? this.system.hp;
+      data.guard = this.system.derived?.guard ?? this.system.guard;
     } else if (this.type === "npc") {
       data.initiativeBonus = Number(this.system.initiativeBonus) || 0;
       data.defenses = this.system.defenses;
       data.thresholds = this.system.thresholds;
+      data.hp = this.system.derived?.hp ?? this.system.hp;
+      data.guard = this.system.derived?.guard ?? this.system.guard;
     }
 
     return data;

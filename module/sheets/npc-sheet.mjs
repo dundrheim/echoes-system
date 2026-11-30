@@ -1,5 +1,6 @@
 import { ECHOES_CONFIG } from "../config.mjs";
 import { CONSEQUENCE_SLOTS, RULES } from "../constants.mjs";
+import { clampNumber } from "../services/calculations.mjs";
 import { rollActorInitiative } from "../services/rolls.mjs";
 import {
   openNpcCheckDialog,
@@ -10,6 +11,7 @@ import {
   buildRecoverSlotUpdate,
   openResolveCriticalInjuryDialog
 } from "../services/consequences.mjs";
+import { openLegacyHpMigrationWizard } from "../services/migrations.mjs";
 import { openDeathSavePanel } from "../services/death-saves.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
@@ -41,6 +43,13 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       rollInitiative: EchoesNpcSheet.#onRollInitiative,
       rollBonusCheck: EchoesNpcSheet.#onRollBonusCheck,
       toggleResource: EchoesNpcSheet.#onToggleResource,
+      setHp: EchoesNpcSheet.#onSetHp,
+      stepHp: EchoesNpcSheet.#onStepHp,
+      recoverAllHp: EchoesNpcSheet.#onRecoverAllHp,
+      toggleGuard: EchoesNpcSheet.#onToggleGuard,
+      addSequela: EchoesNpcSheet.#onAddSequela,
+      recoverSequela: EchoesNpcSheet.#onRecoverSequela,
+      openMigrationWizard: EchoesNpcSheet.#onOpenMigrationWizard,
       toggleConsequence: EchoesNpcSheet.#onToggleConsequence,
       clearConsequenceDescription: EchoesNpcSheet.#onClearConsequenceDescription,
       recoverConsequence: EchoesNpcSheet.#onRecoverConsequence,
@@ -90,6 +99,41 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       label: game.i18n.localize(`ECHOES.Consequences.${value}`)
     }));
 
+    // Núcleo Echoes v1.0: PV editável, Guarda Alta e Sequelas descritivas
+    const hpDerived = system.derived?.hp ?? {
+      base: Math.max(0, Number(system.hp?.base) || RULES.hpBaseDefault),
+      giftBonus: 0,
+      modifier: Number(system.hp?.modifier) || 0,
+      max: Math.max(0, Number(system.hp?.base) || RULES.hpBaseDefault),
+      value: Math.max(0, Number(system.hp?.value) ?? RULES.hpBaseDefault)
+    };
+    const hpMax = Math.max(0, Math.trunc(Number(hpDerived.max) || 0));
+    const hpValue = clampNumber(Math.trunc(Number(hpDerived.value) || 0), 0, hpMax);
+    context.hpSummary = {
+      ...hpDerived,
+      value: hpValue,
+      max: hpMax,
+      canRecover: hpValue < hpMax
+    };
+    context.hpHearts = Array.from({ length: hpMax }, (_, i) => ({
+      index: i + 1,
+      filled: i < hpValue
+    }));
+    context.guardHigh = system.guard?.high !== false;
+    context.needsHpMigration = Boolean(system.migration?.needsHpMigration);
+
+    const activeSequelas = Array.isArray(system.sequelas)
+      ? system.sequelas.filter((s) => s && s.active !== false)
+      : [];
+    context.sequelaList = activeSequelas.map((seq) => ({
+      id: seq.id,
+      description: seq.description ?? "",
+      kind: seq.kind === "mental" ? "mental" : "physical",
+      kindLabel: game.i18n.localize(`ECHOES.DamageTypes.${seq.kind === "mental" ? "mental" : "physical"}`),
+      source: seq.source ?? "",
+      penaltyMax: Number(seq.penaltyMax) || RULES.sequelaMaxPenalty
+    }));
+
     context.consequenceSlots = CONSEQUENCE_SLOTS.map((slotId) => {
       const slot = system.wounds[slotId];
       const desc = slot?.description ?? "";
@@ -106,7 +150,7 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       };
     });
 
-    context.hasOccupiedConsequence = context.consequenceSlots.some((s) => s.occupied);
+    context.hasOccupiedConsequence = context.sequelaList.length > 0 || context.consequenceSlots.some((s) => s.occupied);
     context.hasDeathSaveMarks = Boolean(
       system.downed?.active
       || (Number(system.deathSaves?.successes) || 0) > 0
@@ -145,7 +189,25 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
     if (this.isEditable) {
       this.#bindItemDropHandlers();
+      const sequelaInputs = this.element.querySelectorAll("[data-sequela-id][data-sequela-field]");
+      for (const input of sequelaInputs) {
+        input.addEventListener("change", this.#onSequelaFieldChange.bind(this));
+      }
     }
+  }
+
+  async #onSequelaFieldChange(event) {
+    event.stopPropagation();
+    if (!this.isEditable) return;
+    const el = event.currentTarget;
+    const seqId = el.dataset.sequelaId;
+    const field = el.dataset.sequelaField;
+    if (!seqId || !field) return;
+    const list = foundry.utils.deepClone(Array.isArray(this.document.system.sequelas) ? this.document.system.sequelas : []);
+    const target = list.find((s) => s.id === seqId);
+    if (!target) return;
+    target[field] = el.value;
+    await this.document.update({ "system.sequelas": list });
   }
 
   #bindItemDropHandlers() {
@@ -252,6 +314,78 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const path = `system.combatResources.${resource}`;
     const current = Boolean(foundry.utils.getProperty(this.document, path));
     await this.document.update({ [path]: !current });
+  }
+
+  static async #onSetHp(event, target) {
+    if (!this.isEditable) return;
+    const clicked = Math.trunc(Number(target.dataset.value));
+    if (Number.isNaN(clicked)) return;
+    const max = Math.max(0, Math.trunc(Number(this.document.system.derived?.hp?.max ?? this.document.system.hp?.base ?? RULES.hpBaseDefault)));
+    const current = clampNumber(Math.trunc(Number(this.document.system.hp?.value ?? max)), 0, max);
+    const next = clicked === current ? Math.max(0, current - 1) : clampNumber(clicked, 0, max);
+    await this.document.update({ "system.hp.value": next });
+  }
+
+  static async #onStepHp(event, target) {
+    if (!this.isEditable) return;
+    const delta = Math.trunc(Number(target.dataset.delta) || 0);
+    if (delta === 0) return;
+    const max = Math.max(0, Math.trunc(Number(this.document.system.derived?.hp?.max ?? this.document.system.hp?.base ?? RULES.hpBaseDefault)));
+    const current = clampNumber(Math.trunc(Number(this.document.system.hp?.value ?? max)), 0, max);
+    const next = clampNumber(current + delta, 0, max);
+    if (next !== current) {
+      await this.document.update({ "system.hp.value": next });
+    }
+  }
+
+  static async #onRecoverAllHp() {
+    if (!this.isEditable) return;
+    const max = Math.max(0, Math.trunc(Number(this.document.system.derived?.hp?.max ?? this.document.system.hp?.base ?? RULES.hpBaseDefault)));
+    await this.document.update({
+      "system.hp.value": max,
+      "system.guard.high": true
+    });
+  }
+
+  static async #onToggleGuard() {
+    if (!this.isEditable) return;
+    const current = this.document.system.guard?.high !== false;
+    await this.document.update({ "system.guard.high": !current });
+  }
+
+  static async #onAddSequela() {
+    if (!this.isEditable) return;
+    const list = foundry.utils.deepClone(Array.isArray(this.document.system.sequelas) ? this.document.system.sequelas : []);
+    list.push({
+      id: `seq_${foundry.utils.randomID(6)}`,
+      description: "",
+      kind: "physical",
+      source: "Manual",
+      active: true,
+      penaltyMax: RULES.sequelaMaxPenalty,
+      attackId: "",
+      createdAt: new Date().toISOString(),
+      resolvedAt: "",
+      notes: ""
+    });
+    await this.document.update({ "system.sequelas": list });
+  }
+
+  static async #onRecoverSequela(event, target) {
+    if (!this.isEditable) return;
+    const seqId = target.dataset.sequelaId;
+    if (!seqId) return;
+    const list = foundry.utils.deepClone(Array.isArray(this.document.system.sequelas) ? this.document.system.sequelas : []);
+    const item = list.find((s) => s.id === seqId);
+    if (!item) return;
+    item.active = false;
+    item.resolvedAt = new Date().toISOString();
+    await this.document.update({ "system.sequelas": list });
+  }
+
+  static async #onOpenMigrationWizard() {
+    if (!game.user.isGM) return;
+    await openLegacyHpMigrationWizard(this.document);
   }
 
   static async #onToggleConsequence(event, target) {

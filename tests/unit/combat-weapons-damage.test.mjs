@@ -134,7 +134,9 @@ describe("Armas v0.3, Alcance Abstrato, Engajamento, Armaduras nos Limiares, Dan
       type: "npc",
       system: {
         npc: { category: "extra", resistance: "moderate" },
-        thresholds: { physical: { light: 6, moderate: 9, severe: 12, critical: 15 } }
+        hp: { base: 1, value: 1, modifier: 0 },
+        guard: { high: true, ignoreGuard: false },
+        thresholds: { physical: { major: 9, severe: 12, rupture: 15, moderate: 9, critical: 15 } }
       },
       items: []
     };

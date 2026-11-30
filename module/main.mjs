@@ -20,11 +20,13 @@ import {
 } from "./sheets/item-sheet.mjs";
 import { EFFECT_CATALOG } from "./services/effects-catalog.mjs";
 import { DEFAULT_WEAPON_PRESETS, getWeaponPresetData } from "./services/ranges.mjs";
-import { migrateWorldToV03 } from "./services/migrations.mjs";
+import { migrateWorldToV03, migrateWorldToV1, openLegacyHpMigrationWizard } from "./services/migrations.mjs";
 import {
+  applyV1DamagePlan,
   openApplyConsequenceDialog,
   openResolveCriticalInjuryDialog
 } from "./services/consequences.mjs";
+import { classifyDamageTier } from "./services/combat.mjs";
 import {
   openDeathSavePanel,
   openMedicineStabilizeDialog,
@@ -195,6 +197,10 @@ Hooks.once("init", async () => {
     weaponPresets: DEFAULT_WEAPON_PRESETS,
     getWeaponPresetData,
     migrateWorldToV03,
+    migrateWorldToV1,
+    openLegacyHpMigrationWizard,
+    applyV1DamagePlan,
+    classifyDamageTier,
     openApplyConsequenceDialog,
     openResolveCriticalInjuryDialog,
     openDeathSavePanel,
@@ -309,7 +315,9 @@ Hooks.on("renderChatMessageHTML", (message, html) => {
           const result = await openApplyConsequenceDialog({
             targetActor,
             attackMessage: message,
-            predictedSeverity: flags.predictedSeverity || "light",
+            predictedTier: flags.predictedTier ?? flags.predictedSeverity ?? "belowMajor",
+            predictedSeverity: flags.predictedSeverity || "belowMajor",
+            hit: flags.hit !== false,
             damageTotal: Number(flags.damageTotal) || 0,
             damageType: flags.damageType || "physical",
             source: flags.weaponName || "",
@@ -375,6 +383,28 @@ for (const hookName of ["updateCombat", "updateCombatant", "createCombatant", "d
     refreshTacticalPanelIfOpen();
   });
 }
+
+// Echoes v1.0 — Clamping não-curativo de PV quando Dom/Manifestação que aumenta PV máximo é desativado/removido
+async function clampActorHpAfterItemChange(item, options, userId) {
+  if (userId !== game.user?.id) return;
+  const actor = item?.parent;
+  if (!actor || (actor.type !== "character" && actor.type !== "npc")) return;
+  if (item.type !== "gift" && item.type !== "manifestation") return;
+  if (!actor.canUserModify(game.user, "update")) return;
+  const maxHp = Number(actor.system?.derived?.hp?.max ?? actor.system?.hp?.base ?? 3);
+  const storedVal = Number(actor._source?.system?.hp?.value ?? actor.system?.hp?.value ?? maxHp);
+  if (storedVal > maxHp) {
+    await actor.update({ "system.hp.value": maxHp });
+  }
+}
+
+Hooks.on("updateItem", (item, changed, options, userId) => {
+  void clampActorHpAfterItemChange(item, options, userId);
+});
+
+Hooks.on("deleteItem", (item, options, userId) => {
+  void clampActorHpAfterItemChange(item, options, userId);
+});
 
 // Fase H1.4 — Propagação ao vivo de renomeação de Actor/Token para painéis abertos
 Hooks.on("updateActor", (actor, changed) => {

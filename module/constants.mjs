@@ -5,7 +5,8 @@
 
 export const SYSTEM_ID = "echoes";
 export const SYSTEM_VERSION = "0.4.0-alpha.1";
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
+export const RULES_SCHEMA_VERSION = 100;
 
 export const ACTOR_TYPES = Object.freeze(["character", "npc"]);
 export const ITEM_TYPES = Object.freeze(["weapon", "armor", "gear", "gift", "manifestation"]);
@@ -39,9 +40,11 @@ export const SKILL_IDS = Object.freeze([
 export const DAMAGE_TYPES = Object.freeze(["physical", "mental"]);
 
 /**
- * Exatamente 3 slots compartilhados de Consequências.
- * Crítico é nível de classificação/limiar (Severa + 3), JAMAIS um 4º slot.
+ * Faixas canônicas de dano v1.0 (Maior / Severa / Ruptura).
+ * CONSEQUENCE_SLOTS e CONSEQUENCE_DEGREES permanecem exportados exclusivamente
+ * para compatibilidade de leitura/migração não destrutiva de fichas v0.3.
  */
+export const DAMAGE_TIERS = Object.freeze(["major", "severe", "rupture"]);
 export const CONSEQUENCE_SLOTS = Object.freeze(["light", "moderate", "severe"]);
 export const CONSEQUENCE_DEGREES = Object.freeze(["light", "moderate", "severe", "critical"]);
 
@@ -162,17 +165,23 @@ export const RULES = Object.freeze({
   skillMin: 0,
   skillMax: 5,
 
-  // Defesas e Limiares v0.3 (armadura aplica nos Limiares, NUNCA na Defesa)
+  // Resistência v1.0: 3 PV base compartilhados, Limiares Maior/Severa/Ruptura, Sequelas (teto -2)
+  hpBaseDefault: 3,
   defenseBase: 9,
   thresholdBases: Object.freeze({
+    major: 9,
+    severe: 12,
+    rupture: 15,
+    // Aliases legados mantidos apenas para migração segura de documentos v0.1–v0.3
     light: 6,
     moderate: 9,
-    severe: 12,
     critical: 15
   }),
+  ruptureThresholdStep: 3,
   criticalThresholdStep: 3,
 
-  // Consequências (3 slots compartilhados)
+  // Sequelas v1.0 (penalidade contextual máxima -2; não acumula)
+  sequelaMaxPenalty: -2,
   consequencePenalties: Object.freeze({
     light: 0,
     moderate: -1,
@@ -180,17 +189,34 @@ export const RULES = Object.freeze({
   }),
   maxConsequencePenalty: -2,
 
-  // Combate v0.3
+  // Combate v1.0 (mantém armas/alcance/engajamento v0.3 + Guarda Alta + Críticos 2d6)
   surpriseDamageBonus: 4,
   outOfRangeOneBandPenalty: -2,
   engagedFirearmPenalties: Object.freeze({
     short: -1,
     long: -2
   }),
+  recklessAttackBonusDefault: 2, // PROPOSTA/EXPERIMENTAL (configurável em game.settings)
+  naturalCritBonusDiceDefault: 1, // PROPOSTA/EXPERIMENTAL: 1d6 padrão, 2d6 opcional em setting
   determinationRerollCheckCost: 1,
   determinationNarrativeDetailCost: 1,
   determinationDeathSaveRerollCost: 2,
+  determinationMitigateEnabled: false, // Removido na v1.0 (sem mitigação de dano/gravidade por PD)
   determinationMitigateCost: 2,
+
+  // Efeito #31: Ampliar Pontos de Vida (PROPOSTA/EXPERIMENTAL — já inclui ativação passiva)
+  increaseMaxHpBonuses: Object.freeze({
+    minor: 1,
+    major: 2,
+    extreme: 3,
+    custom: 0
+  }),
+  increaseMaxHpPmCosts: Object.freeze({
+    minor: 3,
+    major: 7,
+    extreme: 12,
+    custom: 0
+  }),
 
   // Níveis de experiência de Agente (Fase H2.1)
   agentLevelMin: 1,

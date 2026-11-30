@@ -1,8 +1,53 @@
-import { DAMAGE_TYPES, SKILL_IDS } from "../constants.mjs";
+import { DAMAGE_TYPES, RULES, SKILL_IDS } from "../constants.mjs";
 
 /**
- * Fábricas de campos reutilizáveis para DataModels do Foundry VTT v14 (Echoes v0.3.0).
+ * Fábricas de campos reutilizáveis para DataModels do Foundry VTT v14 (Echoes v1.0.0).
  */
+
+export function createHealthSchemaField({ initialBase = RULES.hpBaseDefault } = {}) {
+  const fields = foundry.data.fields;
+  return new fields.SchemaField({
+    base: new fields.NumberField({ required: true, nullable: false, integer: true, initial: initialBase, min: 0 }),
+    value: new fields.NumberField({ required: true, nullable: false, integer: true, initial: initialBase, min: 0 }),
+    modifier: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0 })
+  });
+}
+
+export function createGuardSchemaField() {
+  const fields = foundry.data.fields;
+  return new fields.SchemaField({
+    high: new fields.BooleanField({ required: true, initial: true }),
+    ignoreGuard: new fields.BooleanField({ required: true, initial: false }),
+    lastEventId: new fields.StringField({ required: false, blank: true, initial: "" })
+  });
+}
+
+export function createSequelasField() {
+  const fields = foundry.data.fields;
+  return new fields.ArrayField(
+    new fields.SchemaField({
+      id: new fields.StringField({ required: true, blank: false, initial: "seq" }),
+      description: new fields.StringField({ required: false, blank: true, initial: "" }),
+      kind: new fields.StringField({ required: true, choices: DAMAGE_TYPES, initial: "physical" }),
+      source: new fields.StringField({ required: false, blank: true, initial: "" }),
+      active: new fields.BooleanField({ required: true, initial: true }),
+      penaltyMax: new fields.NumberField({ required: true, integer: true, initial: RULES.sequelaMaxPenalty, max: 0 }),
+      attackId: new fields.StringField({ required: false, blank: true, initial: "" }),
+      createdAt: new fields.StringField({ required: false, blank: true, initial: "" }),
+      resolvedAt: new fields.StringField({ required: false, blank: true, initial: "" }),
+      notes: new fields.StringField({ required: false, blank: true, initial: "" })
+    }),
+    { initial: [] }
+  );
+}
+
+export function createMigrationStateField() {
+  const fields = foundry.data.fields;
+  return new fields.SchemaField({
+    needsHpMigration: new fields.BooleanField({ required: true, initial: false }),
+    migratedFromVersion: new fields.NumberField({ required: true, integer: true, initial: 0, min: 0 })
+  });
+}
 
 export function createWoundSlotField() {
   const fields = foundry.data.fields;
@@ -42,7 +87,9 @@ export function createDownedSchemaField() {
   return new fields.SchemaField({
     active: new fields.BooleanField({ required: true, initial: false }),
     lethal: new fields.BooleanField({ required: true, initial: false }),
-    reason: new fields.StringField({ required: false, blank: true, initial: "" })
+    reason: new fields.StringField({ required: false, blank: true, initial: "" }),
+    cause: new fields.StringField({ required: false, blank: true, initial: "" }),
+    eventId: new fields.StringField({ required: false, blank: true, initial: "" })
   });
 }
 
@@ -85,9 +132,12 @@ export function createCombatResourcesSchemaField() {
 export function createNullableThresholdsField() {
   const fields = foundry.data.fields;
   return new fields.SchemaField({
+    major: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null, min: 0 }),
+    severe: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null, min: 0 }),
+    rupture: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null, min: 0 }),
+    // Campos legados preservados somente para leitura/migração não destrutiva
     light: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null, min: 0 }),
     moderate: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null, min: 0 }),
-    severe: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null, min: 0 }),
     critical: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null, min: 0 })
   });
 }

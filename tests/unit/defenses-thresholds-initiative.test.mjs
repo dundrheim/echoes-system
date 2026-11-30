@@ -21,13 +21,13 @@ describe("Defesas, Limiares (L/M/S/C), Armadura v0.3 e Valores Extraordinários 
     expect(calculateArmorDefenseBonus().bonus).toBe(0);
   });
 
-  it("calcula 4 Limiares (6/9/12/15 + Atributo) inclusive para valores extraordinários do GM", () => {
-    expect(calculateThresholds(2)).toEqual({ light: 8, moderate: 11, severe: 14, critical: 17 });
-    expect(calculateThresholds(1)).toEqual({ light: 7, moderate: 10, severe: 13, critical: 16 });
-    // GM extraordinário: Físico 7 -> 13/16/19/22
-    expect(calculateThresholds(7)).toEqual({ light: 13, moderate: 16, severe: 19, critical: 22 });
-    // GM extraordinário: Espírito 10 -> 16/19/22/25
-    expect(calculateThresholds(10)).toEqual({ light: 16, moderate: 19, severe: 22, critical: 25 });
+  it("calcula Limiares v1.0 (Maior 9 / Severa 12 / Ruptura 15 + Atributo) inclusive para valores extraordinários do GM", () => {
+    expect(calculateThresholds(2)).toMatchObject({ major: 11, severe: 14, rupture: 17 });
+    expect(calculateThresholds(1)).toMatchObject({ major: 10, severe: 13, rupture: 16 });
+    // GM extraordinário: Físico 7 -> 16/19/22
+    expect(calculateThresholds(7)).toMatchObject({ major: 16, severe: 19, rupture: 22 });
+    // GM extraordinário: Espírito 10 -> 19/22/25
+    expect(calculateThresholds(10)).toMatchObject({ major: 19, severe: 22, rupture: 25 });
   });
 
   it("v0.3: armadura equipada aumenta os 4 Limiares Físicos, NUNCA a Defesa, sem empilhar coletes", () => {

@@ -87,7 +87,12 @@ export async function openCharacterCheckDialog(
     }))
   );
 
-  const woundData = getConsequencePenalty(actor.system.wounds, initialSkill || null);
+  const woundData = getConsequencePenalty(
+    Array.isArray(actor.system.sequelas) && actor.system.sequelas.length > 0
+      ? actor.system.sequelas
+      : actor.system.wounds,
+    initialSkill || null
+  );
   const items = Array.from(actor.items ?? []);
   const initialMods = resolveStackedModifiers(
     collectActiveManifestationModifiers(items, {

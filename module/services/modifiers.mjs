@@ -24,8 +24,9 @@ const LEGACY_TO_CANONICAL_REQUEST = Object.freeze({
   thresholdMentalBonus: "thresholdMentalBonus",
   initiativeBonus: "initiativeBonus",
   mobilityBonus: "mobilityBonus",
+  maxHpBonus: "maxHpBonus",
   effectiveAttribute: "effectiveAttribute",
-  // Aliases v0.3.0
+  // Aliases v0.3 / v1.0
   amplifyTest: "testBonus",
   amplifyDamage: "damageBonus",
   amplifyDefensePhysical: "defensePhysicalBonus",
@@ -33,7 +34,8 @@ const LEGACY_TO_CANONICAL_REQUEST = Object.freeze({
   strengthenThresholdsPhysical: "thresholdPhysicalBonus",
   strengthenThresholdsMental: "thresholdMentalBonus",
   amplifyInitiative: "initiativeBonus",
-  enhancedMobility: "mobilityBonus"
+  enhancedMobility: "mobilityBonus",
+  increaseMaxHP: "maxHpBonus"
 });
 
 function normalizeRequestedEffectTypes(effectTypes = []) {
@@ -137,6 +139,20 @@ export function collectActiveManifestationModifiers(
             label: baseLabel,
             value: bonus,
             effectType: "initiativeBonus",
+            giftId: sys.giftId ?? "",
+            giftName,
+            gmAllowStack: Boolean(cfg.gmAllowStack)
+          });
+          continue;
+        }
+
+        if (inst.type === "increaseMaxHP") {
+          if (!allowedTypes.has("maxHpBonus")) continue;
+          modifiers.push({
+            sourceId,
+            label: baseLabel,
+            value: bonus,
+            effectType: "maxHpBonus",
             giftId: sys.giftId ?? "",
             giftName,
             gmAllowStack: Boolean(cfg.gmAllowStack)
@@ -291,16 +307,37 @@ export function resolveStackedModifiers(modifiers = []) {
 }
 
 /**
- * Calcula a penalidade contextual de Consequências ativas (Leve 0, Moderada -1, Severa -2),
- * respeitando a regra de aplicar apenas a penalidade mais grave (teto -2).
+ * Calcula a penalidade contextual de Sequelas ativas (v1.0: teto -2, não acumula)
+ * ou de Consequências legadas (v0.3: Leve 0, Moderada -1, Severa -2).
  */
-export function getConsequencePenalty(wounds = {}, skillId = null) {
+export function getConsequencePenalty(sequelasOrWounds = {}, skillId = null) {
   let worstPenalty = 0;
   const sources = [];
   let autoRecommended = false;
 
+  // Caminho v1.0: array de Sequelas descritivas contextuais (máx. -2 total, sem empilhar)
+  if (Array.isArray(sequelasOrWounds)) {
+    for (const seq of sequelasOrWounds) {
+      if (!seq || seq.active === false) continue;
+      const pen = Number.isFinite(Number(seq.penaltyMax))
+        ? Math.min(0, Math.max(RULES.sequelaMaxPenalty, Math.trunc(Number(seq.penaltyMax))))
+        : RULES.sequelaMaxPenalty;
+      if (pen < worstPenalty) worstPenalty = pen;
+      sources.push({
+        slot: seq.id || "sequela",
+        label: seq.description || seq.source || "Sequela",
+        kind: seq.kind || "physical",
+        penalty: pen,
+        matchesSkill: false
+      });
+    }
+    const penalty = Math.max(RULES.sequelaMaxPenalty, worstPenalty);
+    return { penalty, sources, autoRecommended };
+  }
+
+  // Fallback legado v0.3: objeto wounds { light, moderate, severe }
   for (const slotId of CONSEQUENCE_SLOTS) {
-    const slot = wounds?.[slotId];
+    const slot = sequelasOrWounds?.[slotId];
     if (!slot?.occupied) continue;
     const pen = RULES.consequencePenalties[slotId] ?? 0;
     if (pen === 0) continue;

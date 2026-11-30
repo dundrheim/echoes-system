@@ -69,12 +69,21 @@ export function calculateSuggestedPmCost(manifestationSystem = {}) {
     : [];
 
   let base = 0;
+  let allIncludePassive = instances.length > 0;
   for (const inst of instances) {
     const intensity = inst?.config?.intensity;
-    if (intensity && RULES.intensityPmCosts[intensity] !== undefined) {
+    if (inst.type === "increaseMaxHP") {
+      // Custo experimental 3/7/12 PM já inclui ativação passiva (não duplicar taxa passiva!)
+      const hpCost = RULES.increaseMaxHpPmCosts[intensity] ?? RULES.increaseMaxHpPmCosts.minor;
+      base += hpCost;
+    } else if (intensity && RULES.intensityPmCosts[intensity] !== undefined) {
       base += RULES.intensityPmCosts[intensity];
+      allIncludePassive = false;
     } else if (inst.type === "enhancedMobility") {
       base += Math.max(1, Number(inst?.config?.rangeBands) || 1) * 3;
+      allIncludePassive = false;
+    } else {
+      allIncludePassive = false;
     }
   }
 
@@ -82,7 +91,7 @@ export function calculateSuggestedPmCost(manifestationSystem = {}) {
   let activationExtra = 0;
   if (act.raw === "reaction") activationExtra = 1;
   else if (act.raw === "automatic") activationExtra = 6;
-  else if (act.raw === "passive" && base > 0) activationExtra = 3;
+  else if (act.raw === "passive" && base > 0 && !allIncludePassive) activationExtra = 3;
 
   return {
     base,
@@ -168,7 +177,8 @@ export function summarizeActorGiftModifiers(items = []) {
     { key: "thresholdPhysical", effectType: "thresholdPhysicalBonus" },
     { key: "thresholdMental", effectType: "thresholdMentalBonus" },
     { key: "initiative", effectType: "initiativeBonus" },
-    { key: "mobility", effectType: "mobilityBonus" }
+    { key: "mobility", effectType: "mobilityBonus" },
+    { key: "maxHp", effectType: "maxHpBonus" }
   ];
 
   const summary = {};

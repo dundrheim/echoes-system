@@ -1,6 +1,10 @@
 import { ATTRIBUTE_IDS, SKILL_IDS, RULES, SCHEMA_VERSION } from "../constants.mjs";
 import { calculateCharacterDerived } from "../services/calculations.mjs";
 import {
+  createHealthSchemaField,
+  createGuardSchemaField,
+  createSequelasField,
+  createMigrationStateField,
   createWoundsSchemaField,
   createDownedSchemaField,
   createCriticalInjuriesField,
@@ -97,6 +101,10 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
         })
       }),
 
+      hp: createHealthSchemaField({ initialBase: RULES.hpBaseDefault }),
+      guard: createGuardSchemaField(),
+      sequelas: createSequelasField(),
+      migration: createMigrationStateField(),
       wounds: createWoundsSchemaField(),
       downed: createDownedSchemaField(),
       criticalInjuriesPending: createCriticalInjuriesField(),

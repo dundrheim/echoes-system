@@ -17,14 +17,16 @@ import { resolveFirearmSize } from "./combat.mjs";
  * - Executar duas vezes produz exatamente 0 alterações na segunda passada.
  */
 
+const V03_SCHEMA_VERSION = 2;
+
 export function buildArmorMigrationUpdate(armorDoc) {
   const src = armorDoc?._source?.system ?? armorDoc?.system ?? {};
   const version = Number(src.schemaVersion ?? 1);
-  if (version >= SCHEMA_VERSION && src.physicalThresholdBonus !== undefined && src.mentalThresholdBonus !== undefined) {
+  if (version >= V03_SCHEMA_VERSION && src.physicalThresholdBonus !== undefined && src.mentalThresholdBonus !== undefined) {
     return null;
   }
 
-  const update = { "system.schemaVersion": SCHEMA_VERSION };
+  const update = { "system.schemaVersion": V03_SCHEMA_VERSION };
 
   const physThreshold = src.physicalThresholdBonus !== undefined && src.physicalThresholdBonus !== null
     ? Number(src.physicalThresholdBonus)
@@ -45,12 +47,12 @@ export function buildArmorMigrationUpdate(armorDoc) {
 export function buildWeaponMigrationUpdate(weaponDoc) {
   const src = weaponDoc?._source?.system ?? weaponDoc?.system ?? {};
   const version = Number(src.schemaVersion ?? 1);
-  if (version >= SCHEMA_VERSION && src.usesAttributeInDamage === false) {
+  if (version >= V03_SCHEMA_VERSION && src.usesAttributeInDamage === false) {
     return null;
   }
 
   const update = {
-    "system.schemaVersion": SCHEMA_VERSION,
+    "system.schemaVersion": V03_SCHEMA_VERSION,
     "system.usesAttributeInDamage": false
   };
 
@@ -75,11 +77,94 @@ export function buildWeaponMigrationUpdate(weaponDoc) {
     update["system.flatDamageBonus"] = preset.flatDamageBonus;
     update["system.range"] = preset.range;
     update["system.firearmSize"] = preset.firearmSize;
-  } else if (version < SCHEMA_VERSION) {
+  } else if (version < V03_SCHEMA_VERSION) {
     manualReviewCandidate = true;
   }
 
   return { update, manualReviewCandidate };
+}
+
+/**
+ * Detecta se um Actor legado (v0.1–v0.3) possui consequências ocupadas que exigem
+ * preservação em backup e revisão manual pelo GM antes da conversão para PV/Sequelas v1.0.
+ */
+export function hasOccupiedLegacyConsequences(srcSystem = {}) {
+  const wounds = srcSystem?.wounds ?? {};
+  return CONSEQUENCE_SLOTS.some((slotId) => Boolean(wounds?.[slotId]?.occupied));
+}
+
+/**
+ * Constrói o payload de migração não destrutiva e idempotente para v1.0 (schemaVersion 3)
+ * para Actors (`character` e `npc`):
+ * - Sem ferimentos ocupados (e não Figurante legado): inicializa PV 3/3, Guarda Alta e sequelas=[].
+ * - Com ferimentos ocupados ou Figurante legado: preserva backup integral em
+ *   `flags.echoes.legacyConsequenceBackup`, marca `needsHpMigration=true` e NUNCA apaga textos.
+ * - Executar duas vezes sobre o documento já migrado retorna `null` (0 gravações).
+ */
+export function buildV1ActorMigrationUpdate(actorDoc) {
+  const type = actorDoc?.type ?? "character";
+  const src = actorDoc?._source?.system ?? actorDoc?.system ?? {};
+  const flags = actorDoc?._source?.flags ?? actorDoc?.flags ?? {};
+  const version = Number(src.schemaVersion ?? 1);
+
+  if (version >= SCHEMA_VERSION && src.hp && src.guard && Array.isArray(src.sequelas)) {
+    return null;
+  }
+
+  const hasOccupied = hasOccupiedLegacyConsequences(src);
+  const isLegacyExtra = type === "npc" && src.npc?.category === "extra" && version < SCHEMA_VERSION;
+  const needsManual = hasOccupied || isLegacyExtra;
+
+  const update = {
+    "system.schemaVersion": SCHEMA_VERSION,
+    "system.migration.migratedFromVersion": version,
+    "system.migration.needsHpMigration": needsManual
+  };
+
+  if (type === "character" && (src.level === undefined || src.level === null)) {
+    update["system.level"] = RULES.agentLevelMin;
+  }
+
+  if (type === "npc") {
+    for (const kind of ["physical", "mental"]) {
+      const grp = src.thresholds?.[kind] ?? {};
+      const major = Number(grp.major ?? grp.moderate ?? RULES.thresholdBases.major);
+      const severe = Number(grp.severe ?? RULES.thresholdBases.severe);
+      const rupture = Number(grp.rupture ?? grp.critical ?? (severe + RULES.ruptureThresholdStep));
+      update[`system.thresholds.${kind}.major`] = major;
+      update[`system.thresholds.${kind}.severe`] = severe;
+      update[`system.thresholds.${kind}.rupture`] = rupture;
+      update[`system.thresholds.${kind}.critical`] = rupture;
+    }
+  }
+
+  if (!src.hp || src.hp.base === undefined) {
+    update["system.hp.base"] = RULES.hpBaseDefault;
+    update["system.hp.value"] = RULES.hpBaseDefault;
+    update["system.hp.modifier"] = 0;
+  }
+  if (!src.guard || src.guard.high === undefined) {
+    update["system.guard.high"] = true;
+    update["system.guard.ignoreGuard"] = false;
+    update["system.guard.lastEventId"] = "";
+  }
+  if (!Array.isArray(src.sequelas)) {
+    update["system.sequelas"] = [];
+  }
+
+  if (needsManual && !flags?.echoes?.legacyConsequenceBackup) {
+    update["flags.echoes.legacyConsequenceBackup"] = {
+      backedUpAt: new Date().toISOString(),
+      fromSchemaVersion: version,
+      actorType: type,
+      npcCategory: type === "npc" ? (src.npc?.category ?? null) : null,
+      legacyExtraResistance: type === "npc" ? (src.npc?.resistance ?? null) : null,
+      wounds: structuredClone(src.wounds ?? {}),
+      downed: structuredClone(src.downed ?? {})
+    };
+  }
+
+  return update;
 }
 
 export function buildNpcMigrationUpdate(npcDoc) {
@@ -90,7 +175,7 @@ export function buildNpcMigrationUpdate(npcDoc) {
 
   const needsPhysCrit = phys.critical === undefined || phys.critical === null;
   const needsMentCrit = ment.critical === undefined || ment.critical === null;
-  const needsVersion = version < SCHEMA_VERSION;
+  const needsVersion = version < V03_SCHEMA_VERSION;
 
   const woundUpdates = {};
   for (const slotId of CONSEQUENCE_SLOTS) {
@@ -105,7 +190,7 @@ export function buildNpcMigrationUpdate(npcDoc) {
   }
 
   const update = {
-    "system.schemaVersion": SCHEMA_VERSION,
+    "system.schemaVersion": V03_SCHEMA_VERSION,
     ...woundUpdates
   };
 
@@ -134,13 +219,13 @@ export function buildCharacterMigrationUpdate(charDoc) {
     }
   }
 
-  if (version >= SCHEMA_VERSION && !needsLevel && Object.keys(woundUpdates).length === 0) {
+  if (version >= V03_SCHEMA_VERSION && !needsLevel && Object.keys(woundUpdates).length === 0) {
     return null;
   }
 
   // NUNCA faz clamp de attributes/skills existentes nem altera itens/Dons!
   const update = {
-    "system.schemaVersion": SCHEMA_VERSION,
+    "system.schemaVersion": V03_SCHEMA_VERSION,
     ...woundUpdates
   };
   if (needsLevel) {
@@ -155,15 +240,15 @@ export function buildManifestationMigrationUpdate(manDoc) {
   const hasInstances = Array.isArray(src.effectInstances) && src.effectInstances.length > 0;
   const hasDimensions = src.dimensions && typeof src.dimensions === "object";
 
-  if (version >= SCHEMA_VERSION && hasDimensions) {
+  if (version >= V03_SCHEMA_VERSION && hasDimensions) {
     return null;
   }
 
   const update = {
-    "system.schemaVersion": SCHEMA_VERSION
+    "system.schemaVersion": V03_SCHEMA_VERSION
   };
 
-  if (!hasInstances && version < SCHEMA_VERSION) {
+  if (!hasInstances && version < V03_SCHEMA_VERSION) {
     const migrated = mapLegacyEffectTypeToInstances(src);
     if (migrated.length > 0) {
       update["system.effectInstances"] = migrated;
@@ -237,19 +322,33 @@ async function migrateSingleItem(item, report) {
 async function migrateSingleActor(actor, report, { isSyntheticToken = false } = {}) {
   if (!actor) return;
 
-  let actorUpd = null;
-  if (actor.type === "character") {
-    actorUpd = buildCharacterMigrationUpdate(actor);
-  } else if (actor.type === "npc") {
-    actorUpd = buildNpcMigrationUpdate(actor);
-  }
-
+  const actorUpd = buildV1ActorMigrationUpdate(actor);
   if (actorUpd) {
     await actor.update(actorUpd);
     if (isSyntheticToken) report.migratedTokens += 1;
     else report.migratedActors += 1;
+    if (actorUpd["system.migration.needsHpMigration"]) {
+      report.pendingManualMigration.push({
+        id: actor.id,
+        uuid: actor.uuid ?? actor.id,
+        name: actor.name,
+        type: actor.type,
+        reason: hasOccupiedLegacyConsequences(actor._source?.system ?? actor.system)
+          ? "Consequências legadas ocupadas preservadas em backup"
+          : "NPC Figurante legado aguardando definição de PV v1.0"
+      });
+    }
   } else {
     report.skipped += 1;
+    if (actor.system?.migration?.needsHpMigration) {
+      report.pendingManualMigration.push({
+        id: actor.id,
+        uuid: actor.uuid ?? actor.id,
+        name: actor.name,
+        type: actor.type,
+        reason: "Migração manual pendente"
+      });
+    }
   }
 
   for (const item of actor.items ?? []) {
@@ -258,10 +357,10 @@ async function migrateSingleActor(actor, report, { isSyntheticToken = false } = 
 }
 
 /**
- * Executa migração idempotente do mundo ativo para Echoes v0.3.0 (somente GM).
+ * Executa migração idempotente do mundo ativo para Echoes v1.0 (somente GM).
  * Percorre Actors do mundo, Items soltos e Tokens não vinculados (sintéticos) nas Cenas.
  */
-export async function migrateWorldToV03({ force = false } = {}) {
+export async function migrateWorldToV1({ force = false } = {}) {
   const report = {
     version: SYSTEM_VERSION,
     schemaVersion: SCHEMA_VERSION,
@@ -270,6 +369,7 @@ export async function migrateWorldToV03({ force = false } = {}) {
     migratedItems: 0,
     migratedTokens: 0,
     skipped: 0,
+    pendingManualMigration: [],
     manualReviewCandidates: [],
     errors: []
   };
@@ -284,7 +384,7 @@ export async function migrateWorldToV03({ force = false } = {}) {
   }
 
   report.executed = true;
-  console.info(`Echoes | Iniciando migração idempotente para v${SYSTEM_VERSION} (anterior: ${lastVersion})`);
+  console.info(`Echoes | Iniciando migração idempotente v1.0 (versão alvo: ${SYSTEM_VERSION}, anterior: ${lastVersion})`);
 
   // 1. World Actors e itens embutidos
   for (const actor of game.actors ?? []) {
@@ -323,6 +423,175 @@ export async function migrateWorldToV03({ force = false } = {}) {
     await game.settings.set(SYSTEM_ID, "systemMigrationVersion", SYSTEM_VERSION);
   }
 
-  console.info("Echoes | Relatório de migração v0.3.0:", report);
+  console.info("Echoes | Relatório de migração v1.0:", report);
   return report;
+}
+
+/** Alias de compatibilidade preservado para scripts/macros existentes. */
+export const migrateWorldToV03 = migrateWorldToV1;
+
+/**
+ * Assistente interativo de migração manual (GM) para converter Actors legados
+ * com Consequências ocupadas ou NPCs Figurantes v0.3 para PV + Sequelas v1.0,
+ * preservando integralmente `flags.echoes.legacyConsequenceBackup`.
+ */
+export async function openLegacyHpMigrationWizard(actor) {
+  if (!actor) return null;
+  if (!game.user?.isGM) {
+    ui.notifications.warn(game.i18n.localize("ECHOES.V1.migrationGmOnly"));
+    return null;
+  }
+
+  const backup = actor.getFlag(SYSTEM_ID, "legacyConsequenceBackup") ?? {
+    wounds: actor.system?.wounds ?? {},
+    legacyExtraResistance: actor.type === "npc" ? actor.system?.npc?.resistance ?? null : null,
+    downed: actor.system?.downed ?? {}
+  };
+
+  const legacyRows = CONSEQUENCE_SLOTS
+    .map((slotId) => {
+      const slot = backup?.wounds?.[slotId] ?? actor.system?.wounds?.[slotId];
+      if (!slot?.occupied) return null;
+      return {
+        slotId,
+        label: game.i18n.localize(`ECHOES.Consequences.${slotId}`),
+        kind: slot.kind || "physical",
+        description: slot.description || slot.label || ""
+      };
+    })
+    .filter(Boolean);
+
+  const legacyHtml = legacyRows.length
+    ? `<ul class="echoes-chat-breakdown">${legacyRows
+        .map(
+          (r) =>
+            `<li class="echoes-breakdown-item"><strong>${foundry.utils.escapeHTML(r.label)} (${game.i18n.localize(`ECHOES.DamageTypes.${r.kind}`)})</strong><span>${foundry.utils.escapeHTML(r.description || "—")}</span></li>`
+        )
+        .join("")}</ul>`
+    : `<p class="echoes-muted-note">${game.i18n.localize("ECHOES.V1.migrationNoLegacyWounds")}</p>`;
+
+  const extraHint = backup.legacyExtraResistance
+    ? `<p class="echoes-muted-note">${game.i18n.format("ECHOES.V1.migrationLegacyExtraHint", {
+        resistance: game.i18n.localize(`ECHOES.Consequences.${backup.legacyExtraResistance}`)
+      })}</p>`
+    : "";
+
+  const defaultSeqDesc = legacyRows.find((r) => r.slotId === "severe")?.description ?? "";
+  const hpBaseInit = Math.max(0, Math.trunc(Number(actor.system?.hp?.base ?? RULES.hpBaseDefault)));
+  const hpMaxInit = Math.max(0, Number(actor.system?.derived?.hp?.max ?? hpBaseInit));
+
+  const content = `
+    <div class="echoes-dialog-form" data-testid="legacy-hp-migration-wizard">
+      <div class="echoes-card">
+        <strong>${foundry.utils.escapeHTML(actor.name)}</strong>
+        <p class="echoes-muted-note">${game.i18n.localize("ECHOES.V1.migrationBackupNotice")}</p>
+        ${legacyHtml}
+        ${extraHint}
+      </div>
+
+      <div class="echoes-form-grid echoes-cols-2">
+        <label class="echoes-field">
+          <span>${game.i18n.localize("ECHOES.V1.hpBaseLabel")}</span>
+          <input type="number" name="hpBase" value="${hpBaseInit}" min="0" step="1" data-testid="mig-hp-base" />
+        </label>
+        <label class="echoes-field">
+          <span>${game.i18n.localize("ECHOES.V1.hpCurrentLabel")}</span>
+          <input type="number" name="hpValue" value="${Math.min(hpMaxInit, hpBaseInit)}" min="0" step="1" data-testid="mig-hp-value" />
+        </label>
+      </div>
+
+      <label class="echoes-checkbox-inline">
+        <input type="checkbox" name="guardHigh" checked data-testid="mig-guard-high" />
+        <span>${game.i18n.localize("ECHOES.V1.guardHighLabel")}</span>
+      </label>
+
+      <label class="echoes-checkbox-inline">
+        <input type="checkbox" name="downedActive" ${backup?.downed?.active ? "checked" : ""} data-testid="mig-downed" />
+        <span>${game.i18n.localize("ECHOES.Header.downed")}</span>
+      </label>
+
+      <label class="echoes-field">
+        <span>${game.i18n.localize("ECHOES.V1.migrationOptionalSequelaLabel")}</span>
+        <input type="text" name="sequelaDescription" value="${foundry.utils.escapeHTML(defaultSeqDesc)}" placeholder="${game.i18n.localize("ECHOES.V1.sequelaPlaceholder")}" data-testid="mig-sequela-desc" />
+      </label>
+    </div>
+  `;
+
+  const result = await foundry.applications.api.DialogV2.wait({
+    classes: ["echoes-sheet", "echoes-dialog"],
+    window: { title: `${game.i18n.localize("ECHOES.V1.migrationWizardTitle")} — ${actor.name}` },
+    position: { width: 480 },
+    content,
+    rejectClose: false,
+    buttons: [
+      {
+        action: "confirm",
+        label: game.i18n.localize("ECHOES.V1.migrationConfirmBtn"),
+        icon: "fa-solid fa-check",
+        default: true,
+        callback: (ev, btn, dlg) => {
+          const form = btn.form ?? dlg.element.querySelector("form");
+          if (!form) return null;
+          const fd = new FormData(form);
+          return {
+            hpBase: Math.max(0, Math.trunc(Number(fd.get("hpBase") ?? RULES.hpBaseDefault))),
+            hpValue: Math.max(0, Math.trunc(Number(fd.get("hpValue") ?? RULES.hpBaseDefault))),
+            guardHigh: fd.get("guardHigh") === "on",
+            downedActive: fd.get("downedActive") === "on",
+            sequelaDescription: String(fd.get("sequelaDescription") ?? "").trim()
+          };
+        }
+      },
+      {
+        action: "cancel",
+        label: game.i18n.localize("ECHOES.Common.cancel"),
+        callback: () => null
+      }
+    ]
+  });
+
+  if (!result) return null;
+
+  const nextSequelas = Array.isArray(actor.system?.sequelas)
+    ? foundry.utils.deepClone(actor.system.sequelas)
+    : [];
+  if (result.sequelaDescription) {
+    nextSequelas.push({
+      id: `seq_mig_${foundry.utils.randomID(6)}`,
+      description: result.sequelaDescription,
+      kind: legacyRows.find((r) => r.slotId === "severe")?.kind || "physical",
+      source: game.i18n.localize("ECHOES.V1.migrationSequelaSource"),
+      active: true,
+      penaltyMax: RULES.sequelaMaxPenalty,
+      attackId: "",
+      createdAt: new Date().toISOString(),
+      resolvedAt: "",
+      notes: ""
+    });
+  }
+
+  const update = {
+    "system.schemaVersion": SCHEMA_VERSION,
+    "system.hp.base": result.hpBase,
+    "system.hp.value": result.hpValue,
+    "system.guard.high": result.guardHigh,
+    "system.downed.active": result.downedActive,
+    "system.sequelas": nextSequelas,
+    "system.migration.needsHpMigration": false
+  };
+
+  // Preserva integralmente o backup em flags.echoes.legacyConsequenceBackup para auditoria/rollback!
+  if (!actor.getFlag(SYSTEM_ID, "legacyConsequenceBackup")) {
+    update["flags.echoes.legacyConsequenceBackup"] = backup;
+  }
+
+  await actor.update(update);
+  ui.notifications.info(
+    game.i18n.format("ECHOES.V1.migrationCompletedNotice", {
+      name: actor.name,
+      hp: result.hpValue,
+      max: result.hpBase
+    })
+  );
+  return update;
 }

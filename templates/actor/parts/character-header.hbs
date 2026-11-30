@@ -164,34 +164,32 @@
       <div class="echoes-metric-card echoes-thresholds-card" data-testid="pc-thresholds-physical">
         <span class="echoes-label-caps">{{localize "ECHOES.Header.physicalThresholds"}}</span>
         <div class="echoes-threshold-quad">
-          <span><em>L</em> {{derived.thresholds.physical.light}}</span>
-          <span><em>M</em> {{derived.thresholds.physical.moderate}}</span>
-          <span><em>S</em> {{derived.thresholds.physical.severe}}</span>
-          <span class="echoes-threshold-critical" title="{{localize 'ECHOES.Header.criticalThresholdTooltip'}}">
-            <em>C</em> {{derived.thresholds.physical.critical}}
+          <span title="{{localize 'ECHOES.V1.tiers.major'}}"><em>{{localize "ECHOES.V1.thresholdShort.major"}}</em> {{derived.thresholds.physical.major}}</span>
+          <span title="{{localize 'ECHOES.V1.tiers.severe'}}"><em>{{localize "ECHOES.V1.thresholdShort.severe"}}</em> {{derived.thresholds.physical.severe}}</span>
+          <span class="echoes-threshold-critical" title="{{localize 'ECHOES.V1.ruptureThresholdTooltip'}}">
+            <em>{{localize "ECHOES.V1.thresholdShort.rupture"}}</em> {{derived.thresholds.physical.rupture}}
           </span>
         </div>
         <span class="echoes-metric-sub">
           {{#if derived.thresholds.physical.armor}}+{{derived.thresholds.physical.armor}} {{localize "ECHOES.Header.armorShort"}}{{/if}}
           {{#if derived.thresholds.physical.manifestation}} +{{derived.thresholds.physical.manifestation}} {{localize "ECHOES.Header.giftShort"}}{{/if}}
-          {{#unless derived.thresholds.physical.armor}}{{#unless derived.thresholds.physical.manifestation}}{{localize "ECHOES.Header.criticalShortHint"}}{{/unless}}{{/unless}}
+          {{#unless derived.thresholds.physical.armor}}{{#unless derived.thresholds.physical.manifestation}}{{localize "ECHOES.V1.ruptureShortHint"}}{{/unless}}{{/unless}}
         </span>
       </div>
 
       <div class="echoes-metric-card echoes-thresholds-card" data-testid="pc-thresholds-mental">
         <span class="echoes-label-caps">{{localize "ECHOES.Header.mentalThresholds"}}</span>
         <div class="echoes-threshold-quad">
-          <span><em>L</em> {{derived.thresholds.mental.light}}</span>
-          <span><em>M</em> {{derived.thresholds.mental.moderate}}</span>
-          <span><em>S</em> {{derived.thresholds.mental.severe}}</span>
-          <span class="echoes-threshold-critical" title="{{localize 'ECHOES.Header.criticalThresholdTooltip'}}">
-            <em>C</em> {{derived.thresholds.mental.critical}}
+          <span title="{{localize 'ECHOES.V1.tiers.major'}}"><em>{{localize "ECHOES.V1.thresholdShort.major"}}</em> {{derived.thresholds.mental.major}}</span>
+          <span title="{{localize 'ECHOES.V1.tiers.severe'}}"><em>{{localize "ECHOES.V1.thresholdShort.severe"}}</em> {{derived.thresholds.mental.severe}}</span>
+          <span class="echoes-threshold-critical" title="{{localize 'ECHOES.V1.ruptureThresholdTooltip'}}">
+            <em>{{localize "ECHOES.V1.thresholdShort.rupture"}}</em> {{derived.thresholds.mental.rupture}}
           </span>
         </div>
         <span class="echoes-metric-sub">
           {{#if derived.thresholds.mental.armor}}+{{derived.thresholds.mental.armor}} {{localize "ECHOES.Header.armorShort"}}{{/if}}
           {{#if derived.thresholds.mental.manifestation}} +{{derived.thresholds.mental.manifestation}} {{localize "ECHOES.Header.giftShort"}}{{/if}}
-          {{#unless derived.thresholds.mental.armor}}{{#unless derived.thresholds.mental.manifestation}}{{localize "ECHOES.Header.criticalShortHint"}}{{/unless}}{{/unless}}
+          {{#unless derived.thresholds.mental.armor}}{{#unless derived.thresholds.mental.manifestation}}{{localize "ECHOES.V1.ruptureShortHint"}}{{/unless}}{{/unless}}
         </span>
       </div>
     </div>

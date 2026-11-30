@@ -5,7 +5,7 @@
         <img class="echoes-chat-portrait" src="{{actorImg}}" alt="{{actorName}}" />
       {{/if}}
       <div class="echoes-chat-titles">
-        <span class="echoes-chat-subtitle">{{localize "ECHOES.PhaseD.consequenceCardSubtitle"}}</span>
+        <span class="echoes-chat-subtitle">{{localize "ECHOES.V1.damageAppliedSubtitle"}}</span>
         <strong class="echoes-chat-title">{{actorName}}</strong>
       </div>
     </div>
@@ -13,60 +13,45 @@
   </header>
 
   <div class="echoes-chat-roll-body">
-    {{#if mitigated}}
+    {{#if revealDetails}}
       <div class="echoes-chat-outcome">
-        <span class="echoes-badge">{{localize "ECHOES.Header.determinationShort"}} −{{pdSpent}} ({{localize "ECHOES.PhaseD.balanceLabel"}}: {{nextPd}})</span>
-        <span class="echoes-chat-muted-result">
-          {{originalSeverityLabel}} → {{#if effectiveSeverityLabel}}{{effectiveSeverityLabel}}{{else}}{{localize "ECHOES.PhaseD.noConsequenceShort"}}{{/if}}
-        </span>
+        <span class="echoes-badge">{{effectiveTierLabel}}</span>
+        {{#if pvLost}}
+          <span class="echoes-outcome-badge is-failure">−{{pvLost}} {{localize "ECHOES.V1.hpShort"}} ({{hpAfter}}/{{hpMax}})</span>
+        {{else}}
+          <span class="echoes-chat-muted-result">{{localize "ECHOES.V1.hpShort"}}: {{hpAfter}}/{{hpMax}}</span>
+        {{/if}}
       </div>
+
+      {{#if guardGuaranteedMajor}}
+        <p class="echoes-chat-detail-line">{{localize "ECHOES.V1.previewGuardGuaranteedMajor"}}</p>
+      {{/if}}
+      {{#if guardOpened}}
+        <p class="echoes-chat-detail-line">{{localize "ECHOES.V1.previewGuardOpened"}}</p>
+      {{/if}}
+      {{#if guardRestored}}
+        <p class="echoes-chat-muted-result">{{localize "ECHOES.V1.previewGuardRestored"}}</p>
+      {{/if}}
+
+      {{#if createdSequela}}
+        <p class="echoes-chat-detail-line">
+          <strong>{{localize "ECHOES.V1.sequelaCreatedLabel"}}:</strong>
+          {{#if createdSequela.description}}<em>{{createdSequela.description}}</em>{{else}}{{localize "ECHOES.V1.sequelaNoDesc"}}{{/if}}
+          ({{localize "ECHOES.V1.sequelaPenaltyShort"}})
+        </p>
+      {{/if}}
     {{/if}}
 
-    {{#if isExtra}}
+    {{#if triggeredDowned}}
       <div class="echoes-chat-outcome">
-        {{#if extraIncapacitated}}
-          <span class="echoes-outcome-badge is-failure">{{localize "ECHOES.Combat.extraIncapacitated"}}</span>
-        {{else}}
-          <span class="echoes-chat-muted-result">{{localize "ECHOES.Combat.extraResisted"}}</span>
+        <span class="echoes-outcome-badge is-failure">
+          {{localize "ECHOES.Header.downed"}}
+          {{#if downedLethal}} ({{localize "ECHOES.Header.lethal"}}){{else}} ({{localize "ECHOES.PhaseD.nonLethal"}}){{/if}}
+        </span>
+        {{#if downedReasonLabel}}
+          <span class="echoes-chat-muted-result">{{downedReasonLabel}}</span>
         {{/if}}
       </div>
-    {{else}}
-      {{#if revealDetails}}
-        {{#if escalationLines.length}}
-          <ul class="echoes-chat-breakdown">
-            {{#each escalationLines as |line|}}
-              <li class="echoes-breakdown-item is-penalty">
-                <span class="echoes-breakdown-label">{{line}}</span>
-              </li>
-            {{/each}}
-          </ul>
-        {{/if}}
-
-        {{#if placedSlotLabel}}
-          <p class="echoes-chat-detail-line">
-            {{localize "ECHOES.PhaseD.slotOccupiedLabel"}}: <strong>{{placedSlotLabel}}</strong>
-            {{#if description}} — <em>{{description}}</em>{{/if}}
-          </p>
-        {{/if}}
-
-        {{#if freedSlotLabel}}
-          <p class="echoes-chat-muted-result">
-            {{localize "ECHOES.PhaseD.previewFreed" slot=freedSlotLabel}}
-          </p>
-        {{/if}}
-      {{/if}}
-
-      {{#if triggeredDowned}}
-        <div class="echoes-chat-outcome">
-          <span class="echoes-outcome-badge is-failure">
-            {{localize "ECHOES.Header.downed"}}
-            {{#if downedLethal}} ({{localize "ECHOES.Header.lethal"}}){{else}} ({{localize "ECHOES.PhaseD.nonLethal"}}){{/if}}
-          </span>
-          {{#if downedReasonLabel}}
-            <span class="echoes-chat-muted-result">{{downedReasonLabel}}</span>
-          {{/if}}
-        </div>
-      {{/if}}
     {{/if}}
   </div>
 </div>

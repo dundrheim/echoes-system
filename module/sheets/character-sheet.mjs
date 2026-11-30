@@ -22,6 +22,7 @@ import {
   buildRecoverSlotUpdate,
   openResolveCriticalInjuryDialog
 } from "../services/consequences.mjs";
+import { openLegacyHpMigrationWizard } from "../services/migrations.mjs";
 import { openDeathSavePanel } from "../services/death-saves.mjs";
 import { openDeterminationDialog } from "../services/determination.mjs";
 import {
@@ -97,6 +98,13 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       setDetermination: EchoesCharacterSheet.#onSetDetermination,
       openDetermination: EchoesCharacterSheet.#onOpenDetermination,
       toggleResource: EchoesCharacterSheet.#onToggleResource,
+      setHp: EchoesCharacterSheet.#onSetHp,
+      stepHp: EchoesCharacterSheet.#onStepHp,
+      recoverAllHp: EchoesCharacterSheet.#onRecoverAllHp,
+      toggleGuard: EchoesCharacterSheet.#onToggleGuard,
+      addSequela: EchoesCharacterSheet.#onAddSequela,
+      recoverSequela: EchoesCharacterSheet.#onRecoverSequela,
+      openMigrationWizard: EchoesCharacterSheet.#onOpenMigrationWizard,
       toggleConsequence: EchoesCharacterSheet.#onToggleConsequence,
       clearConsequenceDescription: EchoesCharacterSheet.#onClearConsequenceDescription,
       recoverConsequence: EchoesCharacterSheet.#onRecoverConsequence,
@@ -216,7 +224,42 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       filled: i < pdValue
     }));
 
-    // Exatamente 3 Slots compartilhados de Consequência (Leve / Moderada / Severa)
+    // Núcleo Echoes v1.0: PV unificados (físico + mental), Guarda Alta e Sequelas descritivas
+    const hpDerived = derived.hp ?? {
+      base: Math.max(0, Number(system.hp?.base) || RULES.hpBaseDefault),
+      giftBonus: 0,
+      modifier: Number(system.hp?.modifier) || 0,
+      max: Math.max(0, Number(system.hp?.base) || RULES.hpBaseDefault),
+      value: Math.max(0, Number(system.hp?.value) ?? RULES.hpBaseDefault)
+    };
+    const hpMax = Math.max(0, Math.trunc(Number(hpDerived.max) || 0));
+    const hpValue = clampNumber(Math.trunc(Number(hpDerived.value) || 0), 0, hpMax);
+    context.hpSummary = {
+      ...hpDerived,
+      value: hpValue,
+      max: hpMax,
+      canRecover: hpValue < hpMax
+    };
+    context.hpHearts = Array.from({ length: hpMax }, (_, i) => ({
+      index: i + 1,
+      filled: i < hpValue
+    }));
+    context.guardHigh = system.guard?.high !== false;
+    context.needsHpMigration = Boolean(system.migration?.needsHpMigration);
+
+    const activeSequelas = Array.isArray(system.sequelas)
+      ? system.sequelas.filter((s) => s && s.active !== false)
+      : [];
+    context.sequelaList = activeSequelas.map((seq) => ({
+      id: seq.id,
+      description: seq.description ?? "",
+      kind: seq.kind === "mental" ? "mental" : "physical",
+      kindLabel: game.i18n.localize(`ECHOES.DamageTypes.${seq.kind === "mental" ? "mental" : "physical"}`),
+      source: seq.source ?? "",
+      penaltyMax: Number(seq.penaltyMax) || RULES.sequelaMaxPenalty
+    }));
+
+    // Compatibilidade legada (mantida apenas para inspeção de backup)
     context.consequenceSlots = CONSEQUENCE_SLOTS.map((slotId) => {
       const slot = system.wounds[slotId];
       const desc = slot?.description ?? "";
@@ -233,7 +276,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       };
     });
 
-    context.hasOccupiedConsequence = context.consequenceSlots.some((s) => s.occupied);
+    context.hasOccupiedConsequence = context.sequelaList.length > 0 || context.consequenceSlots.some((s) => s.occupied);
     context.hasDeathSaveMarks = Boolean(
       system.downed?.active
       || (Number(system.deathSaves?.successes) || 0) > 0
@@ -395,6 +438,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       { key: "defenseMental", labelKey: "ECHOES.Header.mentalDefense", suffix: "" },
       { key: "thresholdPhysical", labelKey: "ECHOES.Header.physicalThresholds", suffix: "" },
       { key: "thresholdMental", labelKey: "ECHOES.Header.mentalThresholds", suffix: "" },
+      { key: "maxHp", labelKey: "ECHOES.V1.hpLabel", suffix: "" },
       { key: "initiative", labelKey: "ECHOES.Header.initiative", suffix: "" },
       { key: "mobility", labelKey: "ECHOES.PhaseE.mobilityBandsLabel", suffix: "" }
     ];
@@ -517,6 +561,12 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     for (const input of embeddedInputs) {
       input.addEventListener("change", this.#onEmbeddedFieldChange.bind(this));
     }
+
+    // Persistência inline para descrições de Sequelas v1.0
+    const sequelaInputs = this.element.querySelectorAll("[data-sequela-id][data-sequela-field]");
+    for (const input of sequelaInputs) {
+      input.addEventListener("change", this.#onSequelaFieldChange.bind(this));
+    }
   }
 
   #bindItemDropHandlers() {
@@ -602,6 +652,20 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     }
 
     await item.update({ [field]: value });
+  }
+
+  async #onSequelaFieldChange(event) {
+    event.stopPropagation();
+    if (!this.isEditable) return;
+    const el = event.currentTarget;
+    const seqId = el.dataset.sequelaId;
+    const field = el.dataset.sequelaField;
+    if (!seqId || !field) return;
+    const list = foundry.utils.deepClone(Array.isArray(this.document.system.sequelas) ? this.document.system.sequelas : []);
+    const target = list.find((s) => s.id === seqId);
+    if (!target) return;
+    target[field] = el.value;
+    await this.document.update({ "system.sequelas": list });
   }
 
   /** @override */
@@ -888,6 +952,78 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     const path = `system.combatResources.${resource}`;
     const current = Boolean(foundry.utils.getProperty(this.document, path));
     await this.document.update({ [path]: !current });
+  }
+
+  static async #onSetHp(event, target) {
+    if (!this.isEditable) return;
+    const clicked = Math.trunc(Number(target.dataset.value));
+    if (Number.isNaN(clicked)) return;
+    const max = Math.max(0, Math.trunc(Number(this.document.system.derived?.hp?.max ?? this.document.system.hp?.base ?? RULES.hpBaseDefault)));
+    const current = clampNumber(Math.trunc(Number(this.document.system.hp?.value ?? max)), 0, max);
+    const next = clicked === current ? Math.max(0, current - 1) : clampNumber(clicked, 0, max);
+    await this.document.update({ "system.hp.value": next });
+  }
+
+  static async #onStepHp(event, target) {
+    if (!this.isEditable) return;
+    const delta = Math.trunc(Number(target.dataset.delta) || 0);
+    if (delta === 0) return;
+    const max = Math.max(0, Math.trunc(Number(this.document.system.derived?.hp?.max ?? this.document.system.hp?.base ?? RULES.hpBaseDefault)));
+    const current = clampNumber(Math.trunc(Number(this.document.system.hp?.value ?? max)), 0, max);
+    const next = clampNumber(current + delta, 0, max);
+    if (next !== current) {
+      await this.document.update({ "system.hp.value": next });
+    }
+  }
+
+  static async #onRecoverAllHp() {
+    if (!this.isEditable) return;
+    const max = Math.max(0, Math.trunc(Number(this.document.system.derived?.hp?.max ?? this.document.system.hp?.base ?? RULES.hpBaseDefault)));
+    await this.document.update({
+      "system.hp.value": max,
+      "system.guard.high": true
+    });
+  }
+
+  static async #onToggleGuard() {
+    if (!this.isEditable) return;
+    const current = this.document.system.guard?.high !== false;
+    await this.document.update({ "system.guard.high": !current });
+  }
+
+  static async #onAddSequela() {
+    if (!this.isEditable) return;
+    const list = foundry.utils.deepClone(Array.isArray(this.document.system.sequelas) ? this.document.system.sequelas : []);
+    list.push({
+      id: `seq_${foundry.utils.randomID(6)}`,
+      description: "",
+      kind: "physical",
+      source: "Manual",
+      active: true,
+      penaltyMax: RULES.sequelaMaxPenalty,
+      attackId: "",
+      createdAt: new Date().toISOString(),
+      resolvedAt: "",
+      notes: ""
+    });
+    await this.document.update({ "system.sequelas": list });
+  }
+
+  static async #onRecoverSequela(event, target) {
+    if (!this.isEditable) return;
+    const seqId = target.dataset.sequelaId;
+    if (!seqId) return;
+    const list = foundry.utils.deepClone(Array.isArray(this.document.system.sequelas) ? this.document.system.sequelas : []);
+    const item = list.find((s) => s.id === seqId);
+    if (!item) return;
+    item.active = false;
+    item.resolvedAt = new Date().toISOString();
+    await this.document.update({ "system.sequelas": list });
+  }
+
+  static async #onOpenMigrationWizard() {
+    if (!game.user.isGM) return;
+    await openLegacyHpMigrationWizard(this.document);
   }
 
   /**

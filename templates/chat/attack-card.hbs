@@ -35,10 +35,9 @@
         <div class="echoes-chat-thresholds-bar">
           <span>
             {{localize "ECHOES.Combat.contextualThresholds"}}:
-            <strong>L {{targetThresholdsInfo.light}}</strong> ·
-            <strong>M {{targetThresholdsInfo.moderate}}</strong> ·
-            <strong>S {{targetThresholdsInfo.severe}}</strong> ·
-            <strong class="echoes-text-critical">C {{targetThresholdsInfo.critical}}</strong>
+            <strong>{{localize "ECHOES.V1.thresholdShort.major"}} {{targetThresholdsInfo.major}}</strong> ·
+            <strong>{{localize "ECHOES.V1.thresholdShort.severe"}} {{targetThresholdsInfo.severe}}</strong> ·
+            <strong class="echoes-text-critical">{{localize "ECHOES.V1.thresholdShort.rupture"}} {{targetThresholdsInfo.rupture}}</strong>
             {{#if targetThresholdsInfo.armorBonus}}
               ({{localize "ECHOES.Header.armorShort"}} +{{targetThresholdsInfo.armorBonus}})
             {{/if}}
@@ -111,24 +110,27 @@
       {{#if consequencePreview}}
         <footer class="echoes-chat-footer">
           <div class="echoes-chat-consequence-preview">
-            {{#if consequencePreview.isExtra}}
-              {{#if consequencePreview.incapacitatesExtra}}
-                <span class="echoes-outcome-badge is-failure">{{localize "ECHOES.Combat.extraIncapacitated"}}</span>
-              {{else}}
-                <span class="echoes-chat-muted-result">{{localize "ECHOES.Combat.extraResisted"}}</span>
-              {{/if}}
+            {{#if consequencePreview.isRupture}}
+              <span class="echoes-outcome-badge is-failure">{{localize "ECHOES.V1.ruptureDownedPreview"}}</span>
+            {{else if consequencePreview.isSevere}}
+              <span>
+                {{localize "ECHOES.V1.predictedEffect"}}:
+                <strong>{{localize "ECHOES.V1.tiers.severe"}} (−2 {{localize "ECHOES.V1.hpShort"}} + {{localize "ECHOES.V1.sequelaShort"}})</strong>
+              </span>
+            {{else if consequencePreview.guardGuaranteedMajor}}
+              <span>
+                {{localize "ECHOES.V1.predictedEffect"}}:
+                <strong>{{localize "ECHOES.V1.tiers.major"}} (−1 {{localize "ECHOES.V1.hpShort"}} · {{localize "ECHOES.V1.guardOpenBonusTag"}})</strong>
+              </span>
+            {{else if consequencePreview.isMajor}}
+              <span>
+                {{localize "ECHOES.V1.predictedEffect"}}:
+                <strong>{{localize "ECHOES.V1.tiers.major"}} (−1 {{localize "ECHOES.V1.hpShort"}})</strong>
+              </span>
+            {{else if consequencePreview.guardOpens}}
+              <span class="echoes-chat-muted-result">{{localize "ECHOES.V1.previewGuardOpened"}}</span>
             {{else}}
-              {{#if consequencePreview.isCritical}}
-                <span class="echoes-outcome-badge is-failure">{{localize "ECHOES.Combat.criticalDownedPreview"}}</span>
-                <p class="echoes-chat-muted-result">{{localize "ECHOES.Combat.criticalPdHint"}}</p>
-              {{else if consequenceLabel}}
-                <span>
-                  {{localize "ECHOES.Combat.predictedConsequence"}}:
-                  <strong>{{consequenceLabel}} ({{damageTypeLabel}})</strong>
-                </span>
-              {{else}}
-                <span class="echoes-chat-muted-result">{{localize "ECHOES.Combat.noConsequence"}}</span>
-              {{/if}}
+              <span class="echoes-chat-muted-result">{{localize "ECHOES.V1.belowMajorNoEffect"}}</span>
             {{/if}}
           </div>
 
@@ -138,14 +140,31 @@
               class="echoes-chat-apply-btn is-active"
               data-action="applyAttackConsequence"
               data-testid="chat-apply-consequence"
-              title="{{localize 'ECHOES.PhaseD.applyConsequenceTooltip'}}"
+              title="{{localize 'ECHOES.V1.applyDamageTooltip'}}"
             >
               <i class="fa-solid fa-burst" aria-hidden="true"></i>
-              <span>{{localize "ECHOES.PhaseD.applyConsequenceBtn"}}</span>
+              <span>{{localize "ECHOES.V1.applyDamageBtn"}}</span>
             </button>
           {{/if}}
         </footer>
       {{/if}}
     </section>
+  {{else if targetGuardOpenOnMiss}}
+    <footer class="echoes-chat-footer">
+      <div class="echoes-chat-consequence-preview">
+        <span class="echoes-chat-muted-result">{{localize "ECHOES.V1.missRestoresGuardHint"}}</span>
+      </div>
+      {{#if canApplyConsequence}}
+        <button
+          type="button"
+          class="echoes-chat-apply-btn is-active"
+          data-action="applyAttackConsequence"
+          data-testid="chat-apply-consequence"
+        >
+          <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+          <span>{{localize "ECHOES.V1.restoreGuardBtn"}}</span>
+        </button>
+      {{/if}}
+    </footer>
   {{/if}}
 </div>

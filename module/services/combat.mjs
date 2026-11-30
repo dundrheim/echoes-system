@@ -197,13 +197,15 @@ export function resolveTargetThresholds(
   let baseThresholds;
   if (targetActor.type === "npc") {
     const raw = targetActor.system?.thresholds?.[damageType] ?? {};
-    const light = Number(raw.light ?? RULES.thresholdBases.light);
-    const moderate = Number(raw.moderate ?? RULES.thresholdBases.moderate);
+    const major = Number(raw.major ?? raw.moderate ?? RULES.thresholdBases.major);
     const severe = Number(raw.severe ?? RULES.thresholdBases.severe);
-    const critical = raw.critical !== null && raw.critical !== undefined
-      ? Number(raw.critical)
-      : severe + RULES.criticalThresholdStep;
-    baseThresholds = { light, moderate, severe, critical };
+    const rupture = raw.rupture !== null && raw.rupture !== undefined
+      ? Number(raw.rupture)
+      : raw.critical !== null && raw.critical !== undefined
+        ? Number(raw.critical)
+        : severe + RULES.ruptureThresholdStep;
+    const light = Number(raw.light ?? RULES.thresholdBases.light);
+    baseThresholds = { major, severe, rupture, light, moderate: major, critical: rupture };
   } else {
     const sys = targetActor.system ?? {};
     const attrVal = damageType === "mental"
@@ -217,10 +219,13 @@ export function resolveTargetThresholds(
 
   const totalBonus = armor.bonus + thrMods.total;
   return {
-    light: baseThresholds.light + totalBonus,
-    moderate: baseThresholds.moderate + totalBonus,
+    major: baseThresholds.major + totalBonus,
     severe: baseThresholds.severe + totalBonus,
-    critical: baseThresholds.critical + totalBonus,
+    rupture: baseThresholds.rupture + totalBonus,
+    // Aliases legados de leitura
+    light: baseThresholds.light + totalBonus,
+    moderate: baseThresholds.major + totalBonus,
+    critical: baseThresholds.rupture + totalBonus,
     base: baseThresholds,
     armorBonus: armor.bonus,
     armorSource: armor.sourceName,
@@ -307,17 +312,38 @@ export function calculateDamage({
 }
 
 /**
- * Classifica o dano total na maior faixa alcançada pelos 4 limiares do alvo:
- * `critical` (>= Crítico) → `severe` → `moderate` → `light` → `null`.
+ * Classifica o dano final na maior faixa alcançada pelos 3 limiares v1.0 do alvo:
+ * `rupture` (>= Ruptura) → `severe` (>= Severa) → `major` (>= Maior) → `belowMajor` (< Maior).
+ */
+export function classifyDamageTier(damageTotal, thresholds) {
+  const dmg = Number(damageTotal) || 0;
+  const major = Number(thresholds?.major ?? thresholds?.moderate ?? RULES.thresholdBases.major);
+  const severe = Number(thresholds?.severe ?? RULES.thresholdBases.severe);
+  const rupture = thresholds?.rupture !== null && thresholds?.rupture !== undefined
+    ? Number(thresholds.rupture)
+    : thresholds?.critical !== null && thresholds?.critical !== undefined
+      ? Number(thresholds.critical)
+      : severe + RULES.ruptureThresholdStep;
+
+  if (dmg >= rupture) return "rupture";
+  if (dmg >= severe) return "severe";
+  if (dmg >= major) return "major";
+  return "belowMajor";
+}
+
+/**
+ * Compatibilidade de leitura v0.3: classifica em `critical | severe | moderate | light | null`.
  */
 export function classifyConsequence(damageTotal, thresholds) {
   const dmg = Number(damageTotal) || 0;
   const light = Number(thresholds?.light ?? RULES.thresholdBases.light);
-  const moderate = Number(thresholds?.moderate ?? RULES.thresholdBases.moderate);
+  const moderate = Number(thresholds?.moderate ?? thresholds?.major ?? RULES.thresholdBases.moderate);
   const severe = Number(thresholds?.severe ?? RULES.thresholdBases.severe);
   const critical = thresholds?.critical !== null && thresholds?.critical !== undefined
     ? Number(thresholds.critical)
-    : severe + RULES.criticalThresholdStep;
+    : thresholds?.rupture !== null && thresholds?.rupture !== undefined
+      ? Number(thresholds.rupture)
+      : severe + RULES.criticalThresholdStep;
 
   if (dmg < light) return null;
   if (dmg >= critical) return "critical";
@@ -327,7 +353,8 @@ export function classifyConsequence(damageTotal, thresholds) {
 }
 
 /**
- * Gera a prévia contextual de consequência no alvo (com armadura nos Limiares, Crítico e Figurante NPC).
+ * Gera a prévia contextual v1.0 de dano no alvo (PV únicos, Limiares Maior/Severa/Ruptura,
+ * Guarda Alta/Aberta, Sequela e Downed; SEM mitigação por PD).
  */
 export function evaluateTargetConsequencePreview(
   targetActor,
@@ -347,37 +374,80 @@ export function evaluateTargetConsequencePreview(
     armorApplicable
   });
 
-  const severity = classifyConsequence(damageTotal, thresholds);
-  const isCritical = severity === "critical";
-  const isExtra = targetActor.type === "npc" && targetActor.system?.npc?.category === "extra";
+  const tier = classifyDamageTier(damageTotal, thresholds);
+  const ignoreGuard = Boolean(targetActor.system?.guard?.ignoreGuard);
+  const guardHighBefore = targetActor.system?.guard?.high !== false;
 
-  if (isExtra) {
-    const resistance = targetActor.system?.npc?.resistance ?? "moderate";
-    const resIdx = CONSEQUENCE_SLOTS.indexOf(resistance);
-    const sevIdx = severity === "critical" ? CONSEQUENCE_SLOTS.length : CONSEQUENCE_SLOTS.indexOf(severity);
-    const incapacitatesExtra = isCritical || (sevIdx >= 0 && sevIdx >= resIdx);
-    return {
-      severity,
-      isCritical,
-      thresholds,
-      isExtra: true,
-      extraResistance: resistance,
-      incapacitatesExtra,
-      triggersImmediateDowned: incapacitatesExtra,
-      canMitigateWithDetermination: false
-    };
+  let effectiveTier = tier;
+  let pvLossPreview = 0;
+  let guardOpens = false;
+  let guardRestores = false;
+  let guardGuaranteedMajor = false;
+  let createsSequela = false;
+  let triggersImmediateDowned = false;
+
+  if (tier === "rupture") {
+    triggersImmediateDowned = true;
+    guardRestores = !ignoreGuard && !guardHighBefore;
+  } else if (tier === "severe") {
+    pvLossPreview = 2;
+    createsSequela = true;
+    guardRestores = !ignoreGuard && !guardHighBefore;
+  } else if (tier === "major") {
+    pvLossPreview = 1;
+    guardRestores = !ignoreGuard && !guardHighBefore;
+  } else {
+    // belowMajor
+    if (ignoreGuard) {
+      pvLossPreview = 0;
+    } else if (guardHighBefore) {
+      pvLossPreview = 0;
+      guardOpens = true;
+    } else {
+      effectiveTier = "major";
+      pvLossPreview = 1;
+      guardRestores = true;
+      guardGuaranteedMajor = true;
+    }
   }
 
-  const currentPd = Number(targetActor.system?.determination?.value ?? 0);
+  const currentHp = Number(targetActor.system?.derived?.hp?.value ?? targetActor.system?.hp?.value ?? RULES.hpBaseDefault);
+  const hpAfterPreview = triggersImmediateDowned ? 0 : Math.max(0, currentHp - pvLossPreview);
+  if (hpAfterPreview <= 0 && pvLossPreview > 0) {
+    triggersImmediateDowned = true;
+  }
+
+  const legacySeverity = tier === "rupture"
+    ? "critical"
+    : tier === "severe"
+      ? "severe"
+      : tier === "major"
+        ? "moderate"
+        : null;
+
+  const isExtra = targetActor.type === "npc" && targetActor.system?.npc?.category === "extra";
   return {
-    severity,
-    isCritical,
+    tier,
+    effectiveTier,
+    severity: legacySeverity,
+    isRupture: tier === "rupture",
+    isCritical: tier === "rupture",
+    isSevere: tier === "severe",
+    isMajor: effectiveTier === "major",
+    isBelowMajor: tier === "belowMajor",
+    guardHighBefore,
+    guardOpens,
+    guardRestores,
+    guardGuaranteedMajor,
+    pvLossPreview,
+    hpAfterPreview,
+    createsSequela,
     thresholds,
-    isExtra: false,
+    isExtra,
     extraResistance: null,
-    incapacitatesExtra: false,
-    triggersImmediateDowned: isCritical,
-    canMitigateWithDetermination: isCritical && currentPd >= RULES.determinationMitigateCost
+    incapacitatesExtra: Boolean(isExtra && triggersImmediateDowned),
+    triggersImmediateDowned,
+    canMitigateWithDetermination: false
   };
 }
 
@@ -806,13 +876,15 @@ export async function rollWeaponAttack(
     : false;
 
   const targetName = targetToken?.name ?? targetActor?.name ?? null;
-  const consequenceLabel = consequencePreview?.severity
-    ? game.i18n.localize(`ECHOES.Consequences.${consequencePreview.severity}`)
+  const targetGuardOpenOnMiss = Boolean(
+    targetActor && hitInfo.hasTarget && hitInfo.hit === false && targetActor.system?.guard?.high === false && !targetActor.system?.guard?.ignoreGuard
+  );
+  const effectivePreviewTier = consequencePreview?.effectiveTier ?? (targetGuardOpenOnMiss ? "miss" : null);
+  const consequenceLabel = effectivePreviewTier
+    ? game.i18n.localize(`ECHOES.V1.tiers.${effectivePreviewTier}`)
     : null;
   const canApplyConsequence = Boolean(
-    targetActor
-    && consequencePreview?.severity
-    && (!consequencePreview.isExtra || consequencePreview.incapacitatesExtra)
+    targetActor && (hitInfo.hit === true || targetGuardOpenOnMiss)
   );
 
   const activeMessageMode = messageMode || rollMode || getCurrentMessageMode();
@@ -850,6 +922,7 @@ export async function rollWeaponAttack(
       consequencePreview,
       consequenceLabel,
       canApplyConsequence,
+      targetGuardOpenOnMiss,
       extraResistanceLabel: consequencePreview?.extraResistance
         ? game.i18n.localize(`ECHOES.Consequences.${consequencePreview.extraResistance}`)
         : null
@@ -864,6 +937,7 @@ export async function rollWeaponAttack(
       flags: {
         echoes: {
           cardType: "attack",
+          rulesVersion: "1.0",
           actorId: actor.id,
           weaponId: weapon.id,
           weaponName: weapon.name,
@@ -876,8 +950,10 @@ export async function rollWeaponAttack(
           engagedPenalty,
           damageTotal: damageCalc?.total ?? null,
           damageType: sys.damageType,
-          predictedSeverity: consequencePreview?.severity ?? null,
-          isCritical: Boolean(consequencePreview?.isCritical)
+          predictedTier: consequencePreview?.tier ?? (targetGuardOpenOnMiss ? "miss" : null),
+          predictedSeverity: consequencePreview?.severity ?? (targetGuardOpenOnMiss ? "miss" : null),
+          targetGuardOpenOnMiss,
+          isCritical: Boolean(consequencePreview?.isRupture || consequencePreview?.isCritical)
         }
       }
     },

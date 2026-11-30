@@ -1,6 +1,7 @@
-import { CONSEQUENCE_SLOTS, CONSEQUENCE_DEGREES, RULES } from "../constants.mjs";
+import { CONSEQUENCE_SLOTS, CONSEQUENCE_DEGREES, DAMAGE_TIERS, RULES } from "../constants.mjs";
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
 import { bindDialogRenameHooks, resolveLiveDisplayName } from "./rename-sync.mjs";
+import { openLegacyHpMigrationWizard } from "./migrations.mjs";
 
 /**
  * Serviços puros e adapters Foundry VTT v14 da Fase D:
@@ -371,13 +372,264 @@ export function buildRecoverSlotUpdate(slotId, currentSlot) {
  * ============================================================================ */
 
 /**
- * Abre diálogo de prévia e confirmação para aplicar uma consequência a partir de um card de ataque
- * (ou manualmente). Permite ao GM ajustar severidade/letalidade/descrição e ao jogador/GM mitigar com 2 PD.
+ * Normaliza rótulos/enums legados (light/moderate/severe/critical) ou v1.0 (belowMajor/major/severe/rupture).
+ */
+export function normalizeDamageTierInput(raw) {
+  switch (String(raw ?? "").trim()) {
+    case "rupture":
+    case "critical":
+      return "rupture";
+    case "severe":
+      return "severe";
+    case "major":
+    case "moderate":
+      return "major";
+    case "belowMajor":
+    case "light":
+    case "":
+    case "none":
+      return "belowMajor";
+    default:
+      return "belowMajor";
+  }
+}
+
+/**
+ * Motor puro e determinístico de resolução de dano v1.0 (Echoes v1.0.0 — Seções 3 e 4):
+ * - Reserva única de PV compartilhada (físico e mental).
+ * - Limiares: Maior (-1 PV), Severa (-2 PV + Sequela), Ruptura (Downed imediato + Ferimento Permanente).
+ * - Guarda Alta universal (switch exato):
+ *   * Alta + erro -> Alta (0 PV)
+ *   * Alta + acerto < Maior -> Aberta (0 PV)
+ *   * Aberta + erro -> Alta (0 PV)
+ *   * Aberta + acerto < Maior -> garante Maior (-1 PV) e recupera Alta
+ *   * Aberta + acerto >= Maior -> aplica faixa original (mais grave prevalece) e recupera Alta
+ * - Captura a Guarda ANTES do evento; um mesmo ataque jamais abre e fecha a guarda no mesmo evento.
+ * - Sem mitigação de dano/gravidade por PD.
+ * - Bloqueia aplicação automática enquanto `needsHpMigration === true`.
+ */
+export function applyV1DamagePlan({
+  hp = { base: RULES.hpBaseDefault, value: RULES.hpBaseDefault, max: RULES.hpBaseDefault },
+  guard = { high: true, ignoreGuard: false, lastEventId: "" },
+  sequelas = [],
+  downed = { active: false, lethal: false, reason: "", cause: "", eventId: "" },
+  criticalInjuriesPending = [],
+  tier = "belowMajor",
+  hit = true,
+  damageType = "physical",
+  damage = 0,
+  lethal = true,
+  source = "",
+  description = "",
+  attackId = "",
+  appliedAttackIds = [],
+  needsHpMigration = false
+} = {}) {
+  if (needsHpMigration) {
+    return {
+      applied: false,
+      blockedReason: "needsHpMigration",
+      duplicate: false
+    };
+  }
+
+  const eventId = String(attackId ?? "").trim();
+  const prevApplied = Array.isArray(appliedAttackIds) ? appliedAttackIds : [];
+  if (eventId && (prevApplied.includes(eventId) || guard?.lastEventId === eventId)) {
+    return {
+      applied: false,
+      blockedReason: "duplicate",
+      duplicate: true
+    };
+  }
+
+  const normalizedTier = normalizeDamageTierInput(tier);
+  const hpMax = Math.max(0, Math.trunc(Number(hp?.max ?? hp?.base ?? RULES.hpBaseDefault)));
+  const hpBefore = Math.min(hpMax, Math.max(0, Math.trunc(Number(hp?.value ?? hpMax))));
+  const ignoreGuard = Boolean(guard?.ignoreGuard);
+  const guardBefore = guard?.high !== false;
+
+  const nextSequelas = Array.isArray(sequelas) ? sequelas.map((s) => ({ ...s })) : [];
+  const nextPending = Array.isArray(criticalInjuriesPending)
+    ? criticalInjuriesPending.map((p) => ({ ...p }))
+    : [];
+
+  let hpAfter = hpBefore;
+  let pvLost = 0;
+  let guardAfter = guardBefore;
+  let effectiveTier = normalizedTier;
+  let guardOpened = false;
+  let guardRestored = false;
+  let guardGuaranteedMajor = false;
+  let createdSequela = null;
+  let triggeredDowned = false;
+  let downedCause = null;
+  let createdPermanentInjuryPending = false;
+
+  const nextDowned = {
+    active: Boolean(downed?.active),
+    lethal: Boolean(downed?.lethal),
+    reason: String(downed?.reason ?? ""),
+    cause: String(downed?.cause ?? downed?.reason ?? ""),
+    eventId: String(downed?.eventId ?? "")
+  };
+
+  if (!hit) {
+    effectiveTier = "miss";
+    if (!ignoreGuard && !guardBefore) {
+      guardAfter = true;
+      guardRestored = true;
+    }
+  } else if (normalizedTier === "rupture") {
+    effectiveTier = "rupture";
+    hpAfter = 0;
+    pvLost = hpBefore;
+    triggeredDowned = true;
+    downedCause = "rupture";
+    nextDowned.active = true;
+    nextDowned.lethal = Boolean(lethal);
+    nextDowned.reason = "rupture";
+    nextDowned.cause = "rupture";
+    nextDowned.eventId = eventId;
+    if (!ignoreGuard && !guardBefore) {
+      guardAfter = true;
+      guardRestored = true;
+    }
+  } else if (normalizedTier === "severe") {
+    effectiveTier = "severe";
+    pvLost = 2;
+    hpAfter = Math.max(0, hpBefore - pvLost);
+    createdSequela = {
+      id: eventId ? `seq_${eventId}` : `seq_${Date.now().toString(36)}_${nextSequelas.length + 1}`,
+      description: String(description ?? "").trim(),
+      kind: damageType === "mental" ? "mental" : "physical",
+      source: String(source ?? ""),
+      active: true,
+      penaltyMax: RULES.sequelaMaxPenalty,
+      attackId: eventId,
+      createdAt: new Date().toISOString(),
+      resolvedAt: "",
+      notes: ""
+    };
+    nextSequelas.push(createdSequela);
+    if (!ignoreGuard && !guardBefore) {
+      guardAfter = true;
+      guardRestored = true;
+    }
+    if (hpAfter <= 0) {
+      triggeredDowned = true;
+      downedCause = "hpZero";
+      nextDowned.active = true;
+      nextDowned.lethal = Boolean(lethal);
+      nextDowned.reason = "hpZero";
+      nextDowned.cause = "hpZero";
+      nextDowned.eventId = eventId;
+    }
+  } else if (normalizedTier === "major") {
+    effectiveTier = "major";
+    pvLost = 1;
+    hpAfter = Math.max(0, hpBefore - pvLost);
+    if (!ignoreGuard && !guardBefore) {
+      guardAfter = true;
+      guardRestored = true;
+    }
+    if (hpAfter <= 0) {
+      triggeredDowned = true;
+      downedCause = "hpZero";
+      nextDowned.active = true;
+      nextDowned.lethal = Boolean(lethal);
+      nextDowned.reason = "hpZero";
+      nextDowned.cause = "hpZero";
+      nextDowned.eventId = eventId;
+    }
+  } else {
+    // belowMajor
+    if (ignoreGuard) {
+      effectiveTier = "belowMajor";
+      pvLost = 0;
+    } else if (guardBefore) {
+      effectiveTier = "guardOpened";
+      pvLost = 0;
+      guardAfter = false;
+      guardOpened = true;
+    } else {
+      effectiveTier = "major";
+      pvLost = 1;
+      hpAfter = Math.max(0, hpBefore - pvLost);
+      guardAfter = true;
+      guardRestored = true;
+      guardGuaranteedMajor = true;
+      if (hpAfter <= 0) {
+        triggeredDowned = true;
+        downedCause = "hpZero";
+        nextDowned.active = true;
+        nextDowned.lethal = Boolean(lethal);
+        nextDowned.reason = "hpZero";
+        nextDowned.cause = "hpZero";
+        nextDowned.eventId = eventId;
+      }
+    }
+  }
+
+  // Ruptura ou Downed gera exatamente 1 pendência de avaliação manual de Ferimento Permanente (idempotente por eventId)
+  if (triggeredDowned) {
+    const alreadyPending = eventId && nextPending.some((p) => p.attackId === eventId);
+    if (!alreadyPending) {
+      nextPending.push({
+        id: eventId ? `perm_${eventId}` : `perm_${Date.now().toString(36)}`,
+        attackId: eventId,
+        kind: damageType === "mental" ? "mental" : "physical",
+        source: String(source ?? ""),
+        damage: Number(damage) || 0,
+        resolved: false,
+        resolutionNote: "",
+        createdAt: new Date().toISOString()
+      });
+      createdPermanentInjuryPending = true;
+    }
+  }
+
+  return {
+    applied: true,
+    blockedReason: null,
+    duplicate: false,
+    originalTier: normalizedTier,
+    effectiveTier,
+    hit: Boolean(hit),
+    hpBefore,
+    hpAfter,
+    hpMax,
+    pvLost,
+    guardBefore,
+    guardAfter,
+    guardOpened,
+    guardRestored,
+    guardGuaranteedMajor,
+    createdSequela,
+    sequelas: nextSequelas,
+    downed: nextDowned,
+    triggeredDowned,
+    downedCause,
+    criticalInjuriesPending: nextPending,
+    createdPermanentInjuryPending,
+    nextGuard: {
+      high: guardAfter,
+      ignoreGuard,
+      lastEventId: eventId || String(guard?.lastEventId ?? "")
+    }
+  };
+}
+
+/**
+ * Abre diálogo de prévia e confirmação v1.0 para aplicar dano/Guarda/PV/Sequela/Ruptura no alvo
+ * (SEM mitigação por PD; bloqueia automaticamente se o alvo estiver em `needsHpMigration`).
  */
 export async function openApplyConsequenceDialog({
   targetActor,
   attackMessage = null,
-  predictedSeverity = "light",
+  predictedSeverity = "belowMajor",
+  predictedTier = null,
+  hit = true,
   damageTotal = 0,
   damageType = "physical",
   source = "",
@@ -393,118 +645,111 @@ export async function openApplyConsequenceDialog({
     return null;
   }
 
+  // Trava obrigatória de migração v1.0: nunca aplicar dano v1.0 em ator pendente de revisão GM
+  if (targetActor.system?.migration?.needsHpMigration) {
+    ui.notifications.warn(
+      game.i18n.format("ECHOES.V1.blockedPendingMigration", { name: targetActor.name })
+    );
+    if (game.user.isGM) {
+      await openLegacyHpMigrationWizard(targetActor);
+    }
+    return null;
+  }
+
   // Idempotência: impede reaplicação dupla do mesmo card de ataque
   if (attackMessage?.getFlag("echoes", "consequenceApplied")) {
     ui.notifications.info(game.i18n.localize("ECHOES.PhaseD.alreadyApplied"));
     return null;
   }
 
-  const isPc = targetActor.type === "character";
-  const isExtra = targetActor.type === "npc" && targetActor.system?.npc?.category === "extra";
-  const currentPd = isPc ? Number(targetActor.system?.determination?.value ?? 0) : 0;
-  const canMitigate = isPc && currentPd >= RULES.determinationMitigateCost && !isExtra;
-
-  const severityOptions = CONSEQUENCE_DEGREES.map((deg) => ({
-    value: deg,
-    label: game.i18n.localize(`ECHOES.Consequences.${deg}`),
-    selected: deg === predictedSeverity
+  const initialTier = normalizeDamageTierInput(predictedTier ?? predictedSeverity);
+  const tierValues = ["belowMajor", ...DAMAGE_TIERS];
+  const severityOptions = tierValues.map((tierId) => ({
+    value: tierId,
+    label: game.i18n.localize(`ECHOES.V1.tiers.${tierId}`),
+    selected: tierId === initialTier
   }));
 
   const defaultLethal = damageType !== "mental";
+  const hpState = targetActor.system?.derived?.hp ?? {
+    value: Number(targetActor.system?.hp?.value ?? RULES.hpBaseDefault),
+    max: Number(targetActor.system?.hp?.base ?? RULES.hpBaseDefault)
+  };
+  const guardHigh = targetActor.system?.guard?.high !== false;
 
   const content = await foundry.applications.handlebars.renderTemplate(
     "systems/echoes/templates/dialogs/apply-consequence.hbs",
     {
-      targetName: targetActor.name,
+      targetName: resolveLiveDisplayName({ actor: targetActor, token: targetActor.token }),
       isGM: game.user.isGM,
-      isExtra,
-      extraResistanceLabel: isExtra
-        ? game.i18n.localize(`ECHOES.Consequences.${targetActor.system.npc.resistance}`)
-        : "",
       damageTotal,
       damageType,
       damageTypeLabel: game.i18n.localize(`ECHOES.DamageTypes.${damageType}`),
       source,
       severityOptions,
       defaultLethal,
-      canMitigate,
-      currentPd,
-      mitigateCost: RULES.determinationMitigateCost
+      hpValue: hpState.value,
+      hpMax: hpState.max,
+      guardHigh,
+      guardLabel: game.i18n.localize(guardHigh ? "ECHOES.V1.guardHighLabel" : "ECHOES.V1.guardOpenLabel"),
+      hit: Boolean(hit)
     }
   );
 
-  const buildPreviewSummary = (sev, lethal, mitigate) => {
-    try {
-      const plan = applyConsequencePlan({
-        wounds: targetActor.system.wounds,
-        downed: targetActor.system.downed,
-        criticalInjuriesPending: targetActor.system.criticalInjuriesPending,
-        determination: isPc ? targetActor.system.determination : null,
-        severity: sev,
-        newConsequence: { kind: damageType, source, description: "" },
-        lethal,
-        damage: damageTotal,
-        attackId: attackId || attackMessage?.id || "",
-        mitigateWithPd: mitigate,
-        isExtraNpc: isExtra,
-        extraResistance: targetActor.system?.npc?.resistance ?? "moderate"
-      });
+  const buildPreviewSummary = (tierVal, lethalVal) => {
+    const plan = applyV1DamagePlan({
+      hp: hpState,
+      guard: targetActor.system.guard,
+      sequelas: targetActor.system.sequelas,
+      downed: targetActor.system.downed,
+      criticalInjuriesPending: targetActor.system.criticalInjuriesPending,
+      tier: tierVal,
+      hit: Boolean(hit),
+      damageType,
+      damage: damageTotal,
+      lethal: lethalVal,
+      source,
+      description: "",
+      attackId: ""
+    });
 
-      const parts = [];
-      if (plan.mitigated) {
-        const nextLbl = plan.effectiveSeverity
-          ? game.i18n.localize(`ECHOES.Consequences.${plan.effectiveSeverity}`)
-          : game.i18n.localize("ECHOES.PhaseD.noConsequenceShort");
-        parts.push(game.i18n.format("ECHOES.PhaseD.previewMitigated", { cost: plan.pdSpent, next: nextLbl }));
-      }
-      if (plan.extraIncapacitated) {
-        parts.push(game.i18n.localize("ECHOES.Combat.extraIncapacitated"));
-      } else if (isExtra) {
-        parts.push(game.i18n.localize("ECHOES.Combat.extraResisted"));
-      } else {
-        for (const esc of plan.escalations) {
-          parts.push(
-            game.i18n.format("ECHOES.PhaseD.previewEscalation", {
-              from: game.i18n.localize(`ECHOES.Consequences.${esc.from}`),
-              to: game.i18n.localize(`ECHOES.Consequences.${esc.to}`)
-            })
-          );
-        }
-        if (plan.freedSlots.length > 0) {
-          parts.push(
-            game.i18n.format("ECHOES.PhaseD.previewFreed", {
-              slot: game.i18n.localize(`ECHOES.Consequences.${plan.freedSlots[0]}`)
-            })
-          );
-        }
-        if (plan.placedSlot) {
-          parts.push(
-            game.i18n.format("ECHOES.PhaseD.previewPlaced", {
-              slot: game.i18n.localize(`ECHOES.Consequences.${plan.placedSlot}`)
-            })
-          );
-        }
-        if (plan.triggeredDowned) {
-          const lethalLabel = lethal
-            ? game.i18n.localize("ECHOES.Header.lethal")
-            : game.i18n.localize("ECHOES.PhaseD.nonLethal");
-          parts.push(
-            game.i18n.format("ECHOES.PhaseD.previewDowned", {
-              mode: lethalLabel
-            })
-          );
-        }
-      }
-      return parts.join(" · ") || game.i18n.localize("ECHOES.PhaseD.noChange");
-    } catch (err) {
-      return err.message;
+    const parts = [];
+    if (plan.guardGuaranteedMajor) {
+      parts.push(game.i18n.localize("ECHOES.V1.previewGuardGuaranteedMajor"));
     }
+    if (plan.pvLost > 0 && plan.effectiveTier !== "rupture") {
+      parts.push(
+        game.i18n.format("ECHOES.V1.previewHpChange", {
+          before: plan.hpBefore,
+          after: plan.hpAfter,
+          max: plan.hpMax,
+          lost: plan.pvLost
+        })
+      );
+    }
+    if (plan.createdSequela) {
+      parts.push(game.i18n.localize("ECHOES.V1.previewCreatesSequela"));
+    }
+    if (plan.guardOpened) {
+      parts.push(game.i18n.localize("ECHOES.V1.previewGuardOpened"));
+    } else if (plan.guardRestored) {
+      parts.push(game.i18n.localize("ECHOES.V1.previewGuardRestored"));
+    }
+    if (plan.triggeredDowned) {
+      const mode = lethalVal
+        ? game.i18n.localize("ECHOES.Header.lethal")
+        : game.i18n.localize("ECHOES.PhaseD.nonLethal");
+      parts.push(
+        game.i18n.format("ECHOES.PhaseD.previewDowned", { mode })
+      );
+    }
+    return parts.join(" · ") || game.i18n.localize("ECHOES.PhaseD.noChange");
   };
 
   const formResult = await foundry.applications.api.DialogV2.wait({
     classes: ["echoes-sheet", "echoes-dialog"],
     window: {
-      title: `${game.i18n.localize("ECHOES.PhaseD.applyDialogTitle")} — ${targetActor.name}`
+      title: `${game.i18n.localize("ECHOES.V1.applyDamageDialogTitle")} — ${resolveLiveDisplayName({ actor: targetActor, token: targetActor.token })}`
     },
     position: { width: 470 },
     content,
@@ -514,18 +759,16 @@ export async function openApplyConsequenceDialog({
       if (!root?.querySelector) return;
       const sevEl = root.querySelector('[name="severity"]');
       const lethalEl = root.querySelector('[name="lethal"]');
-      const mitEl = root.querySelector('[name="mitigateWithPd"]');
       const previewEl = root.querySelector("[data-consequence-preview]");
 
       const refresh = () => {
         if (!previewEl) return;
-        const sev = sevEl?.value || predictedSeverity;
-        const lethal = lethalEl ? lethalEl.checked : defaultLethal;
-        const mitigate = Boolean(mitEl?.checked);
-        previewEl.textContent = buildPreviewSummary(sev, lethal, mitigate);
+        const tierVal = sevEl?.value || initialTier;
+        const lethalVal = lethalEl ? lethalEl.checked : defaultLethal;
+        previewEl.textContent = buildPreviewSummary(tierVal, lethalVal);
       };
 
-      for (const el of [sevEl, lethalEl, mitEl]) {
+      for (const el of [sevEl, lethalEl]) {
         el?.addEventListener("change", refresh);
       }
       refresh();
@@ -534,7 +777,7 @@ export async function openApplyConsequenceDialog({
         const liveName = resolveLiveDisplayName({ actor: targetActor, token: targetActor.token });
         const titleEl = root.querySelector(".window-title");
         if (titleEl) {
-          titleEl.textContent = `${game.i18n.localize("ECHOES.PhaseD.applyDialogTitle")} — ${liveName}`;
+          titleEl.textContent = `${game.i18n.localize("ECHOES.V1.applyDamageDialogTitle")} — ${liveName}`;
         }
         const targetStrong = root.querySelector('[data-testid="apply-consequence-dialog"] .echoes-card strong');
         if (targetStrong) targetStrong.textContent = liveName;
@@ -551,9 +794,8 @@ export async function openApplyConsequenceDialog({
           if (!form) return null;
           const fd = new FormData(form);
           return {
-            severity: fd.get("severity") || predictedSeverity,
+            tier: fd.get("severity") || initialTier,
             lethal: fd.get("lethal") === "on",
-            mitigateWithPd: fd.get("mitigateWithPd") === "on",
             description: String(fd.get("description") ?? "").trim()
           };
         }
@@ -574,78 +816,95 @@ export async function openApplyConsequenceDialog({
     return null;
   }
 
-  const plan = applyConsequencePlan({
-    wounds: targetActor.system.wounds,
+  const eventId = attackId || attackMessage?.id || `dmg_${foundry.utils.randomID(8)}`;
+  const liveHp = targetActor.system?.derived?.hp ?? hpState;
+  const plan = applyV1DamagePlan({
+    hp: liveHp,
+    guard: targetActor.system.guard,
+    sequelas: targetActor.system.sequelas,
     downed: targetActor.system.downed,
     criticalInjuriesPending: targetActor.system.criticalInjuriesPending,
-    determination: isPc ? targetActor.system.determination : null,
-    severity: formResult.severity,
-    newConsequence: {
-      kind: damageType,
-      source: source || attackMessage?.flags?.echoes?.weaponName || "",
-      description: formResult.description
-    },
-    lethal: formResult.lethal,
+    tier: formResult.tier,
+    hit: Boolean(hit),
+    damageType,
     damage: damageTotal,
-    attackId: attackId || attackMessage?.id || "",
-    mitigateWithPd: formResult.mitigateWithPd,
-    isExtraNpc: isExtra,
-    extraResistance: targetActor.system?.npc?.resistance ?? "moderate"
+    lethal: formResult.lethal,
+    source: source || attackMessage?.flags?.echoes?.weaponName || "",
+    description: formResult.description,
+    attackId: eventId,
+    needsHpMigration: Boolean(targetActor.system?.migration?.needsHpMigration)
   });
 
-  // Gravação atômica única no Actor
-  const actorUpdate = {
-    "system.wounds": plan.slots,
+  if (!plan.applied) {
+    if (plan.duplicate) ui.notifications.info(game.i18n.localize("ECHOES.PhaseD.alreadyApplied"));
+    return null;
+  }
+
+  // Snapshot pré-aplicação para reconciliação segura de Reroll GM (Gate G3)
+  const beforeSnapshot = {
+    hpValue: liveHp.value,
+    guard: foundry.utils.deepClone(targetActor.system.guard),
+    sequelas: foundry.utils.deepClone(targetActor.system.sequelas),
+    downed: foundry.utils.deepClone(targetActor.system.downed),
+    criticalInjuriesPending: foundry.utils.deepClone(targetActor.system.criticalInjuriesPending)
+  };
+
+  await targetActor.update({
+    "system.hp.value": plan.hpAfter,
+    "system.guard": plan.nextGuard,
+    "system.sequelas": plan.sequelas,
     "system.downed": plan.downed,
     "system.criticalInjuriesPending": plan.criticalInjuriesPending
-  };
-  if (isPc && plan.pdSpent > 0) {
-    actorUpdate["system.determination.value"] = plan.nextPd;
-  }
+  });
 
-  await targetActor.update(actorUpdate);
-
-  // Marca mensagem de ataque como aplicada (somente se autorizada)
   if (attackMessage && (game.user.isGM || attackMessage.isAuthor)) {
     await attackMessage.setFlag("echoes", "consequenceApplied", true);
+    await attackMessage.setFlag("echoes", "appliedEffectSnapshot", {
+      eventId,
+      targetActorUuid: targetActor.uuid,
+      targetActorId: targetActor.id,
+      before: beforeSnapshot,
+      plan: {
+        effectiveTier: plan.effectiveTier,
+        hpBefore: plan.hpBefore,
+        hpAfter: plan.hpAfter,
+        pvLost: plan.pvLost,
+        guardBefore: plan.guardBefore,
+        guardAfter: plan.guardAfter,
+        createdSequelaId: plan.createdSequela?.id ?? null,
+        triggeredDowned: plan.triggeredDowned
+      }
+    });
   }
 
-  // Publica card de resultado respeitando privacidade de NPC secreto
-  const revealDetails = targetActor.type === "character" || targetActor.testUserPermission(game.user, "OBSERVER") || game.user.isGM;
-  const escalationLines = plan.escalations.map((e) =>
-    game.i18n.format("ECHOES.PhaseD.previewEscalation", {
-      from: game.i18n.localize(`ECHOES.Consequences.${e.from}`),
-      to: game.i18n.localize(`ECHOES.Consequences.${e.to}`)
-    })
-  );
+  const revealDetails =
+    targetActor.type === "character" || targetActor.testUserPermission(game.user, "OBSERVER") || game.user.isGM;
 
   const cardContent = await foundry.applications.handlebars.renderTemplate(
     "systems/echoes/templates/chat/consequence-card.hbs",
     {
-      actorName: targetActor.name,
+      isV1: true,
+      actorName: resolveLiveDisplayName({ actor: targetActor, token: targetActor.token }),
       actorImg: targetActor.img,
       damageTypeLabel: game.i18n.localize(`ECHOES.DamageTypes.${damageType}`),
-      originalSeverityLabel: plan.originalSeverity
-        ? game.i18n.localize(`ECHOES.Consequences.${plan.originalSeverity}`)
-        : "",
-      effectiveSeverityLabel: plan.effectiveSeverity
-        ? game.i18n.localize(`ECHOES.Consequences.${plan.effectiveSeverity}`)
-        : null,
-      mitigated: plan.mitigated,
-      pdSpent: plan.pdSpent,
-      nextPd: plan.nextPd,
-      placedSlotLabel: plan.placedSlot ? game.i18n.localize(`ECHOES.Consequences.${plan.placedSlot}`) : null,
-      freedSlotLabel: plan.freedSlots.length > 0 ? game.i18n.localize(`ECHOES.Consequences.${plan.freedSlots[0]}`) : null,
-      escalationLines,
+      effectiveTier: plan.effectiveTier,
+      effectiveTierLabel: game.i18n.localize(`ECHOES.V1.tiers.${plan.effectiveTier}`),
+      hpBefore: plan.hpBefore,
+      hpAfter: plan.hpAfter,
+      hpMax: plan.hpMax,
+      pvLost: plan.pvLost,
+      guardOpened: plan.guardOpened,
+      guardRestored: plan.guardRestored,
+      guardGuaranteedMajor: plan.guardGuaranteedMajor,
+      guardAfterLabel: game.i18n.localize(plan.guardAfter ? "ECHOES.V1.guardHighLabel" : "ECHOES.V1.guardOpenLabel"),
+      createdSequela: plan.createdSequela,
       description: formResult.description,
       triggeredDowned: plan.triggeredDowned,
       downedLethal: plan.downed.lethal,
-      downedReasonLabel: plan.downedReason
-        ? game.i18n.localize(`ECHOES.PhaseD.downedReasons.${plan.downedReason}`)
+      downedReasonLabel: plan.downedCause
+        ? game.i18n.localize(`ECHOES.V1.downedReasons.${plan.downedCause}`)
         : "",
-      isCritical: plan.effectiveSeverity === "critical",
-      isExtra: isExtra,
-      extraIncapacitated: plan.extraIncapacitated,
+      isRupture: plan.effectiveTier === "rupture",
       revealDetails
     }
   );
@@ -657,11 +916,16 @@ export async function openApplyConsequenceDialog({
       flags: {
         echoes: {
           cardType: "consequenceResult",
+          rulesVersion: "1.0",
+          eventId,
           actorId: targetActor.id,
+          actorUuid: targetActor.uuid,
           attackMessageId: attackMessage?.id ?? null,
-          effectiveSeverity: plan.effectiveSeverity,
-          triggeredDowned: plan.triggeredDowned,
-          pdSpent: plan.pdSpent
+          effectiveTier: plan.effectiveTier,
+          pvLost: plan.pvLost,
+          guardOpened: plan.guardOpened,
+          guardRestored: plan.guardRestored,
+          triggeredDowned: plan.triggeredDowned
         }
       }
     },
