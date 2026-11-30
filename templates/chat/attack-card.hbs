@@ -174,6 +174,30 @@
         </footer>
       {{/if}}
     </section>
+  {{else if isUntargetedDeferred}}
+    <footer class="echoes-chat-footer" data-testid="chat-untargeted-deferred-footer">
+      {{#if isNaturalFumble}}
+        <span class="echoes-chat-muted-result" data-testid="chat-deferred-fumble-blocked">
+          {{localize "ECHOES.V1.deferredDamageFumbleBlocked"}}
+        </span>
+      {{else}}
+        {{#if isNaturalCrit}}
+          <span class="echoes-chat-muted-result" data-testid="chat-deferred-crit-reserved">
+            {{localize "ECHOES.V1.deferredCritReserved" formula=critBonusFormula}}
+          </span>
+        {{/if}}
+        <button
+          type="button"
+          class="echoes-chat-apply-btn is-active"
+          data-action="rollDeferredDamage"
+          data-testid="chat-roll-deferred-damage"
+          title="{{localize 'ECHOES.V1.rollDeferredDamageTooltip'}}"
+        >
+          <i class="fa-solid fa-burst" aria-hidden="true"></i>
+          <span>{{localize "ECHOES.V1.rollDeferredDamageBtn"}}</span>
+        </button>
+      {{/if}}
+    </footer>
   {{else if targetGuardOpenOnMiss}}
     <footer class="echoes-chat-footer">
       <div class="echoes-chat-consequence-preview">

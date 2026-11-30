@@ -236,7 +236,8 @@ export async function runInteractiveDeathSave(actor) {
       continue;
     }
 
-    // Confirmado: grava marcas e envia card no chat
+    // Confirmado: grava marcas e envia card no chat (salva snapshot `before` para reconciliação segura por Rerrolar GM)
+    const deathSaveBeforeSnapshot = foundry.utils.deepClone(actor.system.deathSaves);
     await actor.update({ "system.deathSaves": preview.next });
 
     const cardHtml = await foundry.applications.handlebars.renderTemplate(
@@ -264,6 +265,8 @@ export async function runInteractiveDeathSave(actor) {
           echoes: {
             cardType: "deathSave",
             actorId: actor.id,
+            actorUuid: actor.uuid,
+            deathSaveBeforeSnapshot,
             dieResult,
             outcome: preview.evaluation.outcome,
             successes: preview.next.successes,

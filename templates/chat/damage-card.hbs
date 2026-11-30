@@ -1,11 +1,13 @@
-<div class="echoes-chat-card echoes-damage-card">
+<div class="echoes-chat-card echoes-damage-card" data-testid="chat-damage-card">
   <header class="echoes-chat-card-header">
     <div class="echoes-chat-actor">
       {{#if weaponImg}}
         <img class="echoes-chat-portrait" src="{{weaponImg}}" alt="{{weaponName}}" />
       {{/if}}
       <div class="echoes-chat-titles">
-        <span class="echoes-chat-subtitle">{{localize "ECHOES.Combat.manualDamageSubtitle"}}</span>
+        <span class="echoes-chat-subtitle">
+          {{#if subtitleOverride}}{{subtitleOverride}}{{else}}{{localize "ECHOES.Combat.manualDamageSubtitle"}}{{/if}}
+        </span>
         <strong class="echoes-chat-title">{{weaponName}}</strong>
       </div>
     </div>
@@ -18,6 +20,12 @@
         {{#each damageFaces as |face|}}
           <span class="echoes-die-face is-damage">{{face}}</span>
         {{/each}}
+        {{#if critDamageFaces.length}}
+          <span class="echoes-die-plus">+</span>
+          {{#each critDamageFaces as |cface|}}
+            <span class="echoes-die-face is-crit-bonus">{{cface}}</span>
+          {{/each}}
+        {{/if}}
       </div>
       <div class="echoes-chat-total-box is-damage">
         <span class="echoes-chat-total-label">{{localize "ECHOES.Combat.damageLabel"}}</span>

@@ -26,8 +26,18 @@ import {
   openApplyConsequenceDialog,
   openResolveCriticalInjuryDialog
 } from "./services/consequences.mjs";
-import { classifyDamageTier, resolveRecklessAttackChoice } from "./services/combat.mjs";
+import {
+  classifyDamageTier,
+  resolveRecklessAttackChoice,
+  rollDeferredUntargetedDamage
+} from "./services/combat.mjs";
 import { evaluateNatural2d6Faces } from "./services/rolls.mjs";
+import { gmRerollChatMessage, registerChatRerollHook } from "./services/chat-reroll.mjs";
+import {
+  createAndAssignWeaponMacro,
+  executeWeaponMacro,
+  registerWeaponHotbarHook
+} from "./services/hotbar.mjs";
 import {
   openDeathSavePanel,
   openMedicineStabilizeDialog,
@@ -89,7 +99,8 @@ const PARTIAL_TEMPLATES = [
   "systems/echoes/templates/chat/determination-card.hbs",
   "systems/echoes/templates/chat/manifestation-card.hbs",
   "systems/echoes/templates/chat/tactical-card.hbs",
-  "systems/echoes/templates/chat/duel-card.hbs"
+  "systems/echoes/templates/chat/duel-card.hbs",
+  "systems/echoes/templates/chat/gm-reroll-card.hbs"
 ];
 
 Hooks.once("init", async () => {
@@ -206,6 +217,10 @@ Hooks.once("init", async () => {
   registerDuelSettingsAndQueries();
   registerDuelBroadcastOpenHandler(() => openDuelArena());
 
+  // Registro dos hooks Echoes v1.0 (G3): Menu Rerrolar (GM) no Chat + Drag-to-Hotbar de Armas
+  registerChatRerollHook();
+  registerWeaponHotbarHook();
+
   // Helpers Handlebars mínimos e seguros
   Handlebars.registerHelper("echoesSigned", (value) => {
     const num = Number(value) || 0;
@@ -227,6 +242,10 @@ Hooks.once("init", async () => {
     classifyDamageTier,
     resolveRecklessAttackChoice,
     evaluateNatural2d6Faces,
+    gmRerollChatMessage,
+    rollDeferredUntargetedDamage,
+    createAndAssignWeaponMacro,
+    executeWeaponMacro,
     openApplyConsequenceDialog,
     openResolveCriticalInjuryDialog,
     openDeathSavePanel,
@@ -386,6 +405,55 @@ Hooks.on("renderChatMessageHTML", (message, html) => {
           rerollBtn.disabled = false;
         }
       });
+    }
+  }
+
+  // 3. Botão "Rolar dano" (uso único) em cards de ataque sem alvo (Echoes v1.0 — G3.2)
+  const deferredDmgBtn = html.querySelector('[data-action="rollDeferredDamage"]');
+  if (deferredDmgBtn) {
+    const snap = message.getFlag("echoes", "untargetedAttackSnapshot");
+    if (!snap || snap.state !== "ATTACK_ROLLED_UNTARGETED") {
+      deferredDmgBtn.disabled = true;
+      deferredDmgBtn.classList.remove("is-active");
+      deferredDmgBtn.classList.add("is-applied");
+      const span = deferredDmgBtn.querySelector("span");
+      if (span) span.textContent = game.i18n.localize("ECHOES.V1.deferredDamageRolledShort");
+    } else {
+      deferredDmgBtn.addEventListener("click", async (event) => {
+        event.preventDefault();
+        if (deferredDmgBtn.disabled) return;
+        deferredDmgBtn.disabled = true;
+        try {
+          const res = await rollDeferredUntargetedDamage(message);
+          if (res) {
+            deferredDmgBtn.classList.remove("is-active");
+            deferredDmgBtn.classList.add("is-applied");
+            const span = deferredDmgBtn.querySelector("span");
+            if (span) span.textContent = game.i18n.localize("ECHOES.V1.deferredDamageRolledShort");
+          } else {
+            const latestSnap = message.getFlag("echoes", "untargetedAttackSnapshot");
+            if (latestSnap?.state === "ATTACK_ROLLED_UNTARGETED") {
+              deferredDmgBtn.disabled = false;
+            }
+          }
+        } catch (err) {
+          console.error("Echoes | Erro ao rolar dano diferido:", err);
+          ui.notifications.error(err.message);
+          deferredDmgBtn.disabled = false;
+        }
+      });
+    }
+  }
+
+  // 4. Selo de auditoria quando a rolagem original foi substituída por Rerrolar (GM)
+  if (message.getFlag("echoes", "supersededByReroll") && !html.querySelector(".echoes-superseded-badge")) {
+    const card = html.querySelector(".echoes-chat-card");
+    if (card) {
+      const badge = document.createElement("div");
+      badge.className = "echoes-superseded-badge echoes-chat-suppressed";
+      badge.dataset.testid = "chat-superseded-badge";
+      badge.textContent = game.i18n.localize("ECHOES.V1.gmRerollSupersededBadge");
+      card.appendChild(badge);
     }
   }
 });

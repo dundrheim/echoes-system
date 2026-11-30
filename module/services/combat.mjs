@@ -711,7 +711,7 @@ export async function rollWeaponAttack(
     flankBonus = 0,
     situationalAttackBonus = 0,
     situationalDamageBonus = 0,
-    rollDamageOnNoTarget = true,
+    rollDamageOnNoTarget = false,
     messageMode = null,
     rollMode = null
   } = {}
@@ -990,6 +990,22 @@ export async function rollWeaponAttack(
   );
 
   const activeMessageMode = messageMode || rollMode || getCurrentMessageMode();
+  const isUntargetedDeferred = Boolean(!hitInfo.hasTarget && !damageCalc);
+  const untargetedAttackSnapshot = isUntargetedDeferred
+    ? buildUntargetedAttackSnapshot({
+        actor,
+        weapon,
+        preview,
+        damageModsTotal: damageMods.total,
+        situationalDamageBonus: sitDmg,
+        surprise: Boolean(surprise),
+        maxShiftBonus,
+        attackTotal: attackRoll.total,
+        natEval,
+        messageMode: activeMessageMode
+      })
+    : null;
+
   const content = await foundry.applications.handlebars.renderTemplate(
     "systems/echoes/templates/chat/attack-card.hbs",
     {
@@ -1026,6 +1042,8 @@ export async function rollWeaponAttack(
       critDamageFaces,
       critDamageTotal,
       hasDamage: Boolean(damageCalc),
+      isUntargetedDeferred,
+      canRollDeferredDamage: Boolean(isUntargetedDeferred && !natEval.isNaturalFumble),
       damageFaces,
       damageCalc,
       damageBreakdown,
@@ -1078,7 +1096,8 @@ export async function rollWeaponAttack(
           predictedTier: consequencePreview?.tier ?? (targetGuardOpenOnMiss ? "miss" : null),
           predictedSeverity: consequencePreview?.severity ?? (targetGuardOpenOnMiss ? "miss" : null),
           targetGuardOpenOnMiss,
-          isCritical: Boolean(consequencePreview?.isRupture || consequencePreview?.isCritical)
+          isCritical: Boolean(consequencePreview?.isRupture || consequencePreview?.isCritical),
+          untargetedAttackSnapshot
         }
       }
     },
@@ -1199,4 +1218,251 @@ export async function rollWeaponDamageManual(
   );
 
   return { damageRoll, damageCalc, message };
+}
+
+/* ============================================================================
+ * Echoes v1.0 — Ataque Sem Alvo (Dano Diferido — Seção 11)
+ * ============================================================================ */
+
+const deferredDamageLocks = new Set();
+
+/**
+ * Monta snapshot imutável do ataque sem alvo para rolagem diferida de dano.
+ */
+export function buildUntargetedAttackSnapshot({
+  actor,
+  weapon,
+  preview,
+  damageModsTotal = 0,
+  situationalDamageBonus = 0,
+  surprise = false,
+  maxShiftBonus = RULES.maxShiftDamageBonus,
+  attackTotal = 0,
+  natEval = { isNaturalCrit: false, isNaturalFumble: false, bonusFormula: null, naturalFaces: [] },
+  messageMode = "public"
+} = {}) {
+  const sys = weapon?.system ?? {};
+  return {
+    state: "ATTACK_ROLLED_UNTARGETED",
+    actorId: actor?.id ?? null,
+    actorUuid: actor?.uuid ?? null,
+    weaponId: weapon?.id ?? null,
+    weaponName: weapon?.name ?? "Arma",
+    weaponImg: weapon?.img ?? "",
+    damageFormula: String(sys.damageFormula || preview?.damageDice || "1d6").trim(),
+    flatDamageBonus: Number(preview?.damageFlat ?? sys.flatDamageBonus ?? 0) || 0,
+    damageType: sys.damageType === "mental" ? "mental" : "physical",
+    surprise: Boolean(surprise),
+    manifestationDamageBonus: Number(damageModsTotal) || 0,
+    situationalDamageBonus: Number(situationalDamageBonus) || 0,
+    maxShiftBonus: Math.max(0, Number(maxShiftBonus) || RULES.maxShiftDamageBonus),
+    attackTotal: Number(attackTotal) || 0,
+    naturalFaces: Array.isArray(natEval?.naturalFaces) ? [...natEval.naturalFaces] : [],
+    isNaturalCrit: Boolean(natEval?.isNaturalCrit),
+    isNaturalFumble: Boolean(natEval?.isNaturalFumble),
+    critBonusFormula: natEval?.bonusFormula ?? null,
+    messageMode: String(messageMode || "public"),
+    damageMessageId: null
+  };
+}
+
+/**
+ * Máquina de estados pura para o botão "Rolar dano" de ataques sem alvo (uso único atômico).
+ */
+export function transitionDeferredDamageState(currentState, action = "start") {
+  if (action === "start") {
+    if (currentState !== "ATTACK_ROLLED_UNTARGETED") {
+      return { allowed: false, nextState: currentState, reason: "alreadyRolledOrPending" };
+    }
+    return { allowed: true, nextState: "DAMAGE_PENDING", reason: null };
+  }
+  if (action === "complete") {
+    return { allowed: true, nextState: "DAMAGE_ROLLED_UNTARGETED", reason: null };
+  }
+  if (action === "rollback") {
+    return { allowed: true, nextState: "ATTACK_ROLLED_UNTARGETED", reason: null };
+  }
+  return { allowed: false, nextState: currentState, reason: "invalidAction" };
+}
+
+/**
+ * Rola o dano diferido de um card de ataque sem alvo (uso único, preserva visibilidade original,
+ * reserva 6,6 natural, bloqueia 1,1 automático, Shifts +0 padrão e altera ZERO atores).
+ */
+export async function rollDeferredUntargetedDamage(attackMessage) {
+  if (!attackMessage) return null;
+  const snap = attackMessage.flags?.[SYSTEM_ID]?.untargetedAttackSnapshot;
+  if (!snap) return null;
+
+  if (snap.isNaturalFumble) {
+    ui.notifications.warn(game.i18n.localize("ECHOES.V1.deferredDamageFumbleBlocked"));
+    return null;
+  }
+
+  const transition = transitionDeferredDamageState(snap.state, "start");
+  if (!transition.allowed) {
+    return null;
+  }
+
+  // Valida permissão: GM, autor da mensagem ou dono do ator atacante
+  let actor = null;
+  if (snap.actorUuid) {
+    try {
+      const resolved = await fromUuid(snap.actorUuid);
+      actor = resolved?.actor ?? resolved;
+    } catch {
+      actor = null;
+    }
+  }
+  if (!actor && snap.actorId) {
+    actor = game.actors?.get(snap.actorId) ?? null;
+  }
+
+  const authorized = Boolean(game.user?.isGM || attackMessage.isAuthor || actor?.isOwner);
+  if (!authorized) {
+    ui.notifications.warn(game.i18n.localize("ECHOES.V1.deferredDamageNoPermission"));
+    return null;
+  }
+
+  if (deferredDamageLocks.has(attackMessage.id)) return null;
+  deferredDamageLocks.add(attackMessage.id);
+
+  try {
+    // Revalida estado vivo após adquirir trava
+    const liveSnap = attackMessage.getFlag(SYSTEM_ID, "untargetedAttackSnapshot");
+    if (!liveSnap || liveSnap.state !== "ATTACK_ROLLED_UNTARGETED") return null;
+
+    if (game.user?.isGM || attackMessage.isAuthor) {
+      await attackMessage.setFlag(SYSTEM_ID, "untargetedAttackSnapshot", {
+        ...liveSnap,
+        state: "DAMAGE_PENDING"
+      });
+    }
+
+    const damageRoll = new foundry.dice.Roll(liveSnap.damageFormula || "1d6");
+    await damageRoll.evaluate();
+    const damageFaces = extractDieFaces(damageRoll);
+
+    let critDamageRoll = null;
+    let critDamageFaces = [];
+    let critDamageTotal = 0;
+    if (liveSnap.isNaturalCrit && liveSnap.critBonusFormula) {
+      critDamageRoll = new foundry.dice.Roll(liveSnap.critBonusFormula);
+      await critDamageRoll.evaluate();
+      critDamageFaces = extractDieFaces(critDamageRoll);
+      critDamageTotal = Number(critDamageRoll.total) || 0;
+    }
+
+    const damageCalc = calculateDamage({
+      weaponRollTotal: damageRoll.total,
+      flatDamageBonus: liveSnap.flatDamageBonus,
+      shifts: 0,
+      maxShiftDamageBonus: liveSnap.maxShiftBonus,
+      surprise: liveSnap.surprise,
+      manifestationDamageBonus: liveSnap.manifestationDamageBonus,
+      situationalDamageBonus: liveSnap.situationalDamageBonus,
+      critBonusTotal: critDamageTotal
+    });
+
+    const damageBreakdown = [
+      {
+        label: `${game.i18n.localize("ECHOES.Combat.weaponDice")} (${liveSnap.damageFormula})`,
+        signed: `${damageCalc.weaponRollTotal}`
+      },
+      {
+        label: game.i18n.localize("ECHOES.V1.deferredShiftsZeroLabel"),
+        signed: "+0"
+      }
+    ];
+    if (critDamageTotal > 0) {
+      damageBreakdown.push({
+        label: `${game.i18n.localize("ECHOES.V1.naturalCritLabel")} (+${liveSnap.critBonusFormula})`,
+        signed: formatSigned(critDamageTotal),
+        isGift: true
+      });
+    }
+    if (damageCalc.flatDamageBonus !== 0) {
+      damageBreakdown.push({
+        label: game.i18n.localize("ECHOES.Items.flatDamageBonus"),
+        signed: formatSigned(damageCalc.flatDamageBonus)
+      });
+    }
+    if (damageCalc.surpriseBonus > 0) {
+      damageBreakdown.push({
+        label: game.i18n.localize("ECHOES.Combat.surprise"),
+        signed: formatSigned(damageCalc.surpriseBonus),
+        isGift: true
+      });
+    }
+    if (damageCalc.manifestationDamageBonus !== 0) {
+      damageBreakdown.push({
+        label: game.i18n.localize("ECHOES.Header.giftShort"),
+        signed: formatSigned(damageCalc.manifestationDamageBonus),
+        isGift: true
+      });
+    }
+    if (damageCalc.situationalDamageBonus !== 0) {
+      damageBreakdown.push({
+        label: game.i18n.localize("ECHOES.Rolls.situationalBonus"),
+        signed: formatSigned(damageCalc.situationalDamageBonus)
+      });
+    }
+
+    const content = await foundry.applications.handlebars.renderTemplate(
+      "systems/echoes/templates/chat/damage-card.hbs",
+      {
+        actorName: actor?.name || attackMessage.speaker?.alias || "",
+        actorImg: actor?.img || "",
+        weaponName: liveSnap.weaponName,
+        weaponImg: liveSnap.weaponImg,
+        subtitleOverride: game.i18n.localize("ECHOES.V1.deferredDamageCardSubtitle"),
+        damageTypeLabel: game.i18n.localize(`ECHOES.DamageTypes.${liveSnap.damageType}`),
+        damageFaces,
+        critDamageFaces,
+        damageCalc,
+        damageBreakdown
+      }
+    );
+
+    const rollsArr = critDamageRoll ? [damageRoll, critDamageRoll] : [damageRoll];
+    // Preserva rigorosamente a visibilidade original (whisper / blind) da mensagem de ataque!
+    const damageMsg = await foundry.documents.ChatMessage.implementation.create({
+      author: game.user.id,
+      speaker: attackMessage.speaker ? foundry.utils.deepClone(attackMessage.speaker) : {},
+      rolls: rollsArr,
+      content,
+      whisper: attackMessage.whisper instanceof Set
+        ? Array.from(attackMessage.whisper)
+        : Array.isArray(attackMessage.whisper)
+          ? [...attackMessage.whisper]
+          : [],
+      blind: Boolean(attackMessage.blind),
+      flags: {
+        [SYSTEM_ID]: {
+          cardType: "damageDeferred",
+          rulesVersion: "1.0",
+          sourceAttackMessageId: attackMessage.id,
+          actorId: liveSnap.actorId,
+          actorUuid: liveSnap.actorUuid,
+          weaponId: liveSnap.weaponId,
+          damageTotal: damageCalc.total,
+          damageType: liveSnap.damageType,
+          isNaturalCrit: liveSnap.isNaturalCrit,
+          critDamageTotal
+        }
+      }
+    });
+
+    if (game.user?.isGM || attackMessage.isAuthor) {
+      await attackMessage.setFlag(SYSTEM_ID, "untargetedAttackSnapshot", {
+        ...liveSnap,
+        state: "DAMAGE_ROLLED_UNTARGETED",
+        damageMessageId: damageMsg?.id ?? null
+      });
+    }
+
+    return { damageRoll, critDamageRoll, damageCalc, message: damageMsg };
+  } finally {
+    deferredDamageLocks.delete(attackMessage.id);
+  }
 }

@@ -1,0 +1,59 @@
+<div class="echoes-chat-card echoes-gm-reroll-card" data-testid="chat-gm-reroll-card" data-original-message-id="{{originalMessageId}}">
+  <header class="echoes-chat-card-header">
+    <div class="echoes-chat-actor">
+      <div class="echoes-chat-titles">
+        <span class="echoes-chat-subtitle">{{localize "ECHOES.V1.gmRerollCardSubtitle"}}</span>
+        <strong class="echoes-chat-title">
+          {{speakerName}}
+          {{#if rollIndexLabel}} <span class="echoes-chat-tag">{{rollIndexLabel}}</span>{{/if}}
+        </strong>
+      </div>
+    </div>
+    <code class="echoes-chat-formula">{{formula}}</code>
+  </header>
+
+  <div class="echoes-chat-roll-body">
+    <div class="echoes-chat-dice-row">
+      <div class="echoes-chat-faces">
+        {{#each newFaces as |face|}}
+          <span class="echoes-die-face {{#if ../isNaturalCrit}}is-crit{{/if}} {{#if ../isNaturalFumble}}is-fumble{{/if}}">{{face}}</span>
+        {{/each}}
+      </div>
+      <div class="echoes-chat-total-box">
+        <span class="echoes-chat-total-label">{{localize "ECHOES.Rolls.total"}}</span>
+        <strong class="echoes-chat-total-value">{{newTotal}}</strong>
+      </div>
+    </div>
+
+    <ul class="echoes-chat-breakdown">
+      <li class="echoes-breakdown-item">
+        <span class="echoes-breakdown-label">{{localize "ECHOES.V1.gmRerollPreviousLabel"}}</span>
+        <strong class="echoes-breakdown-val">{{previousTotal}}</strong>
+      </li>
+      <li class="echoes-breakdown-item">
+        <span class="echoes-breakdown-label">{{localize "ECHOES.V1.gmRerollModeLabel"}}</span>
+        <strong class="echoes-breakdown-val">
+          {{#if isReplaceMode}}
+            {{localize "ECHOES.V1.gmRerollModeReplaceShort"}}
+          {{else}}
+            {{localize "ECHOES.V1.gmRerollModeCompareShort"}}
+          {{/if}}
+        </strong>
+      </li>
+      <li class="echoes-breakdown-item">
+        <span class="echoes-breakdown-label">{{localize "ECHOES.V1.gmRerollAuthorLabel"}}</span>
+        <strong class="echoes-breakdown-val">{{rerolledByName}}</strong>
+      </li>
+    </ul>
+
+    {{#if isDeathSave}}
+      <p class="echoes-chat-suppressed">{{localize "ECHOES.V1.gmRerollDeathSaveZeroPd"}}</p>
+    {{/if}}
+
+    {{#if reconciliationNote}}
+      <div class="echoes-chat-crit-banner is-crit" data-testid="gm-reroll-reconciled-note">
+        <span>{{reconciliationNote}}</span>
+      </div>
+    {{/if}}
+  </div>
+</div>
