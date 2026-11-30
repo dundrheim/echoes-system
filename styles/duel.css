@@ -183,6 +183,19 @@
   background: rgba(216, 161, 95, 0.14);
 }
 
+.echoes-duel-momentum-pips {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.echoes-ds-pip.is-milestone-3 {
+  box-shadow: 0 0 0 2px rgba(216, 161, 95, 0.65);
+}
+
+.echoes-ds-pip.is-milestone-5 {
+  box-shadow: 0 0 0 2px rgba(105, 182, 154, 0.85);
+}
+
 .echoes-duel-exchange-popup {
   display: flex;
   align-items: center;

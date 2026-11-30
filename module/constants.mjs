@@ -263,9 +263,15 @@ export const RULES = Object.freeze({
   }),
 
   // Duelos 1.0 (Fase G — SPEC §16)
-  duelMomentumMax: 5,
+  duelMomentumMax: 10,
+  duelMomentumStage1Threshold: 3,
+  duelMomentumStage1Bonus: 1,
+  duelMomentumStage2Threshold: 5,
+  duelMomentumStage2Bonus: 2,
   duelMomentumAdvantageThreshold: 3,
-  duelMomentumAdvantageBonus: 2,
+  duelMomentumAdvantageBonus: 1,
+  duelTensionDefault: 6,
+  duelTensionExperimental: 9,
   duelTensionMax: 6,
   duelStanceBonus: 2,
   duelDecisiveAttackBonus: 2,

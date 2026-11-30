@@ -53,6 +53,20 @@ export function calculateMomentumGain(margin) {
   return 3;
 }
 
+/**
+ * Bônus progressivo contínuo de Momentum (Echoes v1.0 — Seção 13):
+ * - 0..2 Momentum => +0
+ * - 3..4 Momentum => +1
+ * - 5..9 Momentum => +2 (substitui +1 — NUNCA soma +3!)
+ * Avaliado sempre pelo Momentum existente ANTES da Troca iniciar (passa a valer na Troca seguinte).
+ */
+export function getDuelMomentumStageBonus(momentum) {
+  const m = Math.max(0, Math.trunc(Number(momentum) || 0));
+  if (m >= RULES.duelMomentumStage2Threshold) return RULES.duelMomentumStage2Bonus;
+  if (m >= RULES.duelMomentumStage1Threshold) return RULES.duelMomentumStage1Bonus;
+  return 0;
+}
+
 export function resolveExchangePriority(baseInitiativeA, bidA, baseInitiativeB, bidB, previousPriority = null) {
   const effA = (Number(baseInitiativeA) || 0) + getBidBonuses(bidA).initBonus;
   const effB = (Number(baseInitiativeB) || 0) + getBidBonuses(bidB).initBonus;
@@ -83,16 +97,24 @@ export function createDuelSessionState({
   competencyA = { attributeId: "physical", skillId: "melee", label: "Físico + Armas Brancas", bonus: 0 },
   competencyB = { attributeId: "physical", skillId: "melee", label: "Físico + Armas Brancas", bonus: 0 },
   showToAll = false,
-  publishExchangeCards = true
+  publishExchangeCards = true,
+  tensionLimit = RULES.duelTensionDefault,
+  momentumMax = RULES.duelMomentumMax
 } = {}) {
   const initA = Number(baseInitiativeA) || 0;
   const initB = Number(baseInitiativeB) || 0;
   const initialPriority = initA > initB ? "A" : initB > initA ? "B" : null;
+  const safeTensionLimit = Number(tensionLimit) === RULES.duelTensionExperimental
+    ? RULES.duelTensionExperimental
+    : RULES.duelTensionDefault;
+  const safeMomentumMax = Math.max(1, Math.trunc(Number(momentumMax) || RULES.duelMomentumMax));
 
   return {
     id: id || `duel_${Date.now().toString(36)}`,
     status: "waiting", // waiting | decisiveStrike | tiebreaker | finished | cancelled
     round: 1,
+    momentumMax: safeMomentumMax,
+    tensionLimit: safeTensionLimit,
     showToAll: Boolean(showToAll),
     publishExchangeCards: publishExchangeCards !== false,
     actorAUuid: String(actorAUuid || ""),
@@ -177,25 +199,36 @@ export function resolveDuelExchange(
     roll2d6A,
     facesA = [],
     competencyBonusA = 0,
+    critBonusA = 0,
+    isNaturalCritA = false,
+    isNaturalFumbleA = false,
     stanceB,
     bidB,
     roll2d6B,
     facesB = [],
-    competencyBonusB = 0
+    competencyBonusB = 0,
+    critBonusB = 0,
+    isNaturalCritB = false,
+    isNaturalFumbleB = false
   }
 ) {
   if (!state || state.status !== "waiting") {
     throw new Error("resolveDuelExchange requer um duelo no estado 'waiting'.");
   }
 
+  const momentumMax = Math.max(1, Math.trunc(Number(state.momentumMax) || RULES.duelMomentumMax));
+  const tensionLimit = Number(state.tensionLimit) === RULES.duelTensionExperimental
+    ? RULES.duelTensionExperimental
+    : RULES.duelTensionDefault;
+
   const bidInfoA = getBidBonuses(bidA);
   const bidInfoB = getBidBonuses(bidB);
 
-  // 1 & 3. Tensão natural (+1 por troca) + Tensão da aposta
-  const tensionA = Math.min(RULES.duelTensionMax, (Number(state.tensionA) || 0) + 1 + bidInfoA.tensionDelta);
-  const tensionB = Math.min(RULES.duelTensionMax, (Number(state.tensionB) || 0) + 1 + bidInfoB.tensionDelta);
+  // 1 & 3. Tensão natural (+1 por troca) + Tensão da aposta (respeita snapshot tensionLimit 6 ou 9)
   const rawTensionA = (Number(state.tensionA) || 0) + 1 + bidInfoA.tensionDelta;
   const rawTensionB = (Number(state.tensionB) || 0) + 1 + bidInfoB.tensionDelta;
+  const tensionA = Math.min(tensionLimit, rawTensionA);
+  const tensionB = Math.min(tensionLimit, rawTensionB);
 
   // 3. Prioridade da Troca (Iniciativa-base + aposta)
   const prioInfo = resolveExchangePriority(
@@ -210,37 +243,55 @@ export function resolveDuelExchange(
   // 4. Jokenpô
   const jokenpo = evaluateJokenpo(stanceA, stanceB);
 
-  // 5. Rolagem da Troca:
-  // 2d6 + Competência + bônusAposta + bônusPostura + vantagemPendente (+2) + Prioridade 1ª Troca (+1)
-  const advBonusA = state.advantagePendingA ? RULES.duelMomentumAdvantageBonus : 0;
-  const advBonusB = state.advantagePendingB ? RULES.duelMomentumAdvantageBonus : 0;
+  // 5. Rolagem da Troca (Echoes v1.0 — Seção 13):
+  // Bônus progressivo avaliado ANTES da Troca (0..2 => +0, 3..4 => +1, 5..9 => +2; nunca +3!)
+  // + Crítico Natural 6,6 (+1d6/+2d6 na Troca) + Prioridade 1ª Troca (+1)
+  const prevMomA = Number(state.momentumA) || 0;
+  const prevMomB = Number(state.momentumB) || 0;
+  const stageBonusA = getDuelMomentumStageBonus(prevMomA);
+  const stageBonusB = getDuelMomentumStageBonus(prevMomB);
   const firstRoundPrioA = state.round === 1 && priority === "A" ? 1 : 0;
   const firstRoundPrioB = state.round === 1 && priority === "B" ? 1 : 0;
+  const safeCritBonusA = isNaturalCritA ? Math.max(0, Number(critBonusA) || 0) : 0;
+  const safeCritBonusB = isNaturalCritB ? Math.max(0, Number(critBonusB) || 0) : 0;
 
   const totalA =
     (Number(roll2d6A) || 0) +
+    safeCritBonusA +
     (Number(competencyBonusA) || 0) +
     bidInfoA.rollBonus +
     jokenpo.bonusA +
-    advBonusA +
+    stageBonusA +
     firstRoundPrioA;
 
   const totalB =
     (Number(roll2d6B) || 0) +
+    safeCritBonusB +
     (Number(competencyBonusB) || 0) +
     bidInfoB.rollBonus +
     jokenpo.bonusB +
-    advBonusB +
+    stageBonusB +
     firstRoundPrioB;
 
-  // 6 & 7. Comparação e ganho de Momentum
+  // 6 & 7. Comparação e ganho de Momentum (1,1 natural perde automaticamente a Troca, salvo duplo 1,1)
   let exchangeWinner = null;
   let margin = 0;
   let momentumGainA = 0;
   let momentumGainB = 0;
   let wonByPriorityTie = false;
+  let decidedByFumble = false;
 
-  if (totalA > totalB) {
+  if (isNaturalFumbleA && !isNaturalFumbleB) {
+    exchangeWinner = "B";
+    margin = Math.max(1, totalB - totalA);
+    momentumGainB = calculateMomentumGain(margin);
+    decidedByFumble = true;
+  } else if (isNaturalFumbleB && !isNaturalFumbleA) {
+    exchangeWinner = "A";
+    margin = Math.max(1, totalA - totalB);
+    momentumGainA = calculateMomentumGain(margin);
+    decidedByFumble = true;
+  } else if (totalA > totalB) {
     exchangeWinner = "A";
     margin = totalA - totalB;
     momentumGainA = calculateMomentumGain(margin);
@@ -258,56 +309,43 @@ export function resolveDuelExchange(
     wonByPriorityTie = true;
   }
 
-  const momentumA = Math.min(RULES.duelMomentumMax, (Number(state.momentumA) || 0) + momentumGainA);
-  const momentumB = Math.min(RULES.duelMomentumMax, (Number(state.momentumB) || 0) + momentumGainB);
+  const momentumA = Math.min(momentumMax, prevMomA + momentumGainA);
+  const momentumB = Math.min(momentumMax, prevMomB + momentumGainB);
 
-  // 8. Marco de 3 Momentum (uma única vez; agenda +2 para a PRÓXIMA Troca — nunca na mesma!)
-  let advantageGrantedA = Boolean(state.advantageGrantedA);
-  let advantageGrantedB = Boolean(state.advantageGrantedB);
-  let advantagePendingA = false; // vantagem usada nesta Troca é consumida
-  let advantagePendingB = false;
+  // 8. Marcos progressivos alcançados (aplicam a partir da PRÓXIMA Troca — nunca retroativamente!)
+  const nextStageBonusA = getDuelMomentumStageBonus(momentumA);
+  const nextStageBonusB = getDuelMomentumStageBonus(momentumB);
+  const enteredStage1A = prevMomA < RULES.duelMomentumStage1Threshold && momentumA >= RULES.duelMomentumStage1Threshold && momentumA < RULES.duelMomentumStage2Threshold;
+  const enteredStage1B = prevMomB < RULES.duelMomentumStage1Threshold && momentumB >= RULES.duelMomentumStage1Threshold && momentumB < RULES.duelMomentumStage2Threshold;
+  const enteredStage2A = prevMomA < RULES.duelMomentumStage2Threshold && momentumA >= RULES.duelMomentumStage2Threshold;
+  const enteredStage2B = prevMomB < RULES.duelMomentumStage2Threshold && momentumB >= RULES.duelMomentumStage2Threshold;
 
-  let triggeredMilestoneA = false;
-  let triggeredMilestoneB = false;
-
-  if (!advantageGrantedA && momentumA >= RULES.duelMomentumAdvantageThreshold) {
-    advantageGrantedA = true;
-    advantagePendingA = true;
-    triggeredMilestoneA = true;
-  }
-  if (!advantageGrantedB && momentumB >= RULES.duelMomentumAdvantageThreshold) {
-    advantageGrantedB = true;
-    advantagePendingB = true;
-    triggeredMilestoneB = true;
-  }
-
-  // 9. Verificar vitória por 5 Momentum ANTES de punir Tensão >= 6 (SPEC §16.5.9)
+  // 9. Verificar vitória por 10 Momentum ANTES de punir Exposição por Tensão >= tensionLimit
   let status = "waiting";
   let winnerSide = null;
   let victoryReason = null;
 
-  if (momentumA >= RULES.duelMomentumMax && momentumB >= RULES.duelMomentumMax) {
-    // Cenário excepcional (ex.: edição manual): resolve por Prioridade ou tiebreaker
+  if (momentumA >= momentumMax && momentumB >= momentumMax) {
     if (priority) {
       status = "decisiveStrike";
       winnerSide = priority;
-      victoryReason = "momentum5";
+      victoryReason = "momentum10";
     } else {
       status = "tiebreaker";
-      victoryReason = "simultaneousMomentum5";
+      victoryReason = "simultaneousMomentum10";
     }
-  } else if (momentumA >= RULES.duelMomentumMax) {
+  } else if (momentumA >= momentumMax) {
     status = "decisiveStrike";
     winnerSide = "A";
-    victoryReason = "momentum5";
-  } else if (momentumB >= RULES.duelMomentumMax) {
+    victoryReason = "momentum10";
+  } else if (momentumB >= momentumMax) {
     status = "decisiveStrike";
     winnerSide = "B";
-    victoryReason = "momentum5";
+    victoryReason = "momentum10";
   } else {
-    // 10 & 11. Verificar Exposição por Tensão >= 6
-    const exposedA = rawTensionA >= RULES.duelTensionMax;
-    const exposedB = rawTensionB >= RULES.duelTensionMax;
+    // 10 & 11. Verificar Exposição por Tensão >= tensionLimit (6 padrão ou 9 experimental)
+    const exposedA = rawTensionA >= tensionLimit;
+    const exposedB = rawTensionB >= tensionLimit;
 
     if (exposedA && !exposedB) {
       status = "decisiveStrike";
@@ -318,7 +356,6 @@ export function resolveDuelExchange(
       winnerSide = "A";
       victoryReason = "tensionExposureB";
     } else if (exposedA && exposedB) {
-      // Dupla exposição: vencedor da Troca -> Prioridade -> rolagem final de desempate
       if (exchangeWinner) {
         status = "decisiveStrike";
         winnerSide = exchangeWinner;
@@ -337,6 +374,8 @@ export function resolveDuelExchange(
   const exchangeResult = {
     exchangeId: `${state.id}:r${state.round}`,
     round: state.round,
+    momentumMax,
+    tensionLimit,
     stanceA,
     bidA: Math.trunc(Number(bidA)),
     stanceB,
@@ -346,16 +385,24 @@ export function resolveDuelExchange(
     jokenpoBonusB: jokenpo.bonusB,
     roll2d6A: Number(roll2d6A) || 0,
     facesA: [...facesA],
+    critBonusA: safeCritBonusA,
+    isNaturalCritA: Boolean(isNaturalCritA),
+    isNaturalFumbleA: Boolean(isNaturalFumbleA),
     competencyBonusA: Number(competencyBonusA) || 0,
     bidRollBonusA: bidInfoA.rollBonus,
-    advBonusA,
+    stageBonusA,
+    advBonusA: stageBonusA,
     firstRoundPrioA,
     totalA,
     roll2d6B: Number(roll2d6B) || 0,
     facesB: [...facesB],
+    critBonusB: safeCritBonusB,
+    isNaturalCritB: Boolean(isNaturalCritB),
+    isNaturalFumbleB: Boolean(isNaturalFumbleB),
     competencyBonusB: Number(competencyBonusB) || 0,
     bidRollBonusB: bidInfoB.rollBonus,
-    advBonusB,
+    stageBonusB,
+    advBonusB: stageBonusB,
     firstRoundPrioB,
     totalB,
     priority,
@@ -363,15 +410,22 @@ export function resolveDuelExchange(
     effInitB: prioInfo.effInitB,
     exchangeWinner,
     wonByPriorityTie,
+    decidedByFumble,
     margin,
     momentumGainA,
     momentumGainB,
     momentumA,
     momentumB,
+    nextStageBonusA,
+    nextStageBonusB,
     tensionA,
     tensionB,
-    triggeredMilestoneA,
-    triggeredMilestoneB,
+    enteredStage1A,
+    enteredStage1B,
+    enteredStage2A,
+    enteredStage2B,
+    triggeredMilestoneA: enteredStage1A || enteredStage2A,
+    triggeredMilestoneB: enteredStage1B || enteredStage2B,
     winnerSide,
     victoryReason
   };
@@ -380,14 +434,16 @@ export function resolveDuelExchange(
     ...state,
     status,
     round: status === "waiting" ? state.round + 1 : state.round,
+    momentumMax,
+    tensionLimit,
     momentumA,
     momentumB,
     tensionA,
     tensionB,
-    advantagePendingA,
-    advantagePendingB,
-    advantageGrantedA,
-    advantageGrantedB,
+    advantagePendingA: false,
+    advantagePendingB: false,
+    advantageGrantedA: false,
+    advantageGrantedB: false,
     priority,
     lockedA: false,
     lockedB: false,
@@ -484,26 +540,46 @@ export function buildExchangeNarrativeSummary(
     parts.push(`${nameB} obteve leitura tática superior (+${result.jokenpoBonusB || 2}).`);
   }
 
-  if (result.triggeredMilestoneA) {
-    parts.push(`${nameA} atingiu o marco de 3 Momentum (+2 na próxima Troca).`);
+  const tLim = Number(result.tensionLimit) || RULES.duelTensionDefault;
+  const mMax = Number(result.momentumMax) || RULES.duelMomentumMax;
+
+  if (result.isNaturalCritA) {
+    parts.push(`${nameA} obteve Crítico Natural (6,6: +${result.critBonusA || 0}).`);
   }
-  if (result.triggeredMilestoneB) {
-    parts.push(`${nameB} atingiu o marco de 3 Momentum (+2 na próxima Troca).`);
+  if (result.isNaturalCritB) {
+    parts.push(`${nameB} obteve Crítico Natural (6,6: +${result.critBonusB || 0}).`);
+  }
+  if (result.isNaturalFumbleA) {
+    parts.push(`${nameA} sofreu Falha Crítica (1,1 — complicação narrativa do Mestre).`);
+  }
+  if (result.isNaturalFumbleB) {
+    parts.push(`${nameB} sofreu Falha Crítica (1,1 — complicação narrativa do Mestre).`);
   }
 
-  if (result.victoryReason === "momentum5" && result.winnerSide) {
+  if (result.enteredStage2A) {
+    parts.push(`${nameA} atingiu 5+ Momentum (+2 a partir da próxima Troca).`);
+  } else if (result.enteredStage1A) {
+    parts.push(`${nameA} atingiu 3+ Momentum (+1 a partir da próxima Troca).`);
+  }
+  if (result.enteredStage2B) {
+    parts.push(`${nameB} atingiu 5+ Momentum (+2 a partir da próxima Troca).`);
+  } else if (result.enteredStage1B) {
+    parts.push(`${nameB} atingiu 3+ Momentum (+1 a partir da próxima Troca).`);
+  }
+
+  if ((result.victoryReason === "momentum10" || result.victoryReason === "momentum5") && result.winnerSide) {
     const champ = result.winnerSide === "A" ? nameA : nameB;
-    parts.push(`${champ} alcançou 5 Momentum e conquistou o Golpe Decisivo!`);
+    parts.push(`${champ} alcançou ${mMax} Momentum e conquistou o Golpe Decisivo!`);
   } else if (result.victoryReason === "tensionExposureA") {
-    parts.push(`${nameA} atingiu Tensão 6 e ficou Exposto — ${nameB} conquista o Golpe Decisivo!`);
+    parts.push(`${nameA} atingiu Tensão ${tLim} e ficou Exposto — ${nameB} conquista o Golpe Decisivo!`);
   } else if (result.victoryReason === "tensionExposureB") {
-    parts.push(`${nameB} atingiu Tensão 6 e ficou Exposto — ${nameA} conquista o Golpe Decisivo!`);
+    parts.push(`${nameB} atingiu Tensão ${tLim} e ficou Exposto — ${nameA} conquista o Golpe Decisivo!`);
   } else if (
     result.victoryReason === "doubleExposure" ||
     result.victoryReason === "doubleExposurePriority"
   ) {
     const champ = result.winnerSide === "A" ? nameA : nameB;
-    parts.push(`Dupla Exposição (ambos em Tensão 6): ${champ} conquista o Golpe Decisivo!`);
+    parts.push(`Dupla Exposição (ambos em Tensão ${tLim}): ${champ} conquista o Golpe Decisivo!`);
   } else if (result.victoryReason === "doubleExposureTiebreaker") {
     parts.push("Dupla Exposição empatada sem Prioridade: rolagem final de desempate necessária!");
   }

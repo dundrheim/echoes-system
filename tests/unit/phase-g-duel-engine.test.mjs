@@ -32,16 +32,17 @@ describe("Fase G — Engine Pura de Duelos 1.0 (Jokenpô, Apostas, Momentum, Ten
     expect(calculateMomentumGain(9)).toBe(3);
   });
 
-  it("aplica Prioridade +1 APENAS na 1ª Troca, Tensão natural +1/troca e Marco 3 Momentum (+2) apenas na Troca SEGUINTE (uma única vez)", () => {
+  it("aplica Prioridade +1 APENAS na 1ª Troca, Tensão natural +1/troca e bônus progressivo (+1 em 3–4, +2 em 5–9) apenas na Troca SEGUINTE", () => {
     const init = createDuelSessionState({
       id: "d1",
       baseInitiativeA: 10,
       baseInitiativeB: 8
     });
     expect(init.priority).toBe("A");
+    expect(init.momentumMax).toBe(10);
+    expect(init.tensionLimit).toBe(6);
 
-    // Troca 1: A tem Prioridade (+1), A vence por margem 6 => +3 Momentum (cruza 3 pela 1ª vez)
-    // Mas +2 de vantagem NÃO entra nesta mesma Troca!
+    // Troca 1: A tem Prioridade (+1), A vence por margem 6 => +3 Momentum (entra em 3..4 => +1 a partir da PRÓXIMA Troca!)
     const r1 = resolveDuelExchange(init, {
       stanceA: "aggressive",
       bidA: 0,
@@ -54,17 +55,16 @@ describe("Fase G — Engine Pura de Duelos 1.0 (Jokenpô, Apostas, Momentum, Ten
     });
     // totalA = 10 + 3 + 0 + 2 + 0 + 1(prio R1) = 16; totalB = 7 + 3 = 10; margem = 6 => +3 Momentum
     expect(r1.result.firstRoundPrioA).toBe(1);
-    expect(r1.result.advBonusA).toBe(0);
+    expect(r1.result.stageBonusA).toBe(0);
     expect(r1.result.totalA).toBe(16);
     expect(r1.result.totalB).toBe(10);
     expect(r1.state.momentumA).toBe(3);
     expect(r1.state.tensionA).toBe(1);
     expect(r1.state.tensionB).toBe(1);
-    expect(r1.state.advantagePendingA).toBe(true);
-    expect(r1.state.advantageGrantedA).toBe(true);
+    expect(r1.result.enteredStage1A).toBe(true);
     expect(r1.state.round).toBe(2);
 
-    // Troca 2: A recebe +2 da vantagem pendente e NÃO recebe mais +1 de Prioridade
+    // Troca 2: A recebe +1 (estágio 3..4) e NÃO recebe mais +1 de Prioridade
     const r2 = resolveDuelExchange(r1.state, {
       stanceA: "defensive",
       bidA: 0,
@@ -75,24 +75,22 @@ describe("Fase G — Engine Pura de Duelos 1.0 (Jokenpô, Apostas, Momentum, Ten
       roll2d6B: 11,
       competencyBonusB: 3
     });
-    // totalA = 7 + 3 + 2(adv) + 0(prio R2) = 12; totalB = 14
+    // totalA = 7 + 3 + 1(stage 3..4) + 0(prio R2) = 11; totalB = 14
     expect(r2.result.firstRoundPrioA).toBe(0);
-    expect(r2.result.advBonusA).toBe(2);
-    expect(r2.result.totalA).toBe(12);
-    expect(r2.state.advantagePendingA).toBe(false);
-    expect(r2.state.advantageGrantedA).toBe(true);
+    expect(r2.result.stageBonusA).toBe(1);
+    expect(r2.result.totalA).toBe(11);
   });
 
-  it("SPEC §16.5.9: verifica vitória por 5 Momentum ANTES de punir exposição por Tensão >= 6", () => {
+  it("Echoes v1.0: verifica vitória por 10 Momentum ANTES de punir exposição por Tensão >= 6", () => {
     const state = {
       ...createDuelSessionState({ id: "d2", baseInitiativeA: 10, baseInitiativeB: 8 }),
-      round: 2,
-      momentumA: 4,
+      round: 4,
+      momentumA: 8,
       tensionA: 4,
       tensionB: 2
     };
 
-    // A faz aposta Temerária (+2T +1 natural = 7 >= 6), mas vence a Troca e alcança 5 Momentum -> A VENCE!
+    // A faz aposta Temerária (+2T +1 natural = 7 >= 6), mas vence a Troca e alcança 10 Momentum -> A VENCE!
     const res = resolveDuelExchange(state, {
       stanceA: "aggressive",
       bidA: 2,
@@ -104,10 +102,10 @@ describe("Fase G — Engine Pura de Duelos 1.0 (Jokenpô, Apostas, Momentum, Ten
       competencyBonusB: 2
     });
 
-    expect(res.state.momentumA).toBe(5);
+    expect(res.state.momentumA).toBe(10);
     expect(res.state.status).toBe("decisiveStrike");
     expect(res.state.winnerSide).toBe("A");
-    expect(res.state.victoryReason).toBe("momentum5");
+    expect(res.state.victoryReason).toBe("momentum10");
   });
 
   it("Exposição por Tensão 6 (simples e dupla com tiebreaker) resolve conforme SPEC §16.5.10–11", () => {

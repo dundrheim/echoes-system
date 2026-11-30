@@ -910,12 +910,14 @@
       },
       "victoryReasons": {
         "momentum5": "Alcançou 5 Momentum!",
-        "tensionExposureA": "Adversário exposto por Tensão 6!",
-        "tensionExposureB": "Adversário exposto por Tensão 6!",
+        "momentum10": "Alcançou 10 Momentum!",
+        "tensionExposureA": "Adversário exposto por Tensão máxima!",
+        "tensionExposureB": "Adversário exposto por Tensão máxima!",
         "doubleExposure": "Dupla Exposição — vencedor da Troca conquista Golpe Decisivo!",
         "doubleExposurePriority": "Dupla Exposição empatada — decidido pela Prioridade!",
         "doubleExposureTiebreaker": "Dupla Exposição empatada sem Prioridade — rolagem final de desempate!",
         "simultaneousMomentum5": "Empate excepcional em 5 Momentum — rolagem final de desempate!",
+        "simultaneousMomentum10": "Empate excepcional em 10 Momentum — rolagem final de desempate!",
         "tiebreakerWin": "Vencedor do desempate final!"
       },
       "tiebreakerTitle": "Rolagem Final de Desempate",
@@ -1090,7 +1092,9 @@
       "deferredDamageNoPermission": "Você não tem permissão para rolar o dano deste ataque.",
       "hotbarWeaponMissing": "Esta arma não foi encontrada no personagem (pode ter sido removida).",
       "hotbarActorMissing": "O personagem associado a esta macro de arma não foi encontrado.",
-      "hotbarNoPermission": "Você não tem permissão para atacar com esta arma."
+      "hotbarNoPermission": "Você não tem permissão para atacar com esta arma.",
+      "duelStageBonusBadge": "Vantagem +{bonus}",
+      "duelExperimentalTensionBadge": "Tensão 9 (Experimental)"
     },
     "Settings": {
       "maxShiftDamageBonus": {
@@ -1106,6 +1110,12 @@
         "hint": "Quantidade de d6 adicionais em 6,6 natural (testes, dano de ataque acertado e Troca de Duelo). Nunca explode.",
         "one": "+1d6 (Padrão Echoes 1.0)",
         "two": "+2d6 (Variante Experimental)"
+      },
+      "duelTensionLimit": {
+        "name": "Limite de Tensão em Duelos",
+        "hint": "Padrão 6; 9 é experimental para duelos mais longos com 10 de Momentum. Alterar não afeta duelos já em andamento.",
+        "standard": "6 (Padrão Echoes 1.0)",
+        "experimental": "9 (Experimental — Duelos longos)"
       }
     }
   }

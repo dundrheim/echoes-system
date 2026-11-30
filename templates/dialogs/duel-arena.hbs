@@ -98,6 +98,11 @@
         <span class="echoes-dossier-tag">{{localize "ECHOES.PhaseG.arenaTag"}}</span>
         <strong data-testid="duel-round-indicator">{{localize "ECHOES.PhaseG.exchangeLabel"}} {{state.round}}</strong>
         <span class="echoes-badge" data-testid="duel-status-badge">{{statusLabel}}</span>
+        {{#if isExperimentalTension}}
+          <span class="echoes-badge echoes-spectator-badge" data-testid="duel-experimental-tension-badge">
+            {{localize "ECHOES.V1.duelExperimentalTensionBadge"}}
+          </span>
+        {{/if}}
         {{#if isSpectator}}
           <span class="echoes-badge echoes-spectator-badge" data-testid="duel-spectator-badge">
             <i class="fa-solid fa-eye" aria-hidden="true"></i>
@@ -214,8 +219,8 @@
               {{#if (echoesEq state.priority "A")}}
                 <span class="echoes-badge echoes-badge-danger" data-testid="duel-priority-A">{{localize "ECHOES.PhaseG.priorityBadge"}}</span>
               {{/if}}
-              {{#if state.advantagePendingA}}
-                <span class="echoes-badge is-good">{{localize "ECHOES.PhaseG.advantageNextBadge"}}</span>
+              {{#if stageBonusA}}
+                <span class="echoes-badge is-good" data-testid="duel-stage-bonus-A">{{localize "ECHOES.V1.duelStageBonusBadge" bonus=stageBonusA}}</span>
               {{/if}}
             </div>
           </div>
@@ -223,15 +228,21 @@
 
         <div class="echoes-duel-tracks">
           <div class="echoes-ds-track">
-            <span class="echoes-label-caps">{{localize "ECHOES.PhaseG.momentumLabel"}} (<span data-testid="duel-momentum-A">{{state.momentumA}}</span>/5)</span>
-            <div class="echoes-ds-pips">
+            <span class="echoes-label-caps">
+              {{localize "ECHOES.PhaseG.momentumLabel"}} (<span data-testid="duel-momentum-A">{{state.momentumA}}</span>/{{momentumMax}})
+              <em class="echoes-item-meta">· 3=+1 · 5=+2</em>
+            </span>
+            <div class="echoes-ds-pips echoes-duel-momentum-pips">
               {{#each momentumPipsA as |pip|}}
-                <span class="echoes-ds-pip is-success {{#if pip.filled}}is-filled{{/if}}"></span>
+                <span
+                  class="echoes-ds-pip is-success {{#if pip.filled}}is-filled{{/if}} {{#if pip.isMilestone3}}is-milestone-3{{/if}} {{#if pip.isMilestone5}}is-milestone-5{{/if}}"
+                  title="{{pip.index}}/{{../momentumMax}}"
+                ></span>
               {{/each}}
             </div>
           </div>
           <div class="echoes-ds-track">
-            <span class="echoes-label-caps">{{localize "ECHOES.PhaseG.tensionLabel"}} (<span data-testid="duel-tension-A">{{state.tensionA}}</span>/6)</span>
+            <span class="echoes-label-caps">{{localize "ECHOES.PhaseG.tensionLabel"}} (<span data-testid="duel-tension-A">{{state.tensionA}}</span>/{{tensionLimit}})</span>
             <div class="echoes-ds-pips">
               {{#each tensionPipsA as |pip|}}
                 <span class="echoes-ds-pip is-failure {{#if pip.filled}}is-filled{{/if}}"></span>
@@ -309,8 +320,8 @@
               {{#if (echoesEq state.priority "B")}}
                 <span class="echoes-badge echoes-badge-danger" data-testid="duel-priority-B">{{localize "ECHOES.PhaseG.priorityBadge"}}</span>
               {{/if}}
-              {{#if state.advantagePendingB}}
-                <span class="echoes-badge is-good">{{localize "ECHOES.PhaseG.advantageNextBadge"}}</span>
+              {{#if stageBonusB}}
+                <span class="echoes-badge is-good" data-testid="duel-stage-bonus-B">{{localize "ECHOES.V1.duelStageBonusBadge" bonus=stageBonusB}}</span>
               {{/if}}
             </div>
           </div>
@@ -318,15 +329,21 @@
 
         <div class="echoes-duel-tracks">
           <div class="echoes-ds-track">
-            <span class="echoes-label-caps">{{localize "ECHOES.PhaseG.momentumLabel"}} (<span data-testid="duel-momentum-B">{{state.momentumB}}</span>/5)</span>
-            <div class="echoes-ds-pips">
+            <span class="echoes-label-caps">
+              {{localize "ECHOES.PhaseG.momentumLabel"}} (<span data-testid="duel-momentum-B">{{state.momentumB}}</span>/{{momentumMax}})
+              <em class="echoes-item-meta">· 3=+1 · 5=+2</em>
+            </span>
+            <div class="echoes-ds-pips echoes-duel-momentum-pips">
               {{#each momentumPipsB as |pip|}}
-                <span class="echoes-ds-pip is-success {{#if pip.filled}}is-filled{{/if}}"></span>
+                <span
+                  class="echoes-ds-pip is-success {{#if pip.filled}}is-filled{{/if}} {{#if pip.isMilestone3}}is-milestone-3{{/if}} {{#if pip.isMilestone5}}is-milestone-5{{/if}}"
+                  title="{{pip.index}}/{{../momentumMax}}"
+                ></span>
               {{/each}}
             </div>
           </div>
           <div class="echoes-ds-track">
-            <span class="echoes-label-caps">{{localize "ECHOES.PhaseG.tensionLabel"}} (<span data-testid="duel-tension-B">{{state.tensionB}}</span>/6)</span>
+            <span class="echoes-label-caps">{{localize "ECHOES.PhaseG.tensionLabel"}} (<span data-testid="duel-tension-B">{{state.tensionB}}</span>/{{tensionLimit}})</span>
             <div class="echoes-ds-pips">
               {{#each tensionPipsB as |pip|}}
                 <span class="echoes-ds-pip is-failure {{#if pip.filled}}is-filled{{/if}}"></span>

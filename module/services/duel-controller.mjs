@@ -9,6 +9,7 @@ import {
 } from "./duel-engine.mjs";
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
 import { resolveLiveActorSync, resolveLiveDisplayName } from "./rename-sync.mjs";
+import { evaluateNatural2d6Faces, getConfiguredNaturalCritBonusDice } from "./rolls.mjs";
 
 /**
  * Controlador Autoritativo Multiplayer de Duelos 1.0 (Foundry VTT v14).
@@ -112,7 +113,30 @@ async function saveActiveDuelState(state) {
   return cloned;
 }
 
+export function getConfiguredDuelTensionLimit() {
+  try {
+    const val = Number(game?.settings?.get(SYSTEM_ID, "duelTensionLimit"));
+    if (val === RULES.duelTensionExperimental) return RULES.duelTensionExperimental;
+  } catch {
+    // fallback fora do Foundry
+  }
+  return RULES.duelTensionDefault;
+}
+
 export function registerDuelSettingsAndQueries() {
+  game.settings.register(SYSTEM_ID, "duelTensionLimit", {
+    name: "ECHOES.Settings.duelTensionLimit.name",
+    hint: "ECHOES.Settings.duelTensionLimit.hint",
+    scope: "world",
+    config: true,
+    type: Number,
+    default: RULES.duelTensionDefault,
+    choices: {
+      6: "ECHOES.Settings.duelTensionLimit.standard",
+      9: "ECHOES.Settings.duelTensionLimit.experimental"
+    }
+  });
+
   game.settings.register(SYSTEM_ID, DUEL_SETTING_KEY, {
     name: "Estado Ativo do Duelo Echoes",
     scope: "world",
@@ -266,7 +290,9 @@ export async function startDuelSession({
     competencyA: { attributeId: attributeA, skillId: skillA, ...compA },
     competencyB: { attributeId: attributeB, skillId: skillB, ...compB },
     showToAll: Boolean(showToAll),
-    publishExchangeCards: publishExchangeCards !== false
+    publishExchangeCards: publishExchangeCards !== false,
+    tensionLimit: getConfiguredDuelTensionLimit(),
+    momentumMax: RULES.duelMomentumMax
   });
 
   gmSecretChoices.clear();
@@ -391,21 +417,49 @@ async function resolveCurrentDuelRoundAuthoritative(state, choiceA, choiceB) {
   await rollA.evaluate();
   await rollB.evaluate();
 
+  const facesA = extractDieFaces(rollA);
+  const facesB = extractDieFaces(rollB);
+  const critDiceSetting = getConfiguredNaturalCritBonusDice();
+  const natA = evaluateNatural2d6Faces(facesA, { bonusDice: critDiceSetting });
+  const natB = evaluateNatural2d6Faces(facesB, { bonusDice: critDiceSetting });
+
+  const rollsForChat = [rollA, rollB];
+  let critBonusA = 0;
+  let critBonusB = 0;
+  if (natA.isNaturalCrit && natA.bonusFormula) {
+    const crA = new foundry.dice.Roll(natA.bonusFormula);
+    await crA.evaluate();
+    critBonusA = Number(crA.total) || 0;
+    rollsForChat.push(crA);
+  }
+  if (natB.isNaturalCrit && natB.bonusFormula) {
+    const crB = new foundry.dice.Roll(natB.bonusFormula);
+    await crB.evaluate();
+    critBonusB = Number(crB.total) || 0;
+    rollsForChat.push(crB);
+  }
+
   const { state: resolvedState, result } = resolveDuelExchange(state, {
     stanceA: choiceA.stance,
     bidA: choiceA.bid,
     roll2d6A: rollA.total,
-    facesA: extractDieFaces(rollA),
+    facesA,
     competencyBonusA: compA.bonus,
+    critBonusA,
+    isNaturalCritA: natA.isNaturalCrit,
+    isNaturalFumbleA: natA.isNaturalFumble,
     stanceB: choiceB.stance,
     bidB: choiceB.bid,
     roll2d6B: rollB.total,
-    facesB: extractDieFaces(rollB),
-    competencyBonusB: compB.bonus
+    facesB,
+    competencyBonusB: compB.bonus,
+    critBonusB,
+    isNaturalCritB: natB.isNaturalCrit,
+    isNaturalFumbleB: natB.isNaturalFumble
   });
 
   await saveActiveDuelState(resolvedState);
-  await postDuelExchangeChat(resolvedState, result, [rollA, rollB]);
+  await postDuelExchangeChat(resolvedState, result, rollsForChat);
   return { state: resolvedState, result };
 }
 
@@ -528,13 +582,15 @@ export async function gmAdjustDuelState(patch = {}) {
   if (!game.user?.isGM) return null;
   const state = getActiveDuelState();
   if (!state) return null;
+  const mMax = Number(state.momentumMax) || RULES.duelMomentumMax;
+  const tLim = Number(state.tensionLimit) || RULES.duelTensionDefault;
   const next = {
     ...state,
     ...patch,
-    momentumA: Math.max(0, Math.min(RULES.duelMomentumMax, Math.trunc(Number(patch.momentumA ?? state.momentumA) || 0))),
-    momentumB: Math.max(0, Math.min(RULES.duelMomentumMax, Math.trunc(Number(patch.momentumB ?? state.momentumB) || 0))),
-    tensionA: Math.max(0, Math.min(RULES.duelTensionMax, Math.trunc(Number(patch.tensionA ?? state.tensionA) || 0))),
-    tensionB: Math.max(0, Math.min(RULES.duelTensionMax, Math.trunc(Number(patch.tensionB ?? state.tensionB) || 0))),
+    momentumA: Math.max(0, Math.min(mMax, Math.trunc(Number(patch.momentumA ?? state.momentumA) || 0))),
+    momentumB: Math.max(0, Math.min(mMax, Math.trunc(Number(patch.momentumB ?? state.momentumB) || 0))),
+    tensionA: Math.max(0, Math.min(tLim, Math.trunc(Number(patch.tensionA ?? state.tensionA) || 0))),
+    tensionB: Math.max(0, Math.min(tLim, Math.trunc(Number(patch.tensionB ?? state.tensionB) || 0))),
     stateVersion: state.stateVersion + 1
   };
   return saveActiveDuelState(next);

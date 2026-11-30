@@ -4,7 +4,7 @@ import {
   resolveLiveDisplayName,
   sortLocalizedEntries
 } from "../services/rename-sync.mjs";
-import { buildExchangeNarrativeSummary } from "../services/duel-engine.mjs";
+import { buildExchangeNarrativeSummary, getDuelMomentumStageBonus } from "../services/duel-engine.mjs";
 import {
   canUserControlDuelSide,
   executeDecisiveStrike,
@@ -223,8 +223,16 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
       technical: game.i18n.localize("ECHOES.PhaseG.stances.technical")
     };
 
-    const buildPips = (value, max) =>
-      Array.from({ length: max }, (_, idx) => ({ index: idx + 1, filled: idx < value }));
+    const buildPips = (value, max, { milestones = [] } = {}) =>
+      Array.from({ length: max }, (_, idx) => {
+        const index = idx + 1;
+        return {
+          index,
+          filled: idx < value,
+          isMilestone3: milestones.includes(3) && index === 3,
+          isMilestone5: milestones.includes(5) && index === 5
+        };
+      });
 
     const buildStanceOpts = (side) =>
       DUEL_STANCES.map((s) => ({
@@ -250,14 +258,18 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
       const bonusTagsA = [];
       if (h.jokenpoBonusA) bonusTagsA.push(`+${h.jokenpoBonusA} ${game.i18n.localize("ECHOES.PhaseH.postureShort")}`);
       if (h.bidRollBonusA) bonusTagsA.push(`+${h.bidRollBonusA} ${game.i18n.localize("ECHOES.PhaseH.bidShort")}`);
-      if (h.advBonusA) bonusTagsA.push(`+${h.advBonusA} ${game.i18n.localize("ECHOES.PhaseH.milestoneShort")}`);
+      if (h.stageBonusA || h.advBonusA) bonusTagsA.push(`+${h.stageBonusA ?? h.advBonusA} ${game.i18n.localize("ECHOES.PhaseG.momentumLabel")}`);
       if (h.firstRoundPrioA) bonusTagsA.push(`+${h.firstRoundPrioA} ${game.i18n.localize("ECHOES.PhaseH.priorityShort")}`);
+      if (h.isNaturalCritA) bonusTagsA.push(`6,6 (+${h.critBonusA || 0})`);
+      if (h.isNaturalFumbleA) bonusTagsA.push("1,1");
 
       const bonusTagsB = [];
       if (h.jokenpoBonusB) bonusTagsB.push(`+${h.jokenpoBonusB} ${game.i18n.localize("ECHOES.PhaseH.postureShort")}`);
       if (h.bidRollBonusB) bonusTagsB.push(`+${h.bidRollBonusB} ${game.i18n.localize("ECHOES.PhaseH.bidShort")}`);
-      if (h.advBonusB) bonusTagsB.push(`+${h.advBonusB} ${game.i18n.localize("ECHOES.PhaseH.milestoneShort")}`);
+      if (h.stageBonusB || h.advBonusB) bonusTagsB.push(`+${h.stageBonusB ?? h.advBonusB} ${game.i18n.localize("ECHOES.PhaseG.momentumLabel")}`);
       if (h.firstRoundPrioB) bonusTagsB.push(`+${h.firstRoundPrioB} ${game.i18n.localize("ECHOES.PhaseH.priorityShort")}`);
+      if (h.isNaturalCritB) bonusTagsB.push(`6,6 (+${h.critBonusB || 0})`);
+      if (h.isNaturalFumbleB) bonusTagsB.push("1,1");
 
       return {
         ...h,
@@ -312,6 +324,11 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
       && !isSpectator
       && (isGM || (state.winnerSide === "A" && canControlA) || (state.winnerSide === "B" && canControlB));
 
+    const momentumMax = Number(state.momentumMax) || RULES.duelMomentumMax;
+    const tensionLimit = Number(state.tensionLimit) || RULES.duelTensionDefault;
+    const stageBonusA = getDuelMomentumStageBonus(state.momentumA);
+    const stageBonusB = getDuelMomentumStageBonus(state.momentumB);
+
     return {
       hasDuel: true,
       isGM,
@@ -319,6 +336,11 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
       showToAll: Boolean(state.showToAll),
       publishExchangeCards: state.publishExchangeCards !== false,
       state: liveState,
+      momentumMax,
+      tensionLimit,
+      isExperimentalTension: tensionLimit === RULES.duelTensionExperimental,
+      stageBonusA,
+      stageBonusB,
       statusLabel,
       isWaiting: state.status === "waiting",
       isDecisiveStrike: state.status === "decisiveStrike",
@@ -331,10 +353,10 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
       canControlB,
       canPickA: state.status === "waiting" && canControlA && !state.lockedA,
       canPickB: state.status === "waiting" && canControlB && !state.lockedB,
-      momentumPipsA: buildPips(state.momentumA, RULES.duelMomentumMax),
-      momentumPipsB: buildPips(state.momentumB, RULES.duelMomentumMax),
-      tensionPipsA: buildPips(state.tensionA, RULES.duelTensionMax),
-      tensionPipsB: buildPips(state.tensionB, RULES.duelTensionMax),
+      momentumPipsA: buildPips(state.momentumA, momentumMax, { milestones: [3, 5] }),
+      momentumPipsB: buildPips(state.momentumB, momentumMax, { milestones: [3, 5] }),
+      tensionPipsA: buildPips(state.tensionA, tensionLimit),
+      tensionPipsB: buildPips(state.tensionB, tensionLimit),
       stanceOptionsA: buildStanceOpts("A"),
       stanceOptionsB: buildStanceOpts("B"),
       bidOptionsA: buildBidOpts("A"),
@@ -424,24 +446,26 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const state = getActiveDuelState();
     if (!state || !game.user.isGM) return;
 
+    const mMax = Number(state.momentumMax) || RULES.duelMomentumMax;
+    const tLim = Number(state.tensionLimit) || RULES.duelTensionDefault;
     const content = `
       <div class="echoes-dialog-form">
         <div class="echoes-form-grid echoes-cols-2">
           <label class="echoes-field">
-            <span>Momentum ${foundry.utils.escapeHTML(state.actorAName)} (0–5)</span>
-            <input type="number" name="momentumA" value="${state.momentumA}" min="0" max="5" step="1" />
+            <span>Momentum ${foundry.utils.escapeHTML(state.actorAName)} (0–${mMax})</span>
+            <input type="number" name="momentumA" value="${state.momentumA}" min="0" max="${mMax}" step="1" />
           </label>
           <label class="echoes-field">
-            <span>Tensão ${foundry.utils.escapeHTML(state.actorAName)} (0–6)</span>
-            <input type="number" name="tensionA" value="${state.tensionA}" min="0" max="6" step="1" />
+            <span>Tensão ${foundry.utils.escapeHTML(state.actorAName)} (0–${tLim})</span>
+            <input type="number" name="tensionA" value="${state.tensionA}" min="0" max="${tLim}" step="1" />
           </label>
           <label class="echoes-field">
-            <span>Momentum ${foundry.utils.escapeHTML(state.actorBName)} (0–5)</span>
-            <input type="number" name="momentumB" value="${state.momentumB}" min="0" max="5" step="1" />
+            <span>Momentum ${foundry.utils.escapeHTML(state.actorBName)} (0–${mMax})</span>
+            <input type="number" name="momentumB" value="${state.momentumB}" min="0" max="${mMax}" step="1" />
           </label>
           <label class="echoes-field">
-            <span>Tensão ${foundry.utils.escapeHTML(state.actorBName)} (0–6)</span>
-            <input type="number" name="tensionB" value="${state.tensionB}" min="0" max="6" step="1" />
+            <span>Tensão ${foundry.utils.escapeHTML(state.actorBName)} (0–${tLim})</span>
+            <input type="number" name="tensionB" value="${state.tensionB}" min="0" max="${tLim}" step="1" />
           </label>
         </div>
       </div>

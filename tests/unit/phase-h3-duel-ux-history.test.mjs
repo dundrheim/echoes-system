@@ -64,7 +64,7 @@ describe("Fase H3 — Duelos: Configurações GM, ExchangeId Idempotente e Hist�
     expect(text).toContain("Técnica");
     expect(text).toContain("+3 Momentum");
     expect(text).toContain("leitura tática superior (+2)");
-    expect(text).toContain("marco de 3 Momentum");
+    expect(text).toContain("3+ Momentum (+1 a partir da próxima Troca)");
   });
 
   it("gera narrativa determinística para empate resolvido por Prioridade e empate puro sem Prioridade", () => {
