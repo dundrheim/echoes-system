@@ -370,3 +370,141 @@ export function getConsequencePenalty(sequelasOrWounds = {}, skillId = null, { a
   const penalty = Math.max(RULES.maxConsequencePenalty, worstPenalty);
   return { penalty, sources, autoRecommended };
 }
+
+const EXTRA_ATTACK_TIER_RANK = Object.freeze({
+  none: 0,
+  minor: 1,
+  major: 2,
+  extreme: 3
+});
+
+/**
+ * Etapa 1 — Resolve a capacidade efetiva de `Ataque Adicional` de um ator a partir de seus Dons/Manifestações ativos.
+ * Múltiplos Dons/Manifestações com `extraAttack` NÃO empilham usos nem concedem mais de 1 ataque extra por turno:
+ * prevalece a maior intensidade ativa (`extreme` > `major` > `minor`).
+ */
+export function resolveActorExtraAttackCapability(items = []) {
+  const list = Array.isArray(items) ? items : Array.from(items ?? []);
+  const giftMap = new Map();
+  for (const item of list) {
+    if (item?.type === "gift") giftMap.set(item.id ?? item._id, item);
+  }
+
+  let bestTier = "none";
+  let sourceLabel = "";
+  let sourceCount = 0;
+
+  for (const item of list) {
+    if (item?.type !== "manifestation" || !item.system?.active) continue;
+    const parentGift = item.system.giftId ? giftMap.get(item.system.giftId) : null;
+    if (parentGift && !parentGift.system?.active) continue;
+
+    const instances = Array.isArray(item.system.effectInstances) ? item.system.effectInstances : [];
+    for (const inst of instances) {
+      if (!inst || inst.enabled === false || inst.type !== "extraAttack") continue;
+      const tier = ["minor", "major", "extreme"].includes(inst.config?.intensity)
+        ? inst.config.intensity
+        : "minor";
+      sourceCount += 1;
+      if (EXTRA_ATTACK_TIER_RANK[tier] > EXTRA_ATTACK_TIER_RANK[bestTier]) {
+        bestTier = tier;
+        sourceLabel = parentGift ? `${item.name} (${parentGift.name})` : (item.name || "Ataque Adicional");
+      }
+    }
+  }
+
+  if (bestTier === "none") {
+    return {
+      hasCapability: false,
+      tier: null,
+      sceneCap: 0,
+      perTurnCap: 1,
+      hitPenalty: RULES.extraAttackHitPenalty,
+      sourceLabel: "",
+      sourceCount: 0
+    };
+  }
+
+  return {
+    hasCapability: true,
+    tier: bestTier,
+    sceneCap: RULES.extraAttackUsesPerScene[bestTier],
+    perTurnCap: 1,
+    hitPenalty: RULES.extraAttackHitPenalty,
+    sourceLabel,
+    sourceCount
+  };
+}
+
+/**
+ * Etapa 1 — Avalia elegibilidade de realizar um Ataque Adicional neste momento.
+ * - Bloqueia em Reações, AoO, Duelos e Ataques em Área.
+ * - Bloqueia se já usou ataque adicional neste turno (máx. 1/turno, sem recursão).
+ * - Bloqueia se usos da cena esgotaram (Menor 1/cena, Maior 2/cena; Extrema ilimitado na cena, 1/turno).
+ * - Permite exceção explícita do GM apenas para monstros/NPCs (`isMonsterGmOverride`).
+ */
+export function evaluateExtraAttackAvailability({
+  capability = null,
+  state = {},
+  context = "mainAttack",
+  isMonsterGmOverride = false
+} = {}) {
+  const blockedContexts = new Set(["reaction", "aoo", "duel", "areaAttack"]);
+  if (blockedContexts.has(context)) {
+    return {
+      available: false,
+      hitPenalty: RULES.extraAttackHitPenalty,
+      usesRemainingInScene: 0,
+      reason: "blockedContext"
+    };
+  }
+
+  if (isMonsterGmOverride) {
+    return {
+      available: true,
+      hitPenalty: RULES.extraAttackHitPenalty,
+      usesRemainingInScene: null,
+      reason: null,
+      isGmOverride: true
+    };
+  }
+
+  if (!capability?.hasCapability) {
+    return {
+      available: false,
+      hitPenalty: RULES.extraAttackHitPenalty,
+      usesRemainingInScene: 0,
+      reason: "noCapability"
+    };
+  }
+
+  const spent = Math.max(0, Math.trunc(Number(state?.extraAttackSceneUsesSpent ?? state?.sceneUsesSpent ?? 0)));
+  const usedThisTurn = Boolean(state?.extraAttackUsedThisTurn ?? state?.usedThisTurn ?? false);
+  const sceneCap = capability.sceneCap;
+  const usesRemainingInScene = sceneCap === null ? null : Math.max(0, sceneCap - spent);
+
+  if (usedThisTurn) {
+    return {
+      available: false,
+      hitPenalty: RULES.extraAttackHitPenalty,
+      usesRemainingInScene,
+      reason: "usedThisTurn"
+    };
+  }
+
+  if (sceneCap !== null && spent >= sceneCap) {
+    return {
+      available: false,
+      hitPenalty: RULES.extraAttackHitPenalty,
+      usesRemainingInScene: 0,
+      reason: "sceneUsesExhausted"
+    };
+  }
+
+  return {
+    available: true,
+    hitPenalty: RULES.extraAttackHitPenalty,
+    usesRemainingInScene,
+    reason: null
+  };
+}

@@ -337,23 +337,28 @@ export async function updateCombatantResources(combatant, nextResources) {
 
   const actor = combatant.actor;
   if (actor && (game.user.isGM || actor.isOwner)) {
-    await actor.update({
+    const upd = {
       "system.combatResources.mainActionUsed": normalized.mainActionUsed,
       "system.combatResources.movementUsed": normalized.movementUsed,
       "system.combatResources.reactionUsed": normalized.reactionUsed
-    });
+    };
+    if (normalized.resetExtraAttackTurn) {
+      upd["system.combatResources.extraAttackUsedThisTurn"] = false;
+    }
+    await actor.update(upd);
   }
   return normalized;
 }
 
 /**
  * Hook de início de turno no Combat Tracker (somente GM executa para evitar duplicações):
- * Reseta Ação Principal, Movimento e Reação exclusivamente do combatente cujo turno iniciou.
+ * Reseta Ação Principal, Movimento, Reação e trava de turno de Ataque Adicional exclusivamente
+ * do combatente cujo turno iniciou. NUNCA reseta usos por cena de Ataque Adicional!
  */
 export async function handleCombatTurnStart(combat, combatant) {
   if (!game.user?.isGM || !combat || !combatant) return null;
   const current = getCombatantResourceState(combatant);
-  const reset = resetTurnResources(current);
+  const reset = { ...resetTurnResources(current), resetExtraAttackTurn: true };
   return updateCombatantResources(combatant, reset);
 }
 
@@ -543,7 +548,8 @@ export async function performOpportunityAttack(combat, reactorCombatant, targetC
       const { openAttackDialog } = await import("../ui/dialogs.mjs");
       await openAttackDialog(reactorCombatant.actor, meleeWeapon, {
         preselectedTargetActor: targetCombatant.actor,
-        defaultRange: "immediate"
+        defaultRange: "immediate",
+        attackContext: "aoo"
       });
     }
   }

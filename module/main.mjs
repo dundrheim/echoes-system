@@ -59,6 +59,10 @@ import {
   restoreDeterminationNewSession
 } from "./services/determination.mjs";
 import {
+  evaluateExtraAttackAvailability,
+  resetActorExtraAttackSceneUses,
+  resetActorExtraAttackTurn,
+  resolveActorExtraAttackCapability,
   summarizeActorGiftModifiers,
   triggerManifestationUse
 } from "./services/gifts.mjs";
@@ -273,6 +277,10 @@ Hooks.once("init", async () => {
     restoreDeterminationNewSession,
     summarizeActorGiftModifiers,
     triggerManifestationUse,
+    resolveActorExtraAttackCapability,
+    evaluateExtraAttackAvailability,
+    resetActorExtraAttackSceneUses,
+    resetActorExtraAttackTurn,
     openTacticalPanel,
     setCombatEngagement,
     setCombatAbstractRange,

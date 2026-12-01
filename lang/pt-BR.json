@@ -394,6 +394,10 @@
           "label": "Ataque em Área",
           "description": "Estende efeito ofensivo a múltiplos alvos em uma zona."
         },
+        "extraAttack": {
+          "label": "Ataque Adicional",
+          "description": "Durante uma Ação Principal usada para atacar, permite 1 ataque extra opcional com −2 no acerto: Menor (1/cena, 3 PM), Maior (2/cena, 6 PM) ou Extrema (1/turno, 9 PM — já inclui passividade). Máx. 1/turno."
+        },
         "enhancedMobility": {
           "label": "Mobilidade Aprimorada",
           "description": "Aumenta deslocamento, salto ou velocidade."
@@ -1082,6 +1086,20 @@
       "recklessOption": "Ataque Inconsequente (+{bonus} no ataque; abre sua Guarda)",
       "recklessTag": "Inconsequente +{bonus}",
       "recklessRequiresHighGuard": "Ataque Inconsequente exige Guarda Alta disponível.",
+      "extraAttackLabel": "Ataque Adicional",
+      "extraAttackOption": "Ataque Adicional (−2 no acerto)",
+      "extraAttackTag": "Ataque Adicional −2",
+      "extraAttackPerTurnHint": "1/turno disponível",
+      "extraAttackSceneRemaining": "{remaining}/{cap} na cena",
+      "extraAttackResetSceneBtn": "Nova Cena (Resetar Usos)",
+      "extraAttackResetTurnBtn": "Novo Turno",
+      "extraAttackGmMonsterOverride": "Exceção do Mestre para monstro/NPC (−2 no acerto)",
+      "extraAttackReasons": {
+        "noCapability": "Sem Manifestação ativa de Ataque Adicional",
+        "usedThisTurn": "Já usado neste turno (máx. 1/turno)",
+        "sceneUsesExhausted": "Usos da cena esgotados",
+        "blockedContext": "Indisponível em Reação, AoO, Duelo ou Área"
+      },
       "naturalCritLabel": "Crítico Natural (6,6)",
       "naturalCritBadge": "CRÍTICO NATURAL (6,6)",
       "naturalCritDamageHint": "+{formula} no dano se o ataque acertar (não altera o acerto).",

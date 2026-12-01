@@ -130,7 +130,9 @@ export function createCombatResourcesSchemaField() {
   return new fields.SchemaField({
     reactionUsed: new fields.BooleanField({ required: true, initial: false }),
     mainActionUsed: new fields.BooleanField({ required: true, initial: false }),
-    movementUsed: new fields.BooleanField({ required: true, initial: false })
+    movementUsed: new fields.BooleanField({ required: true, initial: false }),
+    extraAttackUsedThisTurn: new fields.BooleanField({ required: true, initial: false }),
+    extraAttackSceneUsesSpent: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0, min: 0 })
   });
 }
 

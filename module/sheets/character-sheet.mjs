@@ -27,7 +27,11 @@ import { openDeathSavePanel } from "../services/death-saves.mjs";
 import { openDeterminationDialog } from "../services/determination.mjs";
 import {
   classifyManifestationActivation,
+  evaluateExtraAttackAvailability,
   findSupernaturalAttackInstance,
+  resetActorExtraAttackSceneUses,
+  resetActorExtraAttackTurn,
+  resolveActorExtraAttackCapability,
   summarizeActorGiftModifiers,
   triggerManifestationUse
 } from "../services/gifts.mjs";
@@ -117,6 +121,8 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       removeEffectInstance: EchoesCharacterSheet.#onRemoveEffectInstance,
       useManifestation: EchoesCharacterSheet.#onUseManifestation,
       resetManifestationUses: EchoesCharacterSheet.#onResetManifestationUses,
+      resetExtraAttackScene: EchoesCharacterSheet.#onResetExtraAttackScene,
+      resetExtraAttackTurn: EchoesCharacterSheet.#onResetExtraAttackTurn,
       createItem: EchoesCharacterSheet.#onCreateItem,
       openCompendiumPack: EchoesCharacterSheet.#onOpenCompendiumPack,
       editItem: EchoesCharacterSheet.#onEditItem,
@@ -482,6 +488,27 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       hasAny: activeBonusPills.length > 0 || suppressedPills.length > 0,
       activeBonusPills,
       suppressedPills
+    };
+
+    // Etapa 1: Estado explícito de Ataque Adicional (por cena e por turno, separado de troca de round)
+    const eaCap = resolveActorExtraAttackCapability(allItems);
+    const eaEval = evaluateExtraAttackAvailability({
+      capability: eaCap,
+      state: system.combatResources ?? {},
+      context: "mainAttack"
+    });
+    const eaSpent = Math.max(0, Math.trunc(Number(system.combatResources?.extraAttackSceneUsesSpent ?? 0)));
+    context.extraAttackSummary = {
+      hasCapability: eaCap.hasCapability,
+      available: eaEval.available,
+      tierLabel: eaCap.tier ? game.i18n.localize(`ECHOES.Manifestations.intensities.${eaCap.tier}`) : "",
+      sourceLabel: eaCap.sourceLabel,
+      unlimitedScene: eaCap.sceneCap === null,
+      sceneCap: eaCap.sceneCap,
+      usesSpent: eaSpent,
+      usesRemaining: eaEval.usesRemainingInScene,
+      usedThisTurn: Boolean(system.combatResources?.extraAttackUsedThisTurn),
+      reasonLabel: eaEval.reason ? game.i18n.localize(`ECHOES.V1.extraAttackReasons.${eaEval.reason}`) : ""
     };
 
     context.orphanManifestations = manifestationItems
@@ -1057,6 +1084,16 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     const filtered = list.filter((s) => s.id !== seqId);
     if (filtered.length === list.length) return;
     await this.document.update({ "system.sequelas": filtered });
+  }
+
+  static async #onResetExtraAttackScene() {
+    if (!this.isEditable) return;
+    await resetActorExtraAttackSceneUses(this.document);
+  }
+
+  static async #onResetExtraAttackTurn() {
+    if (!this.isEditable) return;
+    await resetActorExtraAttackTurn(this.document);
   }
 
   static async #onOpenMigrationWizard() {

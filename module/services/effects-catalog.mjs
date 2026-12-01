@@ -15,7 +15,7 @@ export const EFFECT_CATEGORIES = Object.freeze([
   Object.freeze({
     id: "offensiveControl",
     labelKey: "ECHOES.Effects.Categories.offensiveControl",
-    expectedCount: 8
+    expectedCount: 9
   }),
   Object.freeze({
     id: "mobilityTransformation",
@@ -266,6 +266,21 @@ export const EFFECT_CATALOG = Object.freeze([
     supportsMultipleInstances: true,
     configFields: ["targetScope", "scope", "notes"],
     defaultConfig: { targetScope: "", scope: "", notes: "" }
+  }),
+  Object.freeze({
+    id: "extraAttack",
+    category: "offensiveControl",
+    label: "Ataque Adicional",
+    labelKey: "ECHOES.Effects.Items.extraAttack.label",
+    description: "Durante uma Ação Principal usada para atacar, permite 1 ataque extra opcional com −2 no acerto: Menor (1/cena, 3 PM), Maior (2/cena, 6 PM) ou Extrema (1/turno, 9 PM — já inclui passividade). Máx. 1/turno.",
+    descriptionKey: "ECHOES.Effects.Items.extraAttack.description",
+    automationStatus: "automated",
+    applicability: "attack",
+    includesPassiveCost: true,
+    experimentalPmCosts: RULES.extraAttackPmCosts,
+    supportsMultipleInstances: true,
+    configFields: ["intensity", "scope", "notes"],
+    defaultConfig: { intensity: "minor", scope: "", notes: "" }
   }),
 
   // =========================================================================
@@ -573,6 +588,8 @@ export function resolveInstanceAutomationStatus(instance) {
       return resolveEffectIntensityBonus(cfg) !== 0 ? "automated" : "manual";
     case "increaseMaxHP":
       return resolveEffectIntensityBonus(cfg) !== 0 ? "automated" : "manual";
+    case "extraAttack":
+      return ["minor", "major", "extreme"].includes(cfg.intensity) ? "automated" : "manual";
     case "amplifyDamage":
       return resolveEffectIntensityBonus(cfg) !== 0 ? "automated" : "manual";
     case "amplifyTest":

@@ -23,6 +23,9 @@
       {{#if recklessApplied}}
         <span class="echoes-chat-tag is-alert" data-testid="chat-reckless-tag">{{localize "ECHOES.V1.recklessTag" bonus=recklessBonus}}</span>
       {{/if}}
+      {{#if isExtraAttack}}
+        <span class="echoes-chat-tag is-alert" data-testid="chat-extra-attack-tag">{{localize "ECHOES.V1.extraAttackTag"}}</span>
+      {{/if}}
       {{#if surprise}}
         <span class="echoes-chat-tag is-alert" data-testid="chat-surprise-tag">{{localize "ECHOES.Combat.surprise"}} +4</span>
       {{/if}}

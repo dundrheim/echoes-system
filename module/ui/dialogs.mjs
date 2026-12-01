@@ -2,6 +2,8 @@ import { ATTRIBUTE_IDS, SKILL_IDS, RANGE_BANDS } from "../constants.mjs";
 import { ECHOES_CONFIG } from "../config.mjs";
 import {
   collectActiveManifestationModifiers,
+  evaluateExtraAttackAvailability,
+  resolveActorExtraAttackCapability,
   resolveStackedModifiers,
   getConsequencePenalty
 } from "../services/modifiers.mjs";
@@ -417,7 +419,8 @@ export async function openAttackDialog(
     preselectedTargetActor = null,
     defaultRange = null,
     defaultSituationalAttackBonus = 0,
-    defaultSituationalDamageBonus = 0
+    defaultSituationalDamageBonus = 0,
+    attackContext = "mainAttack"
   } = {}
 ) {
   if (!actor || !weapon) return null;
@@ -469,18 +472,42 @@ export async function openAttackDialog(
 
   const attackerGuardHigh = actor.system?.guard?.high !== false;
   const recklessBonus = getConfiguredRecklessAttackBonus();
+  const extraAttackCap = resolveActorExtraAttackCapability(actor.items);
+  const isNpcMonsterGm = Boolean(game.user.isGM && actor.type === "npc");
+  const extraAttackEval = evaluateExtraAttackAvailability({
+    capability: extraAttackCap,
+    state: actor.system?.combatResources ?? {},
+    context: attackContext,
+    isMonsterGmOverride: false
+  });
+  const showExtraAttackOption = Boolean(extraAttackCap.hasCapability || isNpcMonsterGm);
+  const extraAttackStatusLabel = extraAttackEval.available
+    ? (extraAttackCap.sceneCap === null
+        ? game.i18n.localize("ECHOES.V1.extraAttackPerTurnHint")
+        : game.i18n.format("ECHOES.V1.extraAttackSceneRemaining", {
+            remaining: extraAttackEval.usesRemainingInScene,
+            cap: extraAttackCap.sceneCap
+          }))
+    : (extraAttackEval.reason
+        ? game.i18n.localize(`ECHOES.V1.extraAttackReasons.${extraAttackEval.reason}`)
+        : "");
 
   const content = await foundry.applications.handlebars.renderTemplate(
     "systems/echoes/templates/dialogs/attack.hbs",
     {
       weapon,
       isGM: game.user.isGM,
+      isNpcMonsterGm,
       isMeleeWeapon,
       firearmSize,
       firearmSizeLabel: firearmSize ? game.i18n.localize(`ECHOES.FirearmSizes.${firearmSize}`) : null,
       firearmPenaltyIfEngaged,
       canReckless: attackerGuardHigh,
       recklessBonus,
+      showExtraAttackOption,
+      canUseExtraAttack: extraAttackEval.available,
+      extraAttackStatusLabel,
+      extraAttackContextBlocked: extraAttackEval.reason === "blockedContext",
       targetOptions,
       rangeOptions,
       damageTypeLabel: game.i18n.localize(`ECHOES.DamageTypes.${sys.damageType}`),
@@ -515,6 +542,8 @@ export async function openAttackDialog(
       const gmOverrideEl = root.querySelector('[name="gmRangeOverride"]');
       const engagedEl = root.querySelector('[name="engaged"]');
       const recklessEl = root.querySelector('[name="recklessAttack"]');
+      const extraAttackEl = root.querySelector('[name="extraAttack"]');
+      const gmExtraOverrideEl = root.querySelector('[name="gmExtraAttackOverride"]');
       const armorAppEl = root.querySelector('[name="armorApplicable"]');
       const flankEl = root.querySelector('[name="flankBonus"]');
       const surpriseEl = root.querySelector('[name="surprise"]');
@@ -532,6 +561,11 @@ export async function openAttackDialog(
         const gmOverride = Boolean(gmOverrideEl?.checked);
         const engaged = Boolean(engagedEl?.checked);
         const recklessAtkBonus = Boolean(recklessEl?.checked && !recklessEl?.disabled) ? recklessBonus : 0;
+        const extraAtkChecked = Boolean(
+          (extraAttackEl?.checked && !extraAttackEl?.disabled)
+          || (gmExtraOverrideEl?.checked && !gmExtraOverrideEl?.disabled)
+        );
+        const extraAtkPenalty = extraAtkChecked ? -2 : 0;
         const armorApplicable = armorAppEl ? armorAppEl.checked : true;
         const rangeEval = evaluateRange(effectiveRange, chosenRange, { gmOverride });
         const engPen = getEngagedFirearmPenalty(weapon, { engaged });
@@ -557,6 +591,7 @@ export async function openAttackDialog(
               preview.attackBonus,
               rangeEval.penalty,
               engPen,
+              extraAtkPenalty,
               flank,
               surpriseAtkBonus,
               recklessAtkBonus,
@@ -618,7 +653,14 @@ export async function openAttackDialog(
         if (rangeEl && tact.declaredRange) rangeEl.value = tact.declaredRange;
       });
 
-      for (const el of [targetEl, rangeEl, gmOverrideEl, engagedEl, recklessEl, armorAppEl, flankEl, surpriseEl, sitAtkEl, sitDmgEl]) {
+      // Etapa 1 / Etapa 4: marcar Ataque Adicional desmarca Surpresa automaticamente para nunca multiplicar +4
+      extraAttackEl?.addEventListener("change", () => {
+        if (extraAttackEl.checked && surpriseEl?.checked) {
+          surpriseEl.checked = false;
+        }
+      });
+
+      for (const el of [targetEl, rangeEl, gmOverrideEl, engagedEl, recklessEl, extraAttackEl, gmExtraOverrideEl, armorAppEl, flankEl, surpriseEl, sitAtkEl, sitDmgEl]) {
         el?.addEventListener("change", updatePreview);
         el?.addEventListener("input", updatePreview);
       }
@@ -664,6 +706,9 @@ export async function openAttackDialog(
             gmRangeOverride: fd.get("gmRangeOverride") === "on",
             engaged: fd.get("engaged") === "on",
             recklessAttack: fd.get("recklessAttack") === "on",
+            extraAttack: fd.get("extraAttack") === "on" || fd.get("gmExtraAttackOverride") === "on",
+            gmExtraAttackOverride: fd.get("gmExtraAttackOverride") === "on",
+            attackContext,
             flankBonus: isMeleeWeapon ? Math.trunc(Number(fd.get("flankBonus") ?? 0)) : 0,
             surprise: fd.get("surprise") === "on",
             armorApplicable: fd.get("armorApplicable") === "on",

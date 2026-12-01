@@ -19,11 +19,12 @@ import {
   resolveStackedModifiers
 } from "../../module/services/modifiers.mjs";
 
-describe("Biblioteca Modular de 31 Efeitos (v1.0: +increaseMaxHP) e Dimensões", () => {
-  it("contém exatamente 31 tipos canônicos únicos distribuídos em 4 categorias (9 + 8 + 6 + 8)", () => {
-    expect(EFFECT_CATALOG).toHaveLength(31);
-    expect(new Set(CANONICAL_EFFECT_IDS).size).toBe(31);
+describe("Biblioteca Modular de 32 Efeitos (v1.0: +increaseMaxHP +extraAttack) e Dimensões", () => {
+  it("contém exatamente 32 tipos canônicos únicos distribuídos em 4 categorias (9 + 9 + 6 + 8)", () => {
+    expect(EFFECT_CATALOG).toHaveLength(32);
+    expect(new Set(CANONICAL_EFFECT_IDS).size).toBe(32);
     expect(CANONICAL_EFFECT_IDS).toContain("increaseMaxHP");
+    expect(CANONICAL_EFFECT_IDS).toContain("extraAttack");
     expect(EFFECT_CATEGORIES).toHaveLength(4);
 
     for (const cat of EFFECT_CATEGORIES) {

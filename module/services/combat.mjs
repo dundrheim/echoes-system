@@ -4,7 +4,12 @@ import {
   calculateThresholds,
   getArmorThresholdBonusValue
 } from "./calculations.mjs";
-import { collectActiveManifestationModifiers, resolveStackedModifiers } from "./modifiers.mjs";
+import {
+  collectActiveManifestationModifiers,
+  evaluateExtraAttackAvailability,
+  resolveActorExtraAttackCapability,
+  resolveStackedModifiers
+} from "./modifiers.mjs";
 import { evaluateRange } from "./ranges.mjs";
 import {
   buildCheckFormula,
@@ -705,6 +710,8 @@ function extractDieFaces(roll) {
  * 4. Rola ataque 2d6 e, se acertou, rola dados de dano sem Atributo no dano;
  * 5. Classifica consequência prevista (inclusive `critical`) e publica card adaptado ao chat.
  */
+const extraAttackLocks = new Set();
+
 export async function rollWeaponAttack(
   actor,
   weapon,
@@ -718,6 +725,9 @@ export async function rollWeaponAttack(
     defenseOverride = null,
     surprise = false,
     recklessAttack = false,
+    extraAttack = false,
+    attackContext = "mainAttack",
+    gmExtraAttackOverride = false,
     flankBonus = 0,
     situationalAttackBonus = 0,
     situationalDamageBonus = 0,
@@ -728,6 +738,36 @@ export async function rollWeaponAttack(
 ) {
   if (!actor || !weapon) {
     throw new Error("rollWeaponAttack requer Actor e Item weapon válidos.");
+  }
+
+  const actorLockKey = actor.uuid || actor.id;
+  if (extraAttack) {
+    if (extraAttackLocks.has(actorLockKey)) {
+      return null;
+    }
+    extraAttackLocks.add(actorLockKey);
+  }
+
+  try {
+  // Etapa 1 — Validação autoritativa de Ataque Adicional (concorrência, 1/turno, usos/cena, sem AoO/Reação/Duelo)
+  let extraAttackPenalty = 0;
+  let extraAttackApplied = false;
+  const allowMonsterOverride = Boolean(gmExtraAttackOverride && game.user?.isGM && actor.type === "npc");
+  if (extraAttack) {
+    const capability = resolveActorExtraAttackCapability(actor.items);
+    const eaEval = evaluateExtraAttackAvailability({
+      capability,
+      state: actor.system?.combatResources ?? {},
+      context: attackContext,
+      isMonsterGmOverride: allowMonsterOverride
+    });
+    if (!eaEval.available) {
+      const reasonKey = `ECHOES.V1.extraAttackReasons.${eaEval.reason || "noCapability"}`;
+      ui.notifications.warn(game.i18n.localize(reasonKey));
+      return null;
+    }
+    extraAttackApplied = true;
+    extraAttackPenalty = eaEval.hitPenalty; // -2 exclusivamente no acerto
   }
 
   const sys = weapon.system;
@@ -785,14 +825,15 @@ export async function rollWeaponAttack(
 
   const surpriseAttackBonus = resolveSurpriseAttackBonus({ surprise: Boolean(surprise) });
 
-  // Monta fórmula de ataque (Etapa 4: Surpresa +4 no acerto, nunca no dano)
+  // Monta fórmula de ataque (Etapa 4: Surpresa +4 no acerto; Etapa 1: Ataque Adicional -2 no acerto)
   const attackTerms = isNpc
-    ? [preview.attackBonus, rangeEval.penalty, engagedPenalty, clampedFlank, surpriseAttackBonus, recklessRes.attackBonus, sitAtk]
+    ? [preview.attackBonus, rangeEval.penalty, engagedPenalty, extraAttackPenalty, clampedFlank, surpriseAttackBonus, recklessRes.attackBonus, sitAtk]
     : [
         Number(actor.system.attributes[sys.attributeId] ?? 0),
         Number(actor.system.skills[sys.skillId] ?? 0),
         rangeEval.penalty,
         engagedPenalty,
+        extraAttackPenalty,
         clampedFlank,
         surpriseAttackBonus,
         recklessRes.attackBonus,
@@ -805,9 +846,18 @@ export async function rollWeaponAttack(
   await attackRoll.evaluate();
   const attackFaces = extractDieFaces(attackRoll);
 
-  // Consome Guarda Alta do atacante somente após a rolagem real ter sido executada (cancelar o diálogo nunca abre Guarda)
-  if (recklessRes.applied && (game.user.isGM || actor.isOwner)) {
-    await actor.update({ "system.guard.high": false });
+  // Persiste estado consumido SOMENTE após a rolagem real ter sido executada (cancelar nunca consome recursos!)
+  const actorPostRollUpdate = {};
+  if (recklessRes.applied) {
+    actorPostRollUpdate["system.guard.high"] = false;
+  }
+  if (extraAttackApplied && !allowMonsterOverride) {
+    const curSpent = Math.max(0, Math.trunc(Number(actor.system?.combatResources?.extraAttackSceneUsesSpent ?? 0)));
+    actorPostRollUpdate["system.combatResources.extraAttackUsedThisTurn"] = true;
+    actorPostRollUpdate["system.combatResources.extraAttackSceneUsesSpent"] = curSpent + 1;
+  }
+  if (Object.keys(actorPostRollUpdate).length > 0 && (game.user.isGM || actor.isOwner)) {
+    await actor.update(actorPostRollUpdate);
   }
 
   // Avaliação de Crítico Natural (6,6) e Falha Crítica (1,1) estritamente sobre os 2 dados naturais do ataque
@@ -867,6 +917,13 @@ export async function rollWeaponAttack(
     attackBreakdown.push({
       label: game.i18n.localize("ECHOES.Combat.engagedFirearmPenalty"),
       signed: formatSigned(engagedPenalty),
+      isPenalty: true
+    });
+  }
+  if (extraAttackPenalty) {
+    attackBreakdown.push({
+      label: game.i18n.localize("ECHOES.V1.extraAttackLabel"),
+      signed: formatSigned(extraAttackPenalty),
       isPenalty: true
     });
   }
@@ -1091,6 +1148,8 @@ export async function rollWeaponAttack(
     hitInfo,
     surprise: Boolean(surprise),
     surpriseAttackBonus,
+    isExtraAttack: Boolean(extraAttackApplied),
+    extraAttackPenalty,
     recklessApplied: recklessRes.applied,
     recklessBonus: recklessRes.attackBonus,
     isNaturalCrit: natEval.isNaturalCrit,
@@ -1143,6 +1202,8 @@ export async function rollWeaponAttack(
           shifts: hitInfo.shifts,
           surprise: Boolean(surprise),
           surpriseAttackBonus,
+          isExtraAttack: Boolean(extraAttackApplied),
+          extraAttackPenalty,
           engaged: Boolean(engaged),
           engagedPenalty,
           recklessAttack: {
@@ -1176,12 +1237,19 @@ export async function rollWeaponAttack(
     critDamageRoll,
     naturalCrit: natEval,
     recklessAttack: recklessRes,
+    extraAttackApplied,
+    extraAttackPenalty,
     hitInfo,
     damageCalc,
     consequencePreview,
     targetThresholdsInfo,
     message
   };
+  } finally {
+    if (extraAttack) {
+      extraAttackLocks.delete(actorLockKey);
+    }
+  }
 }
 
 /**

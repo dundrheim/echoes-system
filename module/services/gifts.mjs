@@ -7,8 +7,12 @@ import {
 } from "./effects-catalog.mjs";
 import {
   collectActiveManifestationModifiers,
+  evaluateExtraAttackAvailability,
+  resolveActorExtraAttackCapability,
   resolveStackedModifiers
 } from "./modifiers.mjs";
+
+export { evaluateExtraAttackAvailability, resolveActorExtraAttackCapability };
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
 import { openAttackDialog } from "../ui/dialogs.mjs";
 
@@ -76,6 +80,10 @@ export function calculateSuggestedPmCost(manifestationSystem = {}) {
       // Custo experimental 3/7/12 PM já inclui ativação passiva (não duplicar taxa passiva!)
       const hpCost = RULES.increaseMaxHpPmCosts[intensity] ?? RULES.increaseMaxHpPmCosts.minor;
       base += hpCost;
+    } else if (inst.type === "extraAttack") {
+      // Custo playtest 3/6/9 PM já inclui frequência/passividade (não duplicar taxa passiva!)
+      const eaCost = RULES.extraAttackPmCosts[intensity] ?? RULES.extraAttackPmCosts.minor;
+      base += eaCost;
     } else if (intensity && RULES.intensityPmCosts[intensity] !== undefined) {
       base += RULES.intensityPmCosts[intensity];
       allIncludePassive = false;
@@ -98,6 +106,32 @@ export function calculateSuggestedPmCost(manifestationSystem = {}) {
     activationExtra,
     totalSuggested: base + activationExtra
   };
+}
+
+/**
+ * Redefine explicitamente os usos por cena (e turno) de Ataque Adicional de um ator (Nova Cena).
+ * Separado de troca de turno/round!
+ */
+export async function resetActorExtraAttackSceneUses(actor) {
+  if (!actor) return null;
+  if (!game.user?.isGM && !actor.isOwner) return null;
+  await actor.update({
+    "system.combatResources.extraAttackUsedThisTurn": false,
+    "system.combatResources.extraAttackSceneUsesSpent": 0
+  });
+  return true;
+}
+
+/**
+ * Redefine apenas a trava de turno (útil quando em combate sem Combat Tracker).
+ */
+export async function resetActorExtraAttackTurn(actor) {
+  if (!actor) return null;
+  if (!game.user?.isGM && !actor.isOwner) return null;
+  await actor.update({
+    "system.combatResources.extraAttackUsedThisTurn": false
+  });
+  return true;
 }
 
 /**

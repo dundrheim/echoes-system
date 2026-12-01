@@ -80,6 +80,33 @@
       </span>
     </label>
 
+    {{#if showExtraAttackOption}}
+      <label class="echoes-checkbox-inline {{#unless canUseExtraAttack}}is-disabled{{/unless}}" title="{{extraAttackStatusLabel}}">
+        <input
+          type="checkbox"
+          name="extraAttack"
+          data-testid="attack-extra-checkbox"
+          {{#unless canUseExtraAttack}}disabled{{/unless}}
+        />
+        <span>
+          {{localize "ECHOES.V1.extraAttackOption"}}
+          {{#if extraAttackStatusLabel}}
+            <em class="echoes-item-meta" data-testid="attack-extra-status">({{extraAttackStatusLabel}})</em>
+          {{/if}}
+        </span>
+      </label>
+      {{#if isNpcMonsterGm}}
+        {{#unless canUseExtraAttack}}
+          {{#unless extraAttackContextBlocked}}
+            <label class="echoes-checkbox-inline">
+              <input type="checkbox" name="gmExtraAttackOverride" data-testid="attack-extra-gm-override" />
+              <span>{{localize "ECHOES.V1.extraAttackGmMonsterOverride"}}</span>
+            </label>
+          {{/unless}}
+        {{/unless}}
+      {{/if}}
+    {{/if}}
+
     <label class="echoes-checkbox-inline">
       <input type="checkbox" name="engaged" data-testid="attack-engaged-checkbox" />
       <span>

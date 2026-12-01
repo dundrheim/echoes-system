@@ -224,6 +224,21 @@ export const RULES = Object.freeze({
     custom: 0
   }),
 
+  // Efeito #32: Ataque Adicional (PLAYTEST v1.0 — já inclui frequência/passividade, sem taxa duplicada)
+  extraAttackHitPenalty: -2,
+  extraAttackPmCosts: Object.freeze({
+    minor: 3,
+    major: 6,
+    extreme: 9,
+    custom: 0
+  }),
+  extraAttackUsesPerScene: Object.freeze({
+    minor: 1,
+    major: 2,
+    extreme: null, // ilimitado por cena (máx. 1 por turno)
+    custom: 1
+  }),
+
   // Níveis de experiência de Agente (Fase H2.1)
   agentLevelMin: 1,
   agentLevelMax: 10,

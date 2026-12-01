@@ -164,7 +164,7 @@ test.describe("Echoes v0.3 (Foundry v14) — GM Extraordinário, Consequências 
       await manSheet.locator('[data-testid="man-add-effect"]').click();
       const picker = page.locator('[data-testid="effect-picker-dialog"]');
       await expect(picker).toBeVisible();
-      await expect(picker.locator('[data-effect-card]')).toHaveCount(31);
+      await expect(picker.locator('[data-effect-card]')).toHaveCount(32);
 
       // Valida scroll interno com roda do mouse e rodapé sempre visível dentro do diálogo
       const scrollBox = picker.locator(".echoes-effect-picker-scroll");
@@ -178,7 +178,7 @@ test.describe("Echoes v0.3 (Foundry v14) — GM Extraordinário, Consequências 
       await picker.locator('[data-category-filter="mobilityTransformation"]').click();
       await expect(picker.locator('[data-effect-visible-total]')).toHaveText("6");
       await picker.locator('[data-category-filter="all"]').click();
-      await expect(picker.locator('[data-effect-visible-total]')).toHaveText("31");
+      await expect(picker.locator('[data-effect-visible-total]')).toHaveText("32");
 
       // Busca tolerante a acentos: "imobilizacao" encontra "Imobilização"
       const searchInput = picker.locator('[data-testid="effect-picker-search"]');
