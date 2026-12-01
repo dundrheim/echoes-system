@@ -38,7 +38,11 @@ import {
   rollDeferredUntargetedDamage
 } from "./services/combat.mjs";
 import { evaluateNatural2d6Faces } from "./services/rolls.mjs";
-import { gmRerollChatMessage, registerChatRerollHook } from "./services/chat-reroll.mjs";
+import {
+  gmRerollChatMessage,
+  openGmRerollHistoryDialog,
+  registerChatRerollHook
+} from "./services/chat-reroll.mjs";
 import {
   createAndAssignWeaponMacro,
   executeWeaponMacro,
@@ -252,6 +256,7 @@ Hooks.once("init", async () => {
     resolveRecklessAttackChoice,
     evaluateNatural2d6Faces,
     gmRerollChatMessage,
+    openGmRerollHistoryDialog,
     rollAttackCardDamageInPlace,
     rollDeferredUntargetedDamage,
     assignTargetToAttackCard,
@@ -485,15 +490,22 @@ Hooks.on("renderChatMessageHTML", (message, html) => {
     }
   }
 
-  // 4. Selo de auditoria quando a rolagem original foi substituída por Rerrolar (GM)
-  if (message.getFlag("echoes", "supersededByReroll") && !html.querySelector(".echoes-superseded-badge")) {
+  // 4. Botão discreto de Histórico de Rerrolagens (ESTRICTAMENTE GM — Etapa 2.5)
+  const gmHistory = message.getFlag("echoes", "gmRerollHistory");
+  if (game.user?.isGM && Array.isArray(gmHistory) && gmHistory.length > 0 && !html.querySelector('[data-action="openGmRerollHistory"]')) {
     const card = html.querySelector(".echoes-chat-card");
     if (card) {
-      const badge = document.createElement("div");
-      badge.className = "echoes-superseded-badge echoes-chat-suppressed";
-      badge.dataset.testid = "chat-superseded-badge";
-      badge.textContent = game.i18n.localize("ECHOES.V1.gmRerollSupersededBadge");
-      card.appendChild(badge);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "echoes-chat-apply-btn is-secondary echoes-gm-history-btn";
+      btn.dataset.action = "openGmRerollHistory";
+      btn.dataset.testid = "chat-gm-reroll-history-btn";
+      btn.innerHTML = `<i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><span>${game.i18n.localize("ECHOES.V1.gmRerollHistoryBtn")} (${gmHistory.length})</span>`;
+      btn.addEventListener("click", (event) => {
+        event.preventDefault();
+        void openGmRerollHistoryDialog(message);
+      });
+      card.appendChild(btn);
     }
   }
 });

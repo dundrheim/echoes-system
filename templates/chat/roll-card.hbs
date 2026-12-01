@@ -9,7 +9,14 @@
         <strong class="echoes-chat-title">{{checkTitle}}</strong>
       </div>
     </div>
-    <code class="echoes-chat-formula">{{formula}}</code>
+    <div class="echoes-chat-meta-tags">
+      <code class="echoes-chat-formula">{{formula}}</code>
+      {{#if hasGmReroll}}
+        <span class="echoes-chat-tag echoes-gm-rerolled-tag" data-testid="chat-gm-rerolled-badge" title="{{localize 'ECHOES.V1.gmRerollInplaceTooltip'}}">
+          {{localize "ECHOES.V1.gmRerollInplaceBadge"}}
+        </span>
+      {{/if}}
+    </div>
   </header>
 
   <div class="echoes-chat-roll-body">

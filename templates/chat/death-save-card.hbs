@@ -9,9 +9,16 @@
         <strong class="echoes-chat-title">{{actorName}}</strong>
       </div>
     </div>
-    {{#if rerolledWithPd}}
-      <span class="echoes-chat-tag">{{localize "ECHOES.PhaseD.rerolledWithPdTag"}}</span>
-    {{/if}}
+    <div class="echoes-chat-meta-tags">
+      {{#if rerolledWithPd}}
+        <span class="echoes-chat-tag">{{localize "ECHOES.PhaseD.rerolledWithPdTag"}}</span>
+      {{/if}}
+      {{#if hasGmReroll}}
+        <span class="echoes-chat-tag echoes-gm-rerolled-tag" data-testid="chat-gm-rerolled-badge" title="{{localize 'ECHOES.V1.gmRerollInplaceTooltip'}}">
+          {{localize "ECHOES.V1.gmRerollInplaceBadge"}}
+        </span>
+      {{/if}}
+    </div>
   </header>
 
   <div class="echoes-chat-roll-body">

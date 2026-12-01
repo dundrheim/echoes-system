@@ -1,30 +1,68 @@
-import { SYSTEM_ID } from "../constants.mjs";
+import { RULES, SYSTEM_ID } from "../constants.mjs";
 import { applyDeathSaveOutcome } from "./death-saves.mjs";
-import { evaluateNatural2d6Faces, getConfiguredNaturalCritBonusDice } from "./rolls.mjs";
+import {
+  evaluateCheckResult,
+  evaluateNatural2d6Faces,
+  formatSigned,
+  getConfiguredNaturalCritBonusDice,
+  getDifficultyMeta
+} from "./rolls.mjs";
+import {
+  buildDamageBreakdownEntries,
+  buildTargetStateSnapshot,
+  calculateDamage,
+  calculateHit,
+  evaluateTargetConsequencePreview,
+  formatResolvedDamageSummary,
+  renderAttackCardContent,
+  resolveTargetDefense,
+  resolveTargetThresholds,
+  serializeRollsForChatUpdate
+} from "./combat.mjs";
 
 /**
- * Serviço de Rerrolagem pelo Mestre no Chat (Echoes v1.0 — Seção 10 / Foundry VTT v14):
- * - Menu de contexto nativo v14 via `getChatMessageContextOptions` (somente GM e mensagens com Roll real).
- * - Preserva rolagem original imutável, autor, fórmula e visibilidade (público / GM / Blind / Self).
- * - Suporta escolha de qual rolagem rerrolar quando a mensagem possui múltiplas rolagens.
- * - Oferece "Apenas comparar" vs "Substituir e reconciliar" quando há snapshot reversível suportado;
- *   bloqueia explicitamente substituição insegura quando não há snapshot.
- * - Rerrolagem de Death Save pelo GM custa 0 PD.
+ * Etapa 2.5 — Serviço de Rerrolagem pelo GM NO MESMO CARD (`ChatMessage` in-place — Foundry VTT v14):
+ *
+ * Requisito inequívoco:
+ * - Atualiza o MESMO documento `ChatMessage` via `message.update({ content, rolls, flags })`.
+ * - Mantém o MESMO `ChatMessage.id`, a MESMA posição no chat e ZERO mensagens novas criadas!
+ * - Preserva `whisper`, `blind`, `author`, `speaker`, tipo do card e permissões sem vazar dados privados.
+ * - Mantém histórico auditável em `flags.echoes.gmRerollHistory` (consultável somente pelo GM).
+ * - Ataque com dano pendente (não aplicado):
+ *   * Rerrolar ataque invalida dano/Shifts/gravidade obsoletos no mesmo card e retorna ao estado `notRolled`.
+ *   * Rerrolar dano preserva o ataque/Shifts e recalcula apenas os derivados de dano no mesmo card.
+ * - Ataque/dano já aplicado: exige confirmação explícita do GM, NÃO estorna nem reaplica automaticamente,
+ *   registra `manualReconciliationNeeded: true` e mantém `Aplicar dano` bloqueado.
+ * - Death Save pelo GM custa 0 PD.
+ * - Trava de concorrência por `message.id` impede duplo clique e sobrescritas concorrentes.
  */
 
 const activeRerollLocks = new Set();
 
+const REROLLABLE_ECHOES_CARD_TYPES = new Set([
+  "check",
+  "npcCheck",
+  "attack",
+  "damageManual",
+  "deathSave",
+  "initiative"
+]);
+
 /**
- * Avalia se uma ChatMessage é elegível para aparecer no menu "Rerrolar (GM)".
+ * Avalia se uma ChatMessage pertence ao sistema Echoes e é elegível para "Rerrolar (GM)".
+ * Nunca assume que mensagens de outros módulos ou cards sem rolagem real são rerroláveis.
  */
 export function canUserGmRerollMessage(message, { isGM = false } = {}) {
   if (!isGM || !message) return false;
+  const flags = message.flags?.[SYSTEM_ID];
+  if (!flags || !flags.cardType) return false;
+  if (!REROLLABLE_ECHOES_CARD_TYPES.has(flags.cardType)) return false;
   const rolls = message.rolls;
   return Array.isArray(rolls) && rolls.length > 0;
 }
 
 /**
- * Extrai a visibilidade exata de uma ChatMessage v14 para preservar whisper/blind/self sem vazamento.
+ * Extrai a visibilidade exata de uma ChatMessage v14 para auditoria/preservação de privacidade.
  */
 export function extractMessageVisibility(message) {
   const rawWhisper = message?.whisper;
@@ -42,8 +80,7 @@ export function extractMessageVisibility(message) {
 }
 
 /**
- * Determina se uma ChatMessage suporta reconciliação segura ("Substituir e reconciliar")
- * ou apenas comparação auditável ("Apenas comparar").
+ * Determina o estado de efeitos aplicados / reconciliação de uma mensagem antes da rerrolagem.
  */
 export function inspectRerollReconciliationCapability(message) {
   const flags = message?.flags?.[SYSTEM_ID] ?? {};
@@ -58,16 +95,16 @@ export function inspectRerollReconciliationCapability(message) {
     };
   }
 
-  if (flags.appliedEffectSnapshot && flags.appliedEffectSnapshot.targetActorUuid && flags.appliedEffectSnapshot.before) {
+  if (flags.consequenceApplied || flags.attackCard?.damageState === "applied") {
     return {
       hasAppliedEffects: true,
-      canSafelyReconcile: true,
-      kind: "consequence",
-      reason: null
+      canSafelyReconcile: false,
+      kind: "appliedAttack",
+      reason: "manualReconciliationRequired"
     };
   }
 
-  if (flags.consequenceApplied || cardType === "consequence" || cardType === "duelExchange") {
+  if (cardType === "consequence" || cardType === "consequenceResult" || cardType === "duelExchange") {
     return {
       hasAppliedEffects: true,
       canSafelyReconcile: false,
@@ -81,6 +118,40 @@ export function inspectRerollReconciliationCapability(message) {
     canSafelyReconcile: false,
     kind: cardType,
     reason: null
+  };
+}
+
+/**
+ * Função pura: constrói a entrada auditável de histórico de rerrolagem do GM.
+ */
+export function buildGmRerollHistoryEntry({
+  id,
+  rollType,
+  rollIndex = 0,
+  formula = "",
+  previousTotal = 0,
+  previousFaces = [],
+  newTotal = 0,
+  newFaces = [],
+  gmUserId = null,
+  gmUserName = "GM",
+  manualReconciliationNeeded = false,
+  note = ""
+} = {}) {
+  return {
+    id: id || `gmrr_${Date.now().toString(36)}`,
+    rollType: String(rollType || "generic"),
+    rollIndex: Math.trunc(Number(rollIndex) || 0),
+    formula: String(formula || ""),
+    previousTotal: Number(previousTotal) || 0,
+    previousFaces: Array.isArray(previousFaces) ? [...previousFaces] : [],
+    newTotal: Number(newTotal) || 0,
+    newFaces: Array.isArray(newFaces) ? [...newFaces] : [],
+    gmUserId: gmUserId ?? null,
+    gmUserName: String(gmUserName || "GM"),
+    timestamp: new Date().toISOString(),
+    manualReconciliationNeeded: Boolean(manualReconciliationNeeded),
+    note: String(note || "")
   };
 }
 
@@ -104,16 +175,42 @@ function buildRollOptionLabel(roll, idx, cardType) {
   return `#${idx + 1}: ${formula} = ${total}`;
 }
 
+async function resolveActorFromCard(card) {
+  if (!card) return null;
+  if (card.targetTokenUuid) {
+    try {
+      const td = await fromUuid(card.targetTokenUuid);
+      if (td?.actor) return td.actor;
+    } catch {
+      // fallback abaixo
+    }
+  }
+  if (card.targetActorUuid) {
+    try {
+      const doc = await fromUuid(card.targetActorUuid);
+      if (doc?.actor) return doc.actor;
+      if (doc) return doc;
+    } catch {
+      // fallback abaixo
+    }
+  }
+  if (card.targetActorId) {
+    return game.actors?.get(card.targetActorId) ?? null;
+  }
+  return null;
+}
+
 /**
- * Executa rerrolagem autoritativa do GM sobre qualquer ChatMessage com Roll real.
- * Pode ser invocada via menu de contexto ou programaticamente (ex.: `game.echoes.gmRerollChatMessage`).
+ * Executa rerrolagem autoritativa do GM IN-PLACE sobre o MESMO `ChatMessage`.
+ * JAMAIS cria uma segunda mensagem de chat.
  */
 export async function gmRerollChatMessage(
   message,
   {
     rollIndex = null,
     mode = null,
-    skipDialog = false
+    skipDialog = false,
+    confirmApplied = false
   } = {}
 ) {
   if (!game.user?.isGM) {
@@ -131,46 +228,64 @@ export async function gmRerollChatMessage(
   activeRerollLocks.add(message.id);
 
   try {
-    const flags = message.flags?.[SYSTEM_ID] ?? {};
+    const flags = foundry.utils.deepClone(message.flags?.[SYSTEM_ID] ?? {});
     const cardType = flags.cardType ?? "generic";
-    const rolls = message.rolls;
+    const rolls = Array.from(message.rolls ?? []);
     const capability = inspectRerollReconciliationCapability(message);
     const visibility = extractMessageVisibility(message);
+    const isAppliedAttack = Boolean(flags.consequenceApplied || flags.attackCard?.damageState === "applied");
 
+    // Para cards de ataque com dano + dado crítico (3 rolagens), só expomos 0=Ataque e 1=Dano para escolha
+    const selectableRolls = cardType === "attack" && rolls.length > 2 ? rolls.slice(0, 2) : rolls;
     let chosenIndex = rollIndex !== null && rollIndex !== undefined ? rollIndex : 0;
-    let chosenMode = mode || "compare";
+    let chosenMode = mode || "inplace";
 
-    const needsDialog = !skipDialog && (rolls.length > 1 || capability.hasAppliedEffects);
+    // Confirmação obrigatória se ataque/dano já foi aplicado!
+    if (isAppliedAttack && !confirmApplied) {
+      if (skipDialog) {
+        // Exige confirmação explícita mesmo por chamada direta quando já aplicado
+        const confirmed = await foundry.applications.api.DialogV2.confirm({
+          classes: ["echoes-sheet", "echoes-dialog"],
+          window: { title: game.i18n.localize("ECHOES.V1.gmRerollAppliedConfirmTitle") },
+          content: `<p>${game.i18n.localize("ECHOES.V1.gmRerollAppliedConfirmBody")}</p>`,
+          rejectClose: false
+        });
+        if (!confirmed) return null;
+      }
+    }
+
+    const needsDialog = !skipDialog && (selectableRolls.length > 1 || isAppliedAttack || capability.kind === "deathSave");
     if (needsDialog) {
-      const rollOptionsHtml = rolls
-        .map((r, i) => `<option value="${i}">${foundry.utils.escapeHTML(buildRollOptionLabel(r, i, cardType))}</option>`)
+      const rollOptionsHtml = selectableRolls
+        .map((r, i) => `<option value="${i}" ${i === chosenIndex ? "selected" : ""}>${foundry.utils.escapeHTML(buildRollOptionLabel(r, i, cardType))}</option>`)
         .join("");
 
-      const reconcileBlock = capability.hasAppliedEffects
-        ? capability.canSafelyReconcile
-          ? `
-            <label class="echoes-field">
-              <span>${game.i18n.localize("ECHOES.V1.gmRerollModeLabel")}</span>
-              <select name="rerollMode" data-testid="gm-reroll-mode">
-                <option value="compare">${game.i18n.localize("ECHOES.V1.gmRerollModeCompare")}</option>
-                <option value="replace">${game.i18n.localize("ECHOES.V1.gmRerollModeReplace")}</option>
-              </select>
-            </label>
-          `
-          : `
-            <div class="echoes-card" data-testid="gm-reroll-reconcile-blocked">
-              <p class="echoes-muted-note">
-                <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
-                ${game.i18n.localize("ECHOES.V1.gmRerollReconcileBlocked")}
-              </p>
-            </div>
-            <input type="hidden" name="rerollMode" value="compare" />
-          `
-        : `<input type="hidden" name="rerollMode" value="compare" />`;
+      const appliedWarningHtml = isAppliedAttack
+        ? `
+          <div class="echoes-card echoes-drift-alert" data-testid="gm-reroll-applied-warning">
+            <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+            <span>${game.i18n.localize("ECHOES.V1.gmRerollAppliedConfirmBody")}</span>
+          </div>
+        `
+        : "";
+
+      const dsReconcileHtml = capability.kind === "deathSave" && capability.canSafelyReconcile
+        ? `
+          <label class="echoes-field">
+            <span>${game.i18n.localize("ECHOES.V1.gmRerollModeLabel")}</span>
+            <select name="rerollMode" data-testid="gm-reroll-mode">
+              <option value="replace">${game.i18n.localize("ECHOES.V1.gmRerollModeReplace")}</option>
+              <option value="inplace">${game.i18n.localize("ECHOES.V1.gmRerollModeCompare")}</option>
+            </select>
+          </label>
+          <p class="echoes-muted-note">${game.i18n.localize("ECHOES.V1.gmRerollDeathSaveZeroPd")}</p>
+        `
+        : `<input type="hidden" name="rerollMode" value="inplace" />`;
 
       const dialogContent = `
         <div class="echoes-dialog-form" data-testid="gm-reroll-dialog">
-          ${rolls.length > 1
+          ${appliedWarningHtml}
+          ${selectableRolls.length > 1
             ? `
               <label class="echoes-field">
                 <span>${game.i18n.localize("ECHOES.V1.gmRerollSelectRoll")}</span>
@@ -180,17 +295,14 @@ export async function gmRerollChatMessage(
               </label>
             `
             : `<input type="hidden" name="rollIndex" value="0" />`}
-          ${reconcileBlock}
-          ${cardType === "deathSave"
-            ? `<p class="echoes-muted-note">${game.i18n.localize("ECHOES.V1.gmRerollDeathSaveZeroPd")}</p>`
-            : ""}
+          ${dsReconcileHtml}
         </div>
       `;
 
       const picked = await foundry.applications.api.DialogV2.wait({
         classes: ["echoes-sheet", "echoes-dialog"],
         window: { title: game.i18n.localize("ECHOES.V1.gmRerollDialogTitle") },
-        position: { width: 440 },
+        position: { width: 450 },
         content: dialogContent,
         rejectClose: false,
         buttons: [
@@ -204,8 +316,8 @@ export async function gmRerollChatMessage(
               if (!form) return null;
               const fd = new FormData(form);
               return {
-                rollIndex: Math.max(0, Math.min(rolls.length - 1, Math.trunc(Number(fd.get("rollIndex") ?? 0)))),
-                mode: String(fd.get("rerollMode") || "compare")
+                rollIndex: Math.max(0, Math.min(selectableRolls.length - 1, Math.trunc(Number(fd.get("rollIndex") ?? 0)))),
+                mode: String(fd.get("rerollMode") || "inplace")
               };
             }
           },
@@ -221,13 +333,7 @@ export async function gmRerollChatMessage(
       chosenMode = picked.mode;
     }
 
-    // Proteção autoritativa mesmo quando chamado via API direta com mode="replace" em mensagem não suportada
-    if (chosenMode === "replace" && !capability.canSafelyReconcile) {
-      ui.notifications.warn(game.i18n.localize("ECHOES.V1.gmRerollReconcileBlocked"));
-      chosenMode = "compare";
-    }
-
-    const safeIndex = Math.max(0, Math.min(rolls.length - 1, Math.trunc(Number(chosenIndex) || 0)));
+    const safeIndex = Math.max(0, Math.min(selectableRolls.length - 1, Math.trunc(Number(chosenIndex) || 0)));
     const sourceRoll = rolls[safeIndex];
     const formula = String(sourceRoll?.formula || "2d6");
     const previousTotal = Number(sourceRoll?.total ?? 0);
@@ -237,17 +343,302 @@ export async function gmRerollChatMessage(
     await newRoll.evaluate();
     const newFaces = extractFacesFromRoll(newRoll);
 
-    // Avalia críticos naturais 2d6 apenas se a fórmula original começar com 2d6 (nunca em 1d20 Death Save!)
-    const is2d6Formula = /^2d6\b/i.test(formula.trim()) && cardType !== "deathSave";
-    const natEval = is2d6Formula
-      ? evaluateNatural2d6Faces(newFaces, { bonusDice: getConfiguredNaturalCritBonusDice() })
-      : { isNaturalCrit: false, isNaturalFumble: false, bonusFormula: null };
+    const history = Array.isArray(flags.gmRerollHistory) ? foundry.utils.deepClone(flags.gmRerollHistory) : [];
+    const rerollRequestId = `gmrr_${foundry.utils.randomID(8)}`;
 
-    let reconciliationNote = null;
+    let updatedContent = message.content;
+    let nextRolls = [...rolls];
     let reconciledActorUuid = null;
+    let manualReconciliationNeeded = isAppliedAttack;
+    let historyNote = "";
+    let rollTypeLabel = cardType;
 
-    if (chosenMode === "replace" && capability.canSafelyReconcile) {
-      if (capability.kind === "deathSave") {
+    // ------------------------------------------------------------------
+    // 1. CARD DE ATAQUE (Ataque ou Dano no MESMO ChatMessage)
+    // ------------------------------------------------------------------
+    if (cardType === "attack" && flags.attackCard) {
+      const card = foundry.utils.deepClone(flags.attackCard);
+      const targetActor = card.hasTarget ? await resolveActorFromCard(card) : null;
+
+      if (safeIndex === 0) {
+        rollTypeLabel = "attack";
+        const natEval = evaluateNatural2d6Faces(newFaces, {
+          bonusDice: getConfiguredNaturalCritBonusDice()
+        });
+
+        const targetDefenseInfo = targetActor
+          ? resolveTargetDefense(targetActor, {
+              damageType: card.damageType || "physical",
+              defenseOverride: card.defenseOverride ?? null
+            })
+          : card.targetDefenseInfo ?? null;
+        const maxShiftBonus = card.maxShiftBonus ?? RULES.maxShiftDamageBonus;
+
+        const hitInfo = calculateHit({
+          attackTotal: newRoll.total,
+          targetDefense: targetDefenseInfo?.total ?? null,
+          maxShiftDamageBonus: maxShiftBonus,
+          isNaturalFumble: natEval.isNaturalFumble
+        });
+
+        const targetGuardOpenOnMiss = Boolean(
+          targetActor
+          && hitInfo.hasTarget
+          && hitInfo.hit === false
+          && targetActor.system?.guard?.high === false
+          && !targetActor.system?.guard?.ignoreGuard
+        );
+
+        card.attackFaces = newFaces;
+        card.attackTotal = newRoll.total;
+        card.hitInfo = hitInfo;
+        card.targetDefenseInfo = targetDefenseInfo;
+        card.isNaturalCrit = natEval.isNaturalCrit;
+        card.isNaturalFumble = natEval.isNaturalFumble;
+        card.naturalCritMissed = Boolean(natEval.isNaturalCrit && hitInfo.hasTarget && hitInfo.hit === false);
+        card.critBonusFormula = natEval.bonusFormula;
+        card.targetGuardOpenOnMiss = targetGuardOpenOnMiss;
+
+        if (!isAppliedAttack) {
+          // Etapa 2.5 §4: Rerrolar ataque antes de aplicar INVALIDA dano pendente obsoleto
+          // e permite rolar o dano novamente no MESMO card!
+          card.damageState = "notRolled";
+          card.hasDamage = false;
+          card.damageFaces = [];
+          card.critDamageFaces = [];
+          card.critDamageTotal = 0;
+          card.damageCalc = null;
+          card.damageBreakdown = [];
+          card.consequencePreview = null;
+          card.isUntargetedDeferred = Boolean(!card.hasTarget);
+          card.canRollDeferredDamage = Boolean(!natEval.isNaturalFumble && (!card.hasTarget || hitInfo.hit === true));
+          card.resolvedSummary = formatResolvedDamageSummary({
+            damageTotal: null,
+            hasTarget: Boolean(card.hasTarget),
+            hit: hitInfo.hit,
+            consequencePreview: null,
+            targetGuardOpenOnMiss
+          });
+          card.canApplyConsequence = Boolean(card.hasTarget && targetGuardOpenOnMiss);
+          nextRolls = [newRoll];
+
+          flags.damageState = "notRolled";
+          flags.damageTotal = null;
+          flags.critDamageTotal = 0;
+          flags.predictedTier = targetGuardOpenOnMiss ? "miss" : null;
+          flags.predictedSeverity = targetGuardOpenOnMiss ? "miss" : null;
+          flags.isCritical = false;
+
+          if (flags.untargetedAttackSnapshot) {
+            flags.untargetedAttackSnapshot = {
+              ...flags.untargetedAttackSnapshot,
+              state: "ATTACK_ROLLED_UNTARGETED",
+              attackTotal: newRoll.total,
+              naturalFaces: natEval.naturalFaces,
+              isNaturalCrit: natEval.isNaturalCrit,
+              isNaturalFumble: natEval.isNaturalFumble,
+              critBonusFormula: natEval.bonusFormula,
+              damageMessageId: null
+            };
+          }
+          historyNote = "Ataque rerrolado: dano pendente anterior invalidado.";
+        } else {
+          // Já aplicado: NÃO reabilita Aplicar dano e NÃO altera PV/Guarda/Sequela!
+          card.damageState = "applied";
+          card.canApplyConsequence = false;
+          nextRolls[0] = newRoll;
+          historyNote = game.i18n.localize("ECHOES.V1.gmRerollManualReconcileFlag");
+        }
+
+        card.gmRerollCount = history.length + 1;
+        card.gmRerollLastAt = new Date().toISOString();
+
+        flags.hit = hitInfo.hit;
+        flags.shifts = hitInfo.shifts;
+        flags.naturalFaces = natEval.naturalFaces;
+        flags.isNaturalCrit = natEval.isNaturalCrit;
+        flags.isNaturalFumble = natEval.isNaturalFumble;
+        flags.critBonusFormula = natEval.bonusFormula;
+        flags.targetGuardOpenOnMiss = targetGuardOpenOnMiss;
+        flags.attackCard = card;
+
+        updatedContent = await renderAttackCardContent(card);
+      } else {
+        // safeIndex === 1: Rerrolar APENAS O DANO preservando resultado do ataque e Shifts!
+        rollTypeLabel = "damage";
+        let critDamageRoll = null;
+        let critDamageFaces = [];
+        let critDamageTotal = 0;
+        if (card.isNaturalCrit && card.critBonusFormula) {
+          critDamageRoll = new foundry.dice.Roll(card.critBonusFormula);
+          await critDamageRoll.evaluate();
+          critDamageFaces = extractFacesFromRoll(critDamageRoll);
+          critDamageTotal = Number(critDamageRoll.total) || 0;
+        }
+
+        const shifts = card.hasTarget ? (Number(card.hitInfo?.shifts) || 0) : 0;
+        const maxShiftBonus = card.maxShiftBonus ?? RULES.maxShiftDamageBonus;
+        const damageCalc = calculateDamage({
+          weaponRollTotal: newRoll.total,
+          flatDamageBonus: card.weaponFlatDamageBonus ?? 0,
+          shifts,
+          maxShiftDamageBonus: maxShiftBonus,
+          surprise: false,
+          manifestationDamageBonus: card.damageModsTotal ?? 0,
+          situationalDamageBonus: card.situationalDamageBonus ?? 0,
+          critBonusTotal: critDamageTotal
+        });
+
+        const damageBreakdown = buildDamageBreakdownEntries({
+          damageFormula: card.damageFormula || card.weaponDamageFormula || formula,
+          damageCalc,
+          hasTarget: Boolean(card.hasTarget),
+          maxShiftBonus,
+          critBonusFormula: card.critBonusFormula,
+          damageModsApplied: card.damageModsApplied ?? []
+        });
+
+        let consequencePreview = null;
+        let targetThresholdsInfo = card.targetThresholdsInfo ?? null;
+        let targetStateSnapshot = card.targetStateSnapshot ?? null;
+        if (targetActor) {
+          targetThresholdsInfo = resolveTargetThresholds(targetActor, {
+            damageType: card.damageType || "physical",
+            weaponCategory: card.weaponCategory || "firearm",
+            armorApplicable: card.armorApplicable !== false
+          });
+          consequencePreview = evaluateTargetConsequencePreview(targetActor, damageCalc.total, {
+            damageType: card.damageType || "physical",
+            weaponCategory: card.weaponCategory || "firearm",
+            armorApplicable: card.armorApplicable !== false
+          });
+          if (!isAppliedAttack) {
+            targetStateSnapshot = buildTargetStateSnapshot(targetActor, {
+              damageType: card.damageType || "physical",
+              weaponCategory: card.weaponCategory || "firearm",
+              armorApplicable: card.armorApplicable !== false
+            });
+          }
+        }
+
+        const resolvedSummary = formatResolvedDamageSummary({
+          damageTotal: damageCalc.total,
+          hasTarget: Boolean(targetActor),
+          hit: card.hitInfo?.hit,
+          consequencePreview,
+          targetGuardOpenOnMiss: false
+        });
+
+        card.damageFaces = newFaces;
+        card.critDamageFaces = critDamageFaces;
+        card.critDamageTotal = critDamageTotal;
+        card.damageCalc = damageCalc;
+        card.damageBreakdown = damageBreakdown;
+        card.targetThresholdsInfo = targetThresholdsInfo;
+        card.targetStateSnapshot = targetStateSnapshot;
+        card.consequencePreview = consequencePreview;
+        card.resolvedSummary = resolvedSummary;
+        card.damageState = isAppliedAttack ? "applied" : "damageRolled";
+        card.canApplyConsequence = isAppliedAttack ? false : Boolean(targetActor && resolvedSummary.showApplyButton);
+        card.gmRerollCount = history.length + 1;
+        card.gmRerollLastAt = new Date().toISOString();
+
+        nextRolls = [rolls[0], newRoll];
+        if (critDamageRoll) nextRolls.push(critDamageRoll);
+
+        flags.damageTotal = damageCalc.total;
+        flags.critDamageTotal = critDamageTotal;
+        flags.predictedTier = consequencePreview?.tier ?? null;
+        flags.predictedSeverity = consequencePreview?.severity ?? null;
+        flags.isCritical = Boolean(consequencePreview?.isRupture || consequencePreview?.isCritical);
+        flags.attackCard = card;
+        if (isAppliedAttack) {
+          historyNote = game.i18n.localize("ECHOES.V1.gmRerollManualReconcileFlag");
+        }
+
+        updatedContent = await renderAttackCardContent(card);
+      }
+
+    // ------------------------------------------------------------------
+    // 2. CARD DE TESTE 2D6 (PC ou NPC)
+    // ------------------------------------------------------------------
+    } else if ((cardType === "check" || cardType === "npcCheck") && flags.checkCard) {
+      rollTypeLabel = cardType;
+      const checkCard = foundry.utils.deepClone(flags.checkCard);
+      const natEval = evaluateNatural2d6Faces(newFaces, {
+        bonusDice: getConfiguredNaturalCritBonusDice()
+      });
+
+      let critBonusRoll = null;
+      let critBonusFaces = [];
+      let critBonusTotal = 0;
+      if (natEval.isNaturalCrit && natEval.bonusFormula) {
+        critBonusRoll = new foundry.dice.Roll(natEval.bonusFormula);
+        await critBonusRoll.evaluate();
+        critBonusFaces = extractFacesFromRoll(critBonusRoll);
+        critBonusTotal = Number(critBonusRoll.total) || 0;
+      }
+
+      const finalTotal = newRoll.total + critBonusTotal;
+      const evaluation = evaluateCheckResult(finalTotal, checkCard.difficulty ?? null, {
+        isNaturalFumble: natEval.isNaturalFumble
+      });
+      const diffMeta = getDifficultyMeta(evaluation.difficulty);
+
+      const nextBreakdown = Array.isArray(checkCard.baseBreakdown)
+        ? foundry.utils.deepClone(checkCard.baseBreakdown)
+        : (Array.isArray(checkCard.breakdown) ? checkCard.breakdown.filter((b) => !b.isCritBonus) : []);
+      if (natEval.isNaturalCrit && critBonusTotal > 0) {
+        nextBreakdown.push({
+          label: `${game.i18n.localize("ECHOES.V1.naturalCritLabel")} (+${natEval.bonusFormula})`,
+          value: critBonusTotal,
+          signed: formatSigned(critBonusTotal),
+          isGift: true,
+          isCritBonus: true
+        });
+      }
+
+      checkCard.faces = newFaces;
+      checkCard.critBonusFaces = critBonusFaces;
+      checkCard.isNaturalCrit = natEval.isNaturalCrit;
+      checkCard.isNaturalFumble = natEval.isNaturalFumble;
+      checkCard.critBonusFormula = natEval.bonusFormula;
+      checkCard.critBonusTotal = critBonusTotal;
+      checkCard.total = finalTotal;
+      checkCard.breakdown = nextBreakdown;
+      checkCard.hasDifficulty = evaluation.hasDifficulty;
+      checkCard.difficulty = evaluation.difficulty;
+      checkCard.difficultyLabel = game.i18n.localize(diffMeta.labelKey);
+      checkCard.success = evaluation.success;
+      checkCard.shifts = evaluation.shifts;
+      checkCard.hasGmReroll = true;
+
+      updatedContent = await foundry.applications.handlebars.renderTemplate(
+        "systems/echoes/templates/chat/roll-card.hbs",
+        checkCard
+      );
+      nextRolls = critBonusRoll ? [newRoll, critBonusRoll] : [newRoll];
+
+      flags.baseTotal = newRoll.total;
+      flags.critBonusTotal = critBonusTotal;
+      flags.total = finalTotal;
+      flags.naturalFaces = natEval.naturalFaces;
+      flags.isNaturalCrit = natEval.isNaturalCrit;
+      flags.isNaturalFumble = natEval.isNaturalFumble;
+      flags.critBonusFormula = natEval.bonusFormula;
+      flags.success = evaluation.success;
+      flags.shifts = evaluation.shifts;
+      flags.checkCard = checkCard;
+
+    // ------------------------------------------------------------------
+    // 3. CARD DE DEATH SAVE (1d20 puro, custo 0 PD)
+    // ------------------------------------------------------------------
+    } else if (cardType === "deathSave") {
+      rollTypeLabel = "deathSave";
+      nextRolls = [newRoll];
+
+      let nextDsSummary = null;
+      if (chosenMode === "replace" && capability.canSafelyReconcile && flags.actorUuid) {
         const actorDoc = await fromUuid(flags.actorUuid);
         const actor = actorDoc?.actor ?? actorDoc;
         if (actor) {
@@ -255,110 +646,110 @@ export async function gmRerollChatMessage(
           const nextDs = applyDeathSaveOutcome(beforeDs, newRoll.total);
           await actor.update({ "system.deathSaves": nextDs.next });
           reconciledActorUuid = actor.uuid;
-          reconciliationNote = game.i18n.format("ECHOES.V1.gmRerollDeathSaveReconciled", {
+          nextDsSummary = nextDs;
+          historyNote = game.i18n.format("ECHOES.V1.gmRerollDeathSaveReconciled", {
             name: actor.name,
             die: newRoll.total,
             successes: nextDs.next.successes,
             failures: nextDs.next.failures
           });
         }
-      } else if (capability.kind === "consequence") {
-        const snap = flags.appliedEffectSnapshot;
-        const tgtDoc = await fromUuid(snap.targetActorUuid);
-        const targetActor = tgtDoc?.actor ?? tgtDoc;
-        if (targetActor && snap.before) {
-          await targetActor.update({
-            "system.hp.value": snap.before.hpValue,
-            "system.guard.high": snap.before.guardHigh,
-            "system.sequelas": foundry.utils.deepClone(snap.before.sequelas ?? []),
-            "system.downed": foundry.utils.deepClone(snap.before.downed ?? {}),
-            "system.criticalInjuriesPending": foundry.utils.deepClone(snap.before.criticalInjuriesPending ?? [])
-          });
-          reconciledActorUuid = targetActor.uuid;
-          reconciliationNote = game.i18n.format("ECHOES.V1.gmRerollSnapshotRestored", {
-            name: targetActor.name
-          });
+      } else {
+        manualReconciliationNeeded = true;
+      }
+
+      const speakerName = message.speaker?.alias || "—";
+      const outcome = nextDsSummary?.band ?? (newRoll.total === 20 ? "critSuccess" : newRoll.total === 1 ? "critFailure" : newRoll.total >= 11 ? "success" : "failure");
+      const outcomeLabel = game.i18n.localize(`ECHOES.PhaseD.deathSaveOutcomes.${outcome}`);
+
+      updatedContent = await foundry.applications.handlebars.renderTemplate(
+        "systems/echoes/templates/chat/death-save-card.hbs",
+        {
+          actorName: speakerName,
+          actorImg: "",
+          dieResult: newRoll.total,
+          outcome,
+          outcomeLabel,
+          successes: nextDsSummary?.next?.successes ?? 0,
+          failures: nextDsSummary?.next?.failures ?? 0,
+          stabilized: Boolean(nextDsSummary?.next?.stabilized),
+          dead: Boolean(nextDsSummary?.next?.dead),
+          rerolledWithPd: false,
+          hasGmReroll: true
+        }
+      );
+
+    // ------------------------------------------------------------------
+    // 4. OUTROS CARDS ECHOES COM ROLL (damageManual, initiative, etc.)
+    // ------------------------------------------------------------------
+    } else {
+      nextRolls[safeIndex] = newRoll;
+      // Atualiza total exibido no card HTML mantendo o mesmo ChatMessage
+      const container = document.createElement("div");
+      container.innerHTML = String(message.content || "");
+      const totalEl = container.querySelector(".echoes-chat-total-value");
+      if (totalEl) totalEl.textContent = String(newRoll.total);
+      const facesWrap = container.querySelector(".echoes-chat-faces");
+      if (facesWrap && newFaces.length > 0) {
+        facesWrap.replaceChildren();
+        for (const f of newFaces) {
+          const sp = document.createElement("span");
+          sp.className = "echoes-die-face";
+          sp.textContent = String(f);
+          facesWrap.appendChild(sp);
         }
       }
+      updatedContent = container.innerHTML || message.content;
     }
 
-    const rerollRequestId = `gmrr_${foundry.utils.randomID(8)}`;
-    const originalAuthorName = message.author?.name ?? game.users?.get(message.author)?.name ?? "—";
-    const speakerName = message.speaker?.alias || originalAuthorName;
+    const entry = buildGmRerollHistoryEntry({
+      id: rerollRequestId,
+      rollType: rollTypeLabel,
+      rollIndex: safeIndex,
+      formula,
+      previousTotal,
+      previousFaces,
+      newTotal: newRoll.total,
+      newFaces,
+      gmUserId: game.user.id,
+      gmUserName: game.user.name,
+      manualReconciliationNeeded,
+      note: historyNote
+    });
+    history.push(entry);
 
-    const cardContent = await foundry.applications.handlebars.renderTemplate(
-      "systems/echoes/templates/chat/gm-reroll-card.hbs",
-      {
-        speakerName,
-        originalAuthorName,
-        rerolledByName: game.user.name,
-        formula,
-        rollIndexLabel: rolls.length > 1 ? `#${safeIndex + 1}/${rolls.length}` : null,
-        previousFaces,
-        previousTotal,
-        newFaces,
-        newTotal: newRoll.total,
-        isNaturalCrit: natEval.isNaturalCrit,
-        isNaturalFumble: natEval.isNaturalFumble,
-        isReplaceMode: chosenMode === "replace",
-        reconciliationNote,
-        isDeathSave: cardType === "deathSave",
-        originalMessageId: message.id
-      }
-    );
+    flags.gmRerollHistory = history;
+    flags.gmRerolled = true;
+    flags.gmRerollLast = entry;
 
-    // Preserva rigorosamente a visibilidade original (whisper / blind / self / public) sem vazar nada!
-    const chatData = {
-      author: game.user.id,
-      speaker: message.speaker ? foundry.utils.deepClone(message.speaker) : {},
-      rolls: [newRoll],
-      content: cardContent,
-      whisper: visibility.whisper,
-      blind: visibility.blind,
-      flags: {
-        [SYSTEM_ID]: {
-          cardType: "gmReroll",
-          rulesVersion: "1.0",
-          gmReroll: {
-            rerollRequestId,
-            originalMessageId: message.id,
-            originalCardType: cardType,
-            originalAuthorId: message.author?.id ?? message.author ?? null,
-            rerolledByUserId: game.user.id,
-            rollIndex: safeIndex,
-            formula,
-            mode: chosenMode,
-            previousTotal,
-            nextTotal: newRoll.total,
-            reconciledActorUuid,
-            pdSpent: 0,
-            visibility
-          }
-        }
-      }
-    };
-
-    const newMessage = await foundry.documents.ChatMessage.implementation.create(chatData);
-
-    // Marca a mensagem original apenas com metadado de auditoria (NUNCA altera message.rolls!)
-    if (chosenMode === "replace" && newMessage) {
-      await message.setFlag(SYSTEM_ID, "supersededByReroll", {
-        rerollMessageId: newMessage.id,
-        rerollRequestId,
-        byUserId: game.user.id,
-        at: new Date().toISOString()
+    // Atualização atômica IN-PLACE no MESMO ChatMessage (ZERO segunda mensagem!)
+    // Preserva whisper, blind, author, speaker e ChatMessage.id!
+    try {
+      await message.update({
+        content: updatedContent,
+        rolls: serializeRollsForChatUpdate(nextRolls),
+        [`flags.${SYSTEM_ID}`]: flags
       });
+    } catch (err) {
+      console.error("Echoes | Falha ao atualizar ChatMessage na rerrolagem do GM:", err);
+      ui.notifications.error(`Falha ao rerrolar no mesmo card: ${err.message}`);
+      return null;
     }
 
     return {
-      newMessage,
+      message,
+      newMessage: message, // compatibilidade: é estritamente a MESMA mensagem!
+      sameMessageId: message.id,
       newRoll,
       mode: chosenMode,
       rollIndex: safeIndex,
       previousTotal,
       nextTotal: newRoll.total,
       visibility,
-      reconciledActorUuid
+      reconciledActorUuid,
+      manualReconciliationNeeded,
+      historyEntry: entry,
+      historyCount: history.length
     };
   } finally {
     activeRerollLocks.delete(message.id);
@@ -366,8 +757,59 @@ export async function gmRerollChatMessage(
 }
 
 /**
+ * Abre visualizador auditável de histórico de rerrolagens (ESTRICTAMENTE GM).
+ */
+export async function openGmRerollHistoryDialog(message) {
+  if (!game.user?.isGM || !message) return null;
+  const history = message.getFlag(SYSTEM_ID, "gmRerollHistory");
+  if (!Array.isArray(history) || history.length === 0) return null;
+
+  const rowsHtml = history
+    .map((h, idx) => {
+      const prevFaces = Array.isArray(h.previousFaces) && h.previousFaces.length ? `[${h.previousFaces.join(", ")}]` : "";
+      const nextFaces = Array.isArray(h.newFaces) && h.newFaces.length ? `[${h.newFaces.join(", ")}]` : "";
+      const reconcileBadge = h.manualReconciliationNeeded
+        ? `<div class="echoes-item-meta">⚠ ${foundry.utils.escapeHTML(h.note || game.i18n.localize("ECHOES.V1.gmRerollManualReconcileFlag"))}</div>`
+        : h.note
+          ? `<div class="echoes-item-meta">${foundry.utils.escapeHTML(h.note)}</div>`
+          : "";
+      return `
+        <li class="echoes-card" data-testid="gm-reroll-history-item-${idx}">
+          <div>
+            <strong>#${idx + 1} (${foundry.utils.escapeHTML(h.rollType)})</strong> ·
+            <code>${foundry.utils.escapeHTML(h.formula)}</code>
+          </div>
+          <div>
+            ${h.previousTotal} ${foundry.utils.escapeHTML(prevFaces)} → <strong>${h.newTotal}</strong> ${foundry.utils.escapeHTML(nextFaces)}
+          </div>
+          <div class="echoes-item-meta">
+            ${foundry.utils.escapeHTML(h.gmUserName)} · ${foundry.utils.escapeHTML(h.timestamp)}
+          </div>
+          ${reconcileBadge}
+        </li>
+      `;
+    })
+    .join("");
+
+  return foundry.applications.api.DialogV2.wait({
+    classes: ["echoes-sheet", "echoes-dialog"],
+    window: { title: game.i18n.localize("ECHOES.V1.gmRerollHistoryTitle") },
+    position: { width: 460 },
+    content: `<div class="echoes-dialog-form" data-testid="gm-reroll-history-dialog"><ul class="echoes-item-list">${rowsHtml}</ul></div>`,
+    rejectClose: false,
+    buttons: [
+      {
+        action: "close",
+        label: game.i18n.localize("ECHOES.Common.close"),
+        default: true
+      }
+    ]
+  });
+}
+
+/**
  * Registra a opção "Rerrolar (GM)" no menu de contexto de mensagens do Chat (Foundry VTT v14).
- * Preserva integralmente todas as opções nativas do Foundry.
+ * Preserva integralmente todas as opções nativas do Foundry e filtra apenas cards Echoes rerroláveis.
  */
 export function registerChatRerollHook() {
   Hooks.on("getChatMessageContextOptions", (html, entryOptions) => {

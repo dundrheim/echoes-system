@@ -538,35 +538,39 @@ export async function rollCharacterCheck(
       label: `${game.i18n.localize("ECHOES.V1.naturalCritLabel")} (+${natEval.bonusFormula})`,
       value: critBonusTotal,
       signed: formatSigned(critBonusTotal),
-      isGift: true
+      isGift: true,
+      isCritBonus: true
     });
   }
 
   const activeMessageMode = messageMode || rollMode || getCurrentMessageMode();
+  const checkCardState = {
+    actorName: actor.name,
+    actorImg: actor.img,
+    checkTitle,
+    subtitle: game.i18n.localize("ECHOES.Rolls.testCardSubtitle"),
+    formula,
+    faces,
+    critBonusFaces,
+    isNaturalCrit: natEval.isNaturalCrit,
+    isNaturalFumble: natEval.isNaturalFumble,
+    critBonusFormula: natEval.bonusFormula,
+    critBonusTotal,
+    total: finalTotal,
+    baseBreakdown: breakdown.filter((b) => !b.isCritBonus),
+    breakdown,
+    suppressedModifiers: stacked.suppressed,
+    hasDifficulty: evaluation.hasDifficulty,
+    difficulty: evaluation.difficulty,
+    difficultyLabel: game.i18n.localize(diffMeta.labelKey),
+    success: evaluation.success,
+    shifts: evaluation.shifts,
+    canRerollWithPd: true,
+    hasGmReroll: false
+  };
   const content = await foundry.applications.handlebars.renderTemplate(
     "systems/echoes/templates/chat/roll-card.hbs",
-    {
-      actorName: actor.name,
-      actorImg: actor.img,
-      checkTitle,
-      subtitle: game.i18n.localize("ECHOES.Rolls.testCardSubtitle"),
-      formula,
-      faces,
-      critBonusFaces,
-      isNaturalCrit: natEval.isNaturalCrit,
-      isNaturalFumble: natEval.isNaturalFumble,
-      critBonusFormula: natEval.bonusFormula,
-      critBonusTotal,
-      total: finalTotal,
-      breakdown,
-      suppressedModifiers: stacked.suppressed,
-      hasDifficulty: evaluation.hasDifficulty,
-      difficulty: evaluation.difficulty,
-      difficultyLabel: game.i18n.localize(diffMeta.labelKey),
-      success: evaluation.success,
-      shifts: evaluation.shifts,
-      canRerollWithPd: true
-    }
+    checkCardState
   );
 
   const message = await createEchoesChatMessage(
@@ -590,7 +594,8 @@ export async function rollCharacterCheck(
           isNaturalFumble: natEval.isNaturalFumble,
           critBonusFormula: natEval.bonusFormula,
           success: evaluation.success,
-          shifts: evaluation.shifts
+          shifts: evaluation.shifts,
+          checkCard: checkCardState
         }
       }
     },
@@ -652,34 +657,38 @@ export async function rollNpcBonusCheck(
       label: `${game.i18n.localize("ECHOES.V1.naturalCritLabel")} (+${natEval.bonusFormula})`,
       value: critBonusTotal,
       signed: formatSigned(critBonusTotal),
-      isGift: true
+      isGift: true,
+      isCritBonus: true
     });
   }
 
   const activeMessageMode = messageMode || rollMode || getCurrentMessageMode();
+  const checkCardState = {
+    actorName: actor.name,
+    actorImg: actor.img,
+    checkTitle,
+    subtitle: game.i18n.localize("ECHOES.Rolls.npcCheckSubtitle"),
+    formula,
+    faces,
+    critBonusFaces,
+    isNaturalCrit: natEval.isNaturalCrit,
+    isNaturalFumble: natEval.isNaturalFumble,
+    critBonusFormula: natEval.bonusFormula,
+    critBonusTotal,
+    total: finalTotal,
+    baseBreakdown: breakdown.filter((b) => !b.isCritBonus),
+    breakdown,
+    suppressedModifiers: [],
+    hasDifficulty: evaluation.hasDifficulty,
+    difficulty: evaluation.difficulty,
+    difficultyLabel: game.i18n.localize(diffMeta.labelKey),
+    success: evaluation.success,
+    shifts: evaluation.shifts,
+    hasGmReroll: false
+  };
   const content = await foundry.applications.handlebars.renderTemplate(
     "systems/echoes/templates/chat/roll-card.hbs",
-    {
-      actorName: actor.name,
-      actorImg: actor.img,
-      checkTitle,
-      subtitle: game.i18n.localize("ECHOES.Rolls.npcCheckSubtitle"),
-      formula,
-      faces,
-      critBonusFaces,
-      isNaturalCrit: natEval.isNaturalCrit,
-      isNaturalFumble: natEval.isNaturalFumble,
-      critBonusFormula: natEval.bonusFormula,
-      critBonusTotal,
-      total: finalTotal,
-      breakdown,
-      suppressedModifiers: [],
-      hasDifficulty: evaluation.hasDifficulty,
-      difficulty: evaluation.difficulty,
-      difficultyLabel: game.i18n.localize(diffMeta.labelKey),
-      success: evaluation.success,
-      shifts: evaluation.shifts
-    }
+    checkCardState
   );
 
   const message = await createEchoesChatMessage(
@@ -699,7 +708,8 @@ export async function rollNpcBonusCheck(
           isNaturalCrit: natEval.isNaturalCrit,
           isNaturalFumble: natEval.isNaturalFumble,
           success: evaluation.success,
-          shifts: evaluation.shifts
+          shifts: evaluation.shifts,
+          checkCard: checkCardState
         }
       }
     },

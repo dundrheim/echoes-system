@@ -14,13 +14,21 @@ import {
 } from "../../module/services/hotbar.mjs";
 
 describe("Echoes v1.0 — Gate G3: Rerrolar (GM), Ataque Sem Alvo (Dano Diferido) e Hotbar de Armas", () => {
-  it("D1–D5: canUserGmRerollMessage, preservação de visibilidade (blind/gm/self) e capacidade de reconciliação segura", () => {
-    const rollMsg = { id: "m1", rolls: [{ formula: "2d6 + 3", total: 10 }], whisper: [], blind: false };
-    const textMsg = { id: "m2", rolls: [], whisper: [], blind: false };
+  it("D1–D5: canUserGmRerollMessage (somente cards Echoes), preservação de visibilidade (blind/gm/self) e capacidade de reconciliação", () => {
+    const rollMsg = {
+      id: "m1",
+      rolls: [{ formula: "2d6 + 3", total: 10 }],
+      whisper: [],
+      blind: false,
+      flags: { echoes: { cardType: "check" } }
+    };
+    const foreignMsg = { id: "m_ext", rolls: [{ formula: "1d20", total: 14 }], whisper: [], blind: false, flags: {} };
+    const textMsg = { id: "m2", rolls: [], whisper: [], blind: false, flags: { echoes: { cardType: "check" } } };
 
-    // Somente GM e somente mensagens com Roll real
+    // Somente GM, somente cards do Echoes e somente mensagens com Roll real
     expect(canUserGmRerollMessage(rollMsg, { isGM: true })).toBe(true);
     expect(canUserGmRerollMessage(rollMsg, { isGM: false })).toBe(false);
+    expect(canUserGmRerollMessage(foreignMsg, { isGM: true })).toBe(false);
     expect(canUserGmRerollMessage(textMsg, { isGM: true })).toBe(false);
 
     // Preserva exatamente whisper + blind sem vazar
@@ -62,7 +70,7 @@ describe("Echoes v1.0 — Gate G3: Rerrolar (GM), Ataque Sem Alvo (Dano Diferido
     const unsupportedApplied = {
       flags: {
         echoes: {
-          cardType: "consequence",
+          cardType: "attack",
           consequenceApplied: true
         }
       }
@@ -70,7 +78,7 @@ describe("Echoes v1.0 — Gate G3: Rerrolar (GM), Ataque Sem Alvo (Dano Diferido
     expect(inspectRerollReconciliationCapability(unsupportedApplied)).toMatchObject({
       hasAppliedEffects: true,
       canSafelyReconcile: false,
-      reason: "unsupportedSnapshot"
+      reason: "manualReconciliationRequired"
     });
   });
 
