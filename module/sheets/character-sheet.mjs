@@ -501,7 +501,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     context.extraAttackSummary = {
       hasCapability: eaCap.hasCapability,
       available: eaEval.available,
-      tierLabel: eaCap.tier ? game.i18n.localize(`ECHOES.Manifestations.intensities.${eaCap.tier}`) : "",
+      tierLabel: eaCap.tier ? game.i18n.localize(`ECHOES.V1.extraAttackTiers.${eaCap.tier}`) : "",
       sourceLabel: eaCap.sourceLabel,
       unlimitedScene: eaCap.sceneCap === null,
       sceneCap: eaCap.sceneCap,

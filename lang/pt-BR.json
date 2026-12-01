@@ -283,10 +283,10 @@
     },
     "Effects": {
       "sectionTitle": "Efeitos da Manifestação",
-      "sectionHint": "Selecione um ou mais efeitos do catálogo (31 tipos) ou adicione aplicação manual. O PM permanece editável no item.",
+      "sectionHint": "Selecione um ou mais efeitos do catálogo (32 tipos) ou adicione aplicação manual. O PM permanece editável no item.",
       "addEffect": "Adicionar Efeito",
       "pickerTitle": "Biblioteca de Efeitos",
-      "searchPlaceholder": "Pesquisar nos 31 efeitos (acentos opcionais)...",
+      "searchPlaceholder": "Pesquisar nos 32 efeitos (acentos opcionais)...",
       "catalogTotal": "Catálogo",
       "selectedCount": "Selecionados",
       "addSelected": "Adicionar Selecionados",
@@ -1087,6 +1087,11 @@
       "recklessTag": "Inconsequente +{bonus}",
       "recklessRequiresHighGuard": "Ataque Inconsequente exige Guarda Alta disponível.",
       "extraAttackLabel": "Ataque Adicional",
+      "extraAttackTiers": {
+        "minor": "Menor · 1/cena",
+        "major": "Maior · 2/cena",
+        "extreme": "Extrema · 1/turno"
+      },
       "extraAttackOption": "Ataque Adicional (−2 no acerto)",
       "extraAttackTag": "Ataque Adicional −2",
       "extraAttackPerTurnHint": "1/turno disponível",
