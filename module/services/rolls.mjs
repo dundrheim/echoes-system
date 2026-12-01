@@ -487,8 +487,8 @@ export async function rollCharacterCheck(
     ? actor.system.sequelas.filter((s) => s && s.active !== false)
     : [];
   const woundData = activeSequelas.length > 0
-    ? getConsequencePenalty(activeSequelas, skillId)
-    : getConsequencePenalty(actor.system.wounds, skillId);
+    ? getConsequencePenalty(activeSequelas, skillId, { attributeId })
+    : getConsequencePenalty(actor.system.wounds, skillId, { attributeId });
   const consequencePenalty = applyConsequencePenalty ? woundData.penalty : 0;
 
   const sitBonus = Number.isFinite(Number(situationalBonus)) ? Math.trunc(Number(situationalBonus)) : 0;

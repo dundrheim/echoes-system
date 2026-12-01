@@ -1,4 +1,4 @@
-import { CONSEQUENCE_SLOTS, RULES } from "../constants.mjs";
+import { CONSEQUENCE_SLOTS, RULES, SEQUELA_AFFECTED_ATTRIBUTES } from "../constants.mjs";
 import { resolveEffectIntensityBonus } from "./effects-catalog.mjs";
 
 /**
@@ -307,10 +307,11 @@ export function resolveStackedModifiers(modifiers = []) {
 }
 
 /**
- * Calcula a penalidade contextual de Sequelas ativas (v1.0: teto -2, não acumula)
+ * Calcula a penalidade contextual de Sequelas ativas (v1.0: teto -2, não acumula;
+ * recomenda aplicação automática quando o atributo afetado coincide com `attributeId`)
  * ou de Consequências legadas (v0.3: Leve 0, Moderada -1, Severa -2).
  */
-export function getConsequencePenalty(sequelasOrWounds = {}, skillId = null) {
+export function getConsequencePenalty(sequelasOrWounds = {}, skillId = null, { attributeId = null } = {}) {
   let worstPenalty = 0;
   const sources = [];
   let autoRecommended = false;
@@ -322,13 +323,22 @@ export function getConsequencePenalty(sequelasOrWounds = {}, skillId = null) {
       const pen = Number.isFinite(Number(seq.penaltyMax))
         ? Math.min(0, Math.max(RULES.sequelaMaxPenalty, Math.trunc(Number(seq.penaltyMax))))
         : RULES.sequelaMaxPenalty;
+      const affectedAttribute = SEQUELA_AFFECTED_ATTRIBUTES.includes(seq.affectedAttribute)
+        ? seq.affectedAttribute
+        : "none";
+      const matchesAttribute = Boolean(
+        attributeId && affectedAttribute !== "none" && affectedAttribute === attributeId
+      );
+      if (matchesAttribute) autoRecommended = true;
       if (pen < worstPenalty) worstPenalty = pen;
       sources.push({
         slot: seq.id || "sequela",
         label: seq.description || seq.source || "Sequela",
-        kind: seq.kind || "physical",
+        kind: seq.kind === "mental" ? "mental" : "physical",
+        affectedAttribute,
         penalty: pen,
-        matchesSkill: false
+        matchesSkill: false,
+        matchesAttribute
       });
     }
     const penalty = Math.max(RULES.sequelaMaxPenalty, worstPenalty);

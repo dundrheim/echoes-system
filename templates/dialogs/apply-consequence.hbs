@@ -27,15 +27,26 @@
     </div>
   </div>
 
-  <label class="echoes-field">
-    <span>{{localize "ECHOES.V1.sequelaDescriptionLabel"}}</span>
-    <input
-      type="text"
-      name="description"
-      data-testid="apply-description-input"
-      placeholder="{{localize 'ECHOES.V1.sequelaPlaceholder'}}"
-    />
-  </label>
+  <div class="echoes-form-grid echoes-cols-2">
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.V1.sequelaDescriptionLabel"}}</span>
+      <input
+        type="text"
+        name="description"
+        data-testid="apply-description-input"
+        placeholder="{{localize 'ECHOES.V1.sequelaPlaceholder'}}"
+      />
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.V1.sequelaAffectedAttributeLabel"}}</span>
+      <select name="affectedAttribute" data-testid="apply-affected-attribute-select">
+        {{#each affectedAttributeOptions as |opt|}}
+          <option value="{{opt.value}}" {{#if opt.selected}}selected{{/if}}>{{opt.label}}</option>
+        {{/each}}
+      </select>
+    </label>
+  </div>
 
   <div class="echoes-roll-preview-box">
     <div class="echoes-roll-preview-meta">

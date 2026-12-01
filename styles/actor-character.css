@@ -1366,3 +1366,23 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+
+/* Etapa 3: Seletores compactos de Origem e Atributo Afetado nas Sequelas */
+.echoes-sheet .echoes-sequela-select {
+  height: 24px;
+  padding: 1px 6px;
+  font-size: 0.72rem;
+  border-radius: var(--e-radius);
+  border: 1px solid var(--e-line-strong);
+  background: var(--e-surface-raised);
+  color: var(--e-text);
+  flex: 0 0 auto;
+}
+
+.echoes-sheet .echoes-sequela-kind-select {
+  width: 74px;
+}
+
+.echoes-sheet .echoes-sequela-attr-select {
+  width: 132px;
+}

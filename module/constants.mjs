@@ -19,6 +19,11 @@ export const ATTRIBUTE_IDS = Object.freeze([
   "spirit"
 ]);
 
+export const SEQUELA_AFFECTED_ATTRIBUTES = Object.freeze([
+  "none",
+  ...ATTRIBUTE_IDS
+]);
+
 export const SKILL_IDS = Object.freeze([
   "athletics",
   "unarmed",

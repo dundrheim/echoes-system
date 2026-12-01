@@ -1,5 +1,5 @@
 import { ECHOES_CONFIG } from "../config.mjs";
-import { ATTRIBUTE_IDS, SKILL_IDS, CONSEQUENCE_SLOTS, RULES } from "../constants.mjs";
+import { ATTRIBUTE_IDS, SKILL_IDS, CONSEQUENCE_SLOTS, DAMAGE_TYPES, RULES, SEQUELA_AFFECTED_ATTRIBUTES } from "../constants.mjs";
 import { calculateGiftPmSummary, clampNumber } from "../services/calculations.mjs";
 import {
   validateCreationRules,
@@ -104,6 +104,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       toggleGuard: EchoesCharacterSheet.#onToggleGuard,
       addSequela: EchoesCharacterSheet.#onAddSequela,
       recoverSequela: EchoesCharacterSheet.#onRecoverSequela,
+      deleteSequela: EchoesCharacterSheet.#onDeleteSequela,
       openMigrationWizard: EchoesCharacterSheet.#onOpenMigrationWizard,
       toggleConsequence: EchoesCharacterSheet.#onToggleConsequence,
       clearConsequenceDescription: EchoesCharacterSheet.#onClearConsequenceDescription,
@@ -247,17 +248,37 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     context.guardHigh = system.guard?.high !== false;
     context.needsHpMigration = Boolean(system.migration?.needsHpMigration);
 
+    context.sequelaKindOptions = DAMAGE_TYPES.map((k) => ({
+      value: k,
+      label: game.i18n.localize(`ECHOES.DamageTypes.${k}`)
+    }));
+    context.sequelaAffectedAttributeOptions = SEQUELA_AFFECTED_ATTRIBUTES.map((attrId) => ({
+      value: attrId,
+      label: attrId === "none"
+        ? game.i18n.localize("ECHOES.V1.sequelaAttrNone")
+        : game.i18n.localize(`ECHOES.Attributes.${attrId}.label`)
+    }));
+
     const activeSequelas = Array.isArray(system.sequelas)
       ? system.sequelas.filter((s) => s && s.active !== false)
       : [];
-    context.sequelaList = activeSequelas.map((seq) => ({
-      id: seq.id,
-      description: seq.description ?? "",
-      kind: seq.kind === "mental" ? "mental" : "physical",
-      kindLabel: game.i18n.localize(`ECHOES.DamageTypes.${seq.kind === "mental" ? "mental" : "physical"}`),
-      source: seq.source ?? "",
-      penaltyMax: Number(seq.penaltyMax) || RULES.sequelaMaxPenalty
-    }));
+    context.sequelaList = activeSequelas.map((seq) => {
+      const affectedAttribute = SEQUELA_AFFECTED_ATTRIBUTES.includes(seq.affectedAttribute)
+        ? seq.affectedAttribute
+        : "none";
+      return {
+        id: seq.id,
+        description: seq.description ?? "",
+        kind: seq.kind === "mental" ? "mental" : "physical",
+        kindLabel: game.i18n.localize(`ECHOES.DamageTypes.${seq.kind === "mental" ? "mental" : "physical"}`),
+        affectedAttribute,
+        affectedAttributeLabel: affectedAttribute === "none"
+          ? game.i18n.localize("ECHOES.V1.sequelaAttrNone")
+          : game.i18n.localize(`ECHOES.Attributes.${affectedAttribute}.label`),
+        source: seq.source ?? "",
+        penaltyMax: Number(seq.penaltyMax) || RULES.sequelaMaxPenalty
+      };
+    });
 
     // Compatibilidade legada (mantida apenas para inspeção de backup)
     context.consequenceSlots = CONSEQUENCE_SLOTS.map((slotId) => {
@@ -664,7 +685,13 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     const list = foundry.utils.deepClone(Array.isArray(this.document.system.sequelas) ? this.document.system.sequelas : []);
     const target = list.find((s) => s.id === seqId);
     if (!target) return;
-    target[field] = el.value;
+    if (field === "kind") {
+      target.kind = el.value === "mental" ? "mental" : "physical";
+    } else if (field === "affectedAttribute") {
+      target.affectedAttribute = SEQUELA_AFFECTED_ATTRIBUTES.includes(el.value) ? el.value : "none";
+    } else {
+      target[field] = el.value;
+    }
     await this.document.update({ "system.sequelas": list });
   }
 
@@ -998,6 +1025,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       id: `seq_${foundry.utils.randomID(6)}`,
       description: "",
       kind: "physical",
+      affectedAttribute: "none",
       source: "Manual",
       active: true,
       penaltyMax: RULES.sequelaMaxPenalty,
@@ -1019,6 +1047,16 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     item.active = false;
     item.resolvedAt = new Date().toISOString();
     await this.document.update({ "system.sequelas": list });
+  }
+
+  static async #onDeleteSequela(event, target) {
+    if (!this.isEditable) return;
+    const seqId = target.dataset.sequelaId;
+    if (!seqId) return;
+    const list = foundry.utils.deepClone(Array.isArray(this.document.system.sequelas) ? this.document.system.sequelas : []);
+    const filtered = list.filter((s) => s.id !== seqId);
+    if (filtered.length === list.length) return;
+    await this.document.update({ "system.sequelas": filtered });
   }
 
   static async #onOpenMigrationWizard() {

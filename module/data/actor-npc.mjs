@@ -88,6 +88,7 @@ export class NpcData extends foundry.abstract.TypeDataModel {
       hp: createHealthSchemaField({ initialBase: RULES.hpBaseDefault }),
       guard: createGuardSchemaField(),
       sequelas: createSequelasField(),
+      permanentScars: new fields.StringField({ required: false, blank: true, initial: "" }),
       migration: createMigrationStateField(),
       wounds: createWoundsSchemaField(),
       downed: createDownedSchemaField(),

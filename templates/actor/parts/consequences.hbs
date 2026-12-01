@@ -140,7 +140,33 @@
       <ul class="echoes-sequelas-list" data-testid="sequelas-list">
         {{#each sequelaList as |seq|}}
           <li class="echoes-sequela-row is-{{seq.kind}}" data-testid="sequela-row-{{seq.id}}">
-            <span class="echoes-badge">{{seq.kindLabel}}</span>
+            {{#if ../isEditable}}
+              <select
+                class="echoes-sequela-select echoes-sequela-kind-select"
+                data-sequela-id="{{seq.id}}"
+                data-sequela-field="kind"
+                data-testid="sequela-kind-{{seq.id}}"
+                title="{{localize 'ECHOES.V1.sequelaOriginTooltip'}}"
+              >
+                {{#each ../sequelaKindOptions as |opt|}}
+                  <option value="{{opt.value}}" {{#if (echoesEq opt.value seq.kind)}}selected{{/if}}>{{opt.label}}</option>
+                {{/each}}
+              </select>
+              <select
+                class="echoes-sequela-select echoes-sequela-attr-select"
+                data-sequela-id="{{seq.id}}"
+                data-sequela-field="affectedAttribute"
+                data-testid="sequela-attr-{{seq.id}}"
+                title="{{localize 'ECHOES.V1.sequelaAttrTooltip'}}"
+              >
+                {{#each ../sequelaAffectedAttributeOptions as |opt|}}
+                  <option value="{{opt.value}}" {{#if (echoesEq opt.value seq.affectedAttribute)}}selected{{/if}}>{{opt.label}}</option>
+                {{/each}}
+              </select>
+            {{else}}
+              <span class="echoes-badge">{{seq.kindLabel}}</span>
+              <span class="echoes-badge">{{seq.affectedAttributeLabel}}</span>
+            {{/if}}
             <input
               type="text"
               class="echoes-slot-desc-input"
@@ -162,6 +188,16 @@
                 title="{{localize 'ECHOES.V1.recoverSequelaTooltip'}}"
               >
                 <i class="fa-solid fa-bandage" aria-hidden="true"></i>
+              </button>
+              <button
+                type="button"
+                class="echoes-slot-clear-btn"
+                data-action="deleteSequela"
+                data-sequela-id="{{seq.id}}"
+                data-testid="sequela-delete-{{seq.id}}"
+                title="{{localize 'ECHOES.V1.deleteSequelaTooltip'}}"
+              >
+                <i class="fa-solid fa-trash" aria-hidden="true"></i>
               </button>
             {{/if}}
           </li>

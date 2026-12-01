@@ -1,4 +1,4 @@
-import { DAMAGE_TYPES, RULES, SKILL_IDS } from "../constants.mjs";
+import { DAMAGE_TYPES, RULES, SEQUELA_AFFECTED_ATTRIBUTES, SKILL_IDS } from "../constants.mjs";
 
 /**
  * Fábricas de campos reutilizáveis para DataModels do Foundry VTT v14 (Echoes v1.0.0).
@@ -29,6 +29,11 @@ export function createSequelasField() {
       id: new fields.StringField({ required: true, blank: false, initial: "seq" }),
       description: new fields.StringField({ required: false, blank: true, initial: "" }),
       kind: new fields.StringField({ required: true, choices: DAMAGE_TYPES, initial: "physical" }),
+      affectedAttribute: new fields.StringField({
+        required: true,
+        choices: SEQUELA_AFFECTED_ATTRIBUTES,
+        initial: "none"
+      }),
       source: new fields.StringField({ required: false, blank: true, initial: "" }),
       active: new fields.BooleanField({ required: true, initial: true }),
       penaltyMax: new fields.NumberField({ required: true, integer: true, initial: RULES.sequelaMaxPenalty, max: 0 }),

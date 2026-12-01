@@ -1,4 +1,4 @@
-import { CONSEQUENCE_SLOTS, CONSEQUENCE_DEGREES, DAMAGE_TIERS, RULES } from "../constants.mjs";
+import { CONSEQUENCE_SLOTS, CONSEQUENCE_DEGREES, DAMAGE_TIERS, RULES, SEQUELA_AFFECTED_ATTRIBUTES } from "../constants.mjs";
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
 import { bindDialogRenameHooks, resolveLiveDisplayName } from "./rename-sync.mjs";
 import { openLegacyHpMigrationWizard } from "./migrations.mjs";
@@ -408,6 +408,11 @@ export function normalizeDamageTierInput(raw) {
  * - Sem mitigação de dano/gravidade por PD.
  * - Bloqueia aplicação automática enquanto `needsHpMigration === true`.
  */
+export function normalizeSequelaAffectedAttribute(raw) {
+  const val = String(raw ?? "").trim();
+  return SEQUELA_AFFECTED_ATTRIBUTES.includes(val) ? val : "none";
+}
+
 export function applyV1DamagePlan({
   hp = { base: RULES.hpBaseDefault, value: RULES.hpBaseDefault, max: RULES.hpBaseDefault },
   guard = { high: true, ignoreGuard: false, lastEventId: "" },
@@ -421,6 +426,7 @@ export function applyV1DamagePlan({
   lethal = true,
   source = "",
   description = "",
+  affectedAttribute = "none",
   attackId = "",
   appliedAttackIds = [],
   needsHpMigration = false
@@ -503,6 +509,7 @@ export function applyV1DamagePlan({
       id: eventId ? `seq_${eventId}` : `seq_${Date.now().toString(36)}_${nextSequelas.length + 1}`,
       description: String(description ?? "").trim(),
       kind: damageType === "mental" ? "mental" : "physical",
+      affectedAttribute: normalizeSequelaAffectedAttribute(affectedAttribute),
       source: String(source ?? ""),
       active: true,
       penaltyMax: RULES.sequelaMaxPenalty,
@@ -677,6 +684,14 @@ export async function openApplyConsequenceDialog({
   };
   const guardHigh = targetActor.system?.guard?.high !== false;
 
+  const affectedAttributeOptions = SEQUELA_AFFECTED_ATTRIBUTES.map((attrId) => ({
+    value: attrId,
+    label: attrId === "none"
+      ? game.i18n.localize("ECHOES.V1.sequelaAttrNone")
+      : game.i18n.localize(`ECHOES.Attributes.${attrId}.label`),
+    selected: attrId === "none"
+  }));
+
   const content = await foundry.applications.handlebars.renderTemplate(
     "systems/echoes/templates/dialogs/apply-consequence.hbs",
     {
@@ -687,6 +702,7 @@ export async function openApplyConsequenceDialog({
       damageTypeLabel: game.i18n.localize(`ECHOES.DamageTypes.${damageType}`),
       source,
       severityOptions,
+      affectedAttributeOptions,
       defaultLethal,
       hpValue: hpState.value,
       hpMax: hpState.max,
@@ -796,7 +812,8 @@ export async function openApplyConsequenceDialog({
           return {
             tier: fd.get("severity") || initialTier,
             lethal: fd.get("lethal") === "on",
-            description: String(fd.get("description") ?? "").trim()
+            description: String(fd.get("description") ?? "").trim(),
+            affectedAttribute: normalizeSequelaAffectedAttribute(fd.get("affectedAttribute"))
           };
         }
       },
@@ -831,6 +848,7 @@ export async function openApplyConsequenceDialog({
     lethal: formResult.lethal,
     source: source || attackMessage?.flags?.echoes?.weaponName || "",
     description: formResult.description,
+    affectedAttribute: formResult.affectedAttribute ?? "none",
     attackId: eventId,
     needsHpMigration: Boolean(targetActor.system?.migration?.needsHpMigration)
   });

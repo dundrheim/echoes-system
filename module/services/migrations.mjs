@@ -1,4 +1,4 @@
-import { CONSEQUENCE_SLOTS, RULES, SCHEMA_VERSION, SYSTEM_ID, SYSTEM_VERSION } from "../constants.mjs";
+import { CONSEQUENCE_SLOTS, RULES, SCHEMA_VERSION, SEQUELA_AFFECTED_ATTRIBUTES, SYSTEM_ID, SYSTEM_VERSION } from "../constants.mjs";
 import { mapLegacyEffectTypeToInstances } from "./effects-catalog.mjs";
 import { DEFAULT_WEAPON_PRESETS } from "./ranges.mjs";
 import { resolveFirearmSize } from "./combat.mjs";
@@ -101,6 +101,37 @@ export function hasOccupiedLegacyConsequences(srcSystem = {}) {
  *   `flags.echoes.legacyConsequenceBackup`, marca `needsHpMigration=true` e NUNCA apaga textos.
  * - Executar duas vezes sobre o documento já migrado retorna `null` (0 gravações).
  */
+/**
+ * Migração idempotente e não destrutiva de Sequelas antigas sem `affectedAttribute` (Etapa 3).
+ * - Preserva intactos `description`, `kind` (origem do dano), `notes`, `permanentScars` e qualquer
+ *   `affectedAttribute` já definido.
+ * - Atribui `"physical"` apenas quando `affectedAttribute` está ausente em uma Sequela legada
+ *   com origem física implícita; caso contrário atribui `"none"` (Nenhum / Contextual).
+ * - Executar duas vezes retorna `null` na segunda passada.
+ */
+export function buildSequelasAttributeMigrationUpdate(actorDoc) {
+  const src = actorDoc?._source?.system ?? actorDoc?.system ?? {};
+  if (!Array.isArray(src.sequelas) || src.sequelas.length === 0) return null;
+
+  let changed = false;
+  const nextSequelas = src.sequelas.map((seq) => {
+    if (!seq || typeof seq !== "object") return seq;
+    const rawAttr = seq.affectedAttribute;
+    if (rawAttr && SEQUELA_AFFECTED_ATTRIBUTES.includes(rawAttr)) {
+      return { ...seq };
+    }
+    changed = true;
+    const inferredAttr = seq.kind === "physical" ? "physical" : "none";
+    return {
+      ...seq,
+      affectedAttribute: inferredAttr
+    };
+  });
+
+  if (!changed) return null;
+  return { "system.sequelas": nextSequelas };
+}
+
 export function buildV1ActorMigrationUpdate(actorDoc) {
   const type = actorDoc?.type ?? "character";
   const src = actorDoc?._source?.system ?? actorDoc?.system ?? {};
@@ -323,11 +354,15 @@ async function migrateSingleActor(actor, report, { isSyntheticToken = false } = 
   if (!actor) return;
 
   const actorUpd = buildV1ActorMigrationUpdate(actor);
-  if (actorUpd) {
-    await actor.update(actorUpd);
+  const seqAttrUpd = buildSequelasAttributeMigrationUpdate(actor);
+  const combinedUpd = actorUpd || seqAttrUpd
+    ? { ...(actorUpd ?? {}), ...(seqAttrUpd ?? {}) }
+    : null;
+  if (combinedUpd) {
+    await actor.update(combinedUpd);
     if (isSyntheticToken) report.migratedTokens += 1;
     else report.migratedActors += 1;
-    if (actorUpd["system.migration.needsHpMigration"]) {
+    if (combinedUpd["system.migration.needsHpMigration"]) {
       report.pendingManualMigration.push({
         id: actor.id,
         uuid: actor.uuid ?? actor.id,
@@ -560,6 +595,7 @@ export async function openLegacyHpMigrationWizard(actor) {
       id: `seq_mig_${foundry.utils.randomID(6)}`,
       description: result.sequelaDescription,
       kind: legacyRows.find((r) => r.slotId === "severe")?.kind || "physical",
+      affectedAttribute: "none",
       source: game.i18n.localize("ECHOES.V1.migrationSequelaSource"),
       active: true,
       penaltyMax: RULES.sequelaMaxPenalty,

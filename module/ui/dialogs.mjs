@@ -88,11 +88,13 @@ export async function openCharacterCheckDialog(
     }))
   );
 
+  const activeSequelas = Array.isArray(actor.system.sequelas)
+    ? actor.system.sequelas.filter((s) => s && s.active !== false)
+    : [];
   const woundData = getConsequencePenalty(
-    Array.isArray(actor.system.sequelas) && actor.system.sequelas.length > 0
-      ? actor.system.sequelas
-      : actor.system.wounds,
-    initialSkill || null
+    activeSequelas.length > 0 ? activeSequelas : actor.system.wounds,
+    initialSkill || null,
+    { attributeId: initialAttr || null }
   );
   const items = Array.from(actor.items ?? []);
   const initialMods = resolveStackedModifiers(
@@ -151,6 +153,11 @@ export async function openCharacterCheckDialog(
       const totalModEl = root.querySelector("[data-roll-total-mod]");
       const modsListEl = root.querySelector("[data-manifestations-list]");
 
+      let userToggledWound = false;
+      woundEl?.addEventListener("change", () => {
+        userToggledWound = true;
+      });
+
       const updatePreview = () => {
         const curAttr = attrEl?.value || null;
         const curSkill = skillEl?.value || null;
@@ -158,7 +165,14 @@ export async function openCharacterCheckDialog(
         const skillVal = curSkill ? Number(actor.system.skills[curSkill]) || 0 : 0;
         const sitVal = Math.max(-20, Math.min(20, Math.trunc(Number(sitEl?.value) || 0)));
 
-        const curWound = getConsequencePenalty(actor.system.wounds, curSkill);
+        const curWound = getConsequencePenalty(
+          activeSequelas.length > 0 ? activeSequelas : actor.system.wounds,
+          curSkill,
+          { attributeId: curAttr }
+        );
+        if (woundEl && !userToggledWound) {
+          woundEl.checked = Boolean(curWound.autoRecommended);
+        }
         const woundPen = woundEl?.checked ? curWound.penalty : 0;
 
         const useMan = includeManEl ? includeManEl.checked : true;

@@ -141,6 +141,19 @@
     {{> "systems/echoes/templates/actor/parts/consequences.hbs"}}
   </section>
 
+  <section class="echoes-card" data-testid="permanent-scars-section">
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.V1.permanentScarsTitle"}}</span>
+      <textarea
+        name="system.permanentScars"
+        rows="2"
+        data-testid="permanent-scars-textarea"
+        placeholder="{{localize 'ECHOES.V1.permanentScarsPlaceholder'}}"
+        {{#unless isEditable}}readonly{{/unless}}
+      >{{system.permanentScars}}</textarea>
+    </label>
+  </section>
+
   <section class="echoes-card">
     <div class="echoes-subsection-head">
       <h2 class="echoes-section-title">{{localize "ECHOES.Npc.attacks"}}</h2>
