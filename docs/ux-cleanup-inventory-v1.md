@@ -1,7 +1,7 @@
 # Echoes v1.0 — Inventário Visual de Limpeza Narrativa (Passo UX-1)
 
-> **Status:** **PASSO UX-1 CONCLUÍDO (SEM ALTERAÇÕES ESTÉTICAS APLICADAS).**
-> Conforme a especificação, **nenhuma mudança de redação estética foi executada**. Aguardando aprovação explícita do proprietário **grupo a grupo (A–E)** antes de avançar para os Passos UX-2 e UX-3.
+> **Status:** **PASSOS UX-1, UX-2, UX-3 E UX-4 CONCLUÍDOS.**
+> Grupos aprovados pelo proprietário e aplicados: **A1, B1, C1, D1 e E**, com verificação visual Antes/Depois no Foundry VTT v14.371 (`echoes-test`).
 
 ## Evidências Visuais Reais Capturadas (Foundry VTT v14.371 — mundo `echoes-test`)
 
@@ -95,6 +95,8 @@
 
 ---
 
-## Próximo Passo (Aguardando Decisão do Proprietário)
+## Resultado da Execução (Passos UX-3 e UX-4)
 
-Indique quais grupos deseja aprovar (ex.: **"Aprovar A1, B1, C1, D1 e E"** ou ajustes pontuais em cada item). Somente os grupos explicitamente aprovados serão aplicados no **Passo UX-3** e comparados com screenshots Antes/Depois no **Passo UX-4**.
+- **Grupos aplicados:** **A1, B1, C1, D1 e E** (preservando 100% dos números, badges mecânicos e detalhes em tooltips nativos `title`).
+- **Comparação visual Antes/Depois:** screenshots arquivadas em `tests/e2e/screenshots/ux1-before/` vs novas capturas em `tests/e2e/screenshots/ux1-*.png`.
+- **Validação pós-limpeza:** `npm run validate` (**27/27 PASS**), `npm run test:unit` (**23/23 suítes — 124/124 PASS**), E2E ao vivo no Foundry v14 (`15-v1-g3` e `18-v1-ajustes`: **2/2 PASS**).

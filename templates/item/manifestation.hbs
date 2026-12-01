@@ -98,7 +98,7 @@
                   />
                   <strong>{{eff.label}}</strong>
                 </label>
-                <span class="echoes-auto-badge is-{{eff.automationStatus}}">{{eff.automationLabel}}</span>
+                <span class="echoes-auto-badge is-{{eff.automationStatus}}" title="{{eff.automationTooltip}}">{{eff.automationLabel}}</span>
               </div>
               {{#if ../isEditable}}
                 <button
@@ -364,7 +364,7 @@
   <!-- 7 Dimensões Independentes (todas opcionais) -->
   <section class="echoes-card echoes-dimensions-section" data-testid="man-dimensions-section">
     <h2 class="echoes-section-title">{{localize "ECHOES.Dimensions.sectionTitle"}}</h2>
-    <p class="echoes-muted-note">{{localize "ECHOES.Dimensions.sectionHint"}}</p>
+    <p class="echoes-muted-note" title="{{localize 'ECHOES.Dimensions.sectionHintTooltip'}}">{{localize "ECHOES.Dimensions.sectionHint"}}</p>
 
     <div class="echoes-form-grid echoes-cols-2">
       <label class="echoes-field">

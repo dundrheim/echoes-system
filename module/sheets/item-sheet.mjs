@@ -161,6 +161,7 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
           description,
           automationStatus,
           automationLabel: game.i18n.localize(`ECHOES.Effects.Automation.${automationStatus}`),
+          automationTooltip: game.i18n.localize(`ECHOES.Effects.AutomationTooltip.${automationStatus}`),
           config: cfg,
           resolvedBonus: resolveEffectIntensityBonus(cfg),
           showIntensity: fields.has("intensity"),

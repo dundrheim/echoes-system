@@ -119,9 +119,8 @@
   <!-- Sequelas Descritivas Contextuais (causadas por Severa; teto -2 não cumulativo) -->
   <div class="echoes-sequelas-section" data-testid="sequelas-section">
     <div class="echoes-sequelas-head">
-      <span class="echoes-label-caps">
+      <span class="echoes-label-caps" title="{{localize 'ECHOES.V1.sequelaCapHint'}}">
         {{localize "ECHOES.V1.sequelasTitle"}} ({{sequelaList.length}})
-        {{#if sequelaList.length}} · <em class="echoes-sequela-cap-note">{{localize "ECHOES.V1.sequelaCapHint"}}</em>{{/if}}
       </span>
       {{#if isEditable}}
         <button

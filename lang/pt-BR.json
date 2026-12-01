@@ -74,8 +74,8 @@
       "baseLabel": "Base",
       "armorShort": "Arm.",
       "giftShort": "Dom",
-      "physicalThresholds": "Limiares Físicos (M/S/R)",
-      "mentalThresholds": "Limiares Mentais (M/S/R)",
+      "physicalThresholds": "Limiares Físicos",
+      "mentalThresholds": "Limiares Mentais",
       "criticalThresholdTooltip": "Limiar Crítico (Severa + 3) → Downed imediato (não é 4º slot)",
       "criticalShortHint": "C = Crítico / Downed",
       "consequences": "Consequências",
@@ -180,11 +180,12 @@
       "notes": "Notas de Campo"
     },
     "Stats": {
-      "creationMode": "Modo Criação (Protótipo: 7 Atributos / 18 Skills)",
+      "creationMode": "Modo Criação",
+      "creationModeTooltip": "Trava de criação inicial (orçamentos de Atributos e Skills conforme o Nível de Agente).",
       "attributesBudget": "Atributos",
       "skillsBudget": "Skills",
-      "attributesTitle": "Atributos (0–3 padrão)",
-      "skillsTitle": "Skills (0–5 padrão)",
+      "attributesTitle": "Atributos",
+      "skillsTitle": "Skills",
       "extraordinary": "EXTRAORDINÁRIO",
       "extraordinaryTooltip": "Valor acima do limite convencional (máx. padrão: {max}), autorizado pelo GM.",
       "conventionalCapTooltip": "Limite convencional ({max}). Somente o GM pode elevar acima deste valor.",
@@ -196,7 +197,7 @@
     },
     "Gifts": {
       "title": "Dons Sobrenaturais",
-      "subtitle": "Cada Dom possui orçamento próprio de PM (3 × Grau) e admite múltiplas Manifestações com tags de Efeito e Dimensões.",
+      "subtitle": "Orçamento independente por Dom (3 × Grau PM).",
       "addGift": "Adicionar Dom",
       "addManifestation": "Adicionar Manifestação",
       "empty": "Nenhum Dom cadastrado. Use \"Adicionar Dom\" conforme aprovação narrativa do Mestre.",
@@ -245,10 +246,10 @@
       "isAutomated": "Efeito automatizável"
     },
     "ManifestationIntensities": {
-      "minor": "Menor (+1 / ref. 1 PM)",
-      "major": "Maior (+2 / ref. 3 PM)",
-      "extreme": "Extremo (+3 / ref. 6 PM)",
-      "custom": "Personalizado"
+      "minor": "Menor",
+      "major": "Maior",
+      "extreme": "Extrema",
+      "custom": "Customizada"
     },
     "ManifestationActivations": {
       "action": "Ação Principal",
@@ -283,7 +284,7 @@
     },
     "Effects": {
       "sectionTitle": "Efeitos da Manifestação",
-      "sectionHint": "Selecione um ou mais efeitos do catálogo (32 tipos) ou adicione aplicação manual. O PM permanece editável no item.",
+      "sectionHint": "Combine efeitos do catálogo (32 tipos) ou adicione efeito narrativo manual.",
       "addEffect": "Adicionar Efeito",
       "pickerTitle": "Biblioteca de Efeitos",
       "searchPlaceholder": "Pesquisar nos 32 efeitos (acentos opcionais)...",
@@ -295,15 +296,20 @@
       "removeEffectConfirm": "Deseja remover a instância de efeito \"{name}\" desta Manifestação?",
       "addCustomOption": "Adicionar Aplicação Personalizada (Manual)",
       "customLabel": "Aplicação Personalizada (Manual)",
-      "customDescription": "Aplicação narrativa fora dos 30 tipos canônicos, resolvida manualmente.",
+      "customDescription": "Aplicação narrativa fora do catálogo padrão, resolvida manualmente.",
       "customName": "Nome da Aplicação",
       "customNamePlaceholder": "Ex.: Selar passagem dimensional",
       "customNotes": "Resumo / Condição",
       "customNotesPlaceholder": "Regra narrativa acordada com o GM",
       "Automation": {
-        "automated": "Automatizado",
+        "automated": "Auto",
         "partial": "Parcial",
-        "manual": "Manual"
+        "manual": "Narrativo"
+      },
+      "AutomationTooltip": {
+        "automated": "Aplicado automaticamente nos cálculos da ficha e rolagens.",
+        "partial": "Automatização parcial — confirme condições contextuais na mesa.",
+        "manual": "Efeito narrativo de resolução manual na mesa."
       },
       "Categories": {
         "amplificationResistance": "Amplificação e Resistência",
@@ -458,7 +464,8 @@
     },
     "Dimensions": {
       "sectionTitle": "Dimensões da Manifestação",
-      "sectionHint": "Todos opcionais. Descrevem como a Manifestação opera, sem somar PM automaticamente nem alterar o Dom pai.",
+      "sectionHint": "Parâmetros opcionais da Manifestação.",
+      "sectionHintTooltip": "Descrevem como a Manifestação opera, sem somar PM automaticamente nem alterar o Dom pai.",
       "optionalNone": "Não definido",
       "Labels": {
         "intensity": "Intensidade",
@@ -506,7 +513,7 @@
     "Items": {
       "category": "Categoria",
       "firearmSize": "Porte da Arma de Fogo",
-      "weaponPresetLabel": "Preset Oficial de Arma (v0.3)",
+      "weaponPresetLabel": "Preset Oficial de Arma",
       "choosePreset": "Escolher preset para preencher",
       "applyPreset": "Aplicar Preset",
       "range": "Alcance Abstrato",
@@ -517,13 +524,13 @@
       "flatDamageBonus": "Bônus Fixo de Dano",
       "npcAttackBonus": "Bônus Pronto de Ataque (NPC)",
       "equipped": "Equipado",
-      "usesAttributeInDamage": "Soma Atributo no dano (Depreciado v0.3)",
-      "noAttributeInDamageNote": "Regra v0.3: o Atributo soma apenas na rolagem de ataque, jamais diretamente no dano.",
+      "usesAttributeInDamage": "Soma Atributo no dano (Legado)",
+      "noAttributeInDamageNote": "O Atributo soma apenas na rolagem de ataque, nunca diretamente no dano.",
       "physicalThresholdBonus": "Proteção de Limiar Físico (+0..+3 padrão)",
       "mentalThresholdBonus": "Proteção de Limiar Mental (anômalo)",
       "physicalThresholdShort": "Limiares Físicos",
       "mentalThresholdShort": "Limiares Mentais",
-      "armorThresholdsRuleNote": "Regra v1.0: armadura eleva os Limiares Físicos (Maior/Severa/Ruptura), jamais altera Defesa nem absorve Ruptura.",
+      "armorThresholdsRuleNote": "Armadura eleva os Limiares Físicos (Maior/Severa/Ruptura), sem alterar Defesa nem absorver Ruptura.",
       "physicalDefenseBonus": "Bônus Legado de Defesa Física",
       "mentalDefenseBonus": "Bônus Legado de Defesa Mental",
       "coverage": "Cobertura Aplicável",
@@ -557,7 +564,7 @@
       "creatureType": "Tipo de Criatura",
       "category": "Categoria",
       "resistance": "Resistência (Figurante)",
-      "thresholdsTitle": "Limiares Editáveis (Maior / Severa / Ruptura)",
+      "thresholdsTitle": "Limiares de Dano",
       "extraRuleNote": "Figurante: consequência igual/superior a esta resistência ou qualquer Crítico incapacita",
       "attacks": "Ataques",
       "addAttack": "Adicionar Ataque",
@@ -633,7 +640,7 @@
     },
     "Combat": {
       "attackDialogTitle": "Ataque",
-      "attackCardSubtitle": "ATAQUE E DANO (v1.0)",
+      "attackCardSubtitle": "ATAQUE E DANO",
       "manualDamageTitle": "Rolar Dano Manual",
       "manualDamageSubtitle": "DANO MANUAL",
       "clickToAttack": "Abrir janela de ataque com esta arma",
@@ -644,7 +651,8 @@
       "targetedTag": "Alvo marcado",
       "targetDistance": "Distância até o Alvo",
       "contextualThresholds": "Limiares Aplicáveis",
-      "engagedOption": "Estou Engajado (penalidade para armas de fogo no acerto)",
+      "engagedOption": "Engajado",
+      "engagedTooltip": "Penalidade no acerto para armas de fogo quando engajado corpo a corpo.",
       "engagedShort": "Engajado",
       "engagedFirearmPenalty": "Disparo Engajado",
       "flankLabel": "Pressão Numérica / Flanco",
@@ -659,7 +667,8 @@
       "gmRangeOverride": "Aprovar exceção do Mestre (2+ faixas além, -4)",
       "infeasibleShort": "Inviável (2+ faixas)",
       "surprise": "Surpresa",
-      "surpriseOption": "Surpresa (+4 no acerto, primeiro ataque elegível)",
+      "surpriseOption": "Surpresa (+4 acerto)",
+      "surpriseTooltip": "Primeiro ataque elegível contra alvo surpreendido (+4 na rolagem de acerto).",
       "armorApplicableOption": "Armadura do alvo aplicável aos Limiares deste ataque",
       "gmDefenseOverride": "Override de Defesa do Alvo (GM)",
       "situationalAttack": "Mod. Circunstancial (Ataque)",
@@ -866,10 +875,10 @@
       }
     },
     "PhaseG": {
-      "arenaTitle": "Arena de Duelo — Echoes 1.0",
+      "arenaTitle": "Arena de Duelo",
       "duelShort": "Duelo",
-      "openDuelTooltip": "Abrir Arena de Duelos 1.0 (Posturas Secretas, Apostas, Momentum e Tensão)",
-      "setupTag": "PROTOCOLO DE DUELO 1.0",
+      "openDuelTooltip": "Abrir Arena de Duelos (Posturas Secretas, Apostas, Momentum e Tensão)",
+      "setupTag": "PROTOCOLO DE DUELO",
       "setupTitle": "Iniciar Duelo",
       "setupHint": "Selecione os dois duelistas e suas competências. A Iniciativa-base será rolada uma única vez no início do duelo.",
       "duelistA": "Duelista A",
@@ -877,7 +886,7 @@
       "participant": "Participante",
       "startDuelBtn": "Iniciar Duelo",
       "noActiveDuelPlayer": "Nenhum duelo ativo no momento. Aguarde o Mestre iniciar a sessão de duelo.",
-      "arenaTag": "DUELO 1.0 · ECHOES",
+      "arenaTag": "DUELO · ECHOES",
       "exchangeLabel": "Troca",
       "exportHistoryBtn": "Exportar Histórico",
       "gmResetLocksBtn": "Destravar Troca",
@@ -973,7 +982,8 @@
       "budgetExceededShort": "excedido",
       "budgetExceededNotice": "Orçamento do nível excedido — nenhum ponto comprado foi removido automaticamente. Ajuste os pontos manualmente ou eleve o nível.",
       "deathSavePdInsufficient": "Rerrolagem de Death Save exige {cost} PD (saldo atual: {current} PD).",
-      "showDuelToAllOption": "Mostrar Duelo para Todos (espectadores em modo somente leitura)",
+      "showDuelToAllOption": "Mostrar para Todos (espectadores)",
+      "showDuelToAllTooltip": "Permite que outros jogadores acompanhem o Duelo em modo somente leitura.",
       "publishExchangeChatOption": "Publicar resumos das Trocas no Chat",
       "showToAllBtn": "Mostrar p/ Todos",
       "publishChatBtn": "Chat das Trocas",
@@ -1003,8 +1013,8 @@
       "restoreGuardBtn": "Restaurar Guarda",
       "applyDamageBtn": "Aplicar Dano / Efeito",
       "applyDamageTooltip": "Abrir prévia Antes → Depois e aplicar dano/Guarda/PV/Sequela/Ruptura no alvo.",
-      "applyDamageDialogTitle": "Aplicar Dano — Echoes 1.0",
-      "damageAppliedSubtitle": "EFEITO DE DANO APLICADO (v1.0)",
+      "applyDamageDialogTitle": "Aplicar Dano",
+      "damageAppliedSubtitle": "DANO APLICADO",
       "damageTierLabel": "Faixa de Dano (Limiar)",
       "belowMajorNoEffect": "Abaixo de Maior — sem perda de PV (se acertar com Guarda Alta, abre a Guarda).",
       "cardState": {
@@ -1031,6 +1041,11 @@
         "major": "M",
         "severe": "S",
         "rupture": "R"
+      },
+      "tierNames": {
+        "major": "Maior",
+        "severe": "Severa",
+        "rupture": "Ruptura"
       },
       "tiers": {
         "belowMajor": "Abaixo de Maior",
@@ -1083,7 +1098,7 @@
       "migrationConfirmBtn": "Confirmar Migração e Desbloquear",
       "migrationCompletedNotice": "Migração v1.0 concluída para {name} ({hp}/{max} PV).",
       "recklessAttackLabel": "Ataque Inconsequente",
-      "recklessOption": "Ataque Inconsequente (+{bonus} no ataque; abre sua Guarda)",
+      "recklessOption": "Ataque Inconsequente (+{bonus} • abre Guarda)",
       "recklessTag": "Inconsequente +{bonus}",
       "recklessRequiresHighGuard": "Ataque Inconsequente exige Guarda Alta disponível.",
       "extraAttackLabel": "Ataque Adicional",

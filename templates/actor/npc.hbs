@@ -102,16 +102,16 @@
       <div class="echoes-threshold-group">
         <span class="echoes-label-caps">{{localize "ECHOES.Header.physicalThresholds"}}</span>
         <div class="echoes-form-grid echoes-cols-3">
-          <label class="echoes-field">
-            <span>{{localize "ECHOES.V1.tiers.major"}}</span>
+          <label class="echoes-field" title="{{localize 'ECHOES.V1.tiers.major'}}">
+            <span>{{localize "ECHOES.V1.tierNames.major"}}</span>
             <input type="number" name="system.thresholds.physical.major" value="{{system.thresholds.physical.major}}" min="0" step="1" data-testid="npc-phys-major" />
           </label>
-          <label class="echoes-field">
-            <span>{{localize "ECHOES.V1.tiers.severe"}}</span>
+          <label class="echoes-field" title="{{localize 'ECHOES.V1.tiers.severe'}}">
+            <span>{{localize "ECHOES.V1.tierNames.severe"}}</span>
             <input type="number" name="system.thresholds.physical.severe" value="{{system.thresholds.physical.severe}}" min="0" step="1" data-testid="npc-phys-severe" />
           </label>
-          <label class="echoes-field echoes-field-critical">
-            <span>{{localize "ECHOES.V1.tiers.rupture"}}</span>
+          <label class="echoes-field echoes-field-critical" title="{{localize 'ECHOES.V1.tiers.rupture'}}">
+            <span>{{localize "ECHOES.V1.tierNames.rupture"}}</span>
             <input type="number" name="system.thresholds.physical.rupture" value="{{system.thresholds.physical.rupture}}" min="0" step="1" data-testid="npc-phys-rupture" />
           </label>
         </div>
@@ -120,16 +120,16 @@
       <div class="echoes-threshold-group">
         <span class="echoes-label-caps">{{localize "ECHOES.Header.mentalThresholds"}}</span>
         <div class="echoes-form-grid echoes-cols-3">
-          <label class="echoes-field">
-            <span>{{localize "ECHOES.V1.tiers.major"}}</span>
+          <label class="echoes-field" title="{{localize 'ECHOES.V1.tiers.major'}}">
+            <span>{{localize "ECHOES.V1.tierNames.major"}}</span>
             <input type="number" name="system.thresholds.mental.major" value="{{system.thresholds.mental.major}}" min="0" step="1" data-testid="npc-ment-major" />
           </label>
-          <label class="echoes-field">
-            <span>{{localize "ECHOES.V1.tiers.severe"}}</span>
+          <label class="echoes-field" title="{{localize 'ECHOES.V1.tiers.severe'}}">
+            <span>{{localize "ECHOES.V1.tierNames.severe"}}</span>
             <input type="number" name="system.thresholds.mental.severe" value="{{system.thresholds.mental.severe}}" min="0" step="1" data-testid="npc-ment-severe" />
           </label>
-          <label class="echoes-field echoes-field-critical">
-            <span>{{localize "ECHOES.V1.tiers.rupture"}}</span>
+          <label class="echoes-field echoes-field-critical" title="{{localize 'ECHOES.V1.tiers.rupture'}}">
+            <span>{{localize "ECHOES.V1.tierNames.rupture"}}</span>
             <input type="number" name="system.thresholds.mental.rupture" value="{{system.thresholds.mental.rupture}}" min="0" step="1" data-testid="npc-ment-rupture" />
           </label>
         </div>

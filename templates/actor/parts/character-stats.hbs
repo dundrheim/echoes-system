@@ -37,7 +37,7 @@
         {{#if agentLevel.isExtraordinary}}
           <span class="echoes-extraordinary-badge" data-testid="pc-level-extraordinary">{{localize "ECHOES.Stats.extraordinary"}}</span>
         {{/if}}
-        <label class="echoes-checkbox-inline">
+        <label class="echoes-checkbox-inline" title="{{localize 'ECHOES.Stats.creationModeTooltip'}}">
           <input type="checkbox" name="system.characterCreation.creationMode" {{checked system.characterCreation.creationMode}} />
           <span>{{localize "ECHOES.Stats.creationMode"}}</span>
         </label>
