@@ -16,6 +16,7 @@ import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
+import { compileAllPacks, OFFICIAL_PACK_SPECS, verifyCompiledPack } from "./build-packs.mjs";
 
 const ROOT = process.cwd();
 const DIST_DIR = path.join(ROOT, "dist");
@@ -29,7 +30,7 @@ const INCLUDE_PATHS = [
   "styles",
   "lang",
   "assets",
-  "packs"
+  "packs-src"
 ];
 
 const FORBIDDEN_ENTRIES = [
@@ -50,7 +51,7 @@ function sha256(filePath) {
   return hash.digest("hex");
 }
 
-function main() {
+async function main() {
   const manifestPath = path.join(ROOT, "system.json");
   const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf-8"));
   const version = manifest.version;
@@ -77,11 +78,24 @@ function main() {
 
   if (fs.existsSync(zipPath)) fs.unlinkSync(zipPath);
 
-  // Gera ZIP limpo a partir da raiz do repositório
-  execFileSync("zip", ["-rq", zipPath, ...INCLUDE_PATHS], { cwd: ROOT, stdio: "inherit" });
+  // Monta árvore limpa em diretório temporário com compêndios LevelDB compactados (.ldb)
+  // sem tocar em packs/ do workspace caso o Foundry VTT esteja aberto localmente.
+  const stageDir = fs.mkdtempSync(path.join(os.tmpdir(), "echoes-release-stage-"));
+  try {
+    for (const rel of INCLUDE_PATHS) {
+      fs.cpSync(path.join(ROOT, rel), path.join(stageDir, rel), { recursive: true });
+    }
+    await compileAllPacks(path.join(stageDir, "packs"));
+
+    const zipEntries = [...INCLUDE_PATHS, "packs"];
+    execFileSync("zip", ["-rq", zipPath, ...zipEntries], { cwd: stageDir, stdio: "inherit" });
+  } finally {
+    fs.rmSync(stageDir, { recursive: true, force: true });
+  }
+
   fs.copyFileSync(manifestPath, distManifestPath);
 
-  // Valida extraindo em diretório temporário
+  // Valida extraindo em diretório temporário e abrindo os compêndios LevelDB reais
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "echoes-release-verify-"));
   try {
     execFileSync("unzip", ["-q", zipPath, "-d", tmpDir], { stdio: "inherit" });
@@ -107,9 +121,15 @@ function main() {
     }
 
     for (const pack of extractedManifest.packs ?? []) {
-      const packCurrent = path.join(tmpDir, pack.path, "CURRENT");
-      if (!fs.existsSync(packCurrent)) {
-        throw new Error(`Compêndio LevelDB '${pack.name}' ausente ou incompleto no ZIP: ${pack.path}/CURRENT`);
+      const spec = OFFICIAL_PACK_SPECS.find((s) => s.name === pack.name);
+      const packDir = path.join(tmpDir, pack.path);
+      if (spec) {
+        await verifyCompiledPack(packDir, spec.expectedCount);
+      } else {
+        const packCurrent = path.join(packDir, "CURRENT");
+        if (!fs.existsSync(packCurrent)) {
+          throw new Error(`Compêndio LevelDB '${pack.name}' ausente ou incompleto no ZIP: ${pack.path}/CURRENT`);
+        }
       }
     }
 
@@ -171,4 +191,7 @@ Versão candidata Alpha do sistema nativo **Echoes** para **Foundry VTT v14** (v
   console.log(`  Notas:    ${releaseNotesPath}`);
 }
 
-main();
+main().catch((err) => {
+  console.error("[FAIL] Erro ao empacotar release:", err);
+  process.exit(1);
+});

@@ -21,6 +21,7 @@ import {
 import { EFFECT_CATALOG } from "./services/effects-catalog.mjs";
 import { DEFAULT_WEAPON_PRESETS, getWeaponPresetData } from "./services/ranges.mjs";
 import { migrateWorldToV03, migrateWorldToV1, openLegacyHpMigrationWizard } from "./services/migrations.mjs";
+import { ensureOfficialCompendiumsPopulated } from "./services/compendium-seed.mjs";
 import {
   applyV1DamagePlan,
   openApplyConsequenceDialog,
@@ -238,6 +239,7 @@ Hooks.once("init", async () => {
     migrateWorldToV03,
     migrateWorldToV1,
     openLegacyHpMigrationWizard,
+    ensureOfficialCompendiumsPopulated,
     applyV1DamagePlan,
     classifyDamageTier,
     resolveRecklessAttackChoice,
@@ -299,6 +301,7 @@ Hooks.once("i18nInit", () => {
 Hooks.once("ready", async () => {
   await ensureEchoesTranslations();
   if (game.user?.isGM) {
+    await ensureOfficialCompendiumsPopulated();
     await migrateWorldToV03();
   }
   checkBroadcastDuelOnReady();
