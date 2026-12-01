@@ -28,8 +28,13 @@ import {
   openResolveCriticalInjuryDialog
 } from "./services/consequences.mjs";
 import {
+  assignTargetToAttackCard,
   classifyDamageTier,
+  detectTargetStateDrift,
+  formatResolvedDamageSummary,
+  openLateTargetPickerDialog,
   resolveRecklessAttackChoice,
+  rollAttackCardDamageInPlace,
   rollDeferredUntargetedDamage
 } from "./services/combat.mjs";
 import { evaluateNatural2d6Faces } from "./services/rolls.mjs";
@@ -242,10 +247,15 @@ Hooks.once("init", async () => {
     ensureOfficialCompendiumsPopulated,
     applyV1DamagePlan,
     classifyDamageTier,
+    formatResolvedDamageSummary,
+    detectTargetStateDrift,
     resolveRecklessAttackChoice,
     evaluateNatural2d6Faces,
     gmRerollChatMessage,
+    rollAttackCardDamageInPlace,
     rollDeferredUntargetedDamage,
+    assignTargetToAttackCard,
+    openLateTargetPickerDialog,
     createAndAssignWeaponMacro,
     executeWeaponMacro,
     openApplyConsequenceDialog,
@@ -411,11 +421,15 @@ Hooks.on("renderChatMessageHTML", (message, html) => {
     }
   }
 
-  // 3. Botão "Rolar dano" (uso único) em cards de ataque sem alvo (Echoes v1.0 — G3.2)
+  // 3. Botão "Rolar dano" (Etapa 2: atualiza o MESMO ChatMessage in-place, uso único)
   const deferredDmgBtn = html.querySelector('[data-action="rollDeferredDamage"]');
   if (deferredDmgBtn) {
+    const attackCard = message.getFlag("echoes", "attackCard");
     const snap = message.getFlag("echoes", "untargetedAttackSnapshot");
-    if (!snap || snap.state !== "ATTACK_ROLLED_UNTARGETED") {
+    const isNotRolled = attackCard
+      ? attackCard.damageState === "notRolled"
+      : snap?.state === "ATTACK_ROLLED_UNTARGETED";
+    if (!isNotRolled) {
       deferredDmgBtn.disabled = true;
       deferredDmgBtn.classList.remove("is-active");
       deferredDmgBtn.classList.add("is-applied");
@@ -427,22 +441,45 @@ Hooks.on("renderChatMessageHTML", (message, html) => {
         if (deferredDmgBtn.disabled) return;
         deferredDmgBtn.disabled = true;
         try {
-          const res = await rollDeferredUntargetedDamage(message);
-          if (res) {
-            deferredDmgBtn.classList.remove("is-active");
-            deferredDmgBtn.classList.add("is-applied");
-            const span = deferredDmgBtn.querySelector("span");
-            if (span) span.textContent = game.i18n.localize("ECHOES.V1.deferredDamageRolledShort");
-          } else {
+          const res = await rollAttackCardDamageInPlace(message);
+          if (!res) {
+            const latestCard = message.getFlag("echoes", "attackCard");
             const latestSnap = message.getFlag("echoes", "untargetedAttackSnapshot");
-            if (latestSnap?.state === "ATTACK_ROLLED_UNTARGETED") {
+            const stillNotRolled = latestCard
+              ? latestCard.damageState === "notRolled"
+              : latestSnap?.state === "ATTACK_ROLLED_UNTARGETED";
+            if (stillNotRolled) {
               deferredDmgBtn.disabled = false;
             }
           }
         } catch (err) {
-          console.error("Echoes | Erro ao rolar dano diferido:", err);
+          console.error("Echoes | Erro ao rolar dano no card:", err);
           ui.notifications.error(err.message);
           deferredDmgBtn.disabled = false;
+        }
+      });
+    }
+  }
+
+  // 3b. Botão "Selecionar alvo" (Etapa 2: escolha tardia de alvo no MESMO ChatMessage)
+  const assignTargetBtn = html.querySelector('[data-action="assignAttackTarget"]');
+  if (assignTargetBtn) {
+    if (message.getFlag("echoes", "consequenceApplied")) {
+      assignTargetBtn.disabled = true;
+    } else {
+      assignTargetBtn.addEventListener("click", async (event) => {
+        event.preventDefault();
+        if (assignTargetBtn.disabled) return;
+        assignTargetBtn.disabled = true;
+        try {
+          await openLateTargetPickerDialog(message);
+        } catch (err) {
+          console.error("Echoes | Erro ao selecionar alvo tardio no card:", err);
+          ui.notifications.error(err.message);
+        } finally {
+          if (!message.getFlag("echoes", "consequenceApplied")) {
+            assignTargetBtn.disabled = false;
+          }
         }
       });
     }

@@ -1,4 +1,4 @@
-<div class="echoes-chat-card echoes-attack-card" data-testid="chat-attack-card">
+<div class="echoes-chat-card echoes-attack-card" data-testid="chat-attack-card" data-damage-state="{{damageState}}">
   <header class="echoes-chat-card-header">
     <div class="echoes-chat-actor">
       {{#if weaponImg}}
@@ -11,7 +11,12 @@
     </div>
     <div class="echoes-chat-meta-tags">
       <span class="echoes-chat-tag">{{damageTypeLabel}}</span>
-      <span class="echoes-chat-tag">{{targetRangeLabel}}</span>
+      {{#if targetRangeLabel}}
+        <span class="echoes-chat-tag">{{targetRangeLabel}}</span>
+      {{/if}}
+      <span class="echoes-chat-tag echoes-chat-state-tag is-{{damageState}}" data-testid="chat-damage-state-badge">
+        {{damageStateLabel}}
+      </span>
       {{#if engagedPenalty}}
         <span class="echoes-chat-tag is-alert">{{localize "ECHOES.Combat.engagedShort"}} {{engagedPenalty}}</span>
       {{/if}}
@@ -19,7 +24,12 @@
         <span class="echoes-chat-tag is-alert" data-testid="chat-reckless-tag">{{localize "ECHOES.V1.recklessTag" bonus=recklessBonus}}</span>
       {{/if}}
       {{#if surprise}}
-        <span class="echoes-chat-tag is-alert">{{localize "ECHOES.Combat.surprise"}} +4</span>
+        <span class="echoes-chat-tag is-alert" data-testid="chat-surprise-tag">{{localize "ECHOES.Combat.surprise"}} +4</span>
+      {{/if}}
+      {{#if hasGmReroll}}
+        <span class="echoes-chat-tag echoes-gm-rerolled-tag" data-testid="chat-gm-rerolled-badge" title="{{localize 'ECHOES.V1.gmRerollInplaceTooltip'}}">
+          {{localize "ECHOES.V1.gmRerollInplaceBadge"}}
+        </span>
       {{/if}}
     </div>
   </header>
@@ -60,7 +70,7 @@
       </div>
       <div class="echoes-chat-total-box {{#if isNaturalFumble}}is-failure{{else if hitInfo.hasTarget}}{{#if hitInfo.hit}}is-success{{else}}is-failure{{/if}}{{/if}}">
         <span class="echoes-chat-total-label">{{localize "ECHOES.Combat.attackLabel"}}</span>
-        <strong class="echoes-chat-total-value">{{attackTotal}}</strong>
+        <strong class="echoes-chat-total-value" data-testid="chat-attack-total">{{attackTotal}}</strong>
       </div>
     </div>
 
@@ -104,7 +114,7 @@
   </div>
 
   {{#if hasDamage}}
-    <section class="echoes-chat-damage-section">
+    <section class="echoes-chat-damage-section" data-testid="chat-damage-section">
       <div class="echoes-chat-dice-row">
         <div class="echoes-chat-faces">
           {{#each damageFaces as |face|}}
@@ -119,7 +129,7 @@
         </div>
         <div class="echoes-chat-total-box is-damage">
           <span class="echoes-chat-total-label">{{localize "ECHOES.Combat.damageLabel"}}</span>
-          <strong class="echoes-chat-total-value">{{damageCalc.total}}</strong>
+          <strong class="echoes-chat-total-value" data-testid="chat-damage-total">{{damageCalc.total}}</strong>
         </div>
       </div>
 
@@ -132,34 +142,43 @@
         {{/each}}
       </ul>
 
-      {{#if consequencePreview}}
-        <footer class="echoes-chat-footer">
-          <div class="echoes-chat-consequence-preview">
-            {{#if consequencePreview.isRupture}}
-              <span class="echoes-outcome-badge is-failure">{{localize "ECHOES.V1.ruptureDownedPreview"}}</span>
-            {{else if consequencePreview.isSevere}}
-              <span>
-                {{localize "ECHOES.V1.predictedEffect"}}:
-                <strong>{{localize "ECHOES.V1.tiers.severe"}} (−2 {{localize "ECHOES.V1.hpShort"}} + {{localize "ECHOES.V1.sequelaShort"}})</strong>
-              </span>
-            {{else if consequencePreview.guardGuaranteedMajor}}
-              <span>
-                {{localize "ECHOES.V1.predictedEffect"}}:
-                <strong>{{localize "ECHOES.V1.tiers.major"}} (−1 {{localize "ECHOES.V1.hpShort"}} · {{localize "ECHOES.V1.guardOpenBonusTag"}})</strong>
-              </span>
-            {{else if consequencePreview.isMajor}}
-              <span>
-                {{localize "ECHOES.V1.predictedEffect"}}:
-                <strong>{{localize "ECHOES.V1.tiers.major"}} (−1 {{localize "ECHOES.V1.hpShort"}})</strong>
-              </span>
-            {{else if consequencePreview.guardOpens}}
-              <span class="echoes-chat-muted-result">{{localize "ECHOES.V1.previewGuardOpened"}}</span>
-            {{else}}
-              <span class="echoes-chat-muted-result">{{localize "ECHOES.V1.belowMajorNoEffect"}}</span>
-            {{/if}}
+      <footer class="echoes-chat-footer">
+        {{#if resolvedSummary.headline}}
+          <div class="echoes-chat-resolved-summary is-{{resolvedSummary.tone}}" data-testid="chat-resolved-damage-summary">
+            <strong>{{resolvedSummary.headline}}</strong>
           </div>
+        {{/if}}
 
-          {{#if canApplyConsequence}}
+        {{#if isApplied}}
+          <div class="echoes-chat-applied-banner" data-testid="chat-damage-applied-banner">
+            <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+            <span>{{localize "ECHOES.V1.cardState.applied"}}: <strong>{{appliedSummaryText}}</strong></span>
+          </div>
+          <button
+            type="button"
+            class="echoes-chat-apply-btn is-applied"
+            data-action="applyAttackConsequence"
+            data-testid="chat-apply-consequence"
+            disabled
+          >
+            <i class="fa-solid fa-check" aria-hidden="true"></i>
+            <span>{{localize "ECHOES.V1.cardState.applied"}}</span>
+          </button>
+        {{else}}
+          {{#if canAssignTargetLate}}
+            <button
+              type="button"
+              class="echoes-chat-apply-btn is-secondary"
+              data-action="assignAttackTarget"
+              data-testid="chat-assign-target"
+              title="{{localize 'ECHOES.V1.assignTargetTooltip'}}"
+            >
+              <i class="fa-solid fa-crosshairs" aria-hidden="true"></i>
+              <span>{{localize "ECHOES.V1.assignTargetBtn"}}</span>
+            </button>
+          {{/if}}
+
+          {{#if showApplyAction}}
             <button
               type="button"
               class="echoes-chat-apply-btn is-active"
@@ -167,25 +186,21 @@
               data-testid="chat-apply-consequence"
               title="{{localize 'ECHOES.V1.applyDamageTooltip'}}"
             >
-              <i class="fa-solid fa-burst" aria-hidden="true"></i>
-              <span>{{localize "ECHOES.V1.applyDamageBtn"}}</span>
+              <i class="{{resolvedSummary.applyButtonIcon}}" aria-hidden="true"></i>
+              <span>{{resolvedSummary.applyButtonLabel}}</span>
             </button>
           {{/if}}
-        </footer>
-      {{/if}}
-    </section>
-  {{else if isUntargetedDeferred}}
-    <footer class="echoes-chat-footer" data-testid="chat-untargeted-deferred-footer">
-      {{#if isNaturalFumble}}
-        <span class="echoes-chat-muted-result" data-testid="chat-deferred-fumble-blocked">
-          {{localize "ECHOES.V1.deferredDamageFumbleBlocked"}}
-        </span>
-      {{else}}
-        {{#if isNaturalCrit}}
-          <span class="echoes-chat-muted-result" data-testid="chat-deferred-crit-reserved">
-            {{localize "ECHOES.V1.deferredCritReserved" formula=critBonusFormula}}
-          </span>
         {{/if}}
+      </footer>
+    </section>
+  {{else if canRollDamage}}
+    <footer class="echoes-chat-footer" data-testid="chat-untargeted-deferred-footer">
+      {{#if isNaturalCrit}}
+        <span class="echoes-chat-muted-result" data-testid="chat-deferred-crit-reserved">
+          {{localize "ECHOES.V1.deferredCritReserved" formula=critBonusFormula}}
+        </span>
+      {{/if}}
+      <div class="echoes-chat-actions-row">
         <button
           type="button"
           class="echoes-chat-apply-btn is-active"
@@ -196,14 +211,39 @@
           <i class="fa-solid fa-burst" aria-hidden="true"></i>
           <span>{{localize "ECHOES.V1.rollDeferredDamageBtn"}}</span>
         </button>
-      {{/if}}
+        {{#if canAssignTargetLate}}
+          <button
+            type="button"
+            class="echoes-chat-apply-btn is-secondary"
+            data-action="assignAttackTarget"
+            data-testid="chat-assign-target"
+            title="{{localize 'ECHOES.V1.assignTargetTooltip'}}"
+          >
+            <i class="fa-solid fa-crosshairs" aria-hidden="true"></i>
+            <span>{{localize "ECHOES.V1.assignTargetBtn"}}</span>
+          </button>
+        {{/if}}
+      </div>
     </footer>
+  {{else if isNaturalFumble}}
+    {{#unless hasTarget}}
+      <footer class="echoes-chat-footer" data-testid="chat-untargeted-deferred-footer">
+        <span class="echoes-chat-muted-result" data-testid="chat-deferred-fumble-blocked">
+          {{localize "ECHOES.V1.deferredDamageFumbleBlocked"}}
+        </span>
+      </footer>
+    {{/unless}}
   {{else if targetGuardOpenOnMiss}}
     <footer class="echoes-chat-footer">
-      <div class="echoes-chat-consequence-preview">
-        <span class="echoes-chat-muted-result">{{localize "ECHOES.V1.missRestoresGuardHint"}}</span>
+      <div class="echoes-chat-resolved-summary is-neutral" data-testid="chat-resolved-damage-summary">
+        <strong>{{resolvedSummary.headline}}</strong>
       </div>
-      {{#if canApplyConsequence}}
+      {{#if isApplied}}
+        <div class="echoes-chat-applied-banner" data-testid="chat-damage-applied-banner">
+          <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+          <span>{{localize "ECHOES.V1.cardState.applied"}}: <strong>{{appliedSummaryText}}</strong></span>
+        </div>
+      {{else if showApplyAction}}
         <button
           type="button"
           class="echoes-chat-apply-btn is-active"

@@ -1005,8 +1005,27 @@ export async function rollWeaponAttack(
   const consequenceLabel = effectivePreviewTier
     ? game.i18n.localize(`ECHOES.V1.tiers.${effectivePreviewTier}`)
     : null;
+  const targetStateSnapshot = targetActor
+    ? buildTargetStateSnapshot(targetActor, {
+        damageType: sys.damageType,
+        weaponCategory: sys.category,
+        armorApplicable
+      })
+    : null;
+
+  const damageState = damageCalc ? "damageRolled" : "notRolled";
+  const resolvedSummary = formatResolvedDamageSummary({
+    damageTotal: damageCalc?.total ?? null,
+    hasTarget: Boolean(targetActor),
+    hit: hitInfo.hit,
+    consequencePreview,
+    targetGuardOpenOnMiss
+  });
   const canApplyConsequence = Boolean(
-    targetActor && (hitInfo.hit === true || targetGuardOpenOnMiss)
+    targetActor && (
+      (damageCalc && resolvedSummary.showApplyButton)
+      || targetGuardOpenOnMiss
+    )
   );
 
   const activeMessageMode = messageMode || rollMode || getCurrentMessageMode();
@@ -1026,56 +1045,79 @@ export async function rollWeaponAttack(
       })
     : null;
 
-  const content = await foundry.applications.handlebars.renderTemplate(
-    "systems/echoes/templates/chat/attack-card.hbs",
-    {
-      actorName: actor.name,
-      actorImg: actor.img,
-      weaponName: weapon.name,
-      weaponImg: weapon.img,
-      damageType: sys.damageType,
-      damageTypeLabel: game.i18n.localize(`ECHOES.DamageTypes.${sys.damageType}`),
-      targetRangeLabel: game.i18n.localize(`ECHOES.Ranges.${chosenRange}`),
-      weaponRangeLabel: game.i18n.localize(`ECHOES.Ranges.${effectiveRange}`),
-      engaged: Boolean(engaged),
-      engagedPenalty,
-      hasTarget: Boolean(targetActor),
-      targetName,
-      canRevealTargetStats,
-      defenseLabel: game.i18n.localize(
-        sys.damageType === "mental" ? "ECHOES.Header.mentalDefense" : "ECHOES.Header.physicalDefense"
-      ),
-      targetDefenseInfo,
-      targetThresholdsInfo,
-      attackFormula,
-      attackFaces,
-      attackTotal: attackRoll.total,
-      attackBreakdown,
-      hitInfo,
-      surprise,
-      recklessApplied: recklessRes.applied,
-      recklessBonus: recklessRes.attackBonus,
-      isNaturalCrit: natEval.isNaturalCrit,
-      isNaturalFumble: natEval.isNaturalFumble,
-      naturalCritMissed: Boolean(natEval.isNaturalCrit && hitInfo.hasTarget && hitInfo.hit === false),
-      critBonusFormula: natEval.bonusFormula,
-      critDamageFaces,
-      critDamageTotal,
-      hasDamage: Boolean(damageCalc),
-      isUntargetedDeferred,
-      canRollDeferredDamage: Boolean(isUntargetedDeferred && !natEval.isNaturalFumble),
-      damageFaces,
-      damageCalc,
-      damageBreakdown,
-      consequencePreview,
-      consequenceLabel,
-      canApplyConsequence,
-      targetGuardOpenOnMiss,
-      extraResistanceLabel: consequencePreview?.extraResistance
-        ? game.i18n.localize(`ECHOES.Consequences.${consequencePreview.extraResistance}`)
-        : null
-    }
-  );
+  const attackCardState = {
+    actorId: actor.id,
+    actorUuid: actor.uuid,
+    actorName: actor.name,
+    actorImg: actor.img,
+    weaponId: weapon.id,
+    weaponName: weapon.name,
+    weaponImg: weapon.img,
+    weaponCategory: sys.category || "firearm",
+    weaponDamageFormula: (sys.damageFormula || "1d6").trim(),
+    weaponFlatDamageBonus: preview.damageFlat,
+    damageModsTotal: damageMods.total,
+    damageModsApplied: damageMods.applied.map((m) => ({ label: m.label, value: m.value })),
+    situationalDamageBonus: sitDmg,
+    armorApplicable: Boolean(armorApplicable),
+    defenseOverride: defenseOverride !== null && defenseOverride !== undefined && defenseOverride !== ""
+      ? Number(defenseOverride)
+      : null,
+    maxShiftBonus,
+    damageType: sys.damageType,
+    damageTypeLabel: game.i18n.localize(`ECHOES.DamageTypes.${sys.damageType}`),
+    targetRange: chosenRange,
+    targetRangeLabel: game.i18n.localize(`ECHOES.Ranges.${chosenRange}`),
+    weaponRange: effectiveRange,
+    weaponRangeLabel: game.i18n.localize(`ECHOES.Ranges.${effectiveRange}`),
+    engaged: Boolean(engaged),
+    engagedPenalty,
+    hasTarget: Boolean(targetActor),
+    targetActorId: targetActor?.id ?? null,
+    targetActorUuid: targetActor?.uuid ?? null,
+    targetTokenUuid: targetToken?.uuid ?? null,
+    targetName,
+    canRevealTargetStats,
+    defenseLabel: game.i18n.localize(
+      sys.damageType === "mental" ? "ECHOES.Header.mentalDefense" : "ECHOES.Header.physicalDefense"
+    ),
+    targetDefenseInfo,
+    targetThresholdsInfo,
+    targetStateSnapshot,
+    attackFormula,
+    attackFaces,
+    attackTotal: attackRoll.total,
+    attackBreakdown,
+    hitInfo,
+    surprise: Boolean(surprise),
+    surpriseAttackBonus,
+    recklessApplied: recklessRes.applied,
+    recklessBonus: recklessRes.attackBonus,
+    isNaturalCrit: natEval.isNaturalCrit,
+    isNaturalFumble: natEval.isNaturalFumble,
+    naturalCritMissed: Boolean(natEval.isNaturalCrit && hitInfo.hasTarget && hitInfo.hit === false),
+    critBonusFormula: natEval.bonusFormula,
+    critDamageFaces,
+    critDamageTotal,
+    damageState,
+    hasDamage: Boolean(damageCalc),
+    isUntargetedDeferred,
+    canRollDeferredDamage: Boolean(!damageCalc && !natEval.isNaturalFumble && (!hitInfo.hasTarget || hitInfo.hit === true)),
+    damageFormula: (sys.damageFormula || "1d6").trim(),
+    damageFaces,
+    damageCalc,
+    damageBreakdown,
+    consequencePreview,
+    consequenceLabel,
+    resolvedSummary,
+    canApplyConsequence,
+    targetGuardOpenOnMiss,
+    appliedResult: null,
+    gmRerollCount: 0,
+    gmRerollLastAt: null
+  };
+
+  const content = await renderAttackCardContent(attackCardState);
 
   const rollsArray = [attackRoll];
   if (damageRoll) rollsArray.push(damageRoll);
@@ -1115,10 +1157,12 @@ export async function rollWeaponAttack(
           critDamageTotal,
           damageTotal: damageCalc?.total ?? null,
           damageType: sys.damageType,
+          damageState,
           predictedTier: consequencePreview?.tier ?? (targetGuardOpenOnMiss ? "miss" : null),
           predictedSeverity: consequencePreview?.severity ?? (targetGuardOpenOnMiss ? "miss" : null),
           targetGuardOpenOnMiss,
           isCritical: Boolean(consequencePreview?.isRupture || consequencePreview?.isCritical),
+          attackCard: attackCardState,
           untargetedAttackSnapshot
         }
       }
@@ -1243,13 +1287,331 @@ export async function rollWeaponDamageManual(
 }
 
 /* ============================================================================
- * Echoes v1.0 — Ataque Sem Alvo (Dano Diferido — Seção 11)
+ * Echoes v1.0 — Etapa 2: Card Único de Ataque + Dano Resolvido no Mesmo ChatMessage
  * ============================================================================ */
 
 const deferredDamageLocks = new Set();
 
 /**
- * Monta snapshot imutável do ataque sem alvo para rolagem diferida de dano.
+ * Serializa array de `Roll` para `ChatMessage#update({ rolls })` no Foundry VTT v14
+ * preservando 100% dos detalhes dos dados e da estrutura de rolagem.
+ */
+export function serializeRollsForChatUpdate(rolls = []) {
+  return (Array.isArray(rolls) ? rolls : [])
+    .filter(Boolean)
+    .map((r) => (typeof r === "string" ? r : JSON.stringify(typeof r.toJSON === "function" ? r.toJSON() : r)));
+}
+
+/**
+ * Formata o resultado resolvido de dano (Etapa 2) sem qualquer rótulo "Efeito previsto".
+ * Função pura e determinística para testes unitários e renderização de card único.
+ */
+export function formatResolvedDamageSummary({
+  damageTotal = null,
+  hasTarget = false,
+  hit = null,
+  consequencePreview = null,
+  targetGuardOpenOnMiss = false
+} = {}) {
+  if (hasTarget && hit === false) {
+    if (targetGuardOpenOnMiss) {
+      return {
+        headline: "Errou • Guarda do alvo restaurada",
+        tone: "neutral",
+        pvLoss: 0,
+        requiresSequelaPrompt: false,
+        showApplyButton: true,
+        applyButtonLabel: "Restaurar Guarda",
+        applyButtonIcon: "fa-solid fa-shield-halved"
+      };
+    }
+    return {
+      headline: "Errou • Sem dano",
+      tone: "muted",
+      pvLoss: 0,
+      requiresSequelaPrompt: false,
+      showApplyButton: false,
+      applyButtonLabel: "",
+      applyButtonIcon: ""
+    };
+  }
+
+  if (damageTotal === null || damageTotal === undefined) {
+    return {
+      headline: "",
+      tone: "muted",
+      pvLoss: 0,
+      requiresSequelaPrompt: false,
+      showApplyButton: false,
+      applyButtonLabel: "",
+      applyButtonIcon: ""
+    };
+  }
+
+  const dmg = Math.max(0, Math.trunc(Number(damageTotal) || 0));
+
+  if (!hasTarget || !consequencePreview) {
+    return {
+      headline: `Dano: ${dmg} • Perda de PV não determinada (sem alvo)`,
+      tone: "neutral",
+      pvLoss: null,
+      requiresSequelaPrompt: false,
+      showApplyButton: false,
+      applyButtonLabel: "",
+      applyButtonIcon: ""
+    };
+  }
+
+  if (consequencePreview.isRupture) {
+    return {
+      headline: `Dano: ${dmg} • Ruptura • Downed imediato`,
+      tone: "critical",
+      pvLoss: consequencePreview.pvLossPreview ?? 0,
+      requiresSequelaPrompt: false,
+      showApplyButton: true,
+      applyButtonLabel: "Aplicar Ruptura (Downed)",
+      applyButtonIcon: "fa-solid fa-skull"
+    };
+  }
+
+  if (consequencePreview.isSevere) {
+    return {
+      headline: `Dano: ${dmg} • Severa • −2 PV • Sequela`,
+      tone: "severe",
+      pvLoss: 2,
+      requiresSequelaPrompt: true,
+      showApplyButton: true,
+      applyButtonLabel: "Aplicar dano (−2 PV + Sequela)",
+      applyButtonIcon: "fa-solid fa-burst"
+    };
+  }
+
+  if (consequencePreview.guardGuaranteedMajor) {
+    return {
+      headline: `Dano: ${dmg} • Maior (Guarda aberta) • −1 PV`,
+      tone: "major",
+      pvLoss: 1,
+      requiresSequelaPrompt: false,
+      showApplyButton: true,
+      applyButtonLabel: "Aplicar dano (−1 PV)",
+      applyButtonIcon: "fa-solid fa-burst"
+    };
+  }
+
+  if (consequencePreview.isMajor) {
+    return {
+      headline: `Dano: ${dmg} • Maior • −1 PV`,
+      tone: "major",
+      pvLoss: 1,
+      requiresSequelaPrompt: false,
+      showApplyButton: true,
+      applyButtonLabel: "Aplicar dano (−1 PV)",
+      applyButtonIcon: "fa-solid fa-burst"
+    };
+  }
+
+  if (consequencePreview.guardOpens) {
+    return {
+      headline: `Dano: ${dmg} • Guarda aberta • −0 PV`,
+      tone: "guard",
+      pvLoss: 0,
+      requiresSequelaPrompt: false,
+      showApplyButton: true,
+      applyButtonLabel: "Abrir Guarda (−0 PV)",
+      applyButtonIcon: "fa-solid fa-shield"
+    };
+  }
+
+  return {
+    headline: `Dano: ${dmg} • Abaixo de Maior • −0 PV`,
+    tone: "muted",
+    pvLoss: 0,
+    requiresSequelaPrompt: false,
+    showApplyButton: false,
+    applyButtonLabel: "",
+    applyButtonIcon: ""
+  };
+}
+
+/**
+ * Captura snapshot imutável do estado relevante do alvo no momento da resolução do dano
+ * para detectar mudanças fora de ordem antes da confirmação de "Aplicar dano".
+ */
+export function buildTargetStateSnapshot(targetActor, { damageType = "physical", weaponCategory = "firearm", armorApplicable = true } = {}) {
+  if (!targetActor) return null;
+  const thr = resolveTargetThresholds(targetActor, { damageType, weaponCategory, armorApplicable });
+  const hpVal = Math.max(0, Math.trunc(Number(targetActor.system?.derived?.hp?.value ?? targetActor.system?.hp?.value ?? RULES.hpBaseDefault)));
+  const hpMax = Math.max(0, Math.trunc(Number(targetActor.system?.derived?.hp?.max ?? targetActor.system?.hp?.base ?? RULES.hpBaseDefault)));
+  return {
+    hpValue: hpVal,
+    hpMax,
+    guardHigh: targetActor.system?.guard?.high !== false,
+    ignoreGuard: Boolean(targetActor.system?.guard?.ignoreGuard),
+    thresholds: thr ? { major: thr.major, severe: thr.severe, rupture: thr.rupture } : null
+  };
+}
+
+/**
+ * Detecta se Guarda, PV ou Limiares do alvo mudaram entre a rolagem de dano e o clique em Aplicar.
+ */
+export function detectTargetStateDrift({
+  snapshot = null,
+  liveTargetActor = null,
+  damageType = "physical",
+  weaponCategory = "firearm",
+  armorApplicable = true
+} = {}) {
+  if (!snapshot || !liveTargetActor) {
+    return { drifted: false, changes: [], liveSnapshot: null };
+  }
+  const liveSnapshot = buildTargetStateSnapshot(liveTargetActor, { damageType, weaponCategory, armorApplicable });
+  const changes = [];
+  if (Boolean(snapshot.guardHigh) !== Boolean(liveSnapshot.guardHigh)) {
+    changes.push(`Guarda (${snapshot.guardHigh ? "Alta" : "Aberta"} → ${liveSnapshot.guardHigh ? "Alta" : "Aberta"})`);
+  }
+  if (Number(snapshot.hpValue) !== Number(liveSnapshot.hpValue)) {
+    changes.push(`PV (${snapshot.hpValue} → ${liveSnapshot.hpValue})`);
+  }
+  if (
+    snapshot.thresholds && liveSnapshot.thresholds && (
+      snapshot.thresholds.major !== liveSnapshot.thresholds.major
+      || snapshot.thresholds.severe !== liveSnapshot.thresholds.severe
+      || snapshot.thresholds.rupture !== liveSnapshot.thresholds.rupture
+    )
+  ) {
+    changes.push(
+      `Limiares (${snapshot.thresholds.major}/${snapshot.thresholds.severe}/${snapshot.thresholds.rupture} → ${liveSnapshot.thresholds.major}/${liveSnapshot.thresholds.severe}/${liveSnapshot.thresholds.rupture})`
+    );
+  }
+  return {
+    drifted: changes.length > 0,
+    changes,
+    liveSnapshot
+  };
+}
+
+/**
+ * Renderiza o template `attack-card.hbs` deterministamente a partir do estado persistido `cardState`.
+ * Nunca executa rolagens nem muta estado.
+ */
+export async function renderAttackCardContent(cardState) {
+  const resolved = cardState.resolvedSummary ?? formatResolvedDamageSummary({
+    damageTotal: cardState.damageCalc?.total ?? null,
+    hasTarget: Boolean(cardState.hasTarget),
+    hit: cardState.hitInfo?.hit,
+    consequencePreview: cardState.consequencePreview,
+    targetGuardOpenOnMiss: Boolean(cardState.targetGuardOpenOnMiss)
+  });
+
+  const damageState = cardState.damageState || (cardState.hasDamage ? "damageRolled" : "notRolled");
+  const isApplied = damageState === "applied";
+  const canRollDamage = Boolean(
+    !isApplied
+    && damageState === "notRolled"
+    && !cardState.isNaturalFumble
+    && (!cardState.hasTarget || cardState.hitInfo?.hit === true)
+  );
+  const canAssignTargetLate = Boolean(!isApplied && !cardState.hasTarget && !cardState.isNaturalFumble);
+  const showApplyAction = Boolean(
+    !isApplied
+    && cardState.hasTarget
+    && (
+      (damageState === "damageRolled" && resolved.showApplyButton)
+      || Boolean(cardState.targetGuardOpenOnMiss)
+    )
+  );
+
+  const damageStateLabel = game.i18n.localize(`ECHOES.V1.cardState.${damageState}`);
+  const appliedSummaryText = isApplied && cardState.appliedResult
+    ? (cardState.appliedResult.summary || game.i18n.localize("ECHOES.V1.cardState.applied"))
+    : "";
+
+  return foundry.applications.handlebars.renderTemplate(
+    "systems/echoes/templates/chat/attack-card.hbs",
+    {
+      ...cardState,
+      resolvedSummary: resolved,
+      damageState,
+      damageStateLabel,
+      isApplied,
+      canRollDamage,
+      canAssignTargetLate,
+      showApplyAction,
+      appliedSummaryText,
+      hasGmReroll: Number(cardState.gmRerollCount || 0) > 0,
+      gmRerollCount: Number(cardState.gmRerollCount || 0)
+    }
+  );
+}
+
+/**
+ * Constrói lista de breakdown de dano determinística a partir de `damageCalc` e metadados do card.
+ */
+export function buildDamageBreakdownEntries({
+  damageFormula = "1d6",
+  damageCalc,
+  hasTarget = false,
+  maxShiftBonus = RULES.maxShiftDamageBonus,
+  critBonusFormula = null,
+  damageModsApplied = []
+} = {}) {
+  const entries = [
+    {
+      label: `${game.i18n.localize("ECHOES.Combat.weaponDice")} (${damageFormula})`,
+      signed: `${damageCalc.weaponRollTotal}`
+    }
+  ];
+  if (damageCalc.critBonusTotal > 0 && critBonusFormula) {
+    entries.push({
+      label: `${game.i18n.localize("ECHOES.V1.naturalCritLabel")} (+${critBonusFormula})`,
+      signed: formatSigned(damageCalc.critBonusTotal),
+      isGift: true
+    });
+  }
+  if (damageCalc.flatDamageBonus !== 0) {
+    entries.push({
+      label: game.i18n.localize("ECHOES.Items.flatDamageBonus"),
+      signed: formatSigned(damageCalc.flatDamageBonus)
+    });
+  }
+  if (!hasTarget) {
+    entries.push({
+      label: game.i18n.localize("ECHOES.V1.deferredShiftsZeroLabel"),
+      signed: "+0"
+    });
+  } else if (damageCalc.shiftBonus > 0) {
+    entries.push({
+      label: `${game.i18n.localize("ECHOES.Rolls.shifts")} (máx. +${maxShiftBonus})`,
+      signed: formatSigned(damageCalc.shiftBonus)
+    });
+  }
+  for (const mod of Array.isArray(damageModsApplied) ? damageModsApplied : []) {
+    if (Number(mod?.value) !== 0) {
+      entries.push({
+        label: mod.label || game.i18n.localize("ECHOES.Header.giftShort"),
+        signed: formatSigned(mod.value),
+        isGift: true
+      });
+    }
+  }
+  if (damageModsApplied.length === 0 && damageCalc.manifestationDamageBonus !== 0) {
+    entries.push({
+      label: game.i18n.localize("ECHOES.Header.giftShort"),
+      signed: formatSigned(damageCalc.manifestationDamageBonus),
+      isGift: true
+    });
+  }
+  if (damageCalc.situationalDamageBonus !== 0) {
+    entries.push({
+      label: game.i18n.localize("ECHOES.Rolls.situationalBonus"),
+      signed: formatSigned(damageCalc.situationalDamageBonus)
+    });
+  }
+  return entries;
+}
+
+/**
+ * Monta snapshot imutável do ataque sem alvo (mantido para compatibilidade e testes unitários).
  */
 export function buildUntargetedAttackSnapshot({
   actor,
@@ -1289,11 +1651,11 @@ export function buildUntargetedAttackSnapshot({
 }
 
 /**
- * Máquina de estados pura para o botão "Rolar dano" de ataques sem alvo (uso único atômico).
+ * Máquina de estados pura para rolagem única de dano no card de ataque.
  */
 export function transitionDeferredDamageState(currentState, action = "start") {
   if (action === "start") {
-    if (currentState !== "ATTACK_ROLLED_UNTARGETED") {
+    if (currentState !== "ATTACK_ROLLED_UNTARGETED" && currentState !== "notRolled") {
       return { allowed: false, nextState: currentState, reason: "alreadyRolledOrPending" };
     }
     return { allowed: true, nextState: "DAMAGE_PENDING", reason: null };
@@ -1308,36 +1670,49 @@ export function transitionDeferredDamageState(currentState, action = "start") {
 }
 
 /**
- * Rola o dano diferido de um card de ataque sem alvo (uso único, preserva visibilidade original,
- * reserva 6,6 natural, bloqueia 1,1 automático, Shifts +0 padrão e altera ZERO atores).
+ * Etapa 2: Rola o dano uma única vez e ATUALIZA O MESMO ChatMessage in-place (ZERO segunda mensagem!).
+ * Funciona tanto para ataques sem alvo quanto para ataques com alvo após rerrolagem de ataque pelo GM.
+ * Preserva integralmente `message.id`, `rolls` (ataque + dano + crit), `whisper` e `blind`.
  */
-export async function rollDeferredUntargetedDamage(attackMessage) {
+export async function rollAttackCardDamageInPlace(attackMessage) {
   if (!attackMessage) return null;
-  const snap = attackMessage.flags?.[SYSTEM_ID]?.untargetedAttackSnapshot;
-  if (!snap) return null;
+  const flags = attackMessage.flags?.[SYSTEM_ID] ?? {};
+  const card = flags.attackCard ? foundry.utils.deepClone(flags.attackCard) : null;
+  const snap = flags.untargetedAttackSnapshot ?? null;
 
-  if (snap.isNaturalFumble) {
+  if (!card && !snap) return null;
+
+  const isFumble = Boolean(card?.isNaturalFumble ?? snap?.isNaturalFumble);
+  if (isFumble) {
     ui.notifications.warn(game.i18n.localize("ECHOES.V1.deferredDamageFumbleBlocked"));
     return null;
   }
 
-  const transition = transitionDeferredDamageState(snap.state, "start");
-  if (!transition.allowed) {
+  // Bloqueia dano se atacou com alvo e ERROU
+  if (card?.hasTarget && card?.hitInfo?.hit === false) {
+    ui.notifications.warn(game.i18n.localize("ECHOES.V1.missedAttackNoDamage"));
+    return null;
+  }
+
+  const currentDamageState = card?.damageState ?? (snap?.state === "ATTACK_ROLLED_UNTARGETED" ? "notRolled" : "damageRolled");
+  if (currentDamageState !== "notRolled") {
     return null;
   }
 
   // Valida permissão: GM, autor da mensagem ou dono do ator atacante
   let actor = null;
-  if (snap.actorUuid) {
+  const actorUuid = card?.actorUuid ?? snap?.actorUuid;
+  const actorId = card?.actorId ?? snap?.actorId;
+  if (actorUuid) {
     try {
-      const resolved = await fromUuid(snap.actorUuid);
+      const resolved = await fromUuid(actorUuid);
       actor = resolved?.actor ?? resolved;
     } catch {
       actor = null;
     }
   }
-  if (!actor && snap.actorId) {
-    actor = game.actors?.get(snap.actorId) ?? null;
+  if (!actor && actorId) {
+    actor = game.actors?.get(actorId) ?? null;
   }
 
   const authorized = Boolean(game.user?.isGM || attackMessage.isAuthor || actor?.isOwner);
@@ -1350,141 +1725,451 @@ export async function rollDeferredUntargetedDamage(attackMessage) {
   deferredDamageLocks.add(attackMessage.id);
 
   try {
-    // Revalida estado vivo após adquirir trava
+    // Revalida estado vivo após adquirir trava (concorrência/duplo clique)
+    const liveCard = attackMessage.getFlag(SYSTEM_ID, "attackCard");
     const liveSnap = attackMessage.getFlag(SYSTEM_ID, "untargetedAttackSnapshot");
-    if (!liveSnap || liveSnap.state !== "ATTACK_ROLLED_UNTARGETED") return null;
+    const liveState = liveCard?.damageState ?? (liveSnap?.state === "ATTACK_ROLLED_UNTARGETED" ? "notRolled" : "damageRolled");
+    if (liveState !== "notRolled") return null;
 
-    if (game.user?.isGM || attackMessage.isAuthor) {
-      await attackMessage.setFlag(SYSTEM_ID, "untargetedAttackSnapshot", {
-        ...liveSnap,
-        state: "DAMAGE_PENDING"
-      });
-    }
+    const workingCard = liveCard
+      ? foundry.utils.deepClone(liveCard)
+      : {
+          actorId: liveSnap.actorId,
+          actorUuid: liveSnap.actorUuid,
+          actorName: actor?.name || attackMessage.speaker?.alias || "",
+          actorImg: actor?.img || "",
+          weaponId: liveSnap.weaponId,
+          weaponName: liveSnap.weaponName,
+          weaponImg: liveSnap.weaponImg,
+          weaponCategory: "firearm",
+          weaponDamageFormula: liveSnap.damageFormula || "1d6",
+          weaponFlatDamageBonus: liveSnap.flatDamageBonus || 0,
+          damageModsTotal: liveSnap.manifestationDamageBonus || 0,
+          damageModsApplied: [],
+          situationalDamageBonus: liveSnap.situationalDamageBonus || 0,
+          armorApplicable: true,
+          maxShiftBonus: liveSnap.maxShiftBonus || RULES.maxShiftDamageBonus,
+          damageType: liveSnap.damageType || "physical",
+          damageTypeLabel: game.i18n.localize(`ECHOES.DamageTypes.${liveSnap.damageType || "physical"}`),
+          hasTarget: false,
+          hitInfo: { hasTarget: false, hit: null, shifts: 0, shiftDamageBonus: 0 },
+          isNaturalCrit: Boolean(liveSnap.isNaturalCrit),
+          isNaturalFumble: Boolean(liveSnap.isNaturalFumble),
+          critBonusFormula: liveSnap.critBonusFormula ?? null,
+          attackTotal: liveSnap.attackTotal || 0,
+          attackFaces: liveSnap.naturalFaces || [],
+          attackFormula: attackMessage.rolls?.[0]?.formula || "2d6",
+          attackBreakdown: []
+        };
 
-    const damageRoll = new foundry.dice.Roll(liveSnap.damageFormula || "1d6");
+    const damageFormula = workingCard.weaponDamageFormula || workingCard.damageFormula || "1d6";
+    const damageRoll = new foundry.dice.Roll(damageFormula);
     await damageRoll.evaluate();
     const damageFaces = extractDieFaces(damageRoll);
 
     let critDamageRoll = null;
     let critDamageFaces = [];
     let critDamageTotal = 0;
-    if (liveSnap.isNaturalCrit && liveSnap.critBonusFormula) {
-      critDamageRoll = new foundry.dice.Roll(liveSnap.critBonusFormula);
+    if (workingCard.isNaturalCrit && workingCard.critBonusFormula) {
+      critDamageRoll = new foundry.dice.Roll(workingCard.critBonusFormula);
       await critDamageRoll.evaluate();
       critDamageFaces = extractDieFaces(critDamageRoll);
       critDamageTotal = Number(critDamageRoll.total) || 0;
     }
 
+    const shifts = workingCard.hasTarget ? (Number(workingCard.hitInfo?.shifts) || 0) : 0;
     const damageCalc = calculateDamage({
       weaponRollTotal: damageRoll.total,
-      flatDamageBonus: liveSnap.flatDamageBonus,
-      shifts: 0,
-      maxShiftDamageBonus: liveSnap.maxShiftBonus,
-      surprise: liveSnap.surprise,
-      manifestationDamageBonus: liveSnap.manifestationDamageBonus,
-      situationalDamageBonus: liveSnap.situationalDamageBonus,
+      flatDamageBonus: workingCard.weaponFlatDamageBonus ?? 0,
+      shifts,
+      maxShiftDamageBonus: workingCard.maxShiftBonus ?? RULES.maxShiftDamageBonus,
+      surprise: false, // Etapa 4: Surpresa nunca soma no dano
+      manifestationDamageBonus: workingCard.damageModsTotal ?? 0,
+      situationalDamageBonus: workingCard.situationalDamageBonus ?? 0,
       critBonusTotal: critDamageTotal
     });
 
-    const damageBreakdown = [
-      {
-        label: `${game.i18n.localize("ECHOES.Combat.weaponDice")} (${liveSnap.damageFormula})`,
-        signed: `${damageCalc.weaponRollTotal}`
-      },
-      {
-        label: game.i18n.localize("ECHOES.V1.deferredShiftsZeroLabel"),
-        signed: "+0"
-      }
-    ];
-    if (critDamageTotal > 0) {
-      damageBreakdown.push({
-        label: `${game.i18n.localize("ECHOES.V1.naturalCritLabel")} (+${liveSnap.critBonusFormula})`,
-        signed: formatSigned(critDamageTotal),
-        isGift: true
-      });
-    }
-    if (damageCalc.flatDamageBonus !== 0) {
-      damageBreakdown.push({
-        label: game.i18n.localize("ECHOES.Items.flatDamageBonus"),
-        signed: formatSigned(damageCalc.flatDamageBonus)
-      });
-    }
-    if (damageCalc.surpriseBonus > 0) {
-      damageBreakdown.push({
-        label: game.i18n.localize("ECHOES.Combat.surprise"),
-        signed: formatSigned(damageCalc.surpriseBonus),
-        isGift: true
-      });
-    }
-    if (damageCalc.manifestationDamageBonus !== 0) {
-      damageBreakdown.push({
-        label: game.i18n.localize("ECHOES.Header.giftShort"),
-        signed: formatSigned(damageCalc.manifestationDamageBonus),
-        isGift: true
-      });
-    }
-    if (damageCalc.situationalDamageBonus !== 0) {
-      damageBreakdown.push({
-        label: game.i18n.localize("ECHOES.Rolls.situationalBonus"),
-        signed: formatSigned(damageCalc.situationalDamageBonus)
-      });
-    }
-
-    const content = await foundry.applications.handlebars.renderTemplate(
-      "systems/echoes/templates/chat/damage-card.hbs",
-      {
-        actorName: actor?.name || attackMessage.speaker?.alias || "",
-        actorImg: actor?.img || "",
-        weaponName: liveSnap.weaponName,
-        weaponImg: liveSnap.weaponImg,
-        subtitleOverride: game.i18n.localize("ECHOES.V1.deferredDamageCardSubtitle"),
-        damageTypeLabel: game.i18n.localize(`ECHOES.DamageTypes.${liveSnap.damageType}`),
-        damageFaces,
-        critDamageFaces,
-        damageCalc,
-        damageBreakdown
-      }
-    );
-
-    const rollsArr = critDamageRoll ? [damageRoll, critDamageRoll] : [damageRoll];
-    // Preserva rigorosamente a visibilidade original (whisper / blind) da mensagem de ataque!
-    const damageMsg = await foundry.documents.ChatMessage.implementation.create({
-      author: game.user.id,
-      speaker: attackMessage.speaker ? foundry.utils.deepClone(attackMessage.speaker) : {},
-      rolls: rollsArr,
-      content,
-      whisper: attackMessage.whisper instanceof Set
-        ? Array.from(attackMessage.whisper)
-        : Array.isArray(attackMessage.whisper)
-          ? [...attackMessage.whisper]
-          : [],
-      blind: Boolean(attackMessage.blind),
-      flags: {
-        [SYSTEM_ID]: {
-          cardType: "damageDeferred",
-          rulesVersion: "1.0",
-          sourceAttackMessageId: attackMessage.id,
-          actorId: liveSnap.actorId,
-          actorUuid: liveSnap.actorUuid,
-          weaponId: liveSnap.weaponId,
-          damageTotal: damageCalc.total,
-          damageType: liveSnap.damageType,
-          isNaturalCrit: liveSnap.isNaturalCrit,
-          critDamageTotal
-        }
-      }
+    const damageBreakdown = buildDamageBreakdownEntries({
+      damageFormula,
+      damageCalc,
+      hasTarget: Boolean(workingCard.hasTarget),
+      maxShiftBonus: workingCard.maxShiftBonus ?? RULES.maxShiftDamageBonus,
+      critBonusFormula: workingCard.critBonusFormula,
+      damageModsApplied: workingCard.damageModsApplied ?? []
     });
 
-    if (game.user?.isGM || attackMessage.isAuthor) {
-      await attackMessage.setFlag(SYSTEM_ID, "untargetedAttackSnapshot", {
-        ...liveSnap,
-        state: "DAMAGE_ROLLED_UNTARGETED",
-        damageMessageId: damageMsg?.id ?? null
+    // Resolve alvo atual se o card já tiver alvo vinculado
+    let targetActor = null;
+    if (workingCard.hasTarget) {
+      if (workingCard.targetTokenUuid) {
+        try {
+          const td = await fromUuid(workingCard.targetTokenUuid);
+          targetActor = td?.actor ?? null;
+        } catch {
+          targetActor = null;
+        }
+      }
+      if (!targetActor && workingCard.targetActorUuid) {
+        try {
+          const doc = await fromUuid(workingCard.targetActorUuid);
+          targetActor = doc?.actor ?? doc ?? null;
+        } catch {
+          targetActor = null;
+        }
+      }
+      if (!targetActor && workingCard.targetActorId) {
+        targetActor = game.actors?.get(workingCard.targetActorId) ?? null;
+      }
+    }
+
+    let consequencePreview = null;
+    let targetThresholdsInfo = workingCard.targetThresholdsInfo ?? null;
+    let targetStateSnapshot = workingCard.targetStateSnapshot ?? null;
+    if (targetActor) {
+      targetThresholdsInfo = resolveTargetThresholds(targetActor, {
+        damageType: workingCard.damageType || "physical",
+        weaponCategory: workingCard.weaponCategory || "firearm",
+        armorApplicable: workingCard.armorApplicable !== false
+      });
+      consequencePreview = evaluateTargetConsequencePreview(targetActor, damageCalc.total, {
+        damageType: workingCard.damageType || "physical",
+        weaponCategory: workingCard.weaponCategory || "firearm",
+        armorApplicable: workingCard.armorApplicable !== false
+      });
+      targetStateSnapshot = buildTargetStateSnapshot(targetActor, {
+        damageType: workingCard.damageType || "physical",
+        weaponCategory: workingCard.weaponCategory || "firearm",
+        armorApplicable: workingCard.armorApplicable !== false
       });
     }
 
-    return { damageRoll, critDamageRoll, damageCalc, message: damageMsg };
+    const resolvedSummary = formatResolvedDamageSummary({
+      damageTotal: damageCalc.total,
+      hasTarget: Boolean(targetActor),
+      hit: workingCard.hitInfo?.hit,
+      consequencePreview,
+      targetGuardOpenOnMiss: false
+    });
+
+    workingCard.damageState = "damageRolled";
+    workingCard.hasDamage = true;
+    workingCard.isUntargetedDeferred = false;
+    workingCard.canRollDeferredDamage = false;
+    workingCard.damageFormula = damageFormula;
+    workingCard.damageFaces = damageFaces;
+    workingCard.critDamageFaces = critDamageFaces;
+    workingCard.critDamageTotal = critDamageTotal;
+    workingCard.damageCalc = damageCalc;
+    workingCard.damageBreakdown = damageBreakdown;
+    workingCard.targetThresholdsInfo = targetThresholdsInfo;
+    workingCard.targetStateSnapshot = targetStateSnapshot;
+    workingCard.consequencePreview = consequencePreview;
+    workingCard.resolvedSummary = resolvedSummary;
+    workingCard.canApplyConsequence = Boolean(targetActor && resolvedSummary.showApplyButton);
+
+    const updatedContent = await renderAttackCardContent(workingCard);
+
+    // Preserva o Roll de ataque original (índice 0) e anexa dano (+ crit se houver) no MESMO ChatMessage!
+    const existingAttackRoll = attackMessage.rolls?.[0] ?? null;
+    const nextRolls = [];
+    if (existingAttackRoll) nextRolls.push(existingAttackRoll);
+    nextRolls.push(damageRoll);
+    if (critDamageRoll) nextRolls.push(critDamageRoll);
+
+    const nextFlags = foundry.utils.deepClone(attackMessage.flags?.[SYSTEM_ID] ?? {});
+    nextFlags.damageState = "damageRolled";
+    nextFlags.damageTotal = damageCalc.total;
+    nextFlags.critDamageTotal = critDamageTotal;
+    nextFlags.predictedTier = consequencePreview?.tier ?? null;
+    nextFlags.predictedSeverity = consequencePreview?.severity ?? null;
+    nextFlags.isCritical = Boolean(consequencePreview?.isRupture || consequencePreview?.isCritical);
+    nextFlags.attackCard = workingCard;
+    if (nextFlags.untargetedAttackSnapshot) {
+      nextFlags.untargetedAttackSnapshot = {
+        ...nextFlags.untargetedAttackSnapshot,
+        state: "DAMAGE_ROLLED_UNTARGETED",
+        damageMessageId: attackMessage.id
+      };
+    }
+
+    await attackMessage.update({
+      content: updatedContent,
+      rolls: serializeRollsForChatUpdate(nextRolls),
+      [`flags.${SYSTEM_ID}`]: nextFlags
+    });
+
+    return {
+      damageRoll,
+      critDamageRoll,
+      damageCalc,
+      consequencePreview,
+      resolvedSummary,
+      message: attackMessage
+    };
   } finally {
     deferredDamageLocks.delete(attackMessage.id);
   }
+}
+
+/** Alias de compatibilidade: aponta para atualização in-place no mesmo ChatMessage. */
+export const rollDeferredUntargetedDamage = rollAttackCardDamageInPlace;
+
+/**
+ * Etapa 2: Atribui um alvo tardiamente a um card de ataque sem alvo (antes ou depois de rolar dano),
+ * recalculando acerto, Shifts (máx. +3), Limiares e resultado resolvido no MESMO ChatMessage!
+ * Nunca re-rola dados já rolados.
+ */
+export async function assignTargetToAttackCard(
+  attackMessage,
+  { targetActor, targetToken = null, armorApplicable = true } = {}
+) {
+  if (!attackMessage || !targetActor) return null;
+  const flags = attackMessage.flags?.[SYSTEM_ID] ?? {};
+  if (flags.consequenceApplied || flags.attackCard?.damageState === "applied") {
+    ui.notifications.info(game.i18n.localize("ECHOES.PhaseD.alreadyApplied"));
+    return null;
+  }
+  const card = flags.attackCard ? foundry.utils.deepClone(flags.attackCard) : null;
+  if (!card) return null;
+
+  let attacker = null;
+  if (card.actorUuid) {
+    try {
+      const doc = await fromUuid(card.actorUuid);
+      attacker = doc?.actor ?? doc ?? null;
+    } catch {
+      attacker = null;
+    }
+  }
+  const authorized = Boolean(game.user?.isGM || attackMessage.isAuthor || attacker?.isOwner);
+  if (!authorized) {
+    ui.notifications.warn(game.i18n.localize("ECHOES.V1.deferredDamageNoPermission"));
+    return null;
+  }
+
+  const damageType = card.damageType || "physical";
+  const weaponCategory = card.weaponCategory || "firearm";
+  const maxShiftBonus = card.maxShiftBonus ?? getConfiguredMaxShiftBonus();
+
+  const targetDefenseInfo = resolveTargetDefense(targetActor, {
+    damageType,
+    defenseOverride: card.defenseOverride ?? null
+  });
+  const targetThresholdsInfo = resolveTargetThresholds(targetActor, {
+    damageType,
+    weaponCategory,
+    armorApplicable
+  });
+  const hitInfo = calculateHit({
+    attackTotal: card.attackTotal,
+    targetDefense: targetDefenseInfo?.total ?? null,
+    maxShiftDamageBonus: maxShiftBonus,
+    isNaturalFumble: Boolean(card.isNaturalFumble)
+  });
+
+  const targetGuardOpenOnMiss = Boolean(
+    hitInfo.hasTarget && hitInfo.hit === false && targetActor.system?.guard?.high === false && !targetActor.system?.guard?.ignoreGuard
+  );
+
+  let damageCalc = card.damageCalc ?? null;
+  let damageBreakdown = card.damageBreakdown ?? [];
+  let consequencePreview = null;
+  let damageState = card.damageState || "notRolled";
+  let nextRolls = null;
+
+  if (hitInfo.hit === false) {
+    // Se errou o alvo selecionado, não permite aplicar dano como acerto
+    damageCalc = null;
+    damageBreakdown = [];
+    damageState = "notRolled";
+    if (attackMessage.rolls?.length > 1) {
+      nextRolls = [attackMessage.rolls[0]];
+    }
+  } else if (damageState === "damageRolled" && damageCalc) {
+    // Recalcula dano preservando exatamente os dados já rolados, agora incluindo Shifts do alvo!
+    damageCalc = calculateDamage({
+      weaponRollTotal: damageCalc.weaponRollTotal,
+      flatDamageBonus: card.weaponFlatDamageBonus ?? damageCalc.flatDamageBonus ?? 0,
+      shifts: hitInfo.shifts,
+      maxShiftDamageBonus: maxShiftBonus,
+      surprise: false,
+      manifestationDamageBonus: card.damageModsTotal ?? damageCalc.manifestationDamageBonus ?? 0,
+      situationalDamageBonus: card.situationalDamageBonus ?? damageCalc.situationalDamageBonus ?? 0,
+      critBonusTotal: card.critDamageTotal ?? damageCalc.critBonusTotal ?? 0
+    });
+    damageBreakdown = buildDamageBreakdownEntries({
+      damageFormula: card.damageFormula || card.weaponDamageFormula || "1d6",
+      damageCalc,
+      hasTarget: true,
+      maxShiftBonus,
+      critBonusFormula: card.critBonusFormula,
+      damageModsApplied: card.damageModsApplied ?? []
+    });
+    consequencePreview = evaluateTargetConsequencePreview(targetActor, damageCalc.total, {
+      damageType,
+      weaponCategory,
+      armorApplicable
+    });
+  }
+
+  const targetStateSnapshot = buildTargetStateSnapshot(targetActor, {
+    damageType,
+    weaponCategory,
+    armorApplicable
+  });
+
+  const resolvedSummary = formatResolvedDamageSummary({
+    damageTotal: damageCalc?.total ?? null,
+    hasTarget: true,
+    hit: hitInfo.hit,
+    consequencePreview,
+    targetGuardOpenOnMiss
+  });
+
+  const canRevealTargetStats = Boolean(
+    game.user.isGM || targetActor.testUserPermission(game.user, "OBSERVER")
+  );
+  const targetName = targetToken?.name ?? targetActor.name;
+
+  card.hasTarget = true;
+  card.targetActorId = targetActor.id;
+  card.targetActorUuid = targetActor.uuid;
+  card.targetTokenUuid = targetToken?.uuid ?? null;
+  card.targetName = targetName;
+  card.canRevealTargetStats = canRevealTargetStats;
+  card.armorApplicable = Boolean(armorApplicable);
+  card.targetDefenseInfo = targetDefenseInfo;
+  card.targetThresholdsInfo = targetThresholdsInfo;
+  card.targetStateSnapshot = targetStateSnapshot;
+  card.hitInfo = hitInfo;
+  card.naturalCritMissed = Boolean(card.isNaturalCrit && hitInfo.hit === false);
+  card.targetGuardOpenOnMiss = targetGuardOpenOnMiss;
+  card.damageState = damageState;
+  card.hasDamage = Boolean(damageCalc);
+  card.damageCalc = damageCalc;
+  card.damageBreakdown = damageBreakdown;
+  card.consequencePreview = consequencePreview;
+  card.resolvedSummary = resolvedSummary;
+  card.canApplyConsequence = Boolean((damageCalc && resolvedSummary.showApplyButton) || targetGuardOpenOnMiss);
+  card.isUntargetedDeferred = false;
+
+  const updatedContent = await renderAttackCardContent(card);
+
+  const nextFlags = foundry.utils.deepClone(flags);
+  nextFlags.targetActorId = targetActor.id;
+  nextFlags.targetActorUuid = targetActor.uuid;
+  nextFlags.targetTokenUuid = targetToken?.uuid ?? null;
+  nextFlags.hit = hitInfo.hit;
+  nextFlags.shifts = hitInfo.shifts;
+  nextFlags.damageState = damageState;
+  nextFlags.damageTotal = damageCalc?.total ?? null;
+  nextFlags.predictedTier = consequencePreview?.tier ?? (targetGuardOpenOnMiss ? "miss" : null);
+  nextFlags.predictedSeverity = consequencePreview?.severity ?? (targetGuardOpenOnMiss ? "miss" : null);
+  nextFlags.targetGuardOpenOnMiss = targetGuardOpenOnMiss;
+  nextFlags.isCritical = Boolean(consequencePreview?.isRupture || consequencePreview?.isCritical);
+  nextFlags.attackCard = card;
+
+  const updatePayload = {
+    content: updatedContent,
+    [`flags.${SYSTEM_ID}`]: nextFlags
+  };
+  if (nextRolls) {
+    updatePayload.rolls = serializeRollsForChatUpdate(nextRolls);
+  }
+
+  await attackMessage.update(updatePayload);
+  return { message: attackMessage, hitInfo, damageCalc, consequencePreview, resolvedSummary };
+}
+
+/**
+ * Abre diálogo compacto para selecionar/alocar um alvo tardiamente em um card de ataque sem alvo.
+ */
+export async function openLateTargetPickerDialog(attackMessage) {
+  if (!attackMessage) return null;
+  const options = [];
+  const lookup = new Map();
+
+  for (const token of Array.from(game.user?.targets ?? [])) {
+    if (!token.actor) continue;
+    const key = `tok:${token.document?.id ?? token.id}`;
+    if (lookup.has(key)) continue;
+    lookup.set(key, { actor: token.actor, token: token.document ?? token });
+    options.push({ key, label: `${token.name} [${game.i18n.localize("ECHOES.Combat.targetedTag")}]`, selected: options.length === 0 });
+  }
+  for (const token of canvas?.tokens?.placeables ?? []) {
+    if (!token.actor) continue;
+    const key = `tok:${token.document?.id ?? token.id}`;
+    if (lookup.has(key)) continue;
+    lookup.set(key, { actor: token.actor, token: token.document ?? token });
+    options.push({ key, label: token.name, selected: options.length === 0 });
+  }
+  for (const actor of game.actors ?? []) {
+    const key = `act:${actor.id}`;
+    if (Array.from(lookup.values()).some((v) => v.actor?.id === actor.id)) continue;
+    if (!game.user.isGM && !actor.testUserPermission(game.user, "LIMITED")) continue;
+    lookup.set(key, { actor, token: null });
+    options.push({ key, label: actor.name, selected: options.length === 0 });
+  }
+
+  if (options.length === 0) {
+    ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.targetNotFound"));
+    return null;
+  }
+
+  const optsHtml = options
+    .map((o) => `<option value="${foundry.utils.escapeHTML(o.key)}" ${o.selected ? "selected" : ""}>${foundry.utils.escapeHTML(o.label)}</option>`)
+    .join("");
+
+  const content = `
+    <div class="echoes-dialog-form" data-testid="late-target-dialog">
+      <label class="echoes-field">
+        <span>${game.i18n.localize("ECHOES.Combat.target")}</span>
+        <select name="targetKey" data-testid="late-target-select">${optsHtml}</select>
+      </label>
+      <label class="echoes-checkbox-inline">
+        <input type="checkbox" name="armorApplicable" checked />
+        <span>${game.i18n.localize("ECHOES.Combat.armorApplicableOption")}</span>
+      </label>
+    </div>
+  `;
+
+  const picked = await foundry.applications.api.DialogV2.wait({
+    classes: ["echoes-sheet", "echoes-dialog"],
+    window: { title: game.i18n.localize("ECHOES.V1.assignTargetBtn") },
+    position: { width: 400 },
+    content,
+    rejectClose: false,
+    buttons: [
+      {
+        action: "confirm",
+        label: game.i18n.localize("ECHOES.V1.assignTargetConfirm"),
+        icon: "fa-solid fa-crosshairs",
+        default: true,
+        callback: (ev, btn, dlg) => {
+          const form = btn.form ?? dlg.element.querySelector("form");
+          if (!form) return null;
+          const fd = new FormData(form);
+          return {
+            key: String(fd.get("targetKey") || ""),
+            armorApplicable: fd.get("armorApplicable") === "on"
+          };
+        }
+      },
+      {
+        action: "cancel",
+        label: game.i18n.localize("ECHOES.Common.cancel"),
+        callback: () => null
+      }
+    ]
+  });
+
+  if (!picked?.key) return null;
+  const entry = lookup.get(picked.key);
+  if (!entry?.actor) return null;
+
+  return assignTargetToAttackCard(attackMessage, {
+    targetActor: entry.actor,
+    targetToken: entry.token,
+    armorApplicable: picked.armorApplicable
+  });
 }

@@ -1,4 +1,10 @@
 <div class="echoes-dialog-form" data-testid="apply-consequence-dialog">
+  {{#if stateDriftMessage}}
+    <div class="echoes-card echoes-drift-alert" data-testid="apply-state-drift-warning">
+      <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+      <span>{{stateDriftMessage}}</span>
+    </div>
+  {{/if}}
   <div class="echoes-card">
     <strong>{{targetName}}</strong>
     <div class="echoes-item-meta">

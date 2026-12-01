@@ -497,3 +497,71 @@
 .echoes-chat-thresholds-bar .echoes-text-critical {
   color: var(--e-red-bright);
 }
+
+/* Etapa 2 / 2.5: Resultado resolvido no card único, estado e reroll in-place */
+.echoes-chat-resolved-summary {
+  padding: 6px 8px;
+  border-radius: var(--e-radius);
+  background: var(--e-surface-raised);
+  border: 1px solid var(--e-line-strong);
+  font-size: 0.8rem;
+  line-height: 1.3;
+  color: var(--e-text);
+}
+
+.echoes-chat-resolved-summary.is-critical,
+.echoes-chat-resolved-summary.is-severe {
+  border-color: var(--e-red-bright);
+  background: var(--e-red-soft);
+}
+
+.echoes-chat-resolved-summary.is-major {
+  border-color: var(--e-warning);
+}
+
+.echoes-chat-resolved-summary.is-guard {
+  border-color: var(--e-line-strong);
+}
+
+.echoes-chat-applied-banner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: var(--e-radius);
+  background: rgba(105, 182, 154, 0.14);
+  border: 1px solid var(--e-good);
+  color: var(--e-good);
+  font-size: 0.74rem;
+}
+
+.echoes-chat-state-tag.is-applied {
+  border-color: var(--e-good);
+  color: var(--e-good);
+}
+
+.echoes-chat-state-tag.is-damageRolled {
+  border-color: var(--e-warning);
+  color: #f7d9ab;
+}
+
+.echoes-gm-rerolled-tag {
+  border-color: var(--e-red);
+  color: var(--e-red-bright);
+}
+
+.echoes-chat-actions-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.echoes-drift-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  border-color: var(--e-warning);
+  background: rgba(217, 155, 67, 0.14);
+  color: #f7d9ab;
+  font-size: 0.78rem;
+}

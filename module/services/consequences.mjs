@@ -2,6 +2,14 @@ import { CONSEQUENCE_SLOTS, CONSEQUENCE_DEGREES, DAMAGE_TIERS, RULES, SEQUELA_AF
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
 import { bindDialogRenameHooks, resolveLiveDisplayName } from "./rename-sync.mjs";
 import { openLegacyHpMigrationWizard } from "./migrations.mjs";
+import {
+  detectTargetStateDrift,
+  evaluateTargetConsequencePreview,
+  formatResolvedDamageSummary,
+  renderAttackCardContent
+} from "./combat.mjs";
+
+const applyDamageLocks = new Set();
 
 /**
  * Serviços puros e adapters Foundry VTT v14 da Fase D:
@@ -663,13 +671,43 @@ export async function openApplyConsequenceDialog({
     return null;
   }
 
-  // Idempotência: impede reaplicação dupla do mesmo card de ataque
-  if (attackMessage?.getFlag("echoes", "consequenceApplied")) {
+  // Idempotência + trava de concorrência contra duplo clique / múltiplos clientes
+  const lockKey = attackMessage?.id || attackId || `${targetActor.id}:${damageTotal}`;
+  if (applyDamageLocks.has(lockKey)) {
+    return null;
+  }
+  if (attackMessage?.getFlag("echoes", "consequenceApplied") || attackMessage?.flags?.echoes?.attackCard?.damageState === "applied") {
     ui.notifications.info(game.i18n.localize("ECHOES.PhaseD.alreadyApplied"));
     return null;
   }
 
-  const initialTier = normalizeDamageTierInput(predictedTier ?? predictedSeverity);
+  applyDamageLocks.add(lockKey);
+  try {
+  const existingCard = attackMessage?.flags?.echoes?.attackCard ?? null;
+  const driftInfo = detectTargetStateDrift({
+    snapshot: existingCard?.targetStateSnapshot ?? null,
+    liveTargetActor: targetActor,
+    damageType,
+    weaponCategory: existingCard?.weaponCategory || "firearm",
+    armorApplicable: existingCard?.armorApplicable !== false
+  });
+  let effectivePredictedTier = predictedTier ?? predictedSeverity;
+  let stateDriftMessage = "";
+  if (driftInfo.drifted && hit) {
+    const recalculated = evaluateTargetConsequencePreview(targetActor, damageTotal, {
+      damageType,
+      weaponCategory: existingCard?.weaponCategory || "firearm",
+      armorApplicable: existingCard?.armorApplicable !== false
+    });
+    if (recalculated) {
+      effectivePredictedTier = recalculated.tier;
+    }
+    stateDriftMessage = game.i18n.format("ECHOES.V1.stateDriftWarning", {
+      changes: driftInfo.changes.join(", ")
+    });
+  }
+
+  const initialTier = normalizeDamageTierInput(effectivePredictedTier);
   const tierValues = ["belowMajor", ...DAMAGE_TIERS];
   const severityOptions = tierValues.map((tierId) => ({
     value: tierId,
@@ -708,7 +746,8 @@ export async function openApplyConsequenceDialog({
       hpMax: hpState.max,
       guardHigh,
       guardLabel: game.i18n.localize(guardHigh ? "ECHOES.V1.guardHighLabel" : "ECHOES.V1.guardOpenLabel"),
-      hit: Boolean(hit)
+      hit: Boolean(hit),
+      stateDriftMessage
     }
   );
 
@@ -876,11 +915,32 @@ export async function openApplyConsequenceDialog({
   });
 
   if (attackMessage && (game.user.isGM || attackMessage.isAuthor)) {
-    await attackMessage.setFlag("echoes", "consequenceApplied", true);
-    await attackMessage.setFlag("echoes", "appliedEffectSnapshot", {
+    const appliedParts = [];
+    if (plan.effectiveTier === "rupture") {
+      appliedParts.push("Ruptura • Downed");
+    } else if (plan.pvLost > 0) {
+      appliedParts.push(`−${plan.pvLost} PV (${plan.hpBefore} → ${plan.hpAfter}/${plan.hpMax})`);
+    } else if (plan.guardOpened) {
+      appliedParts.push("Guarda aberta • −0 PV");
+    } else if (plan.guardRestored) {
+      appliedParts.push("Guarda restaurada");
+    } else {
+      appliedParts.push("Sem perda de PV");
+    }
+    if (plan.createdSequela) {
+      appliedParts.push("Sequela registrada");
+    }
+    const appliedSummary = appliedParts.join(" • ");
+
+    const nextFlags = foundry.utils.deepClone(attackMessage.flags?.echoes ?? {});
+    nextFlags.consequenceApplied = true;
+    nextFlags.damageState = "applied";
+    nextFlags.appliedEffectSnapshot = {
       eventId,
       targetActorUuid: targetActor.uuid,
       targetActorId: targetActor.id,
+      appliedBy: game.user.id,
+      appliedAt: new Date().toISOString(),
       before: beforeSnapshot,
       plan: {
         effectiveTier: plan.effectiveTier,
@@ -892,7 +952,41 @@ export async function openApplyConsequenceDialog({
         createdSequelaId: plan.createdSequela?.id ?? null,
         triggeredDowned: plan.triggeredDowned
       }
-    });
+    };
+
+    const updatePayload = { "flags.echoes": nextFlags };
+    if (nextFlags.attackCard) {
+      const updatedCard = foundry.utils.deepClone(nextFlags.attackCard);
+      updatedCard.damageState = "applied";
+      updatedCard.canApplyConsequence = false;
+      updatedCard.appliedResult = {
+        appliedBy: game.user.id,
+        appliedByName: game.user.name,
+        appliedAt: new Date().toISOString(),
+        targetActorUuid: targetActor.uuid,
+        effectiveTier: plan.effectiveTier,
+        pvLost: plan.pvLost,
+        hpBefore: plan.hpBefore,
+        hpAfter: plan.hpAfter,
+        hpMax: plan.hpMax,
+        guardBefore: plan.guardBefore,
+        guardAfter: plan.guardAfter,
+        createdSequelaId: plan.createdSequela?.id ?? null,
+        triggeredDowned: plan.triggeredDowned,
+        summary: appliedSummary
+      };
+      updatedCard.resolvedSummary = formatResolvedDamageSummary({
+        damageTotal,
+        hasTarget: true,
+        hit: Boolean(hit),
+        consequencePreview: updatedCard.consequencePreview,
+        targetGuardOpenOnMiss: Boolean(updatedCard.targetGuardOpenOnMiss)
+      });
+      nextFlags.attackCard = updatedCard;
+      updatePayload.content = await renderAttackCardContent(updatedCard);
+    }
+
+    await attackMessage.update(updatePayload);
   }
 
   const revealDetails =
@@ -951,6 +1045,9 @@ export async function openApplyConsequenceDialog({
   );
 
   return { plan, message };
+  } finally {
+    applyDamageLocks.delete(lockKey);
+  }
 }
 
 /**
