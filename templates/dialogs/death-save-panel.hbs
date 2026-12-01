@@ -7,8 +7,8 @@
       {{else if saves.stabilized}}
         <span class="echoes-badge is-good">{{localize "ECHOES.PhaseD.stabilizedBadge"}}</span>
       {{else if downed.active}}
-        <span class="echoes-badge echoes-badge-danger">
-          {{localize "ECHOES.Header.downed"}}{{#if downed.lethal}} ({{localize "ECHOES.Header.lethal"}}){{else}} ({{localize "ECHOES.PhaseD.nonLethal"}}){{/if}}
+        <span class="echoes-badge echoes-badge-danger" data-testid="ds-panel-downed-badge">
+          {{localize "ECHOES.Header.downed"}}{{#unless downed.lethal}} ({{localize "ECHOES.PhaseD.nonLethal"}}){{/unless}}
         </span>
       {{else}}
         <span class="echoes-badge">{{localize "ECHOES.PhaseD.consciousBadge"}}</span>

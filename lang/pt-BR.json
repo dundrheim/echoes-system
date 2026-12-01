@@ -457,7 +457,7 @@
       }
     },
     "Dimensions": {
-      "sectionTitle": "Dimensões da Manifestação (7 Parâmetros Independentes)",
+      "sectionTitle": "Dimensões da Manifestação",
       "sectionHint": "Todos opcionais. Descrevem como a Manifestação opera, sem somar PM automaticamente nem alterar o Dom pai.",
       "optionalNone": "Não definido",
       "Labels": {
@@ -740,7 +740,7 @@
       "rollDeathSaveBtn": "Rolar Death Save (1d20)",
       "medicineBtn": "Medicina (Dif. 13)",
       "clearDownedBtn": "Remover Downed / Resetar Saves",
-      "markDownedLethalBtn": "Marcar Downed (Letal)",
+      "markDownedLethalBtn": "Marcar Downed",
       "patient": "Paciente",
       "medicineTitle": "Medicina — Estabilizar",
       "medicineSubtitle": "ESTABILIZAÇÃO (MEDICINA)",

@@ -44,9 +44,8 @@
 
     {{#if triggeredDowned}}
       <div class="echoes-chat-outcome">
-        <span class="echoes-outcome-badge is-failure">
-          {{localize "ECHOES.Header.downed"}}
-          {{#if downedLethal}} ({{localize "ECHOES.Header.lethal"}}){{else}} ({{localize "ECHOES.PhaseD.nonLethal"}}){{/if}}
+        <span class="echoes-outcome-badge is-failure" data-testid="chat-downed-badge">
+          {{localize "ECHOES.Header.downed"}}{{#unless downedLethal}} ({{localize "ECHOES.PhaseD.nonLethal"}}){{/unless}}
         </span>
         {{#if downedReasonLabel}}
           <span class="echoes-chat-muted-result">{{downedReasonLabel}}</span>

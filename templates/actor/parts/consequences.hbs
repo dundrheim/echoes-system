@@ -94,7 +94,7 @@
         </span>
       {{else if system.downed.active}}
         <span class="echoes-badge echoes-badge-danger" data-testid="status-downed-badge">
-          {{localize "ECHOES.Header.downed"}}{{#if system.downed.lethal}} ({{localize "ECHOES.Header.lethal"}}){{else}} ({{localize "ECHOES.PhaseD.nonLethal"}}){{/if}}
+          {{localize "ECHOES.Header.downed"}}{{#unless system.downed.lethal}} ({{localize "ECHOES.PhaseD.nonLethal"}}){{/unless}}
         </span>
       {{/if}}
 

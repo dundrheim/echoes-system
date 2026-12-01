@@ -213,14 +213,12 @@ def check_character_tabs_and_gift_fields() -> None:
         ok("character-tabs.hbs possui marcação compatível com ApplicationV2 (.tabs + data-group)")
 
     # Verifica todos os campos obrigatórios de Dom em character-gifts.hbs e item/gift.hbs
+    # (Etapa 6: Ativação, Alcance e Duração pertencem às Manifestações; preservados apenas no DataModel legado)
     required_gift_fields = [
         "name",
         "system.origin",
         "system.concept",
         "system.domain",
-        "system.activation",
-        "system.range",
-        "system.duration",
         "system.limitations",
         "system.price",
         "system.degree",
