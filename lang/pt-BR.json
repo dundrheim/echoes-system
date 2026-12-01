@@ -654,7 +654,7 @@
       "gmRangeOverride": "Aprovar exceção do Mestre (2+ faixas além, -4)",
       "infeasibleShort": "Inviável (2+ faixas)",
       "surprise": "Surpresa",
-      "surpriseOption": "Surpresa (+4 no DANO, somente se concedida pelo Mestre)",
+      "surpriseOption": "Surpresa (+4 no acerto, primeiro ataque elegível)",
       "armorApplicableOption": "Armadura do alvo aplicável aos Limiares deste ataque",
       "gmDefenseOverride": "Override de Defesa do Alvo (GM)",
       "situationalAttack": "Mod. Circunstancial (Ataque)",

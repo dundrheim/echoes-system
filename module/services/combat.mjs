@@ -318,10 +318,19 @@ export function calculateHit({
 }
 
 /**
- * Calcula dano total conforme Echoes v1.0 (sem Atributo no dano; sem Armadura no dano):
+ * Resolve o bônus de Surpresa na rolagem de ACERTO (Etapa 4 — Echoes v1.0):
+ * - Concede +4 exclusivamente na rolagem de acerto do primeiro ataque elegível (NUNCA no dano).
+ * - Nunca é reaplicado automaticamente em Ataque Adicional salvo elegibilidade individual explícita.
+ */
+export function resolveSurpriseAttackBonus({ surprise = false } = {}) {
+  return surprise ? RULES.surpriseAttackBonus : 0;
+}
+
+/**
+ * Calcula dano total conforme Echoes v1.0 (sem Atributo no dano; sem Armadura no dano; sem Surpresa no dano):
  * - NENHUM Atributo é somado diretamente ao dano.
  * - Armadura JAMAIS é subtraída do dano.
- * - Surpresa adiciona exatamente +4 ao DANO (nunca ao ataque).
+ * - Surpresa atua APENAS no acerto (+4), JAMAIS no dano (`surpriseBonus` sempre 0).
  * - Shifts limitados a `maxShiftDamageBonus` (padrão +3).
  * - Crítico natural (6,6) em ataque acertado adiciona `critBonusTotal` (+1d6 ou +2d6 experimental).
  */
@@ -341,7 +350,8 @@ export function calculateDamage({
     Math.max(0, Number(shifts) || 0),
     Math.max(0, Number(maxShiftDamageBonus) || 0)
   );
-  const surpriseBonus = surprise ? RULES.surpriseDamageBonus : 0;
+  // Etapa 4: Surpresa NÃO soma ao dano (atua exclusivamente no acerto).
+  const surpriseBonus = 0;
   const manBonus = Number(manifestationDamageBonus) || 0;
   const sitBonus = Number(situationalDamageBonus) || 0;
   const critBonus = Math.max(0, Number(critBonusTotal) || 0);
@@ -773,15 +783,18 @@ export async function rollWeaponAttack(
     ui.notifications.warn(game.i18n.localize("ECHOES.V1.recklessRequiresHighGuard"));
   }
 
-  // Monta fórmula de ataque
+  const surpriseAttackBonus = resolveSurpriseAttackBonus({ surprise: Boolean(surprise) });
+
+  // Monta fórmula de ataque (Etapa 4: Surpresa +4 no acerto, nunca no dano)
   const attackTerms = isNpc
-    ? [preview.attackBonus, rangeEval.penalty, engagedPenalty, clampedFlank, recklessRes.attackBonus, sitAtk]
+    ? [preview.attackBonus, rangeEval.penalty, engagedPenalty, clampedFlank, surpriseAttackBonus, recklessRes.attackBonus, sitAtk]
     : [
         Number(actor.system.attributes[sys.attributeId] ?? 0),
         Number(actor.system.skills[sys.skillId] ?? 0),
         rangeEval.penalty,
         engagedPenalty,
         clampedFlank,
+        surpriseAttackBonus,
         recklessRes.attackBonus,
         attackMods.total,
         sitAtk
@@ -861,6 +874,13 @@ export async function rollWeaponAttack(
     attackBreakdown.push({
       label: game.i18n.localize("ECHOES.Combat.flankBonus"),
       signed: formatSigned(clampedFlank)
+    });
+  }
+  if (surpriseAttackBonus > 0) {
+    attackBreakdown.push({
+      label: game.i18n.localize("ECHOES.Combat.surprise"),
+      signed: formatSigned(surpriseAttackBonus),
+      isGift: true
     });
   }
   if (recklessRes.applied) {
@@ -1079,6 +1099,8 @@ export async function rollWeaponAttack(
           targetTokenUuid: targetToken?.uuid ?? null,
           hit: hitInfo.hit,
           shifts: hitInfo.shifts,
+          surprise: Boolean(surprise),
+          surpriseAttackBonus,
           engaged: Boolean(engaged),
           engagedPenalty,
           recklessAttack: {

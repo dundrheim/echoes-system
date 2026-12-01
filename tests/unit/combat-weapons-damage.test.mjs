@@ -100,11 +100,11 @@ describe("Armas v0.3, Alcance Abstrato, Engajamento, Armaduras nos Limiares, Dan
     expect(thr).toMatchObject({ light: 11, moderate: 14, severe: 17, critical: 20, armorBonus: 3 });
   });
 
-  it("calcula dano v0.3 SEM Atributo (ignora usesAttributeInDamage legado), shifts máx. +3 e Surpresa +4", () => {
+  it("calcula dano v1.0 SEM Atributo e SEM Surpresa (+4 de Surpresa atua só no acerto), shifts máx. +3", () => {
     const hit = calculateHit({ attackTotal: 16, targetDefense: 11 });
     expect(hit).toMatchObject({ hit: true, shifts: 5, shiftDamageBonus: 3 });
 
-    // Mesmo passando campos legados, Atributo NÃO altera o dano
+    // Mesmo passando campos legados, Atributo e Surpresa NÃO alteram o dano
     const dmg = calculateDamage({
       weaponRollTotal: 10,
       offensiveAttributeValue: 7,
@@ -117,8 +117,8 @@ describe("Armas v0.3, Alcance Abstrato, Engajamento, Armaduras nos Limiares, Dan
 
     expect(dmg.attributeBonus).toBe(0);
     expect(dmg.shiftBonus).toBe(3);
-    expect(dmg.surpriseBonus).toBe(4);
-    expect(dmg.total).toBe(20); // 10 + 2 + 3 + 4 + 1 (ZERO de atributo!)
+    expect(dmg.surpriseBonus).toBe(0);
+    expect(dmg.total).toBe(16); // 10 + 2 + 3 + 0 + 1 (ZERO de atributo e ZERO de surpresa no dano!)
   });
 
   it("classifica os 4 graus (Leve/Moderada/Severa/Crítico) e aplica regra de Figurante NPC", () => {

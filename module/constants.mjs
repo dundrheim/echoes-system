@@ -194,8 +194,9 @@ export const RULES = Object.freeze({
   }),
   maxConsequencePenalty: -2,
 
-  // Combate v1.0 (mantém armas/alcance/engajamento v0.3 + Guarda Alta + Críticos 2d6)
-  surpriseDamageBonus: 4,
+  // Combate v1.0 (mantém armas/alcance/engajamento v0.3 + Guarda Alta + Críticos 2d6 + Surpresa +4 no acerto)
+  surpriseAttackBonus: 4,
+  surpriseDamageBonus: 0,
   outOfRangeOneBandPenalty: -2,
   engagedFirearmPenalties: Object.freeze({
     short: -1,

@@ -538,7 +538,7 @@ export async function openAttackDialog(
         const flank = isMeleeWeapon ? Math.trunc(Number(flankEl?.value) || 0) : 0;
         const sitAtk = Math.trunc(Number(sitAtkEl?.value) || 0);
         const sitDmg = Math.trunc(Number(sitDmgEl?.value) || 0);
-        const surpriseBonus = surpriseEl?.checked ? 4 : 0;
+        const surpriseAtkBonus = surpriseEl?.checked ? 4 : 0;
 
         if (warningWrap && warningText) {
           if (rangeEval.requiresGmOverride) {
@@ -558,6 +558,7 @@ export async function openAttackDialog(
               rangeEval.penalty,
               engPen,
               flank,
+              surpriseAtkBonus,
               recklessAtkBonus,
               sitAtk
             ]);
@@ -565,7 +566,7 @@ export async function openAttackDialog(
         }
 
         if (dmgPreviewEl) {
-          const totalFlat = preview.damageFlat + surpriseBonus + sitDmg;
+          const totalFlat = preview.damageFlat + sitDmg;
           dmgPreviewEl.textContent = totalFlat === 0
             ? preview.damageDice
             : `${preview.damageDice} ${totalFlat > 0 ? `+ ${totalFlat}` : `- ${Math.abs(totalFlat)}`}`;
@@ -708,10 +709,6 @@ export async function openManualDamageDialog(actor, weapon) {
           <input type="number" name="situationalDamageBonus" value="0" min="-20" max="20" step="1" />
         </label>
       </div>
-      <label class="echoes-checkbox-inline">
-        <input type="checkbox" name="surprise" />
-        <span>${game.i18n.localize("ECHOES.Combat.surpriseOption")}</span>
-      </label>
     </div>
   `;
 
