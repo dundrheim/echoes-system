@@ -2,8 +2,22 @@
   {{#unless hasDuel}}
     {{#if isGM}}
       <section class="echoes-card echoes-duel-setup" data-testid="duel-setup-panel">
-        <span class="echoes-dossier-tag">{{localize "ECHOES.PhaseG.setupTag"}}</span>
-        <h2 class="echoes-section-title">{{localize "ECHOES.PhaseG.setupTitle"}}</h2>
+        <div class="echoes-duel-setup-head">
+          <div>
+            <span class="echoes-dossier-tag">{{localize "ECHOES.PhaseG.setupTag"}}</span>
+            <h2 class="echoes-section-title">{{localize "ECHOES.PhaseG.setupTitle"}}</h2>
+          </div>
+          <button
+            type="button"
+            class="echoes-icon-btn echoes-duel-help-btn"
+            data-action="openDuelGuide"
+            data-testid="duel-help-btn"
+            title="{{localize 'ECHOES.PhaseG.guideTooltip'}}"
+            aria-label="{{localize 'ECHOES.PhaseG.guideTooltip'}}"
+          >
+            <i class="fa-solid fa-circle-question" aria-hidden="true"></i>
+          </button>
+        </div>
         <p class="echoes-muted-note">{{localize "ECHOES.PhaseG.setupHint"}}</p>
 
         <div class="echoes-form-grid echoes-cols-2">
@@ -111,6 +125,16 @@
         {{/if}}
       </div>
       <div class="echoes-duel-top-actions">
+        <button
+          type="button"
+          class="echoes-icon-btn echoes-duel-help-btn"
+          data-action="openDuelGuide"
+          data-testid="duel-help-btn"
+          title="{{localize 'ECHOES.PhaseG.guideTooltip'}}"
+          aria-label="{{localize 'ECHOES.PhaseG.guideTooltip'}}"
+        >
+          <i class="fa-solid fa-circle-question" aria-hidden="true"></i>
+        </button>
         {{#unless isSpectator}}
           <button type="button" class="echoes-btn echoes-btn-ghost echoes-btn-compact" data-action="exportHistory" data-testid="duel-export-history">
             <i class="fa-solid fa-scroll" aria-hidden="true"></i>
@@ -213,7 +237,22 @@
           <img class="echoes-portrait echoes-duel-portrait" src="{{state.actorAImg}}" alt="{{state.actorAName}}" />
           <div class="echoes-duelist-meta">
             <strong>{{state.actorAName}}</strong>
-            <span class="echoes-item-meta">{{state.competencyA.label}}</span>
+            <div class="echoes-duelist-competency-row">
+              <span class="echoes-item-meta" data-testid="duel-competency-A">{{state.competencyA.label}}</span>
+              {{#if canChangeStyleA}}
+                <button
+                  type="button"
+                  class="echoes-icon-btn echoes-duel-style-btn"
+                  data-action="changeAttackStyle"
+                  data-side="A"
+                  data-testid="duel-change-style-A"
+                  title="{{localize 'ECHOES.PhaseG.changeAttackStyleTooltip'}}"
+                  aria-label="{{localize 'ECHOES.PhaseG.changeAttackStyleTooltip'}}"
+                >
+                  <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+                </button>
+              {{/if}}
+            </div>
             <div class="echoes-duelist-badges">
               <span class="echoes-badge">{{localize "ECHOES.PhaseG.baseInitShort"}}: {{state.baseInitiativeA}}</span>
               {{#if (echoesEq state.priority "A")}}
@@ -230,7 +269,6 @@
           <div class="echoes-ds-track">
             <span class="echoes-label-caps">
               {{localize "ECHOES.PhaseG.momentumLabel"}} (<span data-testid="duel-momentum-A">{{state.momentumA}}</span>/{{momentumMax}})
-              <em class="echoes-item-meta">· 3=+1 · 5=+2</em>
             </span>
             <div class="echoes-ds-pips echoes-duel-momentum-pips">
               {{#each momentumPipsA as |pip|}}
@@ -314,7 +352,22 @@
           <img class="echoes-portrait echoes-duel-portrait" src="{{state.actorBImg}}" alt="{{state.actorBName}}" />
           <div class="echoes-duelist-meta">
             <strong>{{state.actorBName}}</strong>
-            <span class="echoes-item-meta">{{state.competencyB.label}}</span>
+            <div class="echoes-duelist-competency-row">
+              <span class="echoes-item-meta" data-testid="duel-competency-B">{{state.competencyB.label}}</span>
+              {{#if canChangeStyleB}}
+                <button
+                  type="button"
+                  class="echoes-icon-btn echoes-duel-style-btn"
+                  data-action="changeAttackStyle"
+                  data-side="B"
+                  data-testid="duel-change-style-B"
+                  title="{{localize 'ECHOES.PhaseG.changeAttackStyleTooltip'}}"
+                  aria-label="{{localize 'ECHOES.PhaseG.changeAttackStyleTooltip'}}"
+                >
+                  <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+                </button>
+              {{/if}}
+            </div>
             <div class="echoes-duelist-badges">
               <span class="echoes-badge">{{localize "ECHOES.PhaseG.baseInitShort"}}: {{state.baseInitiativeB}}</span>
               {{#if (echoesEq state.priority "B")}}
@@ -331,7 +384,6 @@
           <div class="echoes-ds-track">
             <span class="echoes-label-caps">
               {{localize "ECHOES.PhaseG.momentumLabel"}} (<span data-testid="duel-momentum-B">{{state.momentumB}}</span>/{{momentumMax}})
-              <em class="echoes-item-meta">· 3=+1 · 5=+2</em>
             </span>
             <div class="echoes-ds-pips echoes-duel-momentum-pips">
               {{#each momentumPipsB as |pip|}}

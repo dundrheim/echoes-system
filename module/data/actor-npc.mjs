@@ -1,4 +1,5 @@
 import { NPC_CATEGORIES, CONSEQUENCE_SLOTS, RULES, SCHEMA_VERSION } from "../constants.mjs";
+import { collectActiveManifestationModifiers, resolveStackedModifiers } from "../services/modifiers.mjs";
 import {
   createHealthSchemaField,
   createGuardSchemaField,
@@ -131,9 +132,14 @@ export class NpcData extends foundry.abstract.TypeDataModel {
   }
 
   prepareDerivedData() {
+    const items = this.parent?.items ? Array.from(this.parent.items) : [];
+    const maxHpMods = resolveStackedModifiers(
+      collectActiveManifestationModifiers(items, { effectTypes: ["maxHpBonus"] })
+    );
     const hpBase = Math.max(0, Math.trunc(Number(this.hp?.base ?? RULES.hpBaseDefault)));
     const hpModifier = Math.trunc(Number(this.hp?.modifier ?? 0));
-    const hpMax = Math.max(0, hpBase + hpModifier);
+    const hpGiftBonus = Math.max(0, Math.trunc(Number(maxHpMods.total) || 0));
+    const hpMax = Math.max(0, hpBase + hpGiftBonus + hpModifier);
     const hpValue = Math.min(hpMax, Math.max(0, Math.trunc(Number(this.hp?.value ?? hpMax))));
     const activeSequelas = Array.isArray(this.sequelas)
       ? this.sequelas.filter((s) => s && s.active !== false)
@@ -145,7 +151,7 @@ export class NpcData extends foundry.abstract.TypeDataModel {
       hp: {
         base: hpBase,
         modifier: hpModifier,
-        giftBonus: 0,
+        giftBonus: hpGiftBonus,
         max: hpMax,
         value: hpValue
       },

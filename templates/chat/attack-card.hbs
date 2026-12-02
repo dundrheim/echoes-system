@@ -182,16 +182,28 @@
           {{/if}}
 
           {{#if showApplyAction}}
-            <button
-              type="button"
-              class="echoes-chat-apply-btn is-active"
-              data-action="applyAttackConsequence"
-              data-testid="chat-apply-consequence"
-              title="{{localize 'ECHOES.V1.applyDamageTooltip'}}"
-            >
-              <i class="{{resolvedSummary.applyButtonIcon}}" aria-hidden="true"></i>
-              <span>{{resolvedSummary.applyButtonLabel}}</span>
-            </button>
+            <div class="echoes-chat-apply-split" data-testid="chat-apply-split">
+              <button
+                type="button"
+                class="echoes-chat-apply-btn is-active"
+                data-action="applyAttackConsequence"
+                data-testid="chat-apply-consequence"
+                title="{{localize 'ECHOES.V1.applyDamageDirectTooltip'}}"
+              >
+                <i class="{{resolvedSummary.applyButtonIcon}}" aria-hidden="true"></i>
+                <span>{{resolvedSummary.applyButtonLabel}}</span>
+              </button>
+              <button
+                type="button"
+                class="echoes-chat-gear-btn"
+                data-action="configureAttackConsequence"
+                data-testid="chat-configure-consequence"
+                title="{{localize 'ECHOES.V1.configureApplyTooltip'}}"
+                aria-label="{{localize 'ECHOES.V1.configureApplyTooltip'}}"
+              >
+                <i class="fa-solid fa-gear" aria-hidden="true"></i>
+              </button>
+            </div>
           {{/if}}
         {{/if}}
       </footer>
@@ -247,15 +259,28 @@
           <span>{{localize "ECHOES.V1.cardState.applied"}}: <strong>{{appliedSummaryText}}</strong></span>
         </div>
       {{else if showApplyAction}}
-        <button
-          type="button"
-          class="echoes-chat-apply-btn is-active"
-          data-action="applyAttackConsequence"
-          data-testid="chat-apply-consequence"
-        >
-          <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
-          <span>{{localize "ECHOES.V1.restoreGuardBtn"}}</span>
-        </button>
+        <div class="echoes-chat-apply-split" data-testid="chat-apply-split">
+          <button
+            type="button"
+            class="echoes-chat-apply-btn is-active"
+            data-action="applyAttackConsequence"
+            data-testid="chat-apply-consequence"
+            title="{{localize 'ECHOES.V1.applyDamageDirectTooltip'}}"
+          >
+            <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+            <span>{{localize "ECHOES.V1.restoreGuardBtn"}}</span>
+          </button>
+          <button
+            type="button"
+            class="echoes-chat-gear-btn"
+            data-action="configureAttackConsequence"
+            data-testid="chat-configure-consequence"
+            title="{{localize 'ECHOES.V1.configureApplyTooltip'}}"
+            aria-label="{{localize 'ECHOES.V1.configureApplyTooltip'}}"
+          >
+            <i class="fa-solid fa-gear" aria-hidden="true"></i>
+          </button>
+        </div>
       {{/if}}
     </footer>
   {{/if}}

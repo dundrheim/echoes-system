@@ -1,0 +1,45 @@
+<div class="echoes-duel-guide" data-testid="duel-guide-dialog">
+  <section class="echoes-card echoes-duel-guide-section">
+    <h3 class="echoes-section-title">{{localize "ECHOES.PhaseG.guide.stancesTitle"}}</h3>
+    <ul class="echoes-duel-guide-list">
+      <li>{{localize "ECHOES.PhaseG.guide.stanceAggVsTech"}}</li>
+      <li>{{localize "ECHOES.PhaseG.guide.stanceTechVsDef"}}</li>
+      <li>{{localize "ECHOES.PhaseG.guide.stanceDefVsAgg"}}</li>
+      <li>{{localize "ECHOES.PhaseG.guide.stanceWinBonus" bonus=guide.stanceWinBonus}}</li>
+    </ul>
+  </section>
+
+  <section class="echoes-card echoes-duel-guide-section">
+    <h3 class="echoes-section-title">{{localize "ECHOES.PhaseG.guide.bidsTitle"}}</h3>
+    <ul class="echoes-duel-guide-list">
+      {{#each guide.bids as |bid|}}
+        <li>
+          <strong>{{bid.name}}</strong>:
+          {{localize "ECHOES.PhaseG.guide.bidDetails" roll=bid.rollBonus tension=bid.tensionDelta init=bid.initBonus}}
+        </li>
+      {{/each}}
+    </ul>
+  </section>
+
+  <section class="echoes-card echoes-duel-guide-section">
+    <h3 class="echoes-section-title">{{localize "ECHOES.PhaseG.guide.momentumTitle"}}</h3>
+    <ul class="echoes-duel-guide-list">
+      <li>{{localize "ECHOES.PhaseG.guide.momentumMargin12" gain=guide.momentum.margin1to2}}</li>
+      <li>{{localize "ECHOES.PhaseG.guide.momentumMargin34" gain=guide.momentum.margin3to4}}</li>
+      <li>{{localize "ECHOES.PhaseG.guide.momentumMargin5" gain=guide.momentum.margin5Plus}}</li>
+      <li>{{localize "ECHOES.PhaseG.guide.momentumStage1" threshold=guide.momentum.stage1Threshold bonus=guide.momentum.stage1Bonus}}</li>
+      <li>{{localize "ECHOES.PhaseG.guide.momentumStage2" threshold=guide.momentum.stage2Threshold bonus=guide.momentum.stage2Bonus}}</li>
+      <li>{{localize "ECHOES.PhaseG.guide.momentumNonCumulative"}}</li>
+      <li>{{localize "ECHOES.PhaseG.guide.momentumVictory" max=guide.momentum.victoryTarget}}</li>
+    </ul>
+  </section>
+
+  <section class="echoes-card echoes-duel-guide-section">
+    <h3 class="echoes-section-title">{{localize "ECHOES.PhaseG.guide.tensionTitle"}}</h3>
+    <ul class="echoes-duel-guide-list">
+      <li>{{localize "ECHOES.PhaseG.guide.tensionNatural" gain=guide.tension.naturalPerExchange}}</li>
+      <li>{{localize "ECHOES.PhaseG.guide.tensionExposure" limit=guide.tension.limit}}</li>
+      <li>{{localize "ECHOES.PhaseG.guide.tensionDecisive" attack=guide.tension.decisiveAttackBonus damage=guide.tension.decisiveDamageBonus}}</li>
+    </ul>
+  </section>
+</div>

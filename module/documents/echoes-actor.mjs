@@ -44,7 +44,19 @@ export class EchoesActor extends foundry.documents.Actor {
       isToken: Boolean(this.isToken)
     });
 
-    // Clamping não-curativo de PV se base/modifier for reduzido abaixo do valor atual
+    // Política de PV Base: somente o GM pode editar livremente system.hp.base (sem limite máximo arbitrário)
+    if (changed?.system?.hp && "base" in changed.system.hp) {
+      if (!user?.isGM) {
+        delete changed.system.hp.base;
+      } else {
+        const parsedBase = Number(changed.system.hp.base);
+        changed.system.hp.base = Number.isFinite(parsedBase)
+          ? Math.max(0, Math.trunc(parsedBase))
+          : Math.max(0, Math.trunc(Number(this._source.system.hp?.base ?? 3)));
+      }
+    }
+
+    // Clamping não-curativo de PV se base/modifier for reduzido abaixo do valor atual (elevar máximo NUNCA cura)
     if (changed?.system?.hp && ("base" in changed.system.hp || "modifier" in changed.system.hp)) {
       const nextBase = Math.max(0, Math.trunc(Number(changed.system.hp.base ?? this._source.system.hp?.base ?? 3)));
       const nextMod = Math.trunc(Number(changed.system.hp.modifier ?? this._source.system.hp?.modifier ?? 0));

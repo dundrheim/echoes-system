@@ -102,24 +102,30 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
     // Núcleo Echoes v1.0: PV editável, Guarda Alta e Sequelas descritivas
     const hpDerived = system.derived?.hp ?? {
-      base: Math.max(0, Number(system.hp?.base) || RULES.hpBaseDefault),
+      base: Math.max(0, Math.trunc(Number(system.hp?.base ?? RULES.hpBaseDefault))),
       giftBonus: 0,
       modifier: Number(system.hp?.modifier) || 0,
-      max: Math.max(0, Number(system.hp?.base) || RULES.hpBaseDefault),
-      value: Math.max(0, Number(system.hp?.value) ?? RULES.hpBaseDefault)
+      max: Math.max(0, Math.trunc(Number(system.hp?.base ?? RULES.hpBaseDefault))),
+      value: Math.max(0, Math.trunc(Number(system.hp?.value ?? RULES.hpBaseDefault)))
     };
     const hpMax = Math.max(0, Math.trunc(Number(hpDerived.max) || 0));
     const hpValue = clampNumber(Math.trunc(Number(hpDerived.value) || 0), 0, hpMax);
+    context.isCharacterSheet = false;
     context.hpSummary = {
       ...hpDerived,
       value: hpValue,
       max: hpMax,
-      canRecover: hpValue < hpMax
+      canRecover: hpValue < hpMax,
+      hasBaseDiff: hpDerived.base !== hpMax || (Number(hpDerived.giftBonus) || 0) > 0,
+      pct: hpMax > 0 ? Math.round((hpValue / hpMax) * 100) : 0
     };
-    context.hpHearts = Array.from({ length: hpMax }, (_, i) => ({
-      index: i + 1,
-      filled: i < hpValue
-    }));
+    context.showHpHearts = hpMax > 0 && hpMax <= 20;
+    context.hpHearts = context.showHpHearts
+      ? Array.from({ length: hpMax }, (_, i) => ({
+          index: i + 1,
+          filled: i < hpValue
+        }))
+      : [];
     context.guardHigh = system.guard?.high !== false;
     context.needsHpMigration = Boolean(system.migration?.needsHpMigration);
 

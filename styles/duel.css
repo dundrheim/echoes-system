@@ -320,3 +320,74 @@
   font-size: 0.74rem;
   color: var(--e-muted);
 }
+
+/* Alterar estilo de ataque + botão discreto de guia rápido de duelos */
+.echoes-duel-setup-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.echoes-duelist-competency-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.echoes-duel-style-btn {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0;
+  font-size: 0.72rem;
+  color: var(--e-muted);
+}
+
+.echoes-duel-style-btn:hover {
+  color: var(--e-red-bright);
+  border-color: var(--e-red-bright);
+}
+
+.echoes-duel-help-btn {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  font-size: 0.88rem;
+  color: var(--e-muted);
+}
+
+.echoes-duel-help-btn:hover {
+  color: var(--e-red-bright);
+  border-color: var(--e-red-bright);
+}
+
+.echoes-duel-guide {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.echoes-duel-guide-section {
+  padding: 8px 10px;
+}
+
+.echoes-duel-guide-section .echoes-section-title {
+  margin-bottom: 5px;
+  font-size: 0.78rem;
+}
+
+.echoes-duel-guide-list {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.78rem;
+  line-height: 1.38;
+  color: var(--e-text);
+}

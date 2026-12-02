@@ -4,12 +4,18 @@ import {
   resolveLiveDisplayName,
   sortLocalizedEntries
 } from "../services/rename-sync.mjs";
-import { buildExchangeNarrativeSummary, getDuelMomentumStageBonus } from "../services/duel-engine.mjs";
+import {
+  buildDuelQuickGuideData,
+  buildExchangeNarrativeSummary,
+  getDuelMomentumStageBonus
+} from "../services/duel-engine.mjs";
 import {
   canUserControlDuelSide,
+  computeDuelCompetencyBonus,
   executeDecisiveStrike,
   exportDuelHistoryToChat,
   getActiveDuelState,
+  getConfiguredDuelTensionLimit,
   gmAdjustDuelState,
   gmCancelOrCloseDuel,
   gmResetRoundLocks,
@@ -18,6 +24,7 @@ import {
   onDuelStateChange,
   runDuelTiebreakerAuthoritative,
   startDuelSession,
+  submitDuelAttackStyleChange,
   submitDuelSecretChoice
 } from "../services/duel-controller.mjs";
 
@@ -96,6 +103,8 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
       selectStance: EchoesDuelApp.#onSelectStance,
       selectBid: EchoesDuelApp.#onSelectBid,
       confirmChoice: EchoesDuelApp.#onConfirmChoice,
+      changeAttackStyle: EchoesDuelApp.#onChangeAttackStyle,
+      openDuelGuide: EchoesDuelApp.#onOpenDuelGuide,
       runTiebreaker: EchoesDuelApp.#onRunTiebreaker,
       decisiveNonLethal: EchoesDuelApp.#onDecisiveNonLethal,
       decisiveLethal: EchoesDuelApp.#onDecisiveLethal,
@@ -353,6 +362,8 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
       canControlB,
       canPickA: state.status === "waiting" && canControlA && !state.lockedA,
       canPickB: state.status === "waiting" && canControlB && !state.lockedB,
+      canChangeStyleA: state.status === "waiting" && canControlA && !state.lockedA && liveA.actor?.type !== "npc",
+      canChangeStyleB: state.status === "waiting" && canControlB && !state.lockedB && liveB.actor?.type !== "npc",
       momentumPipsA: buildPips(state.momentumA, momentumMax, { milestones: [3, 5] }),
       momentumPipsB: buildPips(state.momentumB, momentumMax, { milestones: [3, 5] }),
       tensionPipsA: buildPips(state.tensionA, tensionLimit),
@@ -531,6 +542,179 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static async #onExportHistory() {
     await exportDuelHistoryToChat();
+  }
+
+  static async #onChangeAttackStyle(event, target) {
+    const side = target.dataset.side;
+    if (side !== "A" && side !== "B") return;
+    const state = getActiveDuelState();
+    if (!state || state.status !== "waiting") return;
+    if ((side === "A" && state.lockedA) || (side === "B" && state.lockedB)) {
+      ui.notifications.warn(game.i18n.localize("ECHOES.PhaseG.errors.alreadyLocked"));
+      return;
+    }
+
+    const authorized = await canUserControlDuelSide(game.user, state, side);
+    if (!authorized) {
+      ui.notifications.warn(game.i18n.localize("ECHOES.PhaseG.errors.unauthorized"));
+      return;
+    }
+
+    const live = resolveLiveActorSync({
+      actorId: side === "A" ? state.actorAId : state.actorBId,
+      actorUuid: side === "A" ? state.actorAUuid : state.actorBUuid
+    });
+    const actor = live.actor;
+    if (!actor || actor.type === "npc") return;
+
+    const currentComp = side === "A" ? state.competencyA : state.competencyB;
+    const currentAttr = ATTRIBUTE_IDS.includes(currentComp?.attributeId) ? currentComp.attributeId : "physical";
+    const currentSkill = SKILL_IDS.includes(currentComp?.skillId) ? currentComp.skillId : "melee";
+
+    const attrOptionsHtml = ATTRIBUTE_IDS.map((id) => {
+      const label = game.i18n.localize(`ECHOES.Attributes.${id}.label`);
+      const val = Number(actor.system?.attributes?.[id]) || 0;
+      const selected = id === currentAttr ? "selected" : "";
+      return `<option value="${id}" ${selected}>${foundry.utils.escapeHTML(label)} (${val})</option>`;
+    }).join("");
+
+    const sortedSkills = sortLocalizedEntries(
+      SKILL_IDS.map((id) => ({
+        value: id,
+        label: game.i18n.localize(`ECHOES.Skills.${id}`)
+      }))
+    );
+    const skillOptionsHtml = sortedSkills.map((opt) => {
+      const val = Number(actor.system?.skills?.[opt.value]) || 0;
+      const selected = opt.value === currentSkill ? "selected" : "";
+      return `<option value="${opt.value}" ${selected}>${foundry.utils.escapeHTML(opt.label)} (${val})</option>`;
+    }).join("");
+
+    const initialComp = computeDuelCompetencyBonus(actor, { attributeId: currentAttr, skillId: currentSkill });
+    const signedInit = initialComp.bonus >= 0 ? `+${initialComp.bonus}` : `${initialComp.bonus}`;
+    const displayName = resolveLiveDisplayName({
+      actor,
+      token: live.token,
+      fallback: side === "A" ? state.actorAName : state.actorBName
+    });
+
+    const content = `
+      <div class="echoes-dialog-form" data-testid="duel-style-dialog">
+        <div class="echoes-card">
+          <strong>${foundry.utils.escapeHTML(displayName)}</strong>
+          <div class="echoes-item-meta" data-duel-style-preview>
+            ${foundry.utils.escapeHTML(initialComp.label)} · <strong>${signedInit}</strong>
+          </div>
+        </div>
+        <div class="echoes-form-grid echoes-cols-2">
+          <label class="echoes-field">
+            <span>${game.i18n.localize("ECHOES.Items.attribute")}</span>
+            <select name="attributeId" data-testid="duel-style-attr">${attrOptionsHtml}</select>
+          </label>
+          <label class="echoes-field">
+            <span>${game.i18n.localize("ECHOES.Items.skill")}</span>
+            <select name="skillId" data-testid="duel-style-skill">${skillOptionsHtml}</select>
+          </label>
+        </div>
+      </div>
+    `;
+
+    const choice = await foundry.applications.api.DialogV2.wait({
+      classes: ["echoes-sheet", "echoes-dialog"],
+      window: { title: game.i18n.localize("ECHOES.PhaseG.changeAttackStyleTitle") },
+      position: { width: 420 },
+      content,
+      rejectClose: false,
+      render: (ev, dialog) => {
+        const root = dialog?.element ?? dialog;
+        if (!root?.querySelector) return;
+        const attrEl = root.querySelector('[name="attributeId"]');
+        const skillEl = root.querySelector('[name="skillId"]');
+        const previewEl = root.querySelector("[data-duel-style-preview]");
+        const updatePreview = () => {
+          if (!previewEl) return;
+          const comp = computeDuelCompetencyBonus(actor, {
+            attributeId: attrEl?.value || currentAttr,
+            skillId: skillEl?.value || currentSkill
+          });
+          const signed = comp.bonus >= 0 ? `+${comp.bonus}` : `${comp.bonus}`;
+          previewEl.innerHTML = `${foundry.utils.escapeHTML(comp.label)} · <strong>${signed}</strong>`;
+        };
+        attrEl?.addEventListener("change", updatePreview);
+        skillEl?.addEventListener("change", updatePreview);
+      },
+      buttons: [
+        {
+          action: "save",
+          label: game.i18n.localize("ECHOES.PhaseG.changeAttackStyleConfirm"),
+          icon: "fa-solid fa-check",
+          default: true,
+          callback: (ev, btn, dlg) => {
+            const form = btn.form ?? dlg.element.querySelector("form");
+            if (!form) return null;
+            const fd = new FormData(form);
+            return {
+              attributeId: String(fd.get("attributeId") || currentAttr),
+              skillId: String(fd.get("skillId") || currentSkill)
+            };
+          }
+        },
+        {
+          action: "cancel",
+          label: game.i18n.localize("ECHOES.Common.cancel"),
+          callback: () => null
+        }
+      ]
+    });
+
+    if (!choice) return;
+
+    const res = await submitDuelAttackStyleChange({
+      side,
+      attributeId: choice.attributeId,
+      skillId: choice.skillId
+    });
+    if (!res?.ok) {
+      ui.notifications.warn(
+        game.i18n.localize(`ECHOES.PhaseG.errors.${res?.reason || "submitFailed"}`)
+      );
+    }
+  }
+
+  static async #onOpenDuelGuide() {
+    const state = getActiveDuelState();
+    const rawGuide = buildDuelQuickGuideData({
+      tensionLimit: state?.tensionLimit ?? getConfiguredDuelTensionLimit(),
+      momentumMax: state?.momentumMax ?? RULES.duelMomentumMax
+    });
+    const guide = {
+      ...rawGuide,
+      bids: rawGuide.bids.map((b) => ({
+        ...b,
+        name: game.i18n.localize(`ECHOES.PhaseG.bidNames.${b.value}`)
+      }))
+    };
+
+    const content = await foundry.applications.handlebars.renderTemplate(
+      "systems/echoes/templates/dialogs/duel-guide.hbs",
+      { guide }
+    );
+
+    await foundry.applications.api.DialogV2.wait({
+      classes: ["echoes-sheet", "echoes-dialog", "echoes-duel-guide-dialog"],
+      window: { title: game.i18n.localize("ECHOES.PhaseG.guideTitle") },
+      position: { width: 470 },
+      content,
+      rejectClose: false,
+      buttons: [
+        {
+          action: "close",
+          label: game.i18n.localize("ECHOES.Common.close"),
+          default: true,
+          callback: () => true
+        }
+      ]
+    });
   }
 }
 

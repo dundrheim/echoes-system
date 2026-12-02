@@ -68,9 +68,28 @@ test.describe("Echoes v1.0 Gate G4 (Foundry v14) — Duelo 10 Momentum, +1/+2 Pr
       await expect(gmArena).toBeVisible({ timeout: 15_000 });
       await expect(playerArena).toBeVisible({ timeout: 15_000 });
 
-      // Verifica barra 0/10 e Tensão 0/6
+      // Verifica barra 0/10, Tensão 0/6 e limpeza visual (sem "3=+1" e sem "Jokenpô")
       await expect(gmArena.locator('[data-testid="duelist-panel-A"]')).toContainText("/10");
       await expect(gmArena.locator('[data-testid="duelist-panel-A"]')).toContainText("/6");
+      await expect(gmArena.locator('[data-testid="duelist-panel-A"]')).not.toContainText("3=+1");
+      await expect(playerArena.locator('[data-testid="duel-choice-box-A"]')).not.toContainText("Jokenpô");
+
+      // Guia Rápido de Duelos acessível ao Jogador sem vazar escolhas secretas (exibe Tensão ativa 6)
+      await playerArena.locator('[data-testid="duel-help-btn"]').click();
+      const playerGuide = playerPage.locator('[data-testid="duel-guide-dialog"]');
+      await expect(playerGuide).toBeVisible({ timeout: 10_000 });
+      await expect(playerGuide).toContainText("Agressiva vence Técnica");
+      await expect(playerGuide).toContainText("6 de Tensão");
+      await playerPage.locator('.echoes-duel-guide-dialog footer button[data-action="close"]').click();
+
+      // Jogador altera estilo de ataque de A antes de travar escolha -> sincroniza ao vivo para GM e Jogador
+      await playerArena.locator('[data-testid="duel-change-style-A"]').click();
+      const styleDlg = playerPage.locator('[data-testid="duel-style-dialog"]');
+      await expect(styleDlg).toBeVisible({ timeout: 10_000 });
+      await styleDlg.locator('[data-testid="duel-style-attr"]').selectOption("reflexes");
+      await styleDlg.locator('[data-testid="duel-style-skill"]').selectOption("ranged");
+      await playerPage.locator('.echoes-dialog button[data-action="save"]').click();
+      await expect(gmArena.locator('[data-testid="duel-competency-A"]')).toContainText("Pontaria", { timeout: 10_000 });
 
       // Alterar setting de mundo para 9 durante duelo ativo NÃO altera o duelo em andamento (snapshot = 6)!
       const midDuelSnap = await gmPage.evaluate(async () => {
@@ -80,11 +99,12 @@ test.describe("Echoes v1.0 Gate G4 (Foundry v14) — Duelo 10 Momentum, +1/+2 Pr
       });
       expect(midDuelSnap).toEqual({ tensionLimit: 6, momentumMax: 10 });
 
-      // Jogador envia escolha secreta para Lado A -> verifica ZERO vazamento de stance/bid no estado público!
+      // Jogador envia escolha secreta para Lado A -> verifica ZERO vazamento e bloqueio de alteração retroativa de estilo!
       await playerArena.locator('[data-testid="duel-A-stance-aggressive"]').click();
       await playerArena.locator('[data-testid="duel-A-bid-1"]').click();
       await playerArena.locator('[data-testid="duel-A-confirm"]').click();
       await expect(gmArena.locator('[data-testid="duel-locked-A"]')).toBeVisible({ timeout: 10_000 });
+      await expect(playerArena.locator('[data-testid="duel-change-style-A"]')).toHaveCount(0);
 
       const leakCheck = await playerPage.evaluate(() => {
         const st = game.echoes.getActiveDuelState();
@@ -118,6 +138,13 @@ test.describe("Echoes v1.0 Gate G4 (Foundry v14) — Duelo 10 Momentum, +1/+2 Pr
 
       await expect(gmArena.locator('[data-testid="duel-experimental-tension-badge"]')).toBeVisible({ timeout: 10_000 });
       await expect(gmArena.locator('[data-testid="duelist-panel-A"]')).toContainText("/9");
+
+      // Guia Rápido reflete dinamicamente o limite experimental (9 de Tensão)
+      await gmArena.locator('[data-testid="duel-help-btn"]').click();
+      const gmGuide = gmPage.locator('[data-testid="duel-guide-dialog"]');
+      await expect(gmGuide).toBeVisible({ timeout: 10_000 });
+      await expect(gmGuide).toContainText("9 de Tensão");
+      await gmPage.locator('.echoes-duel-guide-dialog footer button[data-action="close"]').click();
 
       // Restaura setting padrão 6 e encerra duelo de teste
       await gmPage.evaluate(async () => {

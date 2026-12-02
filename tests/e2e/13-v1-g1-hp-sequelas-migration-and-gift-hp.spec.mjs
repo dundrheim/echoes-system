@@ -162,9 +162,11 @@ test.describe("Echoes v1.0 Gate G1 (Foundry v14) — PV Unificados, Limiares M/S
         { attackerId: attacker.id, targetId: target.id }
       );
 
-      const applyBtn1 = page.locator('[data-testid="chat-apply-consequence"]').last();
-      await expect(applyBtn1).toBeVisible();
-      await applyBtn1.click();
+      // 1. Botão de engrenagem ("Configurar aplicação") abre o diálogo manual de configuração
+      const gearBtn1 = page.locator('[data-testid="chat-configure-consequence"]').last();
+      await expect(gearBtn1).toBeVisible();
+      await expect(gearBtn1).toHaveAttribute("title", "Configurar aplicação");
+      await gearBtn1.click();
 
       const dlg1 = page.locator(".echoes-dialog").last();
       await expect(dlg1.locator('[data-testid="apply-consequence-dialog"]')).toBeVisible();
@@ -175,7 +177,19 @@ test.describe("Echoes v1.0 Gate G1 (Foundry v14) — PV Unificados, Limiares M/S
 
       await expect(sheet.locator('[data-testid="hp-count"]')).toHaveText("2 / 3");
 
-      // 2. Ataque mental (Severa = -2 PV + Sequela) drena a MESMA reserva: 2/3 -> 0/3 + Downed + Ferimento Permanente
+      // Verifica edição livre de PV Base pelo GM em PC (sem curar automaticamente e sem teto)
+      const baseHpInput = sheet.locator('[data-testid="hp-base-input"]');
+      await expect(baseHpInput).toBeVisible();
+      await baseHpInput.fill("6");
+      await baseHpInput.press("Enter");
+      await expect(sheet.locator('[data-testid="hp-count"]')).toHaveText("2 / 6");
+      // Restaura base para 3 (PV atual 2 permanece intacto)
+      await baseHpInput.fill("3");
+      await baseHpInput.press("Enter");
+      await expect(sheet.locator('[data-testid="hp-count"]')).toHaveText("2 / 3");
+
+      // 2. Ataque mental (Severa = -2 PV + Downed simultâneo): fluxo direto de 1 clique aplica imediatamente
+      //    e abre APENAS UMA janela compacta perguntando se deseja registrar Sequela
       await page.evaluate(
         async ({ attackerId, targetId }) => {
           const atkActor = game.actors.get(attackerId);
@@ -212,16 +226,22 @@ test.describe("Echoes v1.0 Gate G1 (Foundry v14) — PV Unificados, Limiares M/S
       await expect(applyBtn2).toBeVisible();
       await applyBtn2.click();
 
-      const dlg2 = page.locator(".echoes-dialog").last();
-      await expect(dlg2.locator('[data-testid="apply-consequence-dialog"]')).toBeVisible();
-      await dlg2.locator('[data-testid="apply-severity-select"]').selectOption("severe");
-      await dlg2.locator('[data-testid="apply-description-input"]').fill("Choque dissociativo severo");
-      await dlg2.locator('button[data-action="apply"]').click();
-
+      // Dano aplicado IMEDIATAMENTE antes de responder a janela de Sequela (sem janela intermediária de config)
       await expect(sheet.locator('[data-testid="hp-count"]')).toHaveText("0 / 3");
       await expect(sheet.locator('[data-testid="status-downed-badge"]')).toBeVisible();
       await expect(sheet.locator('[data-testid="critical-injuries-bar"]')).toBeVisible();
+      await expect(page.locator('[data-testid="apply-consequence-dialog"]')).toHaveCount(0);
+
+      // Apenas 1 janela compacta de Sequela aberta (mesmo com Severa + Downed simultâneos)
+      const seqPrompt = page.locator('[data-testid="post-damage-sequela-dialog"]');
+      await expect(seqPrompt).toHaveCount(1);
+      await expect(seqPrompt).toBeVisible();
+      await seqPrompt.locator('[data-testid="sequela-prompt-description"]').fill("Choque dissociativo severo");
+      await seqPrompt.locator('[data-testid="sequela-prompt-attribute"]').selectOption("intellect");
+      await seqPrompt.locator("..").locator("..").locator('button[data-action="register"]').click();
+
       await expect(sheet.locator('[data-testid="sequelas-list"] input').first()).toHaveValue("Choque dissociativo severo");
+      await expect(sheet.locator('[data-testid="sequelas-list"] select[data-sequela-field="affectedAttribute"]').first()).toHaveValue("intellect");
 
       // Recarrega e confirma persistência real
       await reloadAndWaitReady(page);

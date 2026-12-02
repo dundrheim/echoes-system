@@ -233,24 +233,30 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
 
     // Núcleo Echoes v1.0: PV unificados (físico + mental), Guarda Alta e Sequelas descritivas
     const hpDerived = derived.hp ?? {
-      base: Math.max(0, Number(system.hp?.base) || RULES.hpBaseDefault),
+      base: Math.max(0, Math.trunc(Number(system.hp?.base ?? RULES.hpBaseDefault))),
       giftBonus: 0,
       modifier: Number(system.hp?.modifier) || 0,
-      max: Math.max(0, Number(system.hp?.base) || RULES.hpBaseDefault),
-      value: Math.max(0, Number(system.hp?.value) ?? RULES.hpBaseDefault)
+      max: Math.max(0, Math.trunc(Number(system.hp?.base ?? RULES.hpBaseDefault))),
+      value: Math.max(0, Math.trunc(Number(system.hp?.value ?? RULES.hpBaseDefault)))
     };
     const hpMax = Math.max(0, Math.trunc(Number(hpDerived.max) || 0));
     const hpValue = clampNumber(Math.trunc(Number(hpDerived.value) || 0), 0, hpMax);
+    context.isCharacterSheet = true;
     context.hpSummary = {
       ...hpDerived,
       value: hpValue,
       max: hpMax,
-      canRecover: hpValue < hpMax
+      canRecover: hpValue < hpMax,
+      hasBaseDiff: hpDerived.base !== hpMax || (Number(hpDerived.giftBonus) || 0) > 0,
+      pct: hpMax > 0 ? Math.round((hpValue / hpMax) * 100) : 0
     };
-    context.hpHearts = Array.from({ length: hpMax }, (_, i) => ({
-      index: i + 1,
-      filled: i < hpValue
-    }));
+    context.showHpHearts = hpMax > 0 && hpMax <= 20;
+    context.hpHearts = context.showHpHearts
+      ? Array.from({ length: hpMax }, (_, i) => ({
+          index: i + 1,
+          filled: i < hpValue
+        }))
+      : [];
     context.guardHigh = system.guard?.high !== false;
     context.needsHpMigration = Boolean(system.migration?.needsHpMigration);
 
@@ -777,6 +783,18 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     const isGM = Boolean(game.user.isGM);
     const creationMode = Boolean(this.document.system.characterCreation.creationMode);
     const sourceLevel = Math.max(RULES.agentLevelMin, Math.trunc(Number(this.document._source.system.level) || RULES.agentLevelMin));
+
+    // Política de PV Base: somente o GM pode editar livremente system.hp.base (sem limite máximo arbitrário)
+    if (submitData.system.hp && "base" in submitData.system.hp) {
+      if (!isGM) {
+        delete submitData.system.hp.base;
+      } else {
+        const parsedBase = Number(submitData.system.hp.base);
+        submitData.system.hp.base = Number.isFinite(parsedBase)
+          ? Math.max(0, Math.trunc(parsedBase))
+          : Math.max(0, Math.trunc(Number(this.document._source.system.hp?.base ?? RULES.hpBaseDefault)));
+      }
+    }
 
     // Política de Nível de Agente: não-GM limitado a 1..10 (preserva >10 do GM se inalterado); GM livre (>= 1)
     if ("level" in submitData.system) {

@@ -25,7 +25,35 @@
     <div class="echoes-hp-box" data-testid="hp-box">
       <div class="echoes-hp-head">
         <span class="echoes-label-caps">{{localize "ECHOES.V1.hpLabel"}}</span>
-        <strong class="echoes-hp-count" data-testid="hp-count">{{hpSummary.value}} / {{hpSummary.max}}</strong>
+        <strong
+          class="echoes-hp-count"
+          data-testid="hp-count"
+          title="{{localize 'ECHOES.V1.hpBreakdownTooltip' value=hpSummary.value max=hpSummary.max base=hpSummary.base gift=hpSummary.giftBonus}}"
+        >{{hpSummary.value}} / {{hpSummary.max}}</strong>
+        {{#if isCharacterSheet}}
+          {{#if isGM}}
+            {{#if isEditable}}
+              <label class="echoes-hp-base-inline" title="{{localize 'ECHOES.V1.hpBaseGmTooltip'}}">
+                <span>{{localize "ECHOES.Header.baseLabel"}}</span>
+                <input
+                  type="number"
+                  name="system.hp.base"
+                  value="{{hpSummary.base}}"
+                  min="0"
+                  step="1"
+                  class="echoes-hp-base-input"
+                  data-testid="hp-base-input"
+                />
+              </label>
+            {{else}}
+              <span class="echoes-badge echoes-hp-base-pill" data-testid="hp-base-pill">{{localize "ECHOES.Header.baseLabel"}} {{hpSummary.base}}</span>
+            {{/if}}
+          {{else if hpSummary.hasBaseDiff}}
+            <span class="echoes-badge echoes-hp-base-pill" data-testid="hp-base-pill">{{localize "ECHOES.Header.baseLabel"}} {{hpSummary.base}}</span>
+          {{/if}}
+        {{else if hpSummary.hasBaseDiff}}
+          <span class="echoes-badge echoes-hp-base-pill" data-testid="hp-base-pill">{{localize "ECHOES.Header.baseLabel"}} {{hpSummary.base}}</span>
+        {{/if}}
         {{#if hpSummary.giftBonus}}
           <span class="echoes-badge is-good" title="{{localize 'ECHOES.V1.hpGiftBonusTooltip'}}">+{{hpSummary.giftBonus}} {{localize "ECHOES.Header.giftShort"}}</span>
         {{/if}}
@@ -48,21 +76,44 @@
           </div>
         {{/if}}
       </div>
-      <div class="echoes-hp-hearts" role="group" aria-label="{{localize 'ECHOES.V1.hpLabel'}}" data-testid="hp-hearts">
-        {{#each hpHearts as |heart|}}
-          <button
-            type="button"
-            class="echoes-hp-heart {{#if heart.filled}}is-filled{{else}}is-empty{{/if}}"
-            data-action="setHp"
-            data-value="{{heart.index}}"
-            data-testid="hp-heart-{{heart.index}}"
-            aria-label="{{localize 'ECHOES.V1.hpHeartAria' value=heart.index}}"
-            {{#unless ../isEditable}}disabled{{/unless}}
-          >
-            <i class="fa-solid fa-heart" aria-hidden="true"></i>
-          </button>
-        {{/each}}
-      </div>
+      {{#if showHpHearts}}
+        <div class="echoes-hp-hearts" role="group" aria-label="{{localize 'ECHOES.V1.hpLabel'}}" data-testid="hp-hearts">
+          {{#each hpHearts as |heart|}}
+            <button
+              type="button"
+              class="echoes-hp-heart {{#if heart.filled}}is-filled{{else}}is-empty{{/if}}"
+              data-action="setHp"
+              data-value="{{heart.index}}"
+              data-testid="hp-heart-{{heart.index}}"
+              aria-label="{{localize 'ECHOES.V1.hpHeartAria' value=heart.index}}"
+              {{#unless ../isEditable}}disabled{{/unless}}
+            >
+              <i class="fa-solid fa-heart" aria-hidden="true"></i>
+            </button>
+          {{/each}}
+        </div>
+      {{else}}
+        <div class="echoes-hp-compact-bar" data-testid="hp-compact-bar">
+          <div class="echoes-hp-bar-track" aria-hidden="true">
+            <div class="echoes-hp-bar-fill" style="width: {{hpSummary.pct}}%;"></div>
+          </div>
+          {{#if isEditable}}
+            <label class="echoes-hp-current-inline">
+              <span>{{localize "ECHOES.V1.hpCurrentLabel"}}</span>
+              <input
+                type="number"
+                name="system.hp.value"
+                value="{{hpSummary.value}}"
+                min="0"
+                max="{{hpSummary.max}}"
+                step="1"
+                class="echoes-hp-base-input"
+                data-testid="hp-current-input"
+              />
+            </label>
+          {{/if}}
+        </div>
+      {{/if}}
     </div>
 
     <!-- Guarda Alta / Guarda Aberta -->

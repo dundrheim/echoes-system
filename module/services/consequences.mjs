@@ -437,7 +437,8 @@ export function applyV1DamagePlan({
   affectedAttribute = "none",
   attackId = "",
   appliedAttackIds = [],
-  needsHpMigration = false
+  needsHpMigration = false,
+  createSequela = true
 } = {}) {
   if (needsHpMigration) {
     return {
@@ -513,20 +514,22 @@ export function applyV1DamagePlan({
     effectiveTier = "severe";
     pvLost = 2;
     hpAfter = Math.max(0, hpBefore - pvLost);
-    createdSequela = {
-      id: eventId ? `seq_${eventId}` : `seq_${Date.now().toString(36)}_${nextSequelas.length + 1}`,
-      description: String(description ?? "").trim(),
-      kind: damageType === "mental" ? "mental" : "physical",
-      affectedAttribute: normalizeSequelaAffectedAttribute(affectedAttribute),
-      source: String(source ?? ""),
-      active: true,
-      penaltyMax: RULES.sequelaMaxPenalty,
-      attackId: eventId,
-      createdAt: new Date().toISOString(),
-      resolvedAt: "",
-      notes: ""
-    };
-    nextSequelas.push(createdSequela);
+    if (createSequela) {
+      createdSequela = {
+        id: eventId ? `seq_${eventId}` : `seq_${Date.now().toString(36)}_${nextSequelas.length + 1}`,
+        description: String(description ?? "").trim(),
+        kind: damageType === "mental" ? "mental" : "physical",
+        affectedAttribute: normalizeSequelaAffectedAttribute(affectedAttribute),
+        source: String(source ?? ""),
+        active: true,
+        penaltyMax: RULES.sequelaMaxPenalty,
+        attackId: eventId,
+        createdAt: new Date().toISOString(),
+        resolvedAt: "",
+        notes: ""
+      };
+      nextSequelas.push(createdSequela);
+    }
     if (!ignoreGuard && !guardBefore) {
       guardAfter = true;
       guardRestored = true;
@@ -636,7 +639,449 @@ export function applyV1DamagePlan({
 }
 
 /**
- * Abre diálogo de prévia e confirmação v1.0 para aplicar dano/Guarda/PV/Sequela/Ruptura no alvo
+ * Determina se um plano de dano já aplicado deve disparar a janela compacta opcional
+ * de registro de Sequela (Consequência Severa, esgotamento de PV ou Ruptura — sempre 1 janela única).
+ */
+export function shouldPromptPostDamageSequela(plan) {
+  if (!plan?.applied) return false;
+  return plan.effectiveTier === "severe" || Boolean(plan.triggeredDowned);
+}
+
+/**
+ * Formata o resumo textual do resultado efetivamente aplicado no próprio card de ataque.
+ */
+export function formatAppliedDamageSummary(plan, { sequelaRegistered = Boolean(plan?.createdSequela) } = {}) {
+  const parts = [];
+  if (plan.effectiveTier === "rupture") {
+    parts.push("Ruptura • Downed");
+  } else if (plan.pvLost > 0) {
+    parts.push(`−${plan.pvLost} PV (${plan.hpBefore} → ${plan.hpAfter}/${plan.hpMax})`);
+    if (plan.guardRestored) parts.push("Guarda restaurada");
+    if (plan.triggeredDowned) parts.push("Downed");
+  } else if (plan.guardOpened) {
+    parts.push("Guarda aberta • −0 PV");
+  } else if (plan.guardRestored) {
+    parts.push("Guarda restaurada");
+  } else {
+    parts.push("Sem perda de PV");
+  }
+  if (sequelaRegistered) {
+    parts.push("Sequela registrada");
+  }
+  return parts.join(" • ");
+}
+
+/**
+ * Executa a aplicação autoritativa do dano/efeito no alvo, atualiza o card de ataque in-place
+ * e publica o resumo no chat (compartilhado entre o fluxo direto e a engrenagem).
+ */
+async function executeApplyConsequenceCore({
+  targetActor,
+  attackMessage = null,
+  tier = "belowMajor",
+  hit = true,
+  damageTotal = 0,
+  damageType = "physical",
+  lethal = true,
+  source = "",
+  description = "",
+  affectedAttribute = "none",
+  attackId = "",
+  createSequela = true
+} = {}) {
+  if (attackMessage?.getFlag("echoes", "consequenceApplied") || attackMessage?.flags?.echoes?.attackCard?.damageState === "applied") {
+    ui.notifications.info(game.i18n.localize("ECHOES.PhaseD.alreadyApplied"));
+    return null;
+  }
+
+  const eventId = attackId || attackMessage?.id || `dmg_${foundry.utils.randomID(8)}`;
+  const liveHp = targetActor.system?.derived?.hp ?? {
+    value: Number(targetActor.system?.hp?.value ?? RULES.hpBaseDefault),
+    max: Number(targetActor.system?.hp?.base ?? RULES.hpBaseDefault)
+  };
+
+  const plan = applyV1DamagePlan({
+    hp: liveHp,
+    guard: targetActor.system.guard,
+    sequelas: targetActor.system.sequelas,
+    downed: targetActor.system.downed,
+    criticalInjuriesPending: targetActor.system.criticalInjuriesPending,
+    tier,
+    hit: Boolean(hit),
+    damageType,
+    damage: damageTotal,
+    lethal: Boolean(lethal),
+    source: source || attackMessage?.flags?.echoes?.weaponName || "",
+    description,
+    affectedAttribute: normalizeSequelaAffectedAttribute(affectedAttribute),
+    attackId: eventId,
+    needsHpMigration: Boolean(targetActor.system?.migration?.needsHpMigration),
+    createSequela
+  });
+
+  if (!plan.applied) {
+    if (plan.duplicate) ui.notifications.info(game.i18n.localize("ECHOES.PhaseD.alreadyApplied"));
+    return null;
+  }
+
+  // Snapshot pré-aplicação para reconciliação segura de Reroll GM (Gate G3)
+  const beforeSnapshot = {
+    hpValue: liveHp.value,
+    guard: foundry.utils.deepClone(targetActor.system.guard),
+    sequelas: foundry.utils.deepClone(targetActor.system.sequelas),
+    downed: foundry.utils.deepClone(targetActor.system.downed),
+    criticalInjuriesPending: foundry.utils.deepClone(targetActor.system.criticalInjuriesPending)
+  };
+
+  await targetActor.update({
+    "system.hp.value": plan.hpAfter,
+    "system.guard": plan.nextGuard,
+    "system.sequelas": plan.sequelas,
+    "system.downed": plan.downed,
+    "system.criticalInjuriesPending": plan.criticalInjuriesPending
+  });
+
+  const appliedSummary = formatAppliedDamageSummary(plan);
+
+  if (attackMessage && (game.user.isGM || attackMessage.isAuthor)) {
+    const nextFlags = foundry.utils.deepClone(attackMessage.flags?.echoes ?? {});
+    nextFlags.consequenceApplied = true;
+    nextFlags.damageState = "applied";
+    nextFlags.appliedEffectSnapshot = {
+      eventId,
+      targetActorUuid: targetActor.uuid,
+      targetActorId: targetActor.id,
+      appliedBy: game.user.id,
+      appliedAt: new Date().toISOString(),
+      before: beforeSnapshot,
+      plan: {
+        effectiveTier: plan.effectiveTier,
+        hpBefore: plan.hpBefore,
+        hpAfter: plan.hpAfter,
+        pvLost: plan.pvLost,
+        guardBefore: plan.guardBefore,
+        guardAfter: plan.guardAfter,
+        createdSequelaId: plan.createdSequela?.id ?? null,
+        triggeredDowned: plan.triggeredDowned
+      }
+    };
+
+    const updatePayload = { "flags.echoes": nextFlags };
+    if (nextFlags.attackCard) {
+      const updatedCard = foundry.utils.deepClone(nextFlags.attackCard);
+      updatedCard.damageState = "applied";
+      updatedCard.canApplyConsequence = false;
+      updatedCard.appliedResult = {
+        appliedBy: game.user.id,
+        appliedByName: game.user.name,
+        appliedAt: new Date().toISOString(),
+        targetActorUuid: targetActor.uuid,
+        effectiveTier: plan.effectiveTier,
+        pvLost: plan.pvLost,
+        hpBefore: plan.hpBefore,
+        hpAfter: plan.hpAfter,
+        hpMax: plan.hpMax,
+        guardBefore: plan.guardBefore,
+        guardAfter: plan.guardAfter,
+        createdSequelaId: plan.createdSequela?.id ?? null,
+        triggeredDowned: plan.triggeredDowned,
+        summary: appliedSummary
+      };
+      updatedCard.resolvedSummary = formatResolvedDamageSummary({
+        damageTotal,
+        hasTarget: true,
+        hit: Boolean(hit),
+        consequencePreview: updatedCard.consequencePreview,
+        targetGuardOpenOnMiss: Boolean(updatedCard.targetGuardOpenOnMiss)
+      });
+      nextFlags.attackCard = updatedCard;
+      updatePayload.content = await renderAttackCardContent(updatedCard);
+    }
+
+    await attackMessage.update(updatePayload);
+  }
+
+  const revealDetails =
+    targetActor.type === "character" || targetActor.testUserPermission(game.user, "OBSERVER") || game.user.isGM;
+
+  const cardContent = await foundry.applications.handlebars.renderTemplate(
+    "systems/echoes/templates/chat/consequence-card.hbs",
+    {
+      isV1: true,
+      actorName: resolveLiveDisplayName({ actor: targetActor, token: targetActor.token }),
+      actorImg: targetActor.img,
+      damageTypeLabel: game.i18n.localize(`ECHOES.DamageTypes.${damageType}`),
+      effectiveTier: plan.effectiveTier,
+      effectiveTierLabel: game.i18n.localize(`ECHOES.V1.tiers.${plan.effectiveTier}`),
+      hpBefore: plan.hpBefore,
+      hpAfter: plan.hpAfter,
+      hpMax: plan.hpMax,
+      pvLost: plan.pvLost,
+      guardOpened: plan.guardOpened,
+      guardRestored: plan.guardRestored,
+      guardGuaranteedMajor: plan.guardGuaranteedMajor,
+      guardAfterLabel: game.i18n.localize(plan.guardAfter ? "ECHOES.V1.guardHighLabel" : "ECHOES.V1.guardOpenLabel"),
+      createdSequela: plan.createdSequela,
+      description,
+      triggeredDowned: plan.triggeredDowned,
+      downedLethal: plan.downed.lethal,
+      downedReasonLabel: plan.downedCause
+        ? game.i18n.localize(`ECHOES.V1.downedReasons.${plan.downedCause}`)
+        : "",
+      isRupture: plan.effectiveTier === "rupture",
+      revealDetails
+    }
+  );
+
+  const message = await createEchoesChatMessage(
+    {
+      speaker: foundry.documents.ChatMessage.getSpeaker({ actor: targetActor }),
+      content: cardContent,
+      flags: {
+        echoes: {
+          cardType: "consequenceResult",
+          rulesVersion: "1.0",
+          eventId,
+          actorId: targetActor.id,
+          actorUuid: targetActor.uuid,
+          attackMessageId: attackMessage?.id ?? null,
+          effectiveTier: plan.effectiveTier,
+          pvLost: plan.pvLost,
+          guardOpened: plan.guardOpened,
+          guardRestored: plan.guardRestored,
+          triggeredDowned: plan.triggeredDowned
+        }
+      }
+    },
+    getCurrentMessageMode()
+  );
+
+  return { plan, message, eventId };
+}
+
+/**
+ * Abre janela compacta pós-aplicação perguntando se deve ser registrada uma Sequela
+ * após Consequência Severa, esgotamento de PV ou Ruptura (nunca atrasa nem desfaz o dano).
+ */
+export async function openPostDamageSequelaPrompt({
+  targetActor,
+  attackMessage = null,
+  damageType = "physical",
+  source = "",
+  eventId = "",
+  plan = null
+} = {}) {
+  if (!targetActor || (!game.user.isGM && !targetActor.isOwner)) return null;
+
+  const isSevere = plan?.effectiveTier === "severe";
+  const isRupture = plan?.effectiveTier === "rupture";
+  const isDowned = Boolean(plan?.triggeredDowned);
+  let reasonKey = "ECHOES.V1.sequelaPromptReasonSevere";
+  if (isRupture) {
+    reasonKey = "ECHOES.V1.sequelaPromptReasonRupture";
+  } else if (isSevere && isDowned) {
+    reasonKey = "ECHOES.V1.sequelaPromptReasonSevereDowned";
+  } else if (isDowned) {
+    reasonKey = "ECHOES.V1.sequelaPromptReasonDowned";
+  }
+
+  const affectedAttributeOptions = SEQUELA_AFFECTED_ATTRIBUTES.map((attrId) => ({
+    value: attrId,
+    label: attrId === "none"
+      ? game.i18n.localize("ECHOES.V1.sequelaAttrNone")
+      : game.i18n.localize(`ECHOES.Attributes.${attrId}.label`),
+    selected: attrId === "none"
+  }));
+
+  const targetName = resolveLiveDisplayName({ actor: targetActor, token: targetActor.token });
+  const content = await foundry.applications.handlebars.renderTemplate(
+    "systems/echoes/templates/dialogs/sequela-prompt.hbs",
+    {
+      targetName,
+      reasonLabel: game.i18n.localize(reasonKey),
+      damageTypeLabel: game.i18n.localize(`ECHOES.DamageTypes.${damageType}`),
+      source,
+      affectedAttributeOptions
+    }
+  );
+
+  const formResult = await foundry.applications.api.DialogV2.wait({
+    classes: ["echoes-sheet", "echoes-dialog"],
+    window: {
+      title: `${game.i18n.localize("ECHOES.V1.sequelaPromptTitle")} — ${targetName}`
+    },
+    position: { width: 420 },
+    content,
+    rejectClose: false,
+    buttons: [
+      {
+        action: "register",
+        label: game.i18n.localize("ECHOES.V1.sequelaPromptRegisterBtn"),
+        icon: "fa-solid fa-plus",
+        default: true,
+        callback: (event, button, dialog) => {
+          const form = button.form ?? dialog.element.querySelector("form");
+          if (!form) return null;
+          const fd = new FormData(form);
+          return {
+            description: String(fd.get("description") ?? "").trim(),
+            affectedAttribute: normalizeSequelaAffectedAttribute(fd.get("affectedAttribute"))
+          };
+        }
+      },
+      {
+        action: "skip",
+        label: game.i18n.localize("ECHOES.V1.sequelaPromptSkipBtn"),
+        callback: () => null
+      }
+    ]
+  });
+
+  // Cancelar, fechar ou "Continuar sem registrar" mantém o dano intacto sem criar Sequela
+  if (!formResult) return null;
+
+  const currentList = foundry.utils.deepClone(Array.isArray(targetActor.system.sequelas) ? targetActor.system.sequelas : []);
+  const seqId = eventId ? `seq_${eventId}` : `seq_${foundry.utils.randomID(8)}`;
+  if (currentList.some((s) => s.id === seqId)) {
+    return currentList.find((s) => s.id === seqId);
+  }
+
+  const newSequela = {
+    id: seqId,
+    description: formResult.description,
+    kind: damageType === "mental" ? "mental" : "physical",
+    affectedAttribute: normalizeSequelaAffectedAttribute(formResult.affectedAttribute),
+    source: String(source || ""),
+    active: true,
+    penaltyMax: RULES.sequelaMaxPenalty,
+    attackId: String(eventId || ""),
+    createdAt: new Date().toISOString(),
+    resolvedAt: "",
+    notes: ""
+  };
+  currentList.push(newSequela);
+  await targetActor.update({ "system.sequelas": currentList });
+
+  // Atualiza também o resumo do card de ataque com "Sequela registrada"
+  if (attackMessage && (game.user.isGM || attackMessage.isAuthor)) {
+    const nextFlags = foundry.utils.deepClone(attackMessage.flags?.echoes ?? {});
+    if (nextFlags.appliedEffectSnapshot?.plan) {
+      nextFlags.appliedEffectSnapshot.plan.createdSequelaId = newSequela.id;
+    }
+    const updatePayload = { "flags.echoes": nextFlags };
+    if (nextFlags.attackCard?.appliedResult) {
+      const updatedCard = foundry.utils.deepClone(nextFlags.attackCard);
+      updatedCard.appliedResult.createdSequelaId = newSequela.id;
+      updatedCard.appliedResult.summary = formatAppliedDamageSummary(plan ?? updatedCard.appliedResult, {
+        sequelaRegistered: true
+      });
+      nextFlags.attackCard = updatedCard;
+      updatePayload.content = await renderAttackCardContent(updatedCard);
+    }
+    await attackMessage.update(updatePayload);
+  }
+
+  return newSequela;
+}
+
+/**
+ * Fluxo simplificado de 1 clique: aplica imediatamente o resultado calculado (PV, Guarda, Downed)
+ * sem abrir janela intermediária; após aplicar, abre janela compacta de Sequela apenas em Severa ou Downed.
+ */
+export async function applyAttackConsequenceDirect({
+  targetActor,
+  attackMessage = null,
+  predictedSeverity = "belowMajor",
+  predictedTier = null,
+  hit = true,
+  damageTotal = 0,
+  damageType = "physical",
+  source = "",
+  attackId = ""
+} = {}) {
+  if (!targetActor) {
+    ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.targetNotFound"));
+    return null;
+  }
+
+  if (!game.user.isGM && !targetActor.isOwner) {
+    ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.noPermissionTarget"));
+    return null;
+  }
+
+  if (targetActor.system?.migration?.needsHpMigration) {
+    ui.notifications.warn(
+      game.i18n.format("ECHOES.V1.blockedPendingMigration", { name: targetActor.name })
+    );
+    if (game.user.isGM) {
+      await openLegacyHpMigrationWizard(targetActor);
+    }
+    return null;
+  }
+
+  const lockKey = attackMessage?.id || attackId || `${targetActor.id}:${damageTotal}`;
+  if (applyDamageLocks.has(lockKey)) {
+    return null;
+  }
+  if (attackMessage?.getFlag("echoes", "consequenceApplied") || attackMessage?.flags?.echoes?.attackCard?.damageState === "applied") {
+    ui.notifications.info(game.i18n.localize("ECHOES.PhaseD.alreadyApplied"));
+    return null;
+  }
+
+  let result = null;
+  applyDamageLocks.add(lockKey);
+  try {
+    const existingCard = attackMessage?.flags?.echoes?.attackCard ?? null;
+    let effectiveTier = predictedTier ?? predictedSeverity;
+    if (hit) {
+      const liveRecalc = evaluateTargetConsequencePreview(targetActor, damageTotal, {
+        damageType,
+        weaponCategory: existingCard?.weaponCategory || "firearm",
+        armorApplicable: existingCard?.armorApplicable !== false
+      });
+      if (liveRecalc?.tier) {
+        effectiveTier = liveRecalc.tier;
+      }
+    }
+
+    const defaultLethal = damageType !== "mental";
+    result = await executeApplyConsequenceCore({
+      targetActor,
+      attackMessage,
+      tier: effectiveTier,
+      hit: Boolean(hit),
+      damageTotal,
+      damageType,
+      lethal: defaultLethal,
+      source: source || attackMessage?.flags?.echoes?.weaponName || "",
+      description: "",
+      affectedAttribute: "none",
+      attackId: attackId || attackMessage?.id || "",
+      createSequela: false
+    });
+  } finally {
+    applyDamageLocks.delete(lockKey);
+  }
+
+  if (!result) return null;
+
+  // Após o dano já aplicado e persistido, pergunta opcionalmente sobre Sequela (1 janela única para Severa/Downed)
+  if (shouldPromptPostDamageSequela(result.plan)) {
+    void openPostDamageSequelaPrompt({
+      targetActor,
+      attackMessage,
+      damageType,
+      source: source || attackMessage?.flags?.echoes?.weaponName || "",
+      eventId: result.eventId,
+      plan: result.plan
+    });
+  }
+
+  return result;
+}
+
+/**
+ * Abre diálogo de configuração manual (engrenagem) para ajustar e aplicar dano/Guarda/PV/Sequela/Ruptura no alvo
  * (SEM mitigação por PD; bloqueia automaticamente se o alvo estiver em `needsHpMigration`).
  */
 export async function openApplyConsequenceDialog({
@@ -866,185 +1311,33 @@ export async function openApplyConsequenceDialog({
 
   if (!formResult) return null;
 
-  // Recheca idempotência no momento da gravação
-  if (attackMessage?.getFlag("echoes", "consequenceApplied")) {
-    ui.notifications.info(game.i18n.localize("ECHOES.PhaseD.alreadyApplied"));
-    return null;
-  }
-
-  const eventId = attackId || attackMessage?.id || `dmg_${foundry.utils.randomID(8)}`;
-  const liveHp = targetActor.system?.derived?.hp ?? hpState;
-  const plan = applyV1DamagePlan({
-    hp: liveHp,
-    guard: targetActor.system.guard,
-    sequelas: targetActor.system.sequelas,
-    downed: targetActor.system.downed,
-    criticalInjuriesPending: targetActor.system.criticalInjuriesPending,
+  const result = await executeApplyConsequenceCore({
+    targetActor,
+    attackMessage,
     tier: formResult.tier,
     hit: Boolean(hit),
+    damageTotal,
     damageType,
-    damage: damageTotal,
     lethal: formResult.lethal,
     source: source || attackMessage?.flags?.echoes?.weaponName || "",
     description: formResult.description,
     affectedAttribute: formResult.affectedAttribute ?? "none",
-    attackId: eventId,
-    needsHpMigration: Boolean(targetActor.system?.migration?.needsHpMigration)
+    attackId: attackId || attackMessage?.id || "",
+    createSequela: true
   });
 
-  if (!plan.applied) {
-    if (plan.duplicate) ui.notifications.info(game.i18n.localize("ECHOES.PhaseD.alreadyApplied"));
-    return null;
+  if (result?.plan && shouldPromptPostDamageSequela(result.plan) && !result.plan.createdSequela) {
+    void openPostDamageSequelaPrompt({
+      targetActor,
+      attackMessage,
+      damageType,
+      source: source || attackMessage?.flags?.echoes?.weaponName || "",
+      eventId: result.eventId,
+      plan: result.plan
+    });
   }
 
-  // Snapshot pré-aplicação para reconciliação segura de Reroll GM (Gate G3)
-  const beforeSnapshot = {
-    hpValue: liveHp.value,
-    guard: foundry.utils.deepClone(targetActor.system.guard),
-    sequelas: foundry.utils.deepClone(targetActor.system.sequelas),
-    downed: foundry.utils.deepClone(targetActor.system.downed),
-    criticalInjuriesPending: foundry.utils.deepClone(targetActor.system.criticalInjuriesPending)
-  };
-
-  await targetActor.update({
-    "system.hp.value": plan.hpAfter,
-    "system.guard": plan.nextGuard,
-    "system.sequelas": plan.sequelas,
-    "system.downed": plan.downed,
-    "system.criticalInjuriesPending": plan.criticalInjuriesPending
-  });
-
-  if (attackMessage && (game.user.isGM || attackMessage.isAuthor)) {
-    const appliedParts = [];
-    if (plan.effectiveTier === "rupture") {
-      appliedParts.push("Ruptura • Downed");
-    } else if (plan.pvLost > 0) {
-      appliedParts.push(`−${plan.pvLost} PV (${plan.hpBefore} → ${plan.hpAfter}/${plan.hpMax})`);
-    } else if (plan.guardOpened) {
-      appliedParts.push("Guarda aberta • −0 PV");
-    } else if (plan.guardRestored) {
-      appliedParts.push("Guarda restaurada");
-    } else {
-      appliedParts.push("Sem perda de PV");
-    }
-    if (plan.createdSequela) {
-      appliedParts.push("Sequela registrada");
-    }
-    const appliedSummary = appliedParts.join(" • ");
-
-    const nextFlags = foundry.utils.deepClone(attackMessage.flags?.echoes ?? {});
-    nextFlags.consequenceApplied = true;
-    nextFlags.damageState = "applied";
-    nextFlags.appliedEffectSnapshot = {
-      eventId,
-      targetActorUuid: targetActor.uuid,
-      targetActorId: targetActor.id,
-      appliedBy: game.user.id,
-      appliedAt: new Date().toISOString(),
-      before: beforeSnapshot,
-      plan: {
-        effectiveTier: plan.effectiveTier,
-        hpBefore: plan.hpBefore,
-        hpAfter: plan.hpAfter,
-        pvLost: plan.pvLost,
-        guardBefore: plan.guardBefore,
-        guardAfter: plan.guardAfter,
-        createdSequelaId: plan.createdSequela?.id ?? null,
-        triggeredDowned: plan.triggeredDowned
-      }
-    };
-
-    const updatePayload = { "flags.echoes": nextFlags };
-    if (nextFlags.attackCard) {
-      const updatedCard = foundry.utils.deepClone(nextFlags.attackCard);
-      updatedCard.damageState = "applied";
-      updatedCard.canApplyConsequence = false;
-      updatedCard.appliedResult = {
-        appliedBy: game.user.id,
-        appliedByName: game.user.name,
-        appliedAt: new Date().toISOString(),
-        targetActorUuid: targetActor.uuid,
-        effectiveTier: plan.effectiveTier,
-        pvLost: plan.pvLost,
-        hpBefore: plan.hpBefore,
-        hpAfter: plan.hpAfter,
-        hpMax: plan.hpMax,
-        guardBefore: plan.guardBefore,
-        guardAfter: plan.guardAfter,
-        createdSequelaId: plan.createdSequela?.id ?? null,
-        triggeredDowned: plan.triggeredDowned,
-        summary: appliedSummary
-      };
-      updatedCard.resolvedSummary = formatResolvedDamageSummary({
-        damageTotal,
-        hasTarget: true,
-        hit: Boolean(hit),
-        consequencePreview: updatedCard.consequencePreview,
-        targetGuardOpenOnMiss: Boolean(updatedCard.targetGuardOpenOnMiss)
-      });
-      nextFlags.attackCard = updatedCard;
-      updatePayload.content = await renderAttackCardContent(updatedCard);
-    }
-
-    await attackMessage.update(updatePayload);
-  }
-
-  const revealDetails =
-    targetActor.type === "character" || targetActor.testUserPermission(game.user, "OBSERVER") || game.user.isGM;
-
-  const cardContent = await foundry.applications.handlebars.renderTemplate(
-    "systems/echoes/templates/chat/consequence-card.hbs",
-    {
-      isV1: true,
-      actorName: resolveLiveDisplayName({ actor: targetActor, token: targetActor.token }),
-      actorImg: targetActor.img,
-      damageTypeLabel: game.i18n.localize(`ECHOES.DamageTypes.${damageType}`),
-      effectiveTier: plan.effectiveTier,
-      effectiveTierLabel: game.i18n.localize(`ECHOES.V1.tiers.${plan.effectiveTier}`),
-      hpBefore: plan.hpBefore,
-      hpAfter: plan.hpAfter,
-      hpMax: plan.hpMax,
-      pvLost: plan.pvLost,
-      guardOpened: plan.guardOpened,
-      guardRestored: plan.guardRestored,
-      guardGuaranteedMajor: plan.guardGuaranteedMajor,
-      guardAfterLabel: game.i18n.localize(plan.guardAfter ? "ECHOES.V1.guardHighLabel" : "ECHOES.V1.guardOpenLabel"),
-      createdSequela: plan.createdSequela,
-      description: formResult.description,
-      triggeredDowned: plan.triggeredDowned,
-      downedLethal: plan.downed.lethal,
-      downedReasonLabel: plan.downedCause
-        ? game.i18n.localize(`ECHOES.V1.downedReasons.${plan.downedCause}`)
-        : "",
-      isRupture: plan.effectiveTier === "rupture",
-      revealDetails
-    }
-  );
-
-  const message = await createEchoesChatMessage(
-    {
-      speaker: foundry.documents.ChatMessage.getSpeaker({ actor: targetActor }),
-      content: cardContent,
-      flags: {
-        echoes: {
-          cardType: "consequenceResult",
-          rulesVersion: "1.0",
-          eventId,
-          actorId: targetActor.id,
-          actorUuid: targetActor.uuid,
-          attackMessageId: attackMessage?.id ?? null,
-          effectiveTier: plan.effectiveTier,
-          pvLost: plan.pvLost,
-          guardOpened: plan.guardOpened,
-          guardRestored: plan.guardRestored,
-          triggeredDowned: plan.triggeredDowned
-        }
-      }
-    },
-    getCurrentMessageMode()
-  );
-
-  return { plan, message };
+  return result;
   } finally {
     applyDamageLocks.delete(lockKey);
   }

@@ -5,7 +5,8 @@ import {
   createDuelSessionState,
   resolveDuelExchange,
   resolveDuelTiebreaker,
-  validateChoiceSubmission
+  validateChoiceSubmission,
+  validateCompetencyChange
 } from "./duel-engine.mjs";
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
 import { resolveLiveActorSync, resolveLiveDisplayName } from "./rename-sync.mjs";
@@ -29,6 +30,7 @@ import { evaluateNatural2d6Faces, getConfiguredNaturalCritBonusDice } from "./ro
 
 const DUEL_SETTING_KEY = "activeDuelState";
 export const DUEL_QUERY_SUBMIT = `${SYSTEM_ID}.duelSubmitChoice`;
+export const DUEL_QUERY_CHANGE_STYLE = `${SYSTEM_ID}.duelChangeAttackStyle`;
 
 /** @type {Map<string, { A?: object, B?: object }>} Memória estritamente privada do cliente GM */
 const gmSecretChoices = new Map();
@@ -156,6 +158,14 @@ export function registerDuelSettingsAndQueries() {
       return { ok: false, reason: "notGM" };
     }
     return handleAuthoritativeChoiceSubmission(queryData);
+  };
+
+  // Ponto-a-ponto v14: jogador altera estilo de ataque (Atributo + Skill) antes de travar a Troca
+  CONFIG.queries[DUEL_QUERY_CHANGE_STYLE] = async (queryData) => {
+    if (!game.user?.isGM) {
+      return { ok: false, reason: "notGM" };
+    }
+    return handleAuthoritativeStyleChange(queryData);
   };
 }
 
@@ -341,6 +351,77 @@ export async function submitDuelSecretChoice({ side, stance, bid }) {
   }
 
   return activeGM.query(DUEL_QUERY_SUBMIT, payload);
+}
+
+/**
+ * Solicita alteração de estilo de ataque (Atributo + Skill) para a próxima Troca / Troca aberta,
+ * respeitando permissões e bloqueando alterações retroativas após travar escolha.
+ */
+export async function submitDuelAttackStyleChange({ side, attributeId, skillId }) {
+  const state = getActiveDuelState();
+  if (!state) return { ok: false, reason: "noActiveDuel" };
+
+  const payload = {
+    duelId: state.id,
+    round: state.round,
+    stateVersion: state.stateVersion,
+    side,
+    attributeId,
+    skillId,
+    senderUserId: game.user.id
+  };
+
+  if (game.user.isGM) {
+    return handleAuthoritativeStyleChange(payload);
+  }
+
+  const activeGM = game.users.activeGM;
+  if (!activeGM) {
+    ui.notifications.error(game.i18n.localize("ECHOES.PhaseG.errors.noActiveGM"));
+    return { ok: false, reason: "noActiveGM" };
+  }
+
+  return activeGM.query(DUEL_QUERY_CHANGE_STYLE, payload);
+}
+
+async function handleAuthoritativeStyleChange(payload) {
+  if (!game.user?.isGM) return { ok: false, reason: "notGM" };
+
+  const state = getActiveDuelState();
+  const check = validateCompetencyChange(state, payload);
+  if (!check.valid) {
+    return { ok: false, reason: check.reason };
+  }
+
+  const sender = game.users.get(payload.senderUserId);
+  const authorized = await canUserControlDuelSide(sender, state, payload.side);
+  if (!authorized) {
+    return { ok: false, reason: "unauthorized" };
+  }
+
+  const actor = await resolveActor(
+    payload.side === "A" ? state.actorAUuid : state.actorBUuid,
+    payload.side === "A" ? state.actorAId : state.actorBId
+  );
+  if (!actor) return { ok: false, reason: "noActiveDuel" };
+
+  const comp = computeDuelCompetencyBonus(actor, {
+    attributeId: payload.attributeId,
+    skillId: payload.skillId
+  });
+  const nextCompetency = {
+    attributeId: payload.attributeId,
+    skillId: payload.skillId,
+    ...comp
+  };
+
+  const nextState = {
+    ...state,
+    ...(payload.side === "A" ? { competencyA: nextCompetency } : { competencyB: nextCompetency }),
+    stateVersion: state.stateVersion + 1
+  };
+  await saveActiveDuelState(nextState);
+  return { ok: true, competency: nextCompetency };
 }
 
 /**

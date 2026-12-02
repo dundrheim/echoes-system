@@ -1386,3 +1386,53 @@
 .echoes-sheet .echoes-sequela-attr-select {
   width: 132px;
 }
+
+/* PV Base editável livremente pelo GM e barra compacta para PV altos */
+.echoes-hp-base-inline,
+.echoes-hp-current-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.7rem;
+  color: var(--e-muted);
+}
+
+.echoes-sheet .echoes-hp-base-input {
+  width: 48px;
+  height: 22px;
+  padding: 1px 4px;
+  font-family: var(--e-font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-align: center;
+  border-radius: var(--e-radius);
+  border: 1px solid var(--e-line-strong);
+  background: var(--e-bg);
+  color: var(--e-text);
+}
+
+.echoes-hp-base-pill {
+  font-family: var(--e-font-mono);
+  font-size: 0.68rem;
+}
+
+.echoes-hp-compact-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.echoes-hp-bar-track {
+  flex: 1 1 auto;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--e-bg);
+  border: 1px solid var(--e-line-strong);
+  overflow: hidden;
+}
+
+.echoes-hp-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--e-red), var(--e-red-bright));
+  transition: width 160ms ease;
+}

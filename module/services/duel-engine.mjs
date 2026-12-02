@@ -1,4 +1,4 @@
-import { DUEL_STANCES, DUEL_BIDS, RULES } from "../constants.mjs";
+import { ATTRIBUTE_IDS, SKILL_IDS, DUEL_STANCES, DUEL_BIDS, RULES } from "../constants.mjs";
 
 /**
  * Engine Pura de Duelos 1.0 (SPEC §16 — sem dependência de API Foundry).
@@ -585,4 +585,73 @@ export function buildExchangeNarrativeSummary(
   }
 
   return parts.join(" ");
+}
+
+/**
+ * Valida alteração de estilo de ataque (Atributo + Skill) entre Trocas,
+ * antes da confirmação da escolha secreta do participante (jamais retroativo).
+ */
+export function validateCompetencyChange(
+  state,
+  { duelId, round, stateVersion, side, attributeId, skillId } = {}
+) {
+  if (!state) return { valid: false, reason: "noActiveDuel" };
+  if (state.status !== "waiting") return { valid: false, reason: "duelNotWaiting" };
+  if (duelId && state.id !== duelId) return { valid: false, reason: "sessionMismatch" };
+  if (round !== undefined && Number(round) !== state.round) return { valid: false, reason: "roundMismatch" };
+  if (stateVersion !== undefined && Number(stateVersion) !== state.stateVersion) {
+    return { valid: false, reason: "staleStateVersion" };
+  }
+  if (side !== "A" && side !== "B") return { valid: false, reason: "invalidSide" };
+  if ((side === "A" && state.lockedA) || (side === "B" && state.lockedB)) {
+    return { valid: false, reason: "alreadyLocked" };
+  }
+  if (!ATTRIBUTE_IDS.includes(attributeId)) return { valid: false, reason: "invalidAttribute" };
+  if (!SKILL_IDS.includes(skillId)) return { valid: false, reason: "invalidSkill" };
+  return { valid: true };
+}
+
+/**
+ * Monta os dados públicos do Guia Rápido de Duelos diretamente das constantes e da
+ * configuração ativa (sem duplicar números fixos nem expor escolhas secretas).
+ */
+export function buildDuelQuickGuideData({
+  tensionLimit = RULES.duelTensionDefault,
+  momentumMax = RULES.duelMomentumMax
+} = {}) {
+  const safeTensionLimit = Number(tensionLimit) === RULES.duelTensionExperimental
+    ? RULES.duelTensionExperimental
+    : RULES.duelTensionDefault;
+  const safeMomentumMax = Math.max(1, Math.trunc(Number(momentumMax) || RULES.duelMomentumMax));
+
+  return {
+    stanceWinBonus: RULES.duelStanceBonus,
+    bids: DUEL_BIDS.map((bidValue) => {
+      const cfg = BID_CONFIG[bidValue];
+      return {
+        value: bidValue,
+        id: cfg.id,
+        tensionDelta: cfg.tensionDelta,
+        initBonus: cfg.initBonus,
+        rollBonus: cfg.rollBonus
+      };
+    }),
+    momentum: {
+      margin1to2: calculateMomentumGain(1),
+      margin3to4: calculateMomentumGain(3),
+      margin5Plus: calculateMomentumGain(5),
+      stage1Threshold: RULES.duelMomentumStage1Threshold,
+      stage1Bonus: RULES.duelMomentumStage1Bonus,
+      stage2Threshold: RULES.duelMomentumStage2Threshold,
+      stage2Bonus: RULES.duelMomentumStage2Bonus,
+      victoryTarget: safeMomentumMax
+    },
+    tension: {
+      naturalPerExchange: 1,
+      limit: safeTensionLimit,
+      isExperimental: safeTensionLimit === RULES.duelTensionExperimental,
+      decisiveAttackBonus: RULES.duelDecisiveAttackBonus,
+      decisiveDamageBonus: RULES.duelDecisiveDamageBonus
+    }
+  };
 }

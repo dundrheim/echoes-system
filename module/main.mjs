@@ -23,8 +23,10 @@ import { DEFAULT_WEAPON_PRESETS, getWeaponPresetData } from "./services/ranges.m
 import { migrateWorldToV03, migrateWorldToV1, openLegacyHpMigrationWizard } from "./services/migrations.mjs";
 import { ensureOfficialCompendiumsPopulated } from "./services/compendium-seed.mjs";
 import {
+  applyAttackConsequenceDirect,
   applyV1DamagePlan,
   openApplyConsequenceDialog,
+  openPostDamageSequelaPrompt,
   openResolveCriticalInjuryDialog
 } from "./services/consequences.mjs";
 import {
@@ -267,7 +269,9 @@ Hooks.once("init", async () => {
     openLateTargetPickerDialog,
     createAndAssignWeaponMacro,
     executeWeaponMacro,
+    applyAttackConsequenceDirect,
     openApplyConsequenceDialog,
+    openPostDamageSequelaPrompt,
     openResolveCriticalInjuryDialog,
     openDeathSavePanel,
     runInteractiveDeathSave,
@@ -367,42 +371,88 @@ Hooks.on("renderChatMessageHTML", (message, html) => {
   const flags = message.flags?.echoes;
   if (!flags) return;
 
-  // 1. Botão "Aplicar Consequência" em cards de ataque
+  // 1. Botão principal (aplicação direta imediata) + Engrenagem ("Configurar aplicação") em cards de ataque
   const applyBtn = html.querySelector('[data-action="applyAttackConsequence"]');
-  if (applyBtn) {
-    if (message.getFlag("echoes", "consequenceApplied")) {
-      applyBtn.disabled = true;
-      applyBtn.classList.remove("is-active");
-      applyBtn.classList.add("is-applied");
-      const span = applyBtn.querySelector("span");
-      if (span) span.textContent = game.i18n.localize("ECHOES.PhaseD.alreadyAppliedShort");
+  const gearBtn = html.querySelector('[data-action="configureAttackConsequence"]');
+  if (applyBtn || gearBtn) {
+    const alreadyApplied = Boolean(
+      message.getFlag("echoes", "consequenceApplied") ||
+      message.flags?.echoes?.attackCard?.damageState === "applied"
+    );
+
+    const setActionButtonsDisabled = (disabled) => {
+      if (applyBtn) applyBtn.disabled = disabled;
+      if (gearBtn) gearBtn.disabled = disabled;
+    };
+
+    if (alreadyApplied) {
+      setActionButtonsDisabled(true);
+      if (applyBtn) {
+        applyBtn.classList.remove("is-active");
+        applyBtn.classList.add("is-applied");
+        const span = applyBtn.querySelector("span");
+        if (span) span.textContent = game.i18n.localize("ECHOES.V1.cardState.applied");
+      }
+      if (gearBtn) {
+        gearBtn.hidden = true;
+      }
     } else {
-      applyBtn.addEventListener("click", async (event) => {
-        event.preventDefault();
-        if (applyBtn.disabled) return;
-        applyBtn.disabled = true;
-        try {
-          const targetActor = await resolveTargetActorFromFlags(flags);
-          const result = await openApplyConsequenceDialog({
-            targetActor,
-            attackMessage: message,
-            predictedTier: flags.predictedTier ?? flags.predictedSeverity ?? "belowMajor",
-            predictedSeverity: flags.predictedSeverity || "belowMajor",
-            hit: flags.hit !== false,
-            damageTotal: Number(flags.damageTotal) || 0,
-            damageType: flags.damageType || "physical",
-            source: flags.weaponName || "",
-            attackId: message.id
-          });
-          if (!result && !message.getFlag("echoes", "consequenceApplied")) {
-            applyBtn.disabled = false;
+      const buildApplyParams = async () => {
+        const targetActor = await resolveTargetActorFromFlags(flags);
+        return {
+          targetActor,
+          attackMessage: message,
+          predictedTier: flags.predictedTier ?? flags.predictedSeverity ?? "belowMajor",
+          predictedSeverity: flags.predictedSeverity || "belowMajor",
+          hit: flags.hit !== false,
+          damageTotal: Number(flags.damageTotal) || 0,
+          damageType: flags.damageType || "physical",
+          source: flags.weaponName || "",
+          attackId: message.id
+        };
+      };
+
+      if (applyBtn) {
+        applyBtn.addEventListener("click", async (event) => {
+          event.preventDefault();
+          if (applyBtn.disabled) return;
+          setActionButtonsDisabled(true);
+          try {
+            const params = await buildApplyParams();
+            const result = await applyAttackConsequenceDirect(params);
+            if (!result && !message.getFlag("echoes", "consequenceApplied")) {
+              setActionButtonsDisabled(false);
+            }
+          } catch (err) {
+            console.error("Echoes | Erro ao aplicar dano diretamente pelo chat:", err);
+            ui.notifications.error(err.message);
+            if (!message.getFlag("echoes", "consequenceApplied")) {
+              setActionButtonsDisabled(false);
+            }
           }
-        } catch (err) {
-          console.error("Echoes | Erro ao aplicar consequência pelo chat:", err);
-          ui.notifications.error(err.message);
-          applyBtn.disabled = false;
-        }
-      });
+        });
+      }
+
+      if (gearBtn) {
+        gearBtn.addEventListener("click", async (event) => {
+          event.preventDefault();
+          if (gearBtn.disabled) return;
+          setActionButtonsDisabled(true);
+          try {
+            const params = await buildApplyParams();
+            const result = await openApplyConsequenceDialog(params);
+            if (!result && !message.getFlag("echoes", "consequenceApplied")) {
+              setActionButtonsDisabled(false);
+            }
+          } catch (err) {
+            console.error("Echoes | Erro ao configurar aplicação de dano pelo chat:", err);
+            ui.notifications.error(err.message);
+            if (!message.getFlag("echoes", "consequenceApplied")) {
+              setActionButtonsDisabled(false);
+            }
+          }
+        });
+      }
     }
   }
 

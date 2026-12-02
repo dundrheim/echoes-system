@@ -1,0 +1,29 @@
+<div class="echoes-dialog-form" data-testid="post-damage-sequela-dialog">
+  <div class="echoes-card echoes-sequela-prompt-summary">
+    <strong>{{targetName}}</strong>
+    <div class="echoes-item-meta">
+      {{reasonLabel}} · {{damageTypeLabel}}{{#if source}} · {{source}}{{/if}}
+    </div>
+  </div>
+
+  <p class="echoes-muted-note">{{localize "ECHOES.V1.sequelaPromptHint"}}</p>
+
+  <label class="echoes-field">
+    <span>{{localize "ECHOES.V1.sequelaPromptDescriptionLabel"}}</span>
+    <textarea
+      name="description"
+      rows="2"
+      data-testid="sequela-prompt-description"
+      placeholder="{{localize 'ECHOES.V1.sequelaPlaceholder'}}"
+    ></textarea>
+  </label>
+
+  <label class="echoes-field">
+    <span>{{localize "ECHOES.V1.sequelaAffectedAttributeLabel"}}</span>
+    <select name="affectedAttribute" data-testid="sequela-prompt-attribute">
+      {{#each affectedAttributeOptions as |opt|}}
+        <option value="{{opt.value}}" {{#if opt.selected}}selected{{/if}}>{{opt.label}}</option>
+      {{/each}}
+    </select>
+  </label>
+</div>

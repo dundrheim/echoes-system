@@ -565,3 +565,44 @@
   color: #f7d9ab;
   font-size: 0.78rem;
 }
+
+/* Aplicação direta de dano + botão discreto de engrenagem ("Configurar aplicação") */
+.echoes-chat-apply-split {
+  display: flex;
+  align-items: stretch;
+  gap: 5px;
+  width: 100%;
+}
+
+.echoes-chat-apply-split .echoes-chat-apply-btn {
+  flex: 1 1 auto;
+  width: auto;
+}
+
+.echoes-chat-gear-btn {
+  flex: 0 0 32px;
+  width: 32px;
+  min-width: 32px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--e-radius);
+  border: 1px solid var(--e-line-strong);
+  background: var(--e-surface-raised);
+  color: var(--e-muted);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.echoes-chat-gear-btn:hover:not(:disabled) {
+  background: var(--e-red-soft);
+  border-color: var(--e-red-bright);
+  color: #ffffff;
+}
+
+.echoes-chat-gear-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
