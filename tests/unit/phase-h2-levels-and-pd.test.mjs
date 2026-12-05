@@ -13,27 +13,28 @@ import { spendDeterminationPoints } from "../../module/services/determination.mj
 import { buildCharacterMigrationUpdate } from "../../module/services/migrations.mjs";
 
 describe("Fase H2.1 — Níveis de Experiência de Agente (1–10) e Orçamentos", () => {
-  it("corresponde integralmente à tabela oficial de níveis 1–10 (+2 skills/nível; +1 atributo em 3, 5, 7, 9)", () => {
+  it("corresponde integralmente à tabela oficial de níveis 1–10 v1.1 (+2 skills/nível; atributos 12..18)", () => {
     const expected = [
-      [1, 7, 18, false],
-      [2, 7, 20, true],
-      [3, 8, 22, true],
-      [4, 8, 24, true],
-      [5, 9, 26, true],
-      [6, 9, 28, true],
-      [7, 10, 30, true],
-      [8, 10, 32, true],
-      [9, 11, 34, true],
-      [10, 11, 36, true]
+      [1, 12, 18, false, false],
+      [2, 12, 20, true, true],
+      [3, 13, 22, true, true],
+      [4, 13, 24, true, true],
+      [5, 14, 26, true, true],
+      [6, 15, 28, true, true],
+      [7, 15, 30, true, true],
+      [8, 16, 32, true, true],
+      [9, 17, 34, true, true],
+      [10, 18, 36, true, true]
     ];
 
-    for (const [lvl, attrB, skillB, allow5] of expected) {
+    for (const [lvl, attrB, skillB, allowSkill5, allowAttr5] of expected) {
       expect(AGENT_LEVEL_TABLE[lvl]).toBeDefined();
       const b = getAgentLevelBudgets(lvl);
       expect(b.level).toBe(lvl);
       expect(b.attributeBudget).toBe(attrB);
       expect(b.skillBudget).toBe(skillB);
-      expect(b.allowSkillFive).toBe(allow5);
+      expect(b.allowSkillFive).toBe(allowSkill5);
+      expect(b.allowAttributeFive).toBe(allowAttr5);
       expect(b.isExtraordinaryLevel).toBe(false);
     }
   });
@@ -41,11 +42,11 @@ describe("Fase H2.1 — Níveis de Experiência de Agente (1–10) e Orçamentos
   it("permite níveis extraordinários (>10) e overrides do GM sem clamp destrutivo", () => {
     const lvl12 = getAgentLevelBudgets(12);
     expect(lvl12.isExtraordinaryLevel).toBe(true);
-    expect(lvl12.attributeBudget).toBe(12);
+    expect(lvl12.attributeBudget).toBe(19);
     expect(lvl12.skillBudget).toBe(40);
 
-    const overridden = getAgentLevelBudgets(3, { attributeBudgetOverride: 15, skillBudgetOverride: 45 });
-    expect(overridden.attributeBudget).toBe(15);
+    const overridden = getAgentLevelBudgets(3, { attributeBudgetOverride: 25, skillBudgetOverride: 45 });
+    expect(overridden.attributeBudget).toBe(25);
     expect(overridden.skillBudget).toBe(45);
     expect(overridden.hasOverride).toBe(true);
   });
@@ -96,15 +97,15 @@ describe("Fase H2.1 — Níveis de Experiência de Agente (1–10) e Orçamentos
     const system = {
       level: 1,
       bio: { rank: "Classe A", division: "MI13" },
-      attributes: { physical: 6, reflexes: 2, intellect: 2, presence: 1, spirit: 1 }, // total 12 (> 7)
+      attributes: { physical: 6, reflexes: 3, intellect: 3, presence: 2, spirit: 1 }, // total 15 (> 12)
       skills: { ranged: 7, melee: 5, perception: 5, investigation: 5 } // total 22 (> 18)
     };
     const derived = calculateCharacterDerived(system, []);
     expect(derived.progression.level).toBe(1);
-    expect(derived.progression.attributeBudget).toBe(7);
-    expect(derived.progression.spentAttributePoints).toBe(12);
+    expect(derived.progression.attributeBudget).toBe(12);
+    expect(derived.progression.spentAttributePoints).toBe(15);
     expect(derived.progression.overAttributeBudget).toBe(true);
-    expect(derived.progression.exceededAttributePoints).toBe(5);
+    expect(derived.progression.exceededAttributePoints).toBe(3);
     expect(derived.progression.overSkillBudget).toBe(true);
     expect(derived.progression.exceededSkillPoints).toBe(4);
     // Stats extraordinários e rank MI13 continuam 100% preservados

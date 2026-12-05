@@ -21,7 +21,7 @@ test.describe("Echoes Fase H2 (Foundry v14) — Níveis de Agente 1–10 e Rerro
         system: {
           level: 1,
           bio: { rank: "Agente Classe B", division: "C.O.P.S." },
-          attributes: { physical: 2, reflexes: 2, intellect: 1, presence: 1, spirit: 1 }, // 7
+          attributes: { physical: 3, reflexes: 3, intellect: 2, presence: 2, spirit: 2 }, // 12 (v1.1)
           skills: { ranged: 4, perception: 3, melee: 3, investigation: 3, athletics: 3, stealth: 2 }, // 18
           determination: { value: 1, max: 3 },
           downed: { active: true, lethal: true, reason: "manual" }
@@ -39,24 +39,24 @@ test.describe("Echoes Fase H2 (Foundry v14) — Níveis de Agente 1–10 e Rerro
       // Aba Atributos e Skills
       await sheet.locator('nav.echoes-tabs [data-tab="stats"]').click();
       await expect(sheet.locator('[data-testid="pc-level-input"]')).toHaveValue("1");
-      await expect(sheet.locator('[data-testid="pc-attr-budget"]')).toContainText("7 / 7");
+      await expect(sheet.locator('[data-testid="pc-attr-budget"]')).toContainText("12 / 12");
       await expect(sheet.locator('[data-testid="pc-skill-budget"]')).toContainText("18 / 18");
 
-      // Avança Nível 1 -> 2 -> 3 e verifica atualização de orçamento (L2: 7/20, L3: 8/22)
+      // Avança Nível 1 -> 2 -> 3 e verifica atualização de orçamento v1.1 (L2: 12/20, L3: 13/22)
       await sheet.locator('[data-testid="pc-level-inc"]').click();
       await expect(sheet.locator('[data-testid="pc-level-input"]')).toHaveValue("2");
-      await expect(sheet.locator('[data-testid="pc-attr-budget"]')).toContainText("7 / 7");
+      await expect(sheet.locator('[data-testid="pc-attr-budget"]')).toContainText("12 / 12");
       await expect(sheet.locator('[data-testid="pc-skill-budget"]')).toContainText("18 / 20");
 
       await sheet.locator('[data-testid="pc-level-inc"]').click();
       await expect(sheet.locator('[data-testid="pc-level-input"]')).toHaveValue("3");
-      await expect(sheet.locator('[data-testid="pc-attr-budget"]')).toContainText("7 / 8");
+      await expect(sheet.locator('[data-testid="pc-attr-budget"]')).toContainText("12 / 13");
       await expect(sheet.locator('[data-testid="pc-skill-budget"]')).toContainText("18 / 22");
 
-      // No nível 3, compra 1 Atributo (+1 -> 8/8) e eleva Pontaria para 5 (Skill 5 liberada no nível 2+)
+      // No nível 3, compra 1 Atributo (+1 -> 13/13) e eleva Pontaria para 5 (Skill 5 liberada no nível 2+)
       await sheet.locator('[data-testid="pc-attr-inc-intellect"]').click();
-      await expect(sheet.locator('[data-testid="pc-attr-input-intellect"]')).toHaveValue("2");
-      await expect(sheet.locator('[data-testid="pc-attr-budget"]')).toContainText("8 / 8");
+      await expect(sheet.locator('[data-testid="pc-attr-input-intellect"]')).toHaveValue("3");
+      await expect(sheet.locator('[data-testid="pc-attr-budget"]')).toContainText("13 / 13");
 
       await sheet.locator('[data-testid="pc-skill-inc-ranged"]').click();
       await expect(sheet.locator('[data-testid="pc-skill-input-ranged"]')).toHaveValue("5");
@@ -66,7 +66,7 @@ test.describe("Echoes Fase H2 (Foundry v14) — Níveis de Agente 1–10 e Rerro
       await sheet.locator('[data-testid="pc-level-input"]').fill("1");
       await sheet.locator('[data-testid="pc-level-input"]').press("Enter");
       await expect(sheet.locator('[data-testid="pc-level-input"]')).toHaveValue("1");
-      await expect(sheet.locator('[data-testid="pc-attr-input-intellect"]')).toHaveValue("2");
+      await expect(sheet.locator('[data-testid="pc-attr-input-intellect"]')).toHaveValue("3");
       await expect(sheet.locator('[data-testid="pc-skill-input-ranged"]')).toHaveValue("5");
       await expect(sheet.locator('[data-testid="pc-attr-budget-over"]')).toBeVisible();
       await expect(sheet.locator('[data-testid="pc-skill-budget-over"]')).toBeVisible();
@@ -79,10 +79,10 @@ test.describe("Echoes Fase H2 (Foundry v14) — Níveis de Agente 1–10 e Rerro
       }, agent.id);
       expect(bioCheck).toEqual({ rank: "Agente Classe B", division: "C.O.P.S." });
 
-      // Eleva nível para 10 -> 11 Atributos / 36 Skills
+      // Eleva nível para 10 -> 18 Atributos / 36 Skills (v1.1)
       await sheet.locator('[data-testid="pc-level-input"]').fill("10");
       await sheet.locator('[data-testid="pc-level-input"]').press("Enter");
-      await expect(sheet.locator('[data-testid="pc-attr-budget"]')).toContainText("8 / 11");
+      await expect(sheet.locator('[data-testid="pc-attr-budget"]')).toContainText("13 / 18");
       await expect(sheet.locator('[data-testid="pc-skill-budget"]')).toContainText("19 / 36");
 
       // H2.2: Death Save com 1 PD -> NÃO oferece botão de reroll e exibe aviso claro de 2 PD
@@ -138,7 +138,7 @@ test.describe("Echoes Fase H2 (Foundry v14) — Níveis de Agente 1–10 e Rerro
         level: 10,
         pd: 1,
         ranged: 5,
-        intellect: 2,
+        intellect: 3,
         rank: "Agente Classe B"
       });
 

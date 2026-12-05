@@ -127,7 +127,8 @@ export function enforceStatChangePolicy({
 }
 
 /**
- * Valida regras de criação de personagem (7 Atributos, 18 Skills, máx. 1 Skill em 4, sem Skill 5).
+ * Valida regras de criação de personagem (v1.1: 12 Atributos até rank 4 no nível 1,
+ * 18 Skills, máx. 1 Skill em 4, sem Skill 5 no nível 1; nível 2+ libera rank 5).
  */
 export function validateCreationRules(
   attributes = {},
@@ -139,10 +140,12 @@ export function validateCreationRules(
   } = {}
 ) {
   const safeLevel = Math.max(1, Math.trunc(Number(level) || 1));
+  const allowAttributeFive = safeLevel >= 2;
   const allowSkillFive = safeLevel >= 2;
   const spentAttributes = ATTRIBUTE_IDS.reduce((sum, id) => sum + (Number(attributes[id]) || 0), 0);
   const spentSkills = SKILL_IDS.reduce((sum, id) => sum + (Number(skills[id]) || 0), 0);
 
+  const attributesAtFive = ATTRIBUTE_IDS.filter((id) => (Number(attributes[id]) || 0) >= 5);
   const skillsAtFour = SKILL_IDS.filter((id) => (Number(skills[id]) || 0) === 4);
   const skillsAtFive = SKILL_IDS.filter((id) => (Number(skills[id]) || 0) >= 5);
 
@@ -156,6 +159,13 @@ export function validateCreationRules(
     errors.push({ code: "attributeOverBudget", spent: spentAttributes, budget: attributeBudget });
   } else if (remainingAttributes > 0) {
     warnings.push({ code: "attributesRemaining", remaining: remainingAttributes });
+  }
+
+  if (!allowAttributeFive && attributesAtFive.length > 0) {
+    errors.push({
+      code: "attributeFiveNotAllowed",
+      attributes: attributesAtFive
+    });
   }
 
   if (spentSkills > skillBudget) {
@@ -182,6 +192,7 @@ export function validateCreationRules(
 
   return {
     level: safeLevel,
+    allowAttributeFive,
     allowSkillFive,
     spentAttributes,
     attributeBudget,
@@ -189,6 +200,7 @@ export function validateCreationRules(
     spentSkills,
     skillBudget,
     remainingSkills,
+    hasAttributeFive: attributesAtFive.length > 0,
     skillsAtFourCount: skillsAtFour.length,
     maxSkillsAtFour: allowSkillFive ? null : RULES.creationMaxSkillsAtFour,
     hasSkillFive: skillsAtFive.length > 0,
@@ -231,6 +243,9 @@ export function canChangeStatInCreation(
   }
 
   const safeLevel = Math.max(1, Math.trunc(Number(budgets.level) || 1));
+  if (kind === "attribute" && safeLevel <= 1 && nextValue > RULES.creationMaxAttribute) {
+    return { allowed: false, code: "attributeFiveNotAllowed" };
+  }
   if (kind === "skill" && safeLevel <= 1 && nextValue > RULES.creationMaxSkill) {
     return { allowed: false, code: "skillFiveNotAllowed" };
   }

@@ -272,7 +272,7 @@ describe("Fase D — Consequências, Agravamento em Cadeia, Downed e Recuperaç�
   });
 });
 
-describe("Fase D — Death Saves (1d20), Medicina (Dif. 13) e Pontos de Determinação (PD)", () => {
+describe("Fase D — Death Saves (1d20), Medicina (Dif. 14) e Pontos de Determinação (PD)", () => {
   it("avalia corretamente todas as faixas de 1d20 (1, 2..10, 11..19, 20)", () => {
     expect(evaluateDeathSaveDie(1)).toEqual({ die: 1, successesDelta: 0, failuresDelta: 2, outcome: "critFailure" });
     expect(evaluateDeathSaveDie(2)).toEqual({ die: 2, successesDelta: 0, failuresDelta: 1, outcome: "failure" });
@@ -301,13 +301,13 @@ describe("Fase D — Death Saves (1d20), Medicina (Dif. 13) e Pontos de Determin
     expect(rAfterDead.next.dead).toBe(true);
   });
 
-  it("Medicina estabiliza em >= 13 e falha nunca adiciona marca automática de falha", () => {
-    const ok = evaluateMedicineStabilize({ total: 13 });
+  it("Medicina estabiliza em >= 14 e falha nunca adiciona marca automática de falha", () => {
+    const ok = evaluateMedicineStabilize({ total: 14 });
     expect(ok.stabilized).toBe(true);
     expect(ok.shifts).toBe(0);
     expect(ok.addsFailureOnMiss).toBe(false);
 
-    const fail = evaluateMedicineStabilize({ total: 12 });
+    const fail = evaluateMedicineStabilize({ total: 13 });
     expect(fail.stabilized).toBe(false);
     expect(fail.addsFailureOnMiss).toBe(false);
   });

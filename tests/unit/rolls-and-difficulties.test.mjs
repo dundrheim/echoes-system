@@ -20,7 +20,7 @@ import {
 describe("Motor 2d6 + Atributo + Skill, Dificuldades, Probabilidades e Shifts", () => {
   it("valida inteiros não negativos (incluindo extraordinários GM) e rejeita NaN, negativos e decimais", () => {
     expect(validateAttributeValue(0)).toBe(0);
-    expect(validateAttributeValue(3)).toBe(3);
+    expect(validateAttributeValue(5)).toBe(5);
     expect(validateAttributeValue(7)).toBe(7);
     expect(validateSkillValue(0)).toBe(0);
     expect(validateSkillValue(5)).toBe(5);
@@ -30,7 +30,9 @@ describe("Motor 2d6 + Atributo + Skill, Dificuldades, Probabilidades e Shifts", 
     expect(() => validateAttributeValue(2.5)).toThrow(RangeError);
     expect(() => validateAttributeValue(Number.NaN)).toThrow(RangeError);
     expect(() => validateAttributeValue(Number.POSITIVE_INFINITY)).toThrow(RangeError);
-    expect(() => validateAttributeValue(4, { allowExtraordinary: false })).toThrow(RangeError);
+    expect(validateAttributeValue(4, { allowExtraordinary: false })).toBe(4);
+    expect(validateAttributeValue(5, { allowExtraordinary: false })).toBe(5);
+    expect(() => validateAttributeValue(6, { allowExtraordinary: false })).toThrow(RangeError);
     expect(() => validateSkillValue(6, { allowExtraordinary: false })).toThrow(RangeError);
     expect(() => validateSkillValue(-1)).toThrow(RangeError);
   });
@@ -73,14 +75,14 @@ describe("Motor 2d6 + Atributo + Skill, Dificuldades, Probabilidades e Shifts", 
     expect(open.success).toBeNull();
   });
 
-  it("classifica dificuldades padrão (7/10/13/16/19/22), customizada e aberta", () => {
-    expect(getDifficultyMeta(7).id).toBe("easy");
-    expect(getDifficultyMeta(10).id).toBe("standard");
-    expect(getDifficultyMeta(13).id).toBe("hard");
-    expect(getDifficultyMeta(16).id).toBe("extreme");
-    expect(getDifficultyMeta(19).id).toBe("legendary");
-    expect(getDifficultyMeta(22).id).toBe("supernatural");
-    expect(getDifficultyMeta(14).id).toBe("custom");
+  it("classifica dificuldades padrão v1.1 (8/11/14/17/20/23), customizada e aberta", () => {
+    expect(getDifficultyMeta(8).id).toBe("easy");
+    expect(getDifficultyMeta(11).id).toBe("standard");
+    expect(getDifficultyMeta(14).id).toBe("hard");
+    expect(getDifficultyMeta(17).id).toBe("extreme");
+    expect(getDifficultyMeta(20).id).toBe("legendary");
+    expect(getDifficultyMeta(23).id).toBe("supernatural");
+    expect(getDifficultyMeta(15).id).toBe("custom");
     expect(getDifficultyMeta(null).id).toBe("none");
   });
 
@@ -141,9 +143,9 @@ describe("Liberdade Excepcional do GM (Parte II, seção 8)", () => {
   });
 });
 
-describe("Modo Criação 7/18 e Modificadores", () => {
-  it("aceita distribuição válida 7/18 com exatamente uma Skill em 4", () => {
-    const attrs = { physical: 2, reflexes: 2, intellect: 1, presence: 1, spirit: 1 };
+describe("Modo Criação 12/18 (v1.1) e Modificadores", () => {
+  it("aceita distribuição válida 12/18 com Atributos até 4 e exatamente uma Skill em 4", () => {
+    const attrs = { physical: 3, reflexes: 3, intellect: 2, presence: 2, spirit: 2 };
     const skills = {
       athletics: 2, unarmed: 0, melee: 2, ranged: 4, stealth: 2,
       perception: 3, investigation: 2, technology: 1, medicine: 0, knowledge: 1,
@@ -151,18 +153,19 @@ describe("Modo Criação 7/18 e Modificadores", () => {
     };
     const res = validateCreationRules(attrs, skills);
     expect(res.isValid).toBe(true);
-    expect(res.spentAttributes).toBe(7);
+    expect(res.spentAttributes).toBe(12);
     expect(res.spentSkills).toBe(18);
   });
 
-  it("bloqueia excesso de orçamento, duas Skills em 4 e Skill 5, permitindo sempre reduzir", () => {
-    const attrs = { physical: 2, reflexes: 2, intellect: 1, presence: 1, spirit: 1 };
+  it("bloqueia excesso de orçamento, Atributo 5 no Nível 1, duas Skills em 4 e Skill 5, permitindo sempre reduzir", () => {
+    const attrs = { physical: 4, reflexes: 3, intellect: 2, presence: 2, spirit: 1 };
     const skills = {
       athletics: 0, unarmed: 0, melee: 3, ranged: 4, stealth: 2,
       perception: 3, investigation: 2, technology: 0, medicine: 0, knowledge: 0,
       influence: 0, deception: 0, channeling: 0, survival: 0, piloting: 0
     };
-    expect(canChangeStatInCreation(attrs, skills, "attribute", "physical", 3).allowed).toBe(false);
+    expect(canChangeStatInCreation(attrs, skills, "attribute", "reflexes", 4).allowed).toBe(false);
+    expect(canChangeStatInCreation({ physical: 4, reflexes: 2, intellect: 2, presence: 1, spirit: 1 }, skills, "attribute", "physical", 5).code).toBe("attributeFiveNotAllowed");
     expect(canChangeStatInCreation(attrs, skills, "skill", "melee", 4).code).toBe("tooManySkillsAtFour");
     expect(canChangeStatInCreation(attrs, skills, "skill", "ranged", 5).code).toBe("skillFiveNotAllowed");
     expect(canChangeStatInCreation(attrs, skills, "skill", "ranged", 3).allowed).toBe(true);

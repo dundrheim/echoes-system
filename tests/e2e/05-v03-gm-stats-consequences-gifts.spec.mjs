@@ -53,10 +53,10 @@ test.describe("Echoes v0.3 (Foundry v14) — GM Extraordinário, Consequências 
 
       await gmSheet.locator('nav.echoes-tabs [data-tab="stats"]').click();
 
-      // Radar Chart Pentagonal presente na aba Atributos e Skills (escala convencional 0–3), ausente na aba Bio
+      // Radar Chart Pentagonal presente na aba Atributos e Skills (escala convencional v1.1 0–5), ausente na aba Bio
       const radarCard = gmSheet.locator('[data-testid="pc-attribute-radar"]');
       await expect(radarCard).toBeVisible();
-      await expect(radarCard).toHaveAttribute("data-scale-max", "3");
+      await expect(radarCard).toHaveAttribute("data-scale-max", "5");
       await expect(radarCard.locator('[data-testid="pc-radar-point-physical"]')).toHaveAttribute("data-tooltip", "Físico: 2");
       const initialPolyPoints = await radarCard.locator('[data-testid="pc-radar-polygon"]').getAttribute("points");
       await radarCard.scrollIntoViewIfNeeded();
@@ -84,14 +84,14 @@ test.describe("Echoes v0.3 (Foundry v14) — GM Extraordinário, Consequências 
       await meleeInput.press("Enter");
       await expect(gmSheet.locator('[data-testid="pc-skill-extraordinary-melee"]')).toBeVisible();
 
-      // Verifica recálculo exato v1.0: Físico 7 -> 16/19/22; Espírito 10 -> Defesa Mental 19 e 19/22/25
+      // Verifica recálculo exato v1.1: Físico 7 -> R=4 -> 13/16/19; Espírito 10 -> Defesa Mental 19 e R=6 -> 15/18/21
       await expect(gmSheet.locator('[data-testid="pc-defense-mental-value"]')).toHaveText("19");
       const physThr = gmSheet.locator('[data-testid="pc-thresholds-physical"]');
-      await expect(physThr).toContainText("16");
-      await expect(physThr).toContainText("22");
+      await expect(physThr).toContainText("13");
+      await expect(physThr).toContainText("19");
       const mentThr = gmSheet.locator('[data-testid="pc-thresholds-mental"]');
-      await expect(mentThr).toContainText("19");
-      await expect(mentThr).toContainText("25");
+      await expect(mentThr).toContainText("15");
+      await expect(mentThr).toContainText("21");
 
       // 2. PV Unificados (3/3), Guarda Alta e Sequelas descritivas individuais (v1.0)
       await expect(gmSheet.locator('[data-testid="hp-count"]')).toHaveText("3 / 3");
@@ -177,11 +177,11 @@ test.describe("Echoes v0.3 (Foundry v14) — GM Extraordinário, Consequências 
       await manSheet.locator('[data-testid="man-pm-cost"]').press("Enter");
       await expect(giftCard).toContainText("3 PM");
 
-      // Abre o seletor de 30 Efeitos, valida scroll interno real, filtro por categoria e busca sem acentos
+      // Abre o seletor de 33 Efeitos, valida scroll interno real, filtro por categoria e busca sem acentos
       await manSheet.locator('[data-testid="man-add-effect"]').click();
       const picker = page.locator('[data-testid="effect-picker-dialog"]');
       await expect(picker).toBeVisible();
-      await expect(picker.locator('[data-effect-card]')).toHaveCount(32);
+      await expect(picker.locator('[data-effect-card]')).toHaveCount(33);
 
       // Valida scroll interno com roda do mouse e rodapé sempre visível dentro do diálogo
       const scrollBox = picker.locator(".echoes-effect-picker-scroll");
@@ -195,7 +195,7 @@ test.describe("Echoes v0.3 (Foundry v14) — GM Extraordinário, Consequências 
       await picker.locator('[data-category-filter="mobilityTransformation"]').click();
       await expect(picker.locator('[data-effect-visible-total]')).toHaveText("6");
       await picker.locator('[data-category-filter="all"]').click();
-      await expect(picker.locator('[data-effect-visible-total]')).toHaveText("32");
+      await expect(picker.locator('[data-effect-visible-total]')).toHaveText("33");
 
       // Busca tolerante a acentos: "imobilizacao" encontra "Imobilização"
       const searchInput = picker.locator('[data-testid="effect-picker-search"]');
@@ -216,11 +216,11 @@ test.describe("Echoes v0.3 (Foundry v14) — GM Extraordinário, Consequências 
       await expect(manSheet.locator('[data-testid="man-effect-tag-amplifyInitiative"]')).toBeVisible();
       await expect(manSheet.locator('[data-testid="man-pm-cost"]')).toHaveValue("3");
 
-      // Defesa Física subiu +1 (11 -> 12), Iniciativa subiu +1 (+5 -> +6), Limiares Físicos intocados (11/14/17)
+      // Defesa Física subiu +1 (11 -> 12), Iniciativa subiu +1 (+5 -> +6), Limiares Físicos intocados (Físico 2 -> R=1 -> 10/13/16)
       await expect(physDefValue).toHaveText("12");
       await expect(initValue).toHaveText("+6");
-      await expect(sheet.locator('[data-testid="pc-thresholds-physical"]')).toContainText("11");
-      await expect(sheet.locator('[data-testid="pc-thresholds-physical"]')).toContainText("17");
+      await expect(sheet.locator('[data-testid="pc-thresholds-physical"]')).toContainText("10");
+      await expect(sheet.locator('[data-testid="pc-thresholds-physical"]')).toContainText("16");
 
       // Edita todas as 7 Dimensões independentes na Manifestação
       await manSheet.locator('[data-testid="dim-intensity"]').selectOption("major");

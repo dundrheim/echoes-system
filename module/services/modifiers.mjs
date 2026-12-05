@@ -25,8 +25,10 @@ const LEGACY_TO_CANONICAL_REQUEST = Object.freeze({
   initiativeBonus: "initiativeBonus",
   mobilityBonus: "mobilityBonus",
   maxHpBonus: "maxHpBonus",
+  shiftCapBonus: "shiftCapBonus",
   effectiveAttribute: "effectiveAttribute",
-  // Aliases v0.3 / v1.0
+  effectiveAttributeThresholds: "effectiveAttributeThresholds",
+  // Aliases v0.3 / v1.0 / v1.1
   amplifyTest: "testBonus",
   amplifyDamage: "damageBonus",
   amplifyDefensePhysical: "defensePhysicalBonus",
@@ -35,7 +37,8 @@ const LEGACY_TO_CANONICAL_REQUEST = Object.freeze({
   strengthenThresholdsMental: "thresholdMentalBonus",
   amplifyInitiative: "initiativeBonus",
   enhancedMobility: "mobilityBonus",
-  increaseMaxHP: "maxHpBonus"
+  increaseMaxHP: "maxHpBonus",
+  offensivePotential: "shiftCapBonus"
 });
 
 function normalizeRequestedEffectTypes(effectTypes = []) {
@@ -59,7 +62,8 @@ export function collectActiveManifestationModifiers(
     attributeId = null,
     skillId = null,
     damageType = null,
-    weaponCategory = null
+    weaponCategory = null,
+    giftId = null
   } = {}
 ) {
   const giftMap = new Map();
@@ -196,9 +200,42 @@ export function collectActiveManifestationModifiers(
           continue;
         }
 
+        if (inst.type === "offensivePotential") {
+          if (!allowedTypes.has("shiftCapBonus")) continue;
+          if (cfg.damageType && (!damageType || cfg.damageType !== damageType)) continue;
+          if (cfg.weaponCategory && (!weaponCategory || cfg.weaponCategory !== weaponCategory)) continue;
+          if (cfg.skillId && (!skillId || cfg.skillId !== skillId)) continue;
+          if (cfg.giftOnly && (!giftId || !sys.giftId || sys.giftId !== giftId)) continue;
+          modifiers.push({
+            sourceId,
+            label: baseLabel,
+            value: bonus,
+            effectType: "shiftCapBonus",
+            giftId: sys.giftId ?? "",
+            giftName,
+            scope: String(cfg.scope ?? "").trim(),
+            gmAllowStack: Boolean(cfg.gmAllowStack)
+          });
+          continue;
+        }
+
         if (inst.type === "effectiveAttribute") {
-          // Atributo Efetivo atua somente como bônus contextual em testes do atributo delimitado
-          // (NUNCA em Defesa, Limiares ou Dano automaticamente — SPEC v0.3 seção 1.3 e 14.3)
+          // Atributo Efetivo atua em testes do atributo delimitado e SOMENTE afeta Limiares
+          // quando explicitamente marcado `appliesToThresholds: true` (Echoes v1.1 §6).
+          if (allowedTypes.has("effectiveAttributeThresholds")) {
+            if (cfg.appliesToThresholds === true && cfg.attributeId && cfg.attributeId === attributeId) {
+              modifiers.push({
+                sourceId,
+                label: baseLabel,
+                value: bonus,
+                effectType: "effectiveAttributeThresholds",
+                giftId: sys.giftId ?? "",
+                giftName,
+                gmAllowStack: Boolean(cfg.gmAllowStack)
+              });
+            }
+            if (!allowedTypes.has("effectiveAttribute")) continue;
+          }
           if (!allowedTypes.has("effectiveAttribute")) continue;
           if (!cfg.attributeId || cfg.attributeId !== attributeId) continue;
           modifiers.push({
@@ -506,5 +543,42 @@ export function evaluateExtraAttackAvailability({
     hitPenalty: RULES.extraAttackHitPenalty,
     usesRemainingInScene,
     reason: null
+  };
+}
+
+/**
+ * Resolve o Cap Ofensivo Efetivo de conversão de Shifts em bônus de dano (Echoes 1.1 §7–§8):
+ * Cap Ofensivo Efetivo = baseCap (padrão 5) + maior modificador aplicável de `Potencial Ofensivo`.
+ * - Respeita filtros de escopo (`weaponCategory`, `damageType`, `skillId`, `giftId`).
+ * - Não empilha instâncias equivalentes (usa o maior; preserva exceção `gmAllowStack`).
+ * - Manifestações inativas ou de Dons inativos são ignoradas automaticamente.
+ */
+export function resolveEffectiveShiftCap(
+  items = [],
+  {
+    baseCap = RULES.maxShiftDamageBonus,
+    damageType = null,
+    weaponCategory = null,
+    skillId = null,
+    giftId = null
+  } = {}
+) {
+  const safeBase = Math.max(0, Math.trunc(Number(baseCap) || 0));
+  const raw = collectActiveManifestationModifiers(Array.from(items ?? []), {
+    effectTypes: ["shiftCapBonus"],
+    damageType,
+    weaponCategory,
+    skillId,
+    giftId
+  });
+  const resolved = resolveStackedModifiers(raw);
+  const bonus = Math.max(0, Math.trunc(Number(resolved.total) || 0));
+
+  return {
+    baseCap: safeBase,
+    bonus,
+    effectiveCap: safeBase + bonus,
+    applied: resolved.applied,
+    suppressed: resolved.suppressed
   };
 }

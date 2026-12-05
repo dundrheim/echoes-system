@@ -52,16 +52,14 @@
 
     <div class="echoes-card echoes-span-full" data-testid="permanent-scars-section">
       <h2 class="echoes-section-title">{{localize "ECHOES.V1.permanentScarsTitle"}}</h2>
-      <label class="echoes-field">
-        <span>{{localize "ECHOES.V1.permanentScarsHint"}}</span>
-        <textarea
-          name="system.permanentScars"
-          rows="4"
-          data-testid="permanent-scars-textarea"
-          placeholder="{{localize 'ECHOES.V1.permanentScarsPlaceholder'}}"
-          {{#unless isEditable}}readonly{{/unless}}
-        >{{system.permanentScars}}</textarea>
-      </label>
+      <textarea
+        name="system.permanentScars"
+        rows="4"
+        aria-label="{{localize 'ECHOES.V1.permanentScarsTitle'}}"
+        data-testid="permanent-scars-textarea"
+        placeholder="{{localize 'ECHOES.V1.permanentScarsPlaceholder'}}"
+        {{#unless isEditable}}readonly{{/unless}}
+      >{{system.permanentScars}}</textarea>
     </div>
 
     <div class="echoes-card echoes-span-full">

@@ -8,6 +8,7 @@ import {
   collectActiveManifestationModifiers,
   evaluateExtraAttackAvailability,
   resolveActorExtraAttackCapability,
+  resolveEffectiveShiftCap,
   resolveStackedModifiers
 } from "./modifiers.mjs";
 import { evaluateRange } from "./ranges.mjs";
@@ -219,17 +220,27 @@ export function resolveTargetThresholds(
     baseThresholds = { major, severe, rupture, light, moderate: major, critical: rupture };
   } else {
     const sys = targetActor.system ?? {};
-    const attrVal = damageType === "mental"
-      ? (sys.attributes?.spirit ?? 0)
-      : (sys.attributes?.physical ?? 0);
+    const attrId = damageType === "mental" ? "spirit" : "physical";
+    const attrVal = sys.attributes?.[attrId] ?? 0;
+    const effAttrMods = resolveStackedModifiers(
+      collectActiveManifestationModifiers(items, {
+        effectTypes: ["effectiveAttributeThresholds"],
+        attributeId: attrId
+      })
+    );
     const overrides = damageType === "mental"
       ? sys.overrides?.mentalThresholds
       : sys.overrides?.physicalThresholds;
-    baseThresholds = calculateThresholds(attrVal, { bonus: 0, overrides });
+    baseThresholds = calculateThresholds(attrVal, {
+      bonus: 0,
+      overrides,
+      effectiveAttributeBonus: effAttrMods.total
+    });
   }
 
   const totalBonus = armor.bonus + thrMods.total;
   return {
+    resistance: baseThresholds.resistance ?? null,
     major: baseThresholds.major + totalBonus,
     severe: baseThresholds.severe + totalBonus,
     rupture: baseThresholds.rupture + totalBonus,
@@ -866,7 +877,17 @@ export async function rollWeaponAttack(
   });
 
   // Defesa do alvo (SEM armadura) e acerto (1,1 força erro automático; 6,6 NÃO soma no acerto!)
-  const maxShiftBonus = getConfiguredMaxShiftBonus();
+  const baseShiftCap = getConfiguredMaxShiftBonus();
+  const shiftCapInfo = resolveEffectiveShiftCap(items, {
+    baseCap: baseShiftCap,
+    damageType: sys.damageType,
+    weaponCategory: sys.category,
+    skillId: sys.skillId,
+    giftId: sys.giftId ?? null
+  });
+  const maxShiftBonus = shiftCapInfo.effectiveCap;
+  const shiftCapBonus = shiftCapInfo.bonus;
+  const shiftCapModsApplied = shiftCapInfo.applied;
   const targetDefenseInfo = targetActor
     ? resolveTargetDefense(targetActor, {
         damageType: sys.damageType,
@@ -1014,9 +1035,13 @@ export async function rollWeaponAttack(
       });
     }
     if (damageCalc.shiftBonus > 0) {
+      const shiftLabel = shiftCapBonus > 0
+        ? `${game.i18n.localize("ECHOES.Rolls.shifts")} (máx. +${maxShiftBonus} · ${game.i18n.localize("ECHOES.Effects.Items.offensivePotential.label")} +${shiftCapBonus})`
+        : `${game.i18n.localize("ECHOES.Rolls.shifts")} (máx. +${maxShiftBonus})`;
       damageBreakdown.push({
-        label: `${game.i18n.localize("ECHOES.Rolls.shifts")} (máx. +${maxShiftBonus})`,
-        signed: formatSigned(damageCalc.shiftBonus)
+        label: shiftLabel,
+        signed: formatSigned(damageCalc.shiftBonus),
+        isGift: shiftCapBonus > 0 && damageCalc.shiftBonus > baseShiftCap
       });
     }
     if (damageCalc.surpriseBonus > 0) {
@@ -1121,6 +1146,9 @@ export async function rollWeaponAttack(
       ? Number(defenseOverride)
       : null,
     maxShiftBonus,
+    baseShiftCap,
+    shiftCapBonus,
+    shiftCapModsApplied: shiftCapModsApplied.map((m) => ({ label: m.label, value: m.value })),
     damageType: sys.damageType,
     damageTypeLabel: game.i18n.localize(`ECHOES.DamageTypes.${sys.damageType}`),
     targetRange: chosenRange,
@@ -1190,7 +1218,7 @@ export async function rollWeaponAttack(
       flags: {
         echoes: {
           cardType: "attack",
-          rulesVersion: "1.0",
+          rulesVersion: "1.1",
           actorId: actor.id,
           actorUuid: actor.uuid,
           weaponId: weapon.id,
@@ -1620,6 +1648,8 @@ export function buildDamageBreakdownEntries({
   damageCalc,
   hasTarget = false,
   maxShiftBonus = RULES.maxShiftDamageBonus,
+  shiftCapBonus = 0,
+  baseShiftCap = RULES.maxShiftDamageBonus,
   critBonusFormula = null,
   damageModsApplied = []
 } = {}) {
@@ -1648,9 +1678,14 @@ export function buildDamageBreakdownEntries({
       signed: "+0"
     });
   } else if (damageCalc.shiftBonus > 0) {
+    const capBonus = Math.max(0, Math.trunc(Number(shiftCapBonus) || 0));
+    const shiftLabel = capBonus > 0
+      ? `${game.i18n.localize("ECHOES.Rolls.shifts")} (máx. +${maxShiftBonus} · ${game.i18n.localize("ECHOES.Effects.Items.offensivePotential.label")} +${capBonus})`
+      : `${game.i18n.localize("ECHOES.Rolls.shifts")} (máx. +${maxShiftBonus})`;
     entries.push({
-      label: `${game.i18n.localize("ECHOES.Rolls.shifts")} (máx. +${maxShiftBonus})`,
-      signed: formatSigned(damageCalc.shiftBonus)
+      label: shiftLabel,
+      signed: formatSigned(damageCalc.shiftBonus),
+      isGift: capBonus > 0 && damageCalc.shiftBonus > baseShiftCap
     });
   }
   for (const mod of Array.isArray(damageModsApplied) ? damageModsApplied : []) {
@@ -1862,6 +1897,8 @@ export async function rollAttackCardDamageInPlace(attackMessage) {
       damageCalc,
       hasTarget: Boolean(workingCard.hasTarget),
       maxShiftBonus: workingCard.maxShiftBonus ?? RULES.maxShiftDamageBonus,
+      shiftCapBonus: workingCard.shiftCapBonus ?? 0,
+      baseShiftCap: workingCard.baseShiftCap ?? RULES.maxShiftDamageBonus,
       critBonusFormula: workingCard.critBonusFormula,
       damageModsApplied: workingCard.damageModsApplied ?? []
     });
@@ -2070,6 +2107,8 @@ export async function assignTargetToAttackCard(
       damageCalc,
       hasTarget: true,
       maxShiftBonus,
+      shiftCapBonus: card.shiftCapBonus ?? 0,
+      baseShiftCap: card.baseShiftCap ?? RULES.maxShiftDamageBonus,
       critBonusFormula: card.critBonusFormula,
       damageModsApplied: card.damageModsApplied ?? []
     });

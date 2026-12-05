@@ -2,6 +2,21 @@
 
 Todas as alterações notáveis no sistema **Echoes** para Foundry VTT serão documentadas neste arquivo.
 
+## [1.1.0] — Atualização de Balanceamento 1.1 + Radar Chart + UX de Combate e Duelos (Foundry VTT v14)
+
+### Adicionado e Alterado — Balanceamento 1.1
+- **Expansão da escala convencional de Atributos (`0–5`):** Atributos agora seguem a escala convencional `0–5` (equivalente às Skills), mantendo liberdade total do GM para valores sobrenaturais `6+` sem truncamento nem redistribuição de fichas existentes.
+- **Progressão de personagens atualizada (`AGENT_LEVEL_TABLE`):** orçamento cumulativo de Atributos atualizado de Nível 1 (`12`) a Nível 10 (`18`: `12, 12, 13, 13, 14, 15, 15, 16, 17, 18`), preservando inalterado o orçamento de Skills (`18` a `36`). No Nível 1, Atributos podem atingir até rank `4`, liberando rank `5` a partir do Nível 2.
+- **Rebalanceamento das dificuldades (+1):** dificuldades padronizadas atualizadas para **8 / 11 / 14 / 17 / 20 / 23** (Fácil / Padrão / Difícil / Extrema / Lendária / Sobrenatural) e estabilização por **Medicina** atualizada para **Dif. 14**; dificuldades customizadas, Defesas, Limiares e Death Saves permanecem independentes.
+- **Defesas fixas preservadas:** `Defesa Física = 9 + Reflexos` e `Defesa Mental = 9 + Espírito`, sem aplicação de multiplicador de Resistência.
+- **Limiares de dano com Resistência derivada (`calculateResistance`):** introduzidas **Resistência Física = arredondar(Físico × 0,6)** e **Resistência Mental = arredondar(Espírito × 0,6)** como valores derivados internos; **Maior = 9 + Resistência**, **Severa = 12 + Resistência**, **Ruptura = 15 + Resistência** (+ bônus diretos de armadura e Dons, nunca multiplicados por `0,6`). NPCs simplificados preservam limiares editáveis do GM.
+- **Ampliação do cap de dano por Shifts (`+3` → `+5`):** o limite convencional de conversão de Shifts em dano agora é `+5` (os Shifts reais permanecem sem teto), propagado por todos os fluxos de ataque, ataques adicionais, ataques sem alvo, atribuição tardia, AoO, Golpe Decisivo letal e rerrolagens. Tabela de Momentum dos Duelos inalterada.
+- **33º Efeito de Manifestação — `Potencial Ofensivo` (`offensivePotential`):** categoria **Ofensiva e Controle**, amplia o Cap Ofensivo Efetivo (`+1 → 6 / 1 PM`, `+2 → 7 / 3 PM`, `+3 → 8 / 6 PM`), respeita escopo (`weaponCategory`, `damageType`, `skillId`, `scope`) e regra de não acúmulo (usa o maior aplicável).
+- **Rebalanceamento da Escopeta (`3d6+2` → `3d6+1`):** atualizada em `packs-src/arsenal.json`, `module/services/ranges.mjs` e compêndio oficial `echoes.arsenal`, acompanhada de migração segura e idempotente (`buildV11ShotgunMigrationUpdate`) que atualiza apenas escopetas padrão não personalizadas.
+- **Ajuste estético — Cicatrizes Permanentes:** removido integralmente o texto auxiliar abaixo do título na aba Bio, preservando título, campo editável e dados registrados.
+- **Radar Chart pentagonal dinâmico (`Perfil de Capacidades`):** gráfico SVG nativo na aba **Atributos e Skills** (coluna esquerda, abaixo dos Atributos), atualizado automaticamente para a nova escala `0–5` e com expansão dinâmica para valores extraordinários `6+`.
+- **Melhorias incrementais de combate e duelos incluídas nesta release:** PV Base editável livremente pelo GM (sem teto e sem curar), aplicação direta de dano em 1 clique + engrenagem `"Configurar aplicação"` + janela compacta única de Sequela em Severa/Downed, troca de estilo de ataque entre Trocas nos Duelos, limpeza visual e Guia Rápido dinâmico de Duelos, além dos ajustes 1.0 (compêndios compactados + auto-seed, Sequelas por Atributo, Surpresa `+4` no acerto, card único de ataque/dano, Rerrolar GM in-place e 32º efeito `Ataque Adicional`).
+
 ## [1.0.0-rc.1] — Echoes 1.0 Release Candidate (Foundry VTT v14)
 
 ### Adicionado e Alterado — Gates G0–G5

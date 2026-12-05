@@ -4,9 +4,9 @@
  */
 
 export const SYSTEM_ID = "echoes";
-export const SYSTEM_VERSION = "1.0.0-rc.1";
+export const SYSTEM_VERSION = "1.1.0";
 export const SCHEMA_VERSION = 3;
-export const RULES_SCHEMA_VERSION = 100;
+export const RULES_SCHEMA_VERSION = 110;
 
 export const ACTOR_TYPES = Object.freeze(["character", "npc"]);
 export const ITEM_TYPES = Object.freeze(["weapon", "armor", "gear", "gift", "manifestation"]);
@@ -134,6 +134,7 @@ export const MANIFESTATION_EFFECT_TYPES = Object.freeze([
   "movementBonus",
   "effectiveAttribute",
   "supernaturalAttack",
+  "shiftCapBonus",
   "narrativePermission",
   "specialManual"
 ]);
@@ -142,37 +143,38 @@ export const DUEL_STANCES = Object.freeze(["aggressive", "defensive", "technical
 export const DUEL_BIDS = Object.freeze([0, 1, 2]);
 
 /**
- * Tabela oficial de Níveis de Experiência de Agente (1–10) — Fase H2.1.
+ * Tabela oficial de Níveis de Experiência de Agente (1–10) — Echoes 1.1.0.
  * Mantém progressão separada da Classe/Patente MI13 (`bio.rank` / `bio.division`).
- * Nível 1 = criação (7 Atributos / 18 Skills, máx. 1 Skill em 4, sem Skill 5).
- * Nível 2+ libera Skill 5 normalmente; +2 Skills/nível; +1 Atributo nos níveis 3, 5, 7 e 9.
+ * Nível 1 = criação (12 Atributos até rank 4 / 18 Skills, máx. 1 Skill em 4, sem Skill 5).
+ * Nível 2+ libera Atributo 5 e Skill 5 normalmente; +2 Skills/nível; Atributos conforme tabela 1.1.
  */
 export const AGENT_LEVEL_TABLE = Object.freeze({
-  1: Object.freeze({ level: 1, attributeBudget: 7, skillBudget: 18, allowSkillFive: false, maxSkillsAtFour: 1 }),
-  2: Object.freeze({ level: 2, attributeBudget: 7, skillBudget: 20, allowSkillFive: true, maxSkillsAtFour: null }),
-  3: Object.freeze({ level: 3, attributeBudget: 8, skillBudget: 22, allowSkillFive: true, maxSkillsAtFour: null }),
-  4: Object.freeze({ level: 4, attributeBudget: 8, skillBudget: 24, allowSkillFive: true, maxSkillsAtFour: null }),
-  5: Object.freeze({ level: 5, attributeBudget: 9, skillBudget: 26, allowSkillFive: true, maxSkillsAtFour: null }),
-  6: Object.freeze({ level: 6, attributeBudget: 9, skillBudget: 28, allowSkillFive: true, maxSkillsAtFour: null }),
-  7: Object.freeze({ level: 7, attributeBudget: 10, skillBudget: 30, allowSkillFive: true, maxSkillsAtFour: null }),
-  8: Object.freeze({ level: 8, attributeBudget: 10, skillBudget: 32, allowSkillFive: true, maxSkillsAtFour: null }),
-  9: Object.freeze({ level: 9, attributeBudget: 11, skillBudget: 34, allowSkillFive: true, maxSkillsAtFour: null }),
-  10: Object.freeze({ level: 10, attributeBudget: 11, skillBudget: 36, allowSkillFive: true, maxSkillsAtFour: null })
+  1: Object.freeze({ level: 1, attributeBudget: 12, skillBudget: 18, allowAttributeFive: false, maxAttributeAtCreation: 4, allowSkillFive: false, maxSkillsAtFour: 1 }),
+  2: Object.freeze({ level: 2, attributeBudget: 12, skillBudget: 20, allowAttributeFive: true, maxAttributeAtCreation: null, allowSkillFive: true, maxSkillsAtFour: null }),
+  3: Object.freeze({ level: 3, attributeBudget: 13, skillBudget: 22, allowAttributeFive: true, maxAttributeAtCreation: null, allowSkillFive: true, maxSkillsAtFour: null }),
+  4: Object.freeze({ level: 4, attributeBudget: 13, skillBudget: 24, allowAttributeFive: true, maxAttributeAtCreation: null, allowSkillFive: true, maxSkillsAtFour: null }),
+  5: Object.freeze({ level: 5, attributeBudget: 14, skillBudget: 26, allowAttributeFive: true, maxAttributeAtCreation: null, allowSkillFive: true, maxSkillsAtFour: null }),
+  6: Object.freeze({ level: 6, attributeBudget: 15, skillBudget: 28, allowAttributeFive: true, maxAttributeAtCreation: null, allowSkillFive: true, maxSkillsAtFour: null }),
+  7: Object.freeze({ level: 7, attributeBudget: 15, skillBudget: 30, allowAttributeFive: true, maxAttributeAtCreation: null, allowSkillFive: true, maxSkillsAtFour: null }),
+  8: Object.freeze({ level: 8, attributeBudget: 16, skillBudget: 32, allowAttributeFive: true, maxAttributeAtCreation: null, allowSkillFive: true, maxSkillsAtFour: null }),
+  9: Object.freeze({ level: 9, attributeBudget: 17, skillBudget: 34, allowAttributeFive: true, maxAttributeAtCreation: null, allowSkillFive: true, maxSkillsAtFour: null }),
+  10: Object.freeze({ level: 10, attributeBudget: 18, skillBudget: 36, allowAttributeFive: true, maxAttributeAtCreation: null, allowSkillFive: true, maxSkillsAtFour: null })
 });
 
 /**
- * Parâmetros numéricos (decisões confirmadas v0.3 + padrões de criação).
+ * Parâmetros numéricos (Echoes 1.1.0).
  */
 export const RULES = Object.freeze({
-  // Limites convencionais (GM pode salvar inteiros >= 0 acima destes valores sem clamp)
+  // Limites convencionais 1.1 (0–5 para Atributos e Skills; GM pode salvar 6+ sem clamp)
   attributeMin: 0,
-  attributeMax: 3,
+  attributeMax: 5,
   skillMin: 0,
   skillMax: 5,
 
-  // Resistência v1.0: 3 PV base compartilhados, Limiares Maior/Severa/Ruptura, Sequelas (teto -2)
+  // Resistência v1.1: 3 PV base compartilhados, Resistência derivada = round(Atributo × 0.6), Limiares Maior/Severa/Ruptura
   hpBaseDefault: 3,
   defenseBase: 9,
+  resistanceAttributeMultiplier: 0.6,
   thresholdBases: Object.freeze({
     major: 9,
     severe: 12,
@@ -248,18 +250,25 @@ export const RULES = Object.freeze({
   giftDegreeMax: 5,
   pmPerDegree: 3,
 
-  // Criação de personagem (7/18)
-  creationAttributeBudget: 7,
+  // Criação de personagem (v1.1: 12 Atributos até rank 4 / 18 Skills)
+  creationAttributeBudget: 12,
   creationSkillBudget: 18,
+  creationMaxAttribute: 4,
   creationMaxSkill: 4,
   creationMaxSkillsAtFour: 1,
 
-  // Determinação e Dificuldades
+  // Determinação, Cap Ofensivo e Dificuldades (v1.1: +1 em todas as dificuldades padronizadas, cap +5)
   determinationInitial: 3,
   determinationMax: 3,
-  maxShiftDamageBonus: 3,
-  difficulties: Object.freeze([7, 10, 13, 16, 19, 22]),
-  medicineStabilizeDifficulty: 13,
+  maxShiftDamageBonus: 5,
+  offensivePotentialBonuses: Object.freeze({
+    minor: 1,
+    major: 2,
+    extreme: 3,
+    custom: 0
+  }),
+  difficulties: Object.freeze([8, 11, 14, 17, 20, 23]),
+  medicineStabilizeDifficulty: 14,
   armorNormalMaxBonus: 3,
 
   // Orientações de PM por intensidade e ativação (referência visual; não auto-deduz)

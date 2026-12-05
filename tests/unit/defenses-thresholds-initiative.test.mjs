@@ -21,16 +21,18 @@ describe("Defesas, Limiares (L/M/S/C), Armadura v0.3 e Valores Extraordinários 
     expect(calculateArmorDefenseBonus().bonus).toBe(0);
   });
 
-  it("calcula Limiares v1.0 (Maior 9 / Severa 12 / Ruptura 15 + Atributo) inclusive para valores extraordinários do GM", () => {
-    expect(calculateThresholds(2)).toMatchObject({ major: 11, severe: 14, rupture: 17 });
-    expect(calculateThresholds(1)).toMatchObject({ major: 10, severe: 13, rupture: 16 });
-    // GM extraordinário: Físico 7 -> 16/19/22
-    expect(calculateThresholds(7)).toMatchObject({ major: 16, severe: 19, rupture: 22 });
-    // GM extraordinário: Espírito 10 -> 19/22/25
-    expect(calculateThresholds(10)).toMatchObject({ major: 19, severe: 22, rupture: 25 });
+  it("calcula Limiares v1.1 (Maior 9 / Severa 12 / Ruptura 15 + Resistência = round(attr * 0.6)) inclusive para valores extraordinários do GM", () => {
+    // Físico 2 -> R=1 -> 10/13/16
+    expect(calculateThresholds(2)).toMatchObject({ resistance: 1, major: 10, severe: 13, rupture: 16 });
+    // Físico 1 -> R=1 -> 10/13/16
+    expect(calculateThresholds(1)).toMatchObject({ resistance: 1, major: 10, severe: 13, rupture: 16 });
+    // GM extraordinário: Físico 7 -> R=4 -> 13/16/19
+    expect(calculateThresholds(7)).toMatchObject({ resistance: 4, major: 13, severe: 16, rupture: 19 });
+    // GM extraordinário: Espírito 10 -> R=6 -> 15/18/21
+    expect(calculateThresholds(10)).toMatchObject({ resistance: 6, major: 15, severe: 18, rupture: 21 });
   });
 
-  it("v0.3: armadura equipada aumenta os 4 Limiares Físicos, NUNCA a Defesa, sem empilhar coletes", () => {
+  it("v1.1: armadura equipada aumenta os Limiares Físicos diretamente (sem multiplicar por 0.6), NUNCA a Defesa, sem empilhar coletes", () => {
     const items = [
       { type: "armor", name: "Jaqueta Reforçada", system: { equipped: true, physicalThresholdBonus: 1, mentalThresholdBonus: 0 } },
       { type: "armor", name: "Blindagem Pesada", system: { equipped: true, physicalThresholdBonus: 3, mentalThresholdBonus: 0 } },
@@ -53,17 +55,17 @@ describe("Defesas, Limiares (L/M/S/C), Armadura v0.3 e Valores Extraordinários 
     // Defesa Física permanece 11 mesmo com armadura +3!
     expect(derived.defenses.physical.total).toBe(11);
     expect(derived.defenses.physical.armor).toBe(0);
-    // Limiares Físicos sobem +3 (8/11/14/17 -> 11/14/17/20)
-    expect(derived.thresholds.physical.light).toBe(11);
-    expect(derived.thresholds.physical.moderate).toBe(14);
-    expect(derived.thresholds.physical.severe).toBe(17);
-    expect(derived.thresholds.physical.critical).toBe(20);
-    // Mentais intocados (7/10/13/16)
+    // Físico 2 -> R=1 -> base 7/10/13/16 + armadura +3 -> 10/13/16/19
+    expect(derived.thresholds.physical.light).toBe(10);
+    expect(derived.thresholds.physical.moderate).toBe(13);
+    expect(derived.thresholds.physical.severe).toBe(16);
+    expect(derived.thresholds.physical.critical).toBe(19);
+    // Mentais intocados (Espírito 1 -> R=1 -> 7/10/13/16)
     expect(derived.thresholds.mental.light).toBe(7);
     expect(derived.thresholds.mental.critical).toBe(16);
   });
 
-  it("v0.3 exemplo canônico: Físico 2 + armadura leve +1 resulta em limiares 9 / 12 / 15 / 18", () => {
+  it("v1.1 exemplo canônico: Físico 2 (R=1) + armadura leve +1 resulta em limiares 8 / 11 / 14 / 17", () => {
     const derived = calculateCharacterDerived(
       {
         attributes: { physical: 2, reflexes: 2, intellect: 1, presence: 1, spirit: 1 },
@@ -74,14 +76,14 @@ describe("Defesas, Limiares (L/M/S/C), Armadura v0.3 e Valores Extraordinários 
 
     expect(derived.defenses.physical.total).toBe(11);
     expect(derived.defenses.mental.total).toBe(10);
-    expect(derived.thresholds.physical.light).toBe(9);
-    expect(derived.thresholds.physical.moderate).toBe(12);
-    expect(derived.thresholds.physical.severe).toBe(15);
-    expect(derived.thresholds.physical.critical).toBe(18);
+    expect(derived.thresholds.physical.light).toBe(8);
+    expect(derived.thresholds.physical.moderate).toBe(11);
+    expect(derived.thresholds.physical.severe).toBe(14);
+    expect(derived.thresholds.physical.critical).toBe(17);
     expect(derived.initiativeBonus).toBe(5);
   });
 
-  it("separa corretamente Manifestações: amplifyDefense só altera Defesa; strengthenThresholds só altera Limiares", () => {
+  it("separa corretamente Manifestações: amplifyDefense só altera Defesa; strengthenThresholds só altera Limiares (bônus direto)", () => {
     const items = [
       { id: "g1", type: "gift", name: "Égide", system: { active: true } },
       {
@@ -109,12 +111,12 @@ describe("Defesas, Limiares (L/M/S/C), Armadura v0.3 e Valores Extraordinários 
       items
     );
 
-    // amplifyDefense (+2 físico) -> Defesa Física 11+2=13, Limiares Físicos intocados (8/11/14/17)
+    // amplifyDefense (+2 físico) -> Defesa Física 11+2=13, Limiares Físicos intocados (R=1 -> 7/10/13/16)
     expect(derived.defenses.physical.total).toBe(13);
-    expect(derived.thresholds.physical.light).toBe(8);
-    expect(derived.thresholds.physical.critical).toBe(17);
+    expect(derived.thresholds.physical.light).toBe(7);
+    expect(derived.thresholds.physical.critical).toBe(16);
 
-    // strengthenThresholds (+1 mental) -> Limiares Mentais 8/11/14/17, Defesa Mental intocada (10)
+    // strengthenThresholds (+1 mental direto) -> Limiares Mentais (R=1 -> 7/10/13/16 +1 -> 8/11/14/17), Defesa Mental intocada (10)
     expect(derived.defenses.mental.total).toBe(10);
     expect(derived.thresholds.mental.light).toBe(8);
     expect(derived.thresholds.mental.critical).toBe(17);

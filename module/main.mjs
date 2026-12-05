@@ -20,7 +20,13 @@ import {
 } from "./sheets/item-sheet.mjs";
 import { EFFECT_CATALOG } from "./services/effects-catalog.mjs";
 import { DEFAULT_WEAPON_PRESETS, getWeaponPresetData } from "./services/ranges.mjs";
-import { migrateWorldToV03, migrateWorldToV1, openLegacyHpMigrationWizard } from "./services/migrations.mjs";
+import {
+  buildV11ShotgunMigrationUpdate,
+  migrateWorldToV03,
+  migrateWorldToV1,
+  openLegacyHpMigrationWizard
+} from "./services/migrations.mjs";
+import { calculateResistance } from "./services/calculations.mjs";
 import { ensureOfficialCompendiumsPopulated } from "./services/compendium-seed.mjs";
 import {
   applyAttackConsequenceDirect,
@@ -65,6 +71,7 @@ import {
   resetActorExtraAttackSceneUses,
   resetActorExtraAttackTurn,
   resolveActorExtraAttackCapability,
+  resolveEffectiveShiftCap,
   summarizeActorGiftModifiers,
   triggerManifestationUse
 } from "./services/gifts.mjs";
@@ -253,6 +260,9 @@ Hooks.once("init", async () => {
     getWeaponPresetData,
     migrateWorldToV03,
     migrateWorldToV1,
+    buildV11ShotgunMigrationUpdate,
+    calculateResistance,
+    resolveEffectiveShiftCap,
     openLegacyHpMigrationWizard,
     ensureOfficialCompendiumsPopulated,
     applyV1DamagePlan,

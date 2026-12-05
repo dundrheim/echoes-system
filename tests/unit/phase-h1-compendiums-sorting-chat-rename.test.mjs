@@ -77,7 +77,7 @@ describe("Fase H1 — Compêndios oficiais (packs-src & system.json)", () => {
     });
     expect(byName["Escopeta"].system).toMatchObject({
       damageFormula: "3d6",
-      flatDamageBonus: 2,
+      flatDamageBonus: 1,
       range: "short",
       firearmSize: "long",
       usesAttributeInDamage: false

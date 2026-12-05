@@ -494,6 +494,8 @@ export async function gmRerollChatMessage(
           damageCalc,
           hasTarget: Boolean(card.hasTarget),
           maxShiftBonus,
+          shiftCapBonus: card.shiftCapBonus ?? 0,
+          baseShiftCap: card.baseShiftCap ?? RULES.maxShiftDamageBonus,
           critBonusFormula: card.critBonusFormula,
           damageModsApplied: card.damageModsApplied ?? []
         });

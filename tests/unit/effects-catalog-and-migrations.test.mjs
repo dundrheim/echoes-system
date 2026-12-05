@@ -19,12 +19,13 @@ import {
   resolveStackedModifiers
 } from "../../module/services/modifiers.mjs";
 
-describe("Biblioteca Modular de 32 Efeitos (v1.0: +increaseMaxHP +extraAttack) e Dimensões", () => {
-  it("contém exatamente 32 tipos canônicos únicos distribuídos em 4 categorias (9 + 9 + 6 + 8)", () => {
-    expect(EFFECT_CATALOG).toHaveLength(32);
-    expect(new Set(CANONICAL_EFFECT_IDS).size).toBe(32);
+describe("Biblioteca Modular de 33 Efeitos (v1.1: +offensivePotential) e Dimensões", () => {
+  it("contém exatamente 33 tipos canônicos únicos distribuídos em 4 categorias (9 + 10 + 6 + 8)", () => {
+    expect(EFFECT_CATALOG).toHaveLength(33);
+    expect(new Set(CANONICAL_EFFECT_IDS).size).toBe(33);
     expect(CANONICAL_EFFECT_IDS).toContain("increaseMaxHP");
     expect(CANONICAL_EFFECT_IDS).toContain("extraAttack");
+    expect(CANONICAL_EFFECT_IDS).toContain("offensivePotential");
     expect(EFFECT_CATEGORIES).toHaveLength(4);
 
     for (const cat of EFFECT_CATEGORIES) {
@@ -129,14 +130,14 @@ describe("Migrações Idempotentes v0.3.0 (Parte I §3 e Parte II §15)", () => 
     };
     expect(buildWeaponMigrationUpdate(migratedHomebrew)).toBeNull();
 
-    // Preset oficial atualiza para v0.3
+    // Preset oficial atualiza para v1.1 (Escopeta 3d6+1)
     const presetShotgun = {
       _source: { system: { schemaVersion: 1, presetId: "shotgun", damageFormula: "3d4", flatDamageBonus: 0, usesAttributeInDamage: true } }
     };
     const res2 = buildWeaponMigrationUpdate(presetShotgun);
     expect(res2.manualReviewCandidate).toBe(false);
     expect(res2.update["system.damageFormula"]).toBe("3d6");
-    expect(res2.update["system.flatDamageBonus"]).toBe(2);
+    expect(res2.update["system.flatDamageBonus"]).toBe(1);
     expect(res2.update["system.firearmSize"]).toBe("long");
   });
 

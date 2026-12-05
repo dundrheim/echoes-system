@@ -170,6 +170,7 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
           showAttribute: fields.has("attributeId"),
           showSkill: fields.has("skillId"),
           showDamageType: fields.has("damageType"),
+          allowAnyDamageType: inst.type === "offensivePotential",
           showWeaponCategory: fields.has("weaponCategory"),
           showDamageFormula: fields.has("damageFormula"),
           showRange: fields.has("range"),

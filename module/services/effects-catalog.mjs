@@ -15,7 +15,7 @@ export const EFFECT_CATEGORIES = Object.freeze([
   Object.freeze({
     id: "offensiveControl",
     labelKey: "ECHOES.Effects.Categories.offensiveControl",
-    expectedCount: 9
+    expectedCount: 10
   }),
   Object.freeze({
     id: "mobilityTransformation",
@@ -281,6 +281,19 @@ export const EFFECT_CATALOG = Object.freeze([
     supportsMultipleInstances: true,
     configFields: ["intensity", "scope", "notes"],
     defaultConfig: { intensity: "minor", scope: "", notes: "" }
+  }),
+  Object.freeze({
+    id: "offensivePotential",
+    category: "offensiveControl",
+    label: "Potencial Ofensivo",
+    labelKey: "ECHOES.Effects.Items.offensivePotential.label",
+    description: "Amplia o limite máximo de bônus de dano proveniente dos Shifts em ataques compatíveis: Menor (+1 → máx. 6, 1 PM), Maior (+2 → máx. 7, 3 PM) ou Extrema (+3 → máx. 8, 6 PM). Não concede acerto nem dano direto.",
+    descriptionKey: "ECHOES.Effects.Items.offensivePotential.description",
+    automationStatus: "automated",
+    applicability: "attack",
+    supportsMultipleInstances: true,
+    configFields: ["intensity", "weaponCategory", "damageType", "skillId", "scope", "notes"],
+    defaultConfig: { intensity: "minor", bonus: 1, weaponCategory: "", damageType: "", skillId: "", scope: "", notes: "" }
   }),
 
   // =========================================================================

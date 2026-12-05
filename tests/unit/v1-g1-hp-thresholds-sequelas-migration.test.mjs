@@ -40,23 +40,23 @@ describe("Echoes v1.0 — Gate G1: PV Unificados (3), Limiares M/S/R, Sequelas, 
     expect(derived.defenses.physical.total).toBe(10);
     expect(derived.defenses.physical.armor).toBe(0);
 
-    // Físico 2 + armadura +2 -> Maior 13, Severa 16, Ruptura 19
-    expect(derived.thresholds.physical.major).toBe(13);
-    expect(derived.thresholds.physical.severe).toBe(16);
-    expect(derived.thresholds.physical.rupture).toBe(19);
+    // v1.1: Físico 2 -> Resistência = round(2 * 0.6) = 1; + armadura +2 -> Maior 12, Severa 15, Ruptura 18
+    expect(derived.thresholds.physical.major).toBe(12);
+    expect(derived.thresholds.physical.severe).toBe(15);
+    expect(derived.thresholds.physical.rupture).toBe(18);
 
-    // Espírito 1 -> Mental 10 / 13 / 16 (sem armadura física)
+    // Espírito 1 -> Resistência = round(1 * 0.6) = 1 -> Mental 10 / 13 / 16 (sem armadura física)
     expect(derived.thresholds.mental.major).toBe(10);
     expect(derived.thresholds.mental.severe).toBe(13);
     expect(derived.thresholds.mental.rupture).toBe(16);
 
-    // Classificação exata de faixas (13/16/19)
-    expect(classifyDamageTier(12, derived.thresholds.physical)).toBe("belowMajor");
-    expect(classifyDamageTier(13, derived.thresholds.physical)).toBe("major");
-    expect(classifyDamageTier(15, derived.thresholds.physical)).toBe("major");
-    expect(classifyDamageTier(16, derived.thresholds.physical)).toBe("severe");
-    expect(classifyDamageTier(18, derived.thresholds.physical)).toBe("severe");
-    expect(classifyDamageTier(19, derived.thresholds.physical)).toBe("rupture");
+    // Classificação exata de faixas (12/15/18)
+    expect(classifyDamageTier(11, derived.thresholds.physical)).toBe("belowMajor");
+    expect(classifyDamageTier(12, derived.thresholds.physical)).toBe("major");
+    expect(classifyDamageTier(14, derived.thresholds.physical)).toBe("major");
+    expect(classifyDamageTier(15, derived.thresholds.physical)).toBe("severe");
+    expect(classifyDamageTier(17, derived.thresholds.physical)).toBe("severe");
+    expect(classifyDamageTier(18, derived.thresholds.physical)).toBe("rupture");
     expect(classifyDamageTier(25, derived.thresholds.physical)).toBe("rupture");
   });
 

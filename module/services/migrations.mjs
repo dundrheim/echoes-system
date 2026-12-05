@@ -85,6 +85,59 @@ export function buildWeaponMigrationUpdate(weaponDoc) {
 }
 
 /**
+ * Migração segura e idempotente v1.1 para Escopeta padrão (3d6+2 → 3d6+1):
+ * - Atualiza SOMENTE quando identificável como a Escopeta oficial sem personalizações
+ *   (`presetId === "shotgun"` ou `flags.echoes.catalogId === "echWpnShotgun007"`, `3d6`, `flatDamageBonus === 2`,
+ *   `range === "short"`, `category === "firearm"`).
+ * - Nunca sobrescreve armas personalizadas pelo GM ou jogadores.
+ * - Caso encontre uma arma `3d6+2` curta de fogo sem origem oficial confirmada, preserva o item
+ *   e sinaliza `manualReviewCandidate = true` para aviso informativo ao GM.
+ */
+export function buildV11ShotgunMigrationUpdate(weaponDoc) {
+  if (!weaponDoc || weaponDoc.type !== "weapon") {
+    return { update: null, manualReviewCandidate: false };
+  }
+  const src = weaponDoc._source?.system ?? weaponDoc.system ?? {};
+  const flags = weaponDoc._source?.flags?.echoes ?? weaponDoc.flags?.echoes ?? {};
+
+  if (flags.v11ShotgunMigrated === true) {
+    return { update: null, manualReviewCandidate: false };
+  }
+
+  const formula = String(src.damageFormula ?? "").trim().toLowerCase();
+  const flatBonus = Number(src.flatDamageBonus);
+  const isOldShotgunStats =
+    formula === "3d6" &&
+    flatBonus === 2 &&
+    src.range === "short" &&
+    src.category === "firearm" &&
+    (src.damageType ?? "physical") === "physical";
+
+  if (!isOldShotgunStats) {
+    return { update: null, manualReviewCandidate: false };
+  }
+
+  const isOfficialOrigin =
+    src.presetId === "shotgun" ||
+    flags.catalogId === "echWpnShotgun007" ||
+    weaponDoc._id === "echWpnShotgun007" ||
+    weaponDoc.id === "echWpnShotgun007";
+
+  if (isOfficialOrigin) {
+    return {
+      update: {
+        "system.flatDamageBonus": DEFAULT_WEAPON_PRESETS.shotgun.flatDamageBonus,
+        "flags.echoes.v11ShotgunMigrated": true
+      },
+      manualReviewCandidate: false
+    };
+  }
+
+  // Origem não confirmada (possível arma personalizada): preservar e sinalizar revisão manual
+  return { update: null, manualReviewCandidate: true };
+}
+
+/**
  * Detecta se um Actor legado (v0.1–v0.3) possui consequências ocupadas que exigem
  * preservação em backup e revisão manual pelo GM antes da conversão para PV/Sequelas v1.0.
  */
@@ -319,19 +372,33 @@ async function migrateSingleItem(item, report) {
 
   if (item.type === "weapon") {
     const res = buildWeaponMigrationUpdate(item);
-    if (res?.update) {
-      await item.update(res.update);
+    const v11Shotgun = buildV11ShotgunMigrationUpdate(item);
+    const combinedUpdate = res?.update || v11Shotgun?.update
+      ? { ...(res?.update ?? {}), ...(v11Shotgun?.update ?? {}) }
+      : null;
+
+    if (combinedUpdate) {
+      await item.update(combinedUpdate);
       report.migratedItems += 1;
-      if (res.manualReviewCandidate) {
-        report.manualReviewCandidates.push({
-          id: item.id,
-          uuid: item.uuid ?? item.id,
-          name: item.name,
-          reason: "Arma personalizada: fórmula preservada sem sobrescrita automática"
-        });
-      }
     } else {
       report.skipped += 1;
+    }
+
+    if (res?.manualReviewCandidate) {
+      report.manualReviewCandidates.push({
+        id: item.id,
+        uuid: item.uuid ?? item.id,
+        name: item.name,
+        reason: "Arma personalizada: fórmula preservada sem sobrescrita automática"
+      });
+    }
+    if (v11Shotgun?.manualReviewCandidate) {
+      report.manualReviewCandidates.push({
+        id: item.id,
+        uuid: item.uuid ?? item.id,
+        name: item.name,
+        reason: "Possível Escopeta 3d6+2 sem origem oficial: preservada intacta (revise manualmente se desejar ajustar para 3d6+1)"
+      });
     }
     return;
   }
@@ -419,7 +486,44 @@ export async function migrateWorldToV1({ force = false } = {}) {
   }
 
   report.executed = true;
-  console.info(`Echoes | Iniciando migração idempotente v1.0 (versão alvo: ${SYSTEM_VERSION}, anterior: ${lastVersion})`);
+  console.info(`Echoes | Iniciando migração idempotente (versão alvo: ${SYSTEM_VERSION}, anterior: ${lastVersion})`);
+
+  // 0. Atualização segura v1.1 da setting de cap base de Shifts (3 padrão antigo → 5 padrão 1.1)
+  try {
+    const isUpgradeToV11 = typeof foundry?.utils?.isNewerVersion === "function"
+      ? foundry.utils.isNewerVersion("1.1.0", lastVersion)
+      : lastVersion !== "1.1.0";
+    if (isUpgradeToV11 && game.settings.get(SYSTEM_ID, "maxShiftDamageBonus") === 3) {
+      await game.settings.set(SYSTEM_ID, "maxShiftDamageBonus", RULES.maxShiftDamageBonus);
+    }
+  } catch (err) {
+    console.warn("Echoes | Falha ao ajustar maxShiftDamageBonus padrão na migração v1.1:", err);
+  }
+
+  // 0b. Atualiza Escopeta oficial não personalizada no compêndio echoes.arsenal (se ainda 3d6+2)
+  try {
+    const arsenalPack = game.packs?.get(`${SYSTEM_ID}.arsenal`);
+    if (arsenalPack) {
+      const docs = await arsenalPack.getDocuments();
+      const toMigrate = docs
+        .map((doc) => ({ doc, res: buildV11ShotgunMigrationUpdate(doc) }))
+        .filter((entry) => Boolean(entry.res?.update));
+      if (toMigrate.length > 0) {
+        const wasLocked = Boolean(arsenalPack.locked);
+        try {
+          if (wasLocked) await arsenalPack.configure({ locked: false });
+          for (const { doc, res } of toMigrate) {
+            await doc.update(res.update);
+            report.migratedItems += 1;
+          }
+        } finally {
+          if (wasLocked) await arsenalPack.configure({ locked: true });
+        }
+      }
+    }
+  } catch (err) {
+    console.warn("Echoes | Falha ao atualizar Escopeta oficial no compêndio echoes.arsenal:", err);
+  }
 
   // 1. World Actors e itens embutidos
   for (const actor of game.actors ?? []) {

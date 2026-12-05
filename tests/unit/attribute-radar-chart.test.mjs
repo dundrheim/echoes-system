@@ -5,11 +5,11 @@ import { buildAttributeRadarData } from "../../module/services/calculations.mjs"
 describe("Radar Chart Pentagonal de Atributos (Perfil de Capacidades)", () => {
   it("posiciona os 5 eixos em sentido horário com FIS no vértice superior e usa a escala convencional vigente", () => {
     const radar = buildAttributeRadarData([
-      { id: "physical", short: "FÍS", label: "Físico", value: 3 },
-      { id: "reflexes", short: "REF", label: "Reflexos", value: 2 },
-      { id: "intellect", short: "INT", label: "Intelecto", value: 1 },
+      { id: "physical", short: "FÍS", label: "Físico", value: 5 },
+      { id: "reflexes", short: "REF", label: "Reflexos", value: 3 },
+      { id: "intellect", short: "INT", label: "Intelecto", value: 2 },
       { id: "presence", short: "PRE", label: "Presença", value: 0 },
-      { id: "spirit", short: "ESP", label: "Espírito", value: 2 }
+      { id: "spirit", short: "ESP", label: "Espírito", value: 4 }
     ]);
 
     expect(radar.scaleMax).toBe(RULES.attributeMax);
@@ -17,7 +17,7 @@ describe("Radar Chart Pentagonal de Atributos (Perfil de Capacidades)", () => {
     expect(radar.isExpanded).toBe(false);
     expect(radar.conventionalBoundaryPoints).toBeNull();
     expect(radar.axes.map((a) => a.id)).toEqual(ATTRIBUTE_IDS);
-    expect(radar.rings.map((r) => r.value)).toEqual([1, 2, 3]);
+    expect(radar.rings.map((r) => r.value)).toEqual([1, 2, 3, 4, 5]);
 
     // FIS exatamente no vértice superior (x === centerX, y === centerY - radius)
     const fis = radar.axes[0];
@@ -26,7 +26,7 @@ describe("Radar Chart Pentagonal de Atributos (Perfil de Capacidades)", () => {
     expect(fis.spokeY).toBe(radar.centerY - radar.radius);
     expect(fis.pointX).toBe(radar.centerX);
     expect(fis.pointY).toBe(radar.centerY - radar.radius);
-    expect(fis.tooltip).toBe("Físico: 3");
+    expect(fis.tooltip).toBe("Físico: 5");
 
     // Sentido horário: REF (direita superior), INT (direita inferior), PRE (esquerda inferior), ESP (esquerda superior)
     const [, ref, int, pre, esp] = radar.axes;

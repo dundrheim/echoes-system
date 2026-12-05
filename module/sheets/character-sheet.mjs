@@ -478,7 +478,8 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       { key: "thresholdMental", labelKey: "ECHOES.Header.mentalThresholds", suffix: "" },
       { key: "maxHp", labelKey: "ECHOES.V1.hpLabel", suffix: "" },
       { key: "initiative", labelKey: "ECHOES.Header.initiative", suffix: "" },
-      { key: "mobility", labelKey: "ECHOES.PhaseE.mobilityBandsLabel", suffix: "" }
+      { key: "mobility", labelKey: "ECHOES.PhaseE.mobilityBandsLabel", suffix: "" },
+      { key: "shiftCap", labelKey: "ECHOES.Effects.Items.offensivePotential.label", suffix: "" }
     ];
     for (const spec of pillSpecs) {
       const cat = rawGiftSummary.categories[spec.key];

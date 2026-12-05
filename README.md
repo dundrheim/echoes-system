@@ -20,7 +20,8 @@
 | **Fase F** | Combat Tracker v14, economia de ações (A/M/R + reset de turno), Engajamento explícito, Flanqueamento (+1/+2), Corrida, Recuo Cuidadoso, Ataques de Oportunidade e 5 faixas abstratas | **Concluída e validada (`fdf44a4`)** |
 | **Fase G** | Arena dedicada de Duelos 1.0 (`ApplicationV2`), Jokenpô, apostas secretas via `CONFIG.queries` v14 (zero vazamento), Momentum/Tensão, reconexão pós-F5 e Golpe Decisivo integrado ao combate v0.3 | **Concluída e validada (`e8ae954`)** |
 | **Fase H** | Estabilização Alpha (`v0.4.0-alpha.1`): 3 compêndios oficiais LevelDB (`Arsenal`, `Armaduras`, `Equipamentos`), Skills em ordem alfabética `pt-BR`, obediência a `core.messageMode`, propagação ao vivo de renomeação, Níveis de Agente 1–10, Death Save reroll por 2 PD, melhorias de Duelos (popups por Troca, espectador `Mostrar p/ Todos`, toggle de chat e histórico narrativo) e ZIP instalável validado | **Concluída e validada no Foundry VTT `14.371` (`v0.4.0-alpha.1`)** |
-| **Echoes v1.0.0-rc.1** | Núcleo de regras Echoes 1.0 (3 PV unificados físico/mental, Limiares Maior/Severa/Ruptura, Sequelas contextuais máx. −2, 31º efeito `increaseMaxHP`, migração não destrutiva + Wizard GM), Guarda Alta universal, Ataque Inconsequente, Críticos Naturais 2d6 (`6,6` / `1,1`), Rerrolar (GM) no chat, Ataque sem alvo com `Rolar dano` diferido, Drag-to-Hotbar de armas, Duelo 10 Momentum (`+1` em 3–4 / `+2` em 5–9) + Tensão `6`/`9` configurável e correção visual do botão Death Save | **Release Candidate validada no Foundry VTT `14.371` (aguardando aprovação de publicação)** |
+| **Echoes v1.0.0-rc.1** | Núcleo de regras Echoes 1.0 (3 PV unificados físico/mental, Limiares Maior/Severa/Ruptura, Sequelas contextuais máx. −2, 31º efeito `increaseMaxHP`, migração não destrutiva + Wizard GM), Guarda Alta universal, Ataque Inconsequente, Críticos Naturais 2d6 (`6,6` / `1,1`), Rerrolar (GM) no chat, Ataque sem alvo com `Rolar dano` diferido, Drag-to-Hotbar de armas, Duelo 10 Momentum (`+1` em 3–4 / `+2` em 5–9) + Tensão `6`/`9` configurável e correção visual do botão Death Save | **Concluída (`v1.0.0-rc.1`)** |
+| **Echoes v1.1.0** | Balanceamento 1.1: Atributos `0–5` (criação N1: 12 pts até rank 4; N10: 18 pts), dificuldades **8 / 11 / 14 / 17 / 20 / 23** e Medicina **Dif. 14**, Defesas fixas (`9 + Atributo`), Limiares com **Resistência derivada `round(Atributo × 0,6)`**, cap de dano por Shifts **+5**, 32º efeito `Ataque Adicional` + 33º efeito `Potencial Ofensivo` (`+1/+2/+3` no cap), Escopeta `3d6+1` com migração segura, Radar Chart pentagonal (`Perfil de Capacidades`), PV Base livre pelo GM, aplicação direta de dano + engrenagem + janela de Sequela e melhorias de Duelos (estilo de ataque e Guia Rápido) | **Release v1.1.0 (Foundry VTT `14.371`)** |
 
 ---
 
@@ -44,7 +45,7 @@
 https://github.com/dundrheim/echoes-system/releases/latest/download/system.json
 ```
 
-3. Clique em **Install** *(requer que a GitHub Release `v0.3.0` esteja publicada com os anexos `system.json` e `echoes-v0.3.0.zip`)*.
+3. Clique em **Install** *(baixa automaticamente a release mais recente publicada com `system.json` e `echoes-v1.1.0.zip`)*.
 4. Em **Game Worlds → Create World**, selecione **Echoes** como sistema e inicie o mundo.
 
 ### Opção 2 — Link simbólico (recomendado para desenvolvimento no Linux/macOS)

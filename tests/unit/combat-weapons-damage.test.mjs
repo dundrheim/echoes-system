@@ -28,7 +28,7 @@ describe("Armas v0.3, Alcance Abstrato, Engajamento, Armaduras nos Limiares, Dan
       ["longsword", "2d6", 1, "immediate", null],
       ["servicePistol", "2d8", 0, "medium", "short"],
       ["assaultRifle", "3d6", 0, "long", "long"],
-      ["shotgun", "3d6", 2, "short", "long"],
+      ["shotgun", "3d6", 1, "short", "long"],
       ["antimaterielRifle", "4d6", 2, "veryLong", "long"]
     ];
 
@@ -95,14 +95,14 @@ describe("Armas v0.3, Alcance Abstrato, Engajamento, Armaduras nos Limiares, Dan
 
     // Defesa NÃO inclui armadura (9 + 2 = 11)
     expect(resolveTargetDefense(targetPc, { damageType: "physical" }).total).toBe(11);
-    // Limiares incluem +3 da armadura aplicável (8/11/14/17 -> 11/14/17/20)
+    // v1.1: Físico 2 -> Resistência = round(2 * 0.6) = 1; base 7/10/13/16 + armadura +3 -> 10/13/16/19
     const thr = resolveTargetThresholds(targetPc, { damageType: "physical", weaponCategory: "firearm", armorApplicable: true });
-    expect(thr).toMatchObject({ light: 11, moderate: 14, severe: 17, critical: 20, armorBonus: 3 });
+    expect(thr).toMatchObject({ light: 10, moderate: 13, severe: 16, critical: 19, major: 13, rupture: 19, armorBonus: 3 });
   });
 
-  it("calcula dano v1.0 SEM Atributo e SEM Surpresa (+4 de Surpresa atua só no acerto), shifts máx. +3", () => {
+  it("calcula dano v1.1 SEM Atributo e SEM Surpresa (+4 de Surpresa atua só no acerto), shifts máx. +5", () => {
     const hit = calculateHit({ attackTotal: 16, targetDefense: 11 });
-    expect(hit).toMatchObject({ hit: true, shifts: 5, shiftDamageBonus: 3 });
+    expect(hit).toMatchObject({ hit: true, shifts: 5, shiftDamageBonus: 5 });
 
     // Mesmo passando campos legados, Atributo e Surpresa NÃO alteram o dano
     const dmg = calculateDamage({
@@ -116,9 +116,9 @@ describe("Armas v0.3, Alcance Abstrato, Engajamento, Armaduras nos Limiares, Dan
     });
 
     expect(dmg.attributeBonus).toBe(0);
-    expect(dmg.shiftBonus).toBe(3);
+    expect(dmg.shiftBonus).toBe(5);
     expect(dmg.surpriseBonus).toBe(0);
-    expect(dmg.total).toBe(16); // 10 + 2 + 3 + 0 + 1 (ZERO de atributo e ZERO de surpresa no dano!)
+    expect(dmg.total).toBe(18); // 10 + 2 + 5 + 0 + 1 (ZERO de atributo e ZERO de surpresa no dano!)
   });
 
   it("classifica os 4 graus (Leve/Moderada/Severa/Crítico) e aplica regra de Figurante NPC", () => {

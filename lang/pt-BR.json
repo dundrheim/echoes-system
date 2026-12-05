@@ -287,10 +287,10 @@
     },
     "Effects": {
       "sectionTitle": "Efeitos da Manifestação",
-      "sectionHint": "Combine efeitos do catálogo (32 tipos) ou adicione efeito narrativo manual.",
+      "sectionHint": "Combine efeitos do catálogo (33 tipos) ou adicione efeito narrativo manual.",
       "addEffect": "Adicionar Efeito",
       "pickerTitle": "Biblioteca de Efeitos",
-      "searchPlaceholder": "Pesquisar nos 32 efeitos (acentos opcionais)...",
+      "searchPlaceholder": "Pesquisar nos 33 efeitos (acentos opcionais)...",
       "catalogTotal": "Catálogo",
       "selectedCount": "Selecionados",
       "addSelected": "Adicionar Selecionados",
@@ -406,6 +406,10 @@
         "extraAttack": {
           "label": "Ataque Adicional",
           "description": "Durante uma Ação Principal usada para atacar, permite 1 ataque extra opcional com −2 no acerto: Menor (1/cena, 3 PM), Maior (2/cena, 6 PM) ou Extrema (1/turno, 9 PM — já inclui passividade). Máx. 1/turno."
+        },
+        "offensivePotential": {
+          "label": "Potencial Ofensivo",
+          "description": "Amplia o limite máximo de bônus de dano proveniente dos Shifts em ataques compatíveis: Menor (+1 → máx. 6, 1 PM), Maior (+2 → máx. 7, 3 PM) ou Extrema (+3 → máx. 8, 6 PM). Não concede acerto nem dano direto."
         },
         "enhancedMobility": {
           "label": "Mobilidade Aprimorada",
@@ -628,9 +632,10 @@
     },
     "Creation": {
       "skillsAtFour": "Skills em 4",
-      "validSummary": "Distribuição de criação válida (7 Atributos, 18 Skills, máx. 1 Skill em 4).",
+      "validSummary": "Distribuição de criação válida (12 Atributos até rank 4, 18 Skills, máx. 1 Skill em 4).",
       "errors": {
         "attributeOverBudget": "Orçamento de Atributos excedido ({spent}/{budget}).",
+        "attributeFiveNotAllowed": "No nível 1, Atributos podem atingir no máximo rank 4 (rank 5 disponível a partir do nível 2).",
         "skillOverBudget": "Orçamento de Skills excedido ({spent}/{budget}).",
         "tooManySkillsAtFour": "Na criação, no máximo {max} Skill pode iniciar em 4.",
         "skillFiveNotAllowed": "Skills em nível 5 não são permitidas na criação inicial.",
@@ -750,7 +755,7 @@
       "rerollDeathSavePd": "Rerrolar com 2 PD",
       "rerolledWithPdTag": "Rerrolado (2 PD)",
       "rollDeathSaveBtn": "Rolar Death Save (1d20)",
-      "medicineBtn": "Medicina (Dif. 13)",
+      "medicineBtn": "Medicina (Dif. 14)",
       "clearDownedBtn": "Remover Downed / Resetar Saves",
       "markDownedLethalBtn": "Marcar Downed",
       "patient": "Paciente",
@@ -1083,7 +1088,7 @@
       "gmRerollAppliedConfirmTitle": "Confirmar Rerrolagem de Dano Já Aplicado",
       "gmRerollAppliedConfirmBody": "Este ataque/dano JÁ FOI APLICADO no alvo. Rerrolar agora atualizará apenas este card e NÃO desfará automaticamente PV, Guarda ou Sequelas anteriores. Será necessária reconciliação manual. Deseja continuar?",
       "gmRerollManualReconcileFlag": "Reconciliação manual necessária (dano anterior já havia sido aplicado).",
-      "ruptureThresholdTooltip": "Limiar de Ruptura (15 + Atributo + mods) → Downed instantâneo + avaliação de Ferimento Permanente.",
+      "ruptureThresholdTooltip": "Limiar de Ruptura (15 + Resistência + mods) → Downed instantâneo + avaliação de Ferimento Permanente.",
       "ruptureShortHint": "R = Ruptura / Downed",
       "ruptureDownedPreview": "RUPTURA → DOWNED INSTANTÂNEO",
       "thresholdShort": {
@@ -1126,7 +1131,6 @@
       "recoverSequelaTooltip": "Resolver / recuperar esta Sequela (narrativamente)",
       "deleteSequelaTooltip": "Remover esta Sequela manualmente",
       "permanentScarsTitle": "Cicatrizes Permanentes",
-      "permanentScarsHint": "Registro narrativo livre de marcas permanentes (não é apagado pela recuperação de PV).",
       "permanentScarsPlaceholder": "Descreva cicatrizes físicas, traumas duradouros ou marcas sobrenaturais permanentes...",
       "downedReasons": {
         "hpZero": "PV reduzidos a 0",
@@ -1211,7 +1215,7 @@
     "Settings": {
       "maxShiftDamageBonus": {
         "name": "Bônus máximo de dano por Shifts",
-        "hint": "Teto de dano adicional proveniente de Shifts em um acerto (padrão: +3)."
+        "hint": "Teto base de dano adicional proveniente de Shifts em um acerto (padrão: +5; pode ser ampliado por Potencial Ofensivo)."
       },
       "recklessAttackBonus": {
         "name": "Bônus de Ataque Inconsequente (Experimental)",

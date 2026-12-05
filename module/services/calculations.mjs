@@ -23,23 +23,39 @@ export function calculateDefenseBase(attributeValue) {
 }
 
 /**
- * Calcula os 3 limiares v1.0 (Maior, Severa, Ruptura) a partir do Atributo e bônus aplicáveis.
+ * Calcula a Resistência derivada (Física ou Mental) na v1.1:
+ * Resistência = arredondar(Atributo × 0,6), usando arredondamento ao inteiro mais próximo.
+ * Valor derivado apenas (jamais recurso/reserva/atributo editável).
+ */
+export function calculateResistance(attributeValue) {
+  const attr = Math.max(0, Number(attributeValue) || 0);
+  return Math.round(attr * RULES.resistanceAttributeMultiplier);
+}
+
+/**
+ * Calcula os 3 limiares v1.1 (Maior, Severa, Ruptura) a partir da Resistência derivada
+ * (`round(Atributo × 0,6)`) e bônus diretos aplicáveis (armadura / Dons — nunca multiplicados por 0,6).
  * Mantém aliases de leitura legados (`moderate`, `critical`, `light`) apenas para compatibilidade
  * com testes antigos e migração não destrutiva.
  */
-export function calculateThresholds(attributeValue, { bonus = 0, overrides = null } = {}) {
-  const attr = Number(attributeValue) || 0;
+export function calculateThresholds(
+  attributeValue,
+  { bonus = 0, overrides = null, effectiveAttributeBonus = 0 } = {}
+) {
+  const effectiveAttr = Math.max(0, (Number(attributeValue) || 0) + (Number(effectiveAttributeBonus) || 0));
+  const resistance = calculateResistance(effectiveAttr);
   const extra = Number(bonus) || 0;
 
-  const baseMajor = overrides?.major ?? overrides?.moderate ?? (RULES.thresholdBases.major + attr);
-  const baseSevere = overrides?.severe ?? (RULES.thresholdBases.severe + attr);
+  const baseMajor = overrides?.major ?? overrides?.moderate ?? (RULES.thresholdBases.major + resistance);
+  const baseSevere = overrides?.severe ?? (RULES.thresholdBases.severe + resistance);
   const baseRupture = overrides?.rupture ?? overrides?.critical ?? (baseSevere + RULES.ruptureThresholdStep);
-  const baseLight = overrides?.light ?? (RULES.thresholdBases.light + attr);
+  const baseLight = overrides?.light ?? (RULES.thresholdBases.light + resistance);
 
   return {
     major: baseMajor + extra,
     severe: baseSevere + extra,
     rupture: baseRupture + extra,
+    resistance,
     // Aliases legados de leitura
     light: baseLight + extra,
     moderate: baseMajor + extra,
@@ -72,7 +88,7 @@ export function getAgentLevelBudgets(
   const tableRow = AGENT_LEVEL_TABLE[safeLevel];
   const baseAttrBudget = tableRow
     ? tableRow.attributeBudget
-    : RULES.creationAttributeBudget + Math.floor((safeLevel - 1) / 2);
+    : AGENT_LEVEL_TABLE[RULES.agentLevelMax].attributeBudget + Math.floor((safeLevel - RULES.agentLevelMax + 1) / 2);
   const baseSkillBudget = tableRow
     ? tableRow.skillBudget
     : RULES.creationSkillBudget + (safeLevel - 1) * 2;
@@ -86,6 +102,8 @@ export function getAgentLevelBudgets(
     skillBudget: hasSkillOverride ? Math.max(0, Math.trunc(Number(skillBudgetOverride))) : baseSkillBudget,
     baseAttributeBudget: baseAttrBudget,
     baseSkillBudget: baseSkillBudget,
+    allowAttributeFive: safeLevel >= 2,
+    maxAttributeAtCreation: safeLevel <= 1 ? RULES.creationMaxAttribute : null,
     allowSkillFive: safeLevel >= 2,
     maxSkillsAtFour: safeLevel <= 1 ? RULES.creationMaxSkillsAtFour : null,
     isExtraordinaryLevel: safeLevel > RULES.agentLevelMax,
@@ -220,17 +238,33 @@ export function calculateCharacterDerived(system, items = []) {
   const physicalDefenseFinal = physicalDefenseBase + physDefMods.total;
   const mentalDefenseFinal = mentalDefenseBase + mentDefMods.total;
 
-  // Armaduras v0.3: aplicam-se aos Limiares (sem empilhar coletes)
+  // Atributo Efetivo explicitamente aplicável a Limiares (NUNCA amplificações contextuais comuns!)
+  const physEffAttrMods = resolveStackedModifiers(
+    collectActiveManifestationModifiers(items, {
+      effectTypes: ["effectiveAttributeThresholds"],
+      attributeId: "physical"
+    })
+  );
+  const mentEffAttrMods = resolveStackedModifiers(
+    collectActiveManifestationModifiers(items, {
+      effectTypes: ["effectiveAttributeThresholds"],
+      attributeId: "spirit"
+    })
+  );
+
+  // Armaduras v0.3/v1.1: aplicam-se diretamente aos Limiares (sem empilhar coletes, sem multiplicar por 0,6)
   const physicalArmor = calculateArmorThresholdBonus(items, "physical");
   const mentalArmor = calculateArmorThresholdBonus(items, "mental");
 
   const physicalThresholdsBase = calculateThresholds(physical, {
     bonus: 0,
-    overrides: overrides.physicalThresholds
+    overrides: overrides.physicalThresholds,
+    effectiveAttributeBonus: physEffAttrMods.total
   });
   const mentalThresholdsBase = calculateThresholds(spirit, {
     bonus: 0,
-    overrides: overrides.mentalThresholds
+    overrides: overrides.mentalThresholds,
+    effectiveAttributeBonus: mentEffAttrMods.total
   });
 
   const physThresholdTotalBonus = physicalArmor.bonus + physThrMods.total;
@@ -240,6 +274,7 @@ export function calculateCharacterDerived(system, items = []) {
     major: physicalThresholdsBase.major + physThresholdTotalBonus,
     severe: physicalThresholdsBase.severe + physThresholdTotalBonus,
     rupture: physicalThresholdsBase.rupture + physThresholdTotalBonus,
+    resistance: physicalThresholdsBase.resistance,
     light: physicalThresholdsBase.light + physThresholdTotalBonus,
     moderate: physicalThresholdsBase.major + physThresholdTotalBonus,
     critical: physicalThresholdsBase.rupture + physThresholdTotalBonus,
@@ -253,6 +288,7 @@ export function calculateCharacterDerived(system, items = []) {
     major: mentalThresholdsBase.major + mentThresholdTotalBonus,
     severe: mentalThresholdsBase.severe + mentThresholdTotalBonus,
     rupture: mentalThresholdsBase.rupture + mentThresholdTotalBonus,
+    resistance: mentalThresholdsBase.resistance,
     light: mentalThresholdsBase.light + mentThresholdTotalBonus,
     moderate: mentalThresholdsBase.major + mentThresholdTotalBonus,
     critical: mentalThresholdsBase.rupture + mentThresholdTotalBonus,
@@ -330,9 +366,15 @@ export function calculateCharacterDerived(system, items = []) {
       physical: physicalThresholds,
       mental: mentalThresholds
     },
+    resistance: {
+      physical: physicalThresholdsBase.resistance,
+      mental: mentalThresholdsBase.resistance
+    },
     progression: {
       level: levelInfo.level,
       isExtraordinaryLevel: levelInfo.isExtraordinaryLevel,
+      allowAttributeFive: levelInfo.allowAttributeFive,
+      maxAttributeAtCreation: levelInfo.maxAttributeAtCreation,
       allowSkillFive: levelInfo.allowSkillFive,
       hasOverride: levelInfo.hasOverride,
       spentAttributePoints,

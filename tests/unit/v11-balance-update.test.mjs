@@ -1,0 +1,591 @@
+import fs from "node:fs";
+import path from "node:path";
+import { describe, it, expect } from "vitest";
+import {
+  SYSTEM_VERSION,
+  RULES,
+  AGENT_LEVEL_TABLE
+} from "../../module/constants.mjs";
+import { ECHOES_CONFIG } from "../../module/config.mjs";
+import {
+  calculateDefenseBase,
+  calculateResistance,
+  calculateThresholds,
+  getAgentLevelBudgets,
+  calculateCharacterDerived,
+  buildAttributeRadarData
+} from "../../module/services/calculations.mjs";
+import {
+  validateAttributeValue,
+  enforceStatChangePolicy,
+  validateCreationRules,
+  canChangeStatInCreation,
+  getDifficultyMeta
+} from "../../module/services/rolls.mjs";
+import { evaluateMedicineStabilize } from "../../module/services/death-saves.mjs";
+import {
+  EFFECT_CATALOG,
+  createEffectInstance,
+  getEffectDefinition,
+  resolveInstanceAutomationStatus,
+  searchEffectCatalog
+} from "../../module/services/effects-catalog.mjs";
+import {
+  resolveEffectiveShiftCap,
+  collectActiveManifestationModifiers
+} from "../../module/services/modifiers.mjs";
+import {
+  calculateSuggestedPmCost,
+  summarizeActorGiftModifiers
+} from "../../module/services/gifts.mjs";
+import {
+  calculateHit,
+  calculateDamage,
+  resolveTargetThresholds,
+  buildDamageBreakdownEntries
+} from "../../module/services/combat.mjs";
+import { getWeaponPresetData } from "../../module/services/ranges.mjs";
+import { buildV11ShotgunMigrationUpdate } from "../../module/services/migrations.mjs";
+import { calculateMomentumGain } from "../../module/services/duel-engine.mjs";
+
+const ROOT = path.resolve(import.meta.dirname, "..", "..");
+
+describe("Echoes v1.1.0 — 12.1 Escala de Atributos 0–5, Progressão 1–10 e Radar Chart", () => {
+  it("expande escala convencional para 0–5, permite GM 6+ e valida tabela de níveis 1–10", () => {
+    expect(SYSTEM_VERSION).toBe("1.1.0");
+    expect(RULES.attributeMax).toBe(5);
+    expect(RULES.creationAttributeBudget).toBe(12);
+    expect(RULES.creationMaxAttribute).toBe(4);
+
+    // Convencional 0..5 aceito sem extraordinary; 6 exige GM
+    for (let v = 0; v <= 5; v++) {
+      expect(validateAttributeValue(v, { allowExtraordinary: false })).toBe(v);
+    }
+    expect(() => validateAttributeValue(6, { allowExtraordinary: false })).toThrow(RangeError);
+    expect(validateAttributeValue(8, { allowExtraordinary: true })).toBe(8);
+
+    // GM livre para 6+; jogador bloqueado em 5 -> 6
+    expect(enforceStatChangePolicy({ currentValue: 5, nextValue: 6, kind: "attribute", isGM: true })).toEqual({
+      allowed: true,
+      code: null,
+      sanitizedValue: 6
+    });
+    expect(enforceStatChangePolicy({ currentValue: 5, nextValue: 6, kind: "attribute", isGM: false })).toMatchObject({
+      allowed: false,
+      code: "exceedsConventionalMax",
+      sanitizedValue: 5
+    });
+
+    // Tabela completa de progressão Níveis 1–10 (Atributos 12..18, Skills 18..36 inalteradas)
+    const table = [
+      [1, 12, 18, false, false],
+      [2, 12, 20, true, true],
+      [3, 13, 22, true, true],
+      [4, 13, 24, true, true],
+      [5, 14, 26, true, true],
+      [6, 15, 28, true, true],
+      [7, 15, 30, true, true],
+      [8, 16, 32, true, true],
+      [9, 17, 34, true, true],
+      [10, 18, 36, true, true]
+    ];
+    for (const [lvl, expectedAttr, expectedSkill, allowAttr5, allowSkill5] of table) {
+      expect(AGENT_LEVEL_TABLE[lvl]).toMatchObject({
+        attributeBudget: expectedAttr,
+        skillBudget: expectedSkill,
+        allowAttributeFive: allowAttr5,
+        allowSkillFive: allowSkill5
+      });
+      const b = getAgentLevelBudgets(lvl);
+      expect(b.attributeBudget).toBe(expectedAttr);
+      expect(b.skillBudget).toBe(expectedSkill);
+      expect(b.allowAttributeFive).toBe(allowAttr5);
+      expect(b.allowSkillFive).toBe(allowSkill5);
+    }
+  });
+
+  it("criação Nível 1 limita Atributos a rank 4 (budget 12), Nível 2+ libera rank 5", () => {
+    const validL1 = { physical: 4, reflexes: 3, intellect: 2, presence: 2, spirit: 1 };
+    const validSkills = { ranged: 4, perception: 3, melee: 3, athletics: 2, stealth: 2, investigation: 2, technology: 2 };
+    expect(validateCreationRules(validL1, validSkills, { level: 1 }).isValid).toBe(true);
+
+    // Atributo 5 bloqueado no Nível 1 mesmo dentro dos 12 pontos
+    const attr5L1 = { physical: 5, reflexes: 3, intellect: 2, presence: 1, spirit: 1 };
+    const resL1 = validateCreationRules(attr5L1, validSkills, { level: 1 });
+    expect(resL1.isValid).toBe(false);
+    expect(resL1.errors.some((e) => e.code === "attributeFiveNotAllowed")).toBe(true);
+
+    expect(
+      canChangeStatInCreation(
+        { physical: 4, reflexes: 2, intellect: 2, presence: 1, spirit: 1 },
+        validSkills,
+        "attribute",
+        "physical",
+        5,
+        { level: 1 }
+      )
+    ).toMatchObject({ allowed: false, code: "attributeFiveNotAllowed" });
+
+    // Nível 2 libera Atributo 5 normalmente
+    const resL2 = validateCreationRules(attr5L1, validSkills, { level: 2 });
+    expect(resL2.isValid).toBe(true);
+    expect(
+      canChangeStatInCreation(
+        { physical: 4, reflexes: 2, intellect: 2, presence: 1, spirit: 1 },
+        validSkills,
+        "attribute",
+        "physical",
+        5,
+        { level: 2 }
+      )
+    ).toMatchObject({ allowed: true, code: null });
+  });
+
+  it("Radar Chart usa escala convencional 0–5 e expande dinamicamente para Atributos 6+", () => {
+    const radar5 = buildAttributeRadarData({ physical: 5, reflexes: 4, intellect: 3, presence: 2, spirit: 1 });
+    expect(radar5.conventionalMax).toBe(5);
+    expect(radar5.scaleMax).toBe(5);
+    expect(radar5.isExpanded).toBe(false);
+    expect(radar5.rings.map((r) => r.value)).toEqual([1, 2, 3, 4, 5]);
+
+    const radar8 = buildAttributeRadarData({ physical: 8, reflexes: 4, intellect: 3, presence: 2, spirit: 1 });
+    expect(radar8.conventionalMax).toBe(5);
+    expect(radar8.scaleMax).toBe(8);
+    expect(radar8.isExpanded).toBe(true);
+    expect(radar8.axes[0].isExtraordinary).toBe(true);
+    expect(radar8.axes[1].isExtraordinary).toBe(false);
+  });
+});
+
+describe("Echoes v1.1.0 — 12.2 Tabela de Dificuldades (+1) e Medicina Dif. 14", () => {
+  it("atualiza dificuldades para 8 / 11 / 14 / 17 / 20 / 23 e preserva dificuldades customizadas", () => {
+    expect(RULES.difficulties).toEqual([8, 11, 14, 17, 20, 23]);
+    expect(ECHOES_CONFIG.difficulties.map((d) => [d.id, d.value])).toEqual([
+      ["easy", 8],
+      ["standard", 11],
+      ["hard", 14],
+      ["extreme", 17],
+      ["legendary", 20],
+      ["supernatural", 23]
+    ]);
+
+    expect(getDifficultyMeta(8).id).toBe("easy");
+    expect(getDifficultyMeta(11).id).toBe("standard");
+    expect(getDifficultyMeta(14).id).toBe("hard");
+    expect(getDifficultyMeta(17).id).toBe("extreme");
+    expect(getDifficultyMeta(20).id).toBe("legendary");
+    expect(getDifficultyMeta(23).id).toBe("supernatural");
+    expect(getDifficultyMeta(15).id).toBe("custom");
+    expect(getDifficultyMeta(13).id).toBe("custom");
+
+    // Medicina (Difícil) agora estabiliza em >= 14
+    expect(RULES.medicineStabilizeDifficulty).toBe(14);
+    expect(evaluateMedicineStabilize({ total: 13 }).stabilized).toBe(false);
+    expect(evaluateMedicineStabilize({ total: 14 }).stabilized).toBe(true);
+  });
+});
+
+describe("Echoes v1.1.0 — 12.3 Defesas Fixas Preservadas (NUNCA multiplicadas por 0.6)", () => {
+  it("mantém Defesa Física = 9 + Reflexos e Defesa Mental = 9 + Espírito sem fator 0.6", () => {
+    expect(calculateDefenseBase(0)).toBe(9);
+    expect(calculateDefenseBase(3)).toBe(12);
+    expect(calculateDefenseBase(5)).toBe(14);
+    expect(calculateDefenseBase(8)).toBe(17);
+
+    const derived = calculateCharacterDerived(
+      { attributes: { physical: 5, reflexes: 5, intellect: 2, presence: 2, spirit: 5 }, skills: {} },
+      [
+        { id: "g1", type: "gift", name: "Reflexo", system: { active: true } },
+        {
+          id: "m1",
+          type: "manifestation",
+          name: "Esquiva",
+          system: {
+            giftId: "g1",
+            active: true,
+            effectInstances: [
+              { id: "e1", type: "amplifyDefense", enabled: true, config: { defense: "physical", intensity: "major", bonus: 2 } }
+            ]
+          }
+        }
+      ]
+    );
+    expect(derived.defenses.physical.base).toBe(14);
+    expect(derived.defenses.physical.total).toBe(16);
+    expect(derived.defenses.mental.base).toBe(14);
+    expect(derived.defenses.mental.total).toBe(14);
+  });
+});
+
+describe("Echoes v1.1.0 — 12.4 Limiares de Dano com Resistência Derivada (round(attr * 0.6))", () => {
+  it("valida TODA a tabela oficial de Atributo 0..10 -> Resistência -> Maior / Severa / Ruptura", () => {
+    const expectedTable = [
+      [0, 0, 9, 12, 15],
+      [1, 1, 10, 13, 16],
+      [2, 1, 10, 13, 16],
+      [3, 2, 11, 14, 17],
+      [4, 2, 11, 14, 17],
+      [5, 3, 12, 15, 18],
+      [6, 4, 13, 16, 19],
+      [7, 4, 13, 16, 19],
+      [8, 5, 14, 17, 20],
+      [9, 5, 14, 17, 20],
+      [10, 6, 15, 18, 21]
+    ];
+
+    for (const [attr, expectedR, major, severe, rupture] of expectedTable) {
+      expect(calculateResistance(attr)).toBe(expectedR);
+      expect(calculateThresholds(attr)).toMatchObject({
+        resistance: expectedR,
+        major,
+        severe,
+        rupture
+      });
+    }
+  });
+
+  it("soma armadura e strengthenThresholds DIRETAMENTE após Resistência (sem multiplicar por 0.6)", () => {
+    // Físico 5 + Armadura +2 -> R=3 -> 14 / 17 / 20
+    const d1 = calculateCharacterDerived(
+      { attributes: { physical: 5, reflexes: 2, spirit: 5 }, skills: {} },
+      [{ type: "armor", name: "Colete Tático", system: { equipped: true, physicalThresholdBonus: 2, mentalThresholdBonus: 0 } }]
+    );
+    expect(d1.resistance.physical).toBe(3);
+    expect(d1.thresholds.physical).toMatchObject({ major: 14, severe: 17, rupture: 20 });
+    // Limiar mental NÃO recebe armadura física (Espírito 5 -> R=3 -> 12/15/18)
+    expect(d1.thresholds.mental).toMatchObject({ major: 12, severe: 15, rupture: 18 });
+
+    // Físico 8 + Armadura +3 -> R=5 -> 17 / 20 / 23
+    const d2 = calculateCharacterDerived(
+      { attributes: { physical: 8, reflexes: 2, spirit: 2 }, skills: {} },
+      [{ type: "armor", name: "Blindagem Pesada", system: { equipped: true, physicalThresholdBonus: 3, mentalThresholdBonus: 0 } }]
+    );
+    expect(d2.resistance.physical).toBe(5);
+    expect(d2.thresholds.physical).toMatchObject({ major: 17, severe: 20, rupture: 23 });
+
+    // strengthenThresholds (+2 direto) soma direto sem passar por 0.6 (Físico 5 R=3 +2 = 14/17/20)
+    const d3 = calculateCharacterDerived(
+      { attributes: { physical: 5, reflexes: 2, spirit: 2 }, skills: {} },
+      [
+        { id: "g1", type: "gift", name: "Couraça", system: { active: true } },
+        {
+          id: "m1",
+          type: "manifestation",
+          name: "Pele Férrea",
+          system: {
+            giftId: "g1",
+            active: true,
+            effectInstances: [
+              { id: "e1", type: "strengthenThresholds", enabled: true, config: { thresholdKind: "physical", intensity: "major", bonus: 2 } }
+            ]
+          }
+        }
+      ]
+    );
+    expect(d3.thresholds.physical).toMatchObject({ major: 14, severe: 17, rupture: 20 });
+  });
+
+  it("effectiveAttribute contextual NÃO altera limiares; apenas appliesToThresholds: true eleva o atributo antes de 0.6", () => {
+    const gift = { id: "g1", type: "gift", name: "Força Titânica", system: { active: true } };
+
+    // Contextual (sem appliesToThresholds): Físico 5 permanece R=3 -> 12/15/18
+    const contextualMan = {
+      id: "m1",
+      type: "manifestation",
+      name: "Erguer Peso",
+      system: {
+        giftId: "g1",
+        active: true,
+        effectInstances: [
+          { id: "e1", type: "effectiveAttribute", enabled: true, config: { attributeId: "physical", intensity: "extreme", bonus: 3, scope: "erguer" } }
+        ]
+      }
+    };
+    const dContextual = calculateCharacterDerived({ attributes: { physical: 5, reflexes: 2, spirit: 2 }, skills: {} }, [gift, contextualMan]);
+    expect(dContextual.thresholds.physical).toMatchObject({ resistance: 3, major: 12, severe: 15, rupture: 18 });
+
+    // Explícito appliesToThresholds: true: Físico efetivo = 5 + 3 = 8 -> R=round(8*0.6)=5 -> 14/17/20
+    const explicitMan = {
+      id: "m2",
+      type: "manifestation",
+      name: "Vigor Sobre-Humano",
+      system: {
+        giftId: "g1",
+        active: true,
+        effectInstances: [
+          { id: "e2", type: "effectiveAttribute", enabled: true, config: { attributeId: "physical", intensity: "extreme", bonus: 3, appliesToThresholds: true } }
+        ]
+      }
+    };
+    const dExplicit = calculateCharacterDerived({ attributes: { physical: 5, reflexes: 2, spirit: 2 }, skills: {} }, [gift, explicitMan]);
+    expect(dExplicit.thresholds.physical).toMatchObject({ resistance: 5, major: 14, severe: 17, rupture: 20 });
+
+    // resolveTargetThresholds respeita a mesma regra
+    const thrTarget = resolveTargetThresholds(
+      { type: "character", system: { attributes: { physical: 5, spirit: 2 }, overrides: {} }, items: [gift, explicitMan] },
+      { damageType: "physical" }
+    );
+    expect(thrTarget).toMatchObject({ resistance: 5, major: 14, severe: 17, rupture: 20 });
+  });
+});
+
+describe("Echoes v1.1.0 — 12.5 Teto de Shifts (+5) e 33º Efeito Potencial Ofensivo (offensivePotential)", () => {
+  it("registra Potencial Ofensivo no catálogo (33 efeitos, Ofensiva e Controle, custos 1/3/6 PM)", () => {
+    expect(EFFECT_CATALOG).toHaveLength(33);
+    const def = getEffectDefinition("offensivePotential");
+    expect(def).toBeTruthy();
+    expect(def.category).toBe("offensiveControl");
+    expect(searchEffectCatalog("potencial ofensivo").some((e) => e.id === "offensivePotential")).toBe(true);
+
+    for (const [intensity, expectedBonus, expectedPm] of [
+      ["minor", 1, 1],
+      ["major", 2, 3],
+      ["extreme", 3, 6]
+    ]) {
+      const inst = createEffectInstance("offensivePotential", { config: { intensity } });
+      expect(inst.config.bonus).toBe(expectedBonus);
+      expect(resolveInstanceAutomationStatus(inst)).toBe("automated");
+      const pm = calculateSuggestedPmCost({ activation: "action", dimensions: { activation: "action" }, effectInstances: [inst] });
+      expect(pm.base).toBe(expectedPm);
+      expect(pm.totalSuggested).toBe(expectedPm);
+    }
+  });
+
+  it("valida TODA a tabela de Shifts + Potencial Ofensivo, não-empilhamento, escopo e independência de bônus diretos", () => {
+    const giftA = { id: "gA", type: "gift", name: "Precisão Letal", system: { active: true } };
+    const giftB = { id: "gB", type: "gift", name: "Mente Afiada", system: { active: true } };
+    const makeOpMan = (id, giftId, intensity, extraCfg = {}, active = true) => ({
+      id,
+      type: "manifestation",
+      name: `OP-${intensity}`,
+      system: {
+        giftId,
+        active,
+        effectInstances: [createEffectInstance("offensivePotential", { config: { intensity, ...extraCfg } })]
+      }
+    });
+
+    const mMinor = makeOpMan("m1", "gA", "minor");
+    const mMajor = makeOpMan("m2", "gA", "major");
+    const mExtreme = makeOpMan("m3", "gB", "extreme");
+
+    const cases = [
+      // [shifts, items, expectedEffectiveCap, expectedBonus]
+      [0, [], 5, 0],
+      [3, [], 5, 3],
+      [4, [], 5, 4],
+      [5, [], 5, 5],
+      [8, [], 5, 5],
+      [10, [giftA, mMinor], 6, 6],
+      [10, [giftA, mMajor], 7, 7],
+      [10, [giftB, mExtreme], 8, 8],
+      [2, [giftB, mExtreme], 8, 2],
+      // Não empilha Menor (+1) + Extrema (+3) -> prevalece maior (+3 -> cap 8, NUNCA 9!)
+      [12, [giftA, giftB, mMinor, mExtreme], 8, 8]
+    ];
+
+    for (const [shifts, items, expectedCap, expectedShiftDamage] of cases) {
+      const capInfo = resolveEffectiveShiftCap(items, { baseCap: 5, damageType: "physical", weaponCategory: "melee", skillId: "melee" });
+      expect(capInfo.effectiveCap).toBe(expectedCap);
+
+      const hit = calculateHit({ attackTotal: 10 + shifts, targetDefense: 10, maxShiftDamageBonus: capInfo.effectiveCap });
+      expect(hit.hit).toBe(true);
+      expect(hit.shifts).toBe(shifts);
+      expect(hit.shiftDamageBonus).toBe(expectedShiftDamage);
+
+      const dmg = calculateDamage({
+        weaponRollTotal: 8,
+        flatDamageBonus: 1,
+        shifts: hit.shifts,
+        maxShiftDamageBonus: capInfo.effectiveCap,
+        manifestationDamageBonus: 2,
+        critBonusTotal: 4
+      });
+      // Bônus diretos (amplifyDamage +2) e crítico (+4) NÃO sofrem cap de Shifts!
+      expect(dmg.shiftBonus).toBe(expectedShiftDamage);
+      expect(dmg.total).toBe(8 + 1 + expectedShiftDamage + 2 + 4);
+    }
+
+    // Erro / falha crítica gera 0 shifts e 0 bônus
+    const miss = calculateHit({ attackTotal: 9, targetDefense: 12, maxShiftDamageBonus: 8 });
+    expect(miss).toMatchObject({ hit: false, shifts: 0, shiftDamageBonus: 0 });
+    const fumble = calculateHit({ attackTotal: 25, targetDefense: 10, maxShiftDamageBonus: 8, isNaturalFumble: true });
+    expect(fumble).toMatchObject({ hit: false, shifts: 0, shiftDamageBonus: 0 });
+
+    // Respeita escopo (weaponCategory / damageType / skillId) e estado ativo/inativo
+    const scopedFirearm = makeOpMan("mFire", "gA", "major", { weaponCategory: "firearm", damageType: "physical", skillId: "ranged" });
+    expect(resolveEffectiveShiftCap([giftA, scopedFirearm], { weaponCategory: "firearm", damageType: "physical", skillId: "ranged" }).effectiveCap).toBe(7);
+    expect(resolveEffectiveShiftCap([giftA, scopedFirearm], { weaponCategory: "melee", damageType: "physical", skillId: "melee" }).effectiveCap).toBe(5);
+    expect(resolveEffectiveShiftCap([giftA, scopedFirearm], { weaponCategory: "firearm", damageType: "mental", skillId: "ranged" }).effectiveCap).toBe(5);
+
+    // Manifestação inativa ou Dom pai inativo não eleva o teto
+    const inactiveMan = makeOpMan("mOff", "gA", "extreme", {}, false);
+    expect(resolveEffectiveShiftCap([giftA, inactiveMan], {}).effectiveCap).toBe(5);
+    expect(resolveEffectiveShiftCap([{ ...giftA, system: { active: false } }, mMajor], {}).effectiveCap).toBe(5);
+
+    // Breakdown de dano e resumo da aba Dons expõem Potencial Ofensivo corretamente
+    const summary = summarizeActorGiftModifiers([giftA, giftB, mMinor, mExtreme]);
+    expect(summary.categories.shiftCap.total).toBe(3);
+    expect(summary.suppressed.some((s) => s.effectType === "shiftCapBonus" && s.value === 1)).toBe(true);
+
+    const ptBR = JSON.parse(fs.readFileSync(path.join(ROOT, "lang", "pt-BR.json"), "utf8"));
+    const resolveKey = (k) => k.split(".").reduce((acc, part) => acc?.[part], ptBR) ?? k;
+    const prevGame = globalThis.game;
+    globalThis.game = { i18n: { localize: resolveKey } };
+    try {
+      const breakdown = buildDamageBreakdownEntries({
+        damageFormula: "2d6",
+        damageCalc: {
+          weaponRollTotal: 8,
+          flatDamageBonus: 1,
+          shiftBonus: 7,
+          manifestationDamageBonus: 0,
+          situationalDamageBonus: 0,
+          critBonusTotal: 0
+        },
+        hasTarget: true,
+        maxShiftBonus: 7,
+        baseShiftCap: 5,
+        shiftCapBonus: 2
+      });
+      const shiftLine = breakdown.find((e) => e.signed === "+7");
+      expect(shiftLine).toBeTruthy();
+      expect(shiftLine.label).toContain("Potencial Ofensivo +2");
+      expect(shiftLine.label).toContain("máx. +7");
+      expect(shiftLine.isGift).toBe(true);
+    } finally {
+      globalThis.game = prevGame;
+    }
+  });
+
+  it("coleta shiftCapBonus via collectActiveManifestationModifiers sem afetar Momentum de Duelos", () => {
+    const gift = { id: "g1", type: "gift", name: "Lâmina", system: { active: true } };
+    const man = {
+      id: "m1",
+      type: "manifestation",
+      name: "Corte Preciso",
+      system: {
+        giftId: "g1",
+        active: true,
+        effectInstances: [createEffectInstance("offensivePotential", { config: { intensity: "major" } })]
+      }
+    };
+    const mods = collectActiveManifestationModifiers([gift, man], { effectTypes: ["shiftCapBonus"] });
+    expect(mods).toHaveLength(1);
+    expect(mods[0].value).toBe(2);
+
+    // Tabela de Momentum de Duelo inalterada (1–2=+1, 3–4=+2, 5+=+3)
+    expect(calculateMomentumGain(0)).toBe(0);
+    expect(calculateMomentumGain(1)).toBe(1);
+    expect(calculateMomentumGain(2)).toBe(1);
+    expect(calculateMomentumGain(3)).toBe(2);
+    expect(calculateMomentumGain(4)).toBe(2);
+    expect(calculateMomentumGain(5)).toBe(3);
+    expect(calculateMomentumGain(8)).toBe(3);
+  });
+});
+
+describe("Echoes v1.1.0 — 12.6 Rebalanceamento da Escopeta (3d6+1) e Migração Segura", () => {
+  it("atualiza Escopeta oficial para 3d6+1 e preserva outras armas (Rifle 3d6, Pistola 2d8)", () => {
+    const shotgun = getWeaponPresetData("shotgun");
+    expect(shotgun.system.damageFormula).toBe("3d6");
+    expect(shotgun.system.flatDamageBonus).toBe(1);
+
+    const rifle = getWeaponPresetData("assaultRifle");
+    expect(rifle.system.damageFormula).toBe("3d6");
+    expect(rifle.system.flatDamageBonus).toBe(0);
+
+    const pistol = getWeaponPresetData("servicePistol");
+    expect(pistol.system.damageFormula).toBe("2d8");
+    expect(pistol.system.flatDamageBonus).toBe(0);
+
+    const arsenal = JSON.parse(fs.readFileSync(path.join(ROOT, "packs-src", "arsenal.json"), "utf8"));
+    const packShotgun = arsenal.find((w) => w.system?.presetId === "shotgun");
+    expect(packShotgun.system.damageFormula).toBe("3d6");
+    expect(packShotgun.system.flatDamageBonus).toBe(1);
+  });
+
+  it("migra SOMENTE escopetas oficiais não modificadas (idempotente) e nunca sobrescreve armas customizadas", () => {
+    // 1. Escopeta oficial antiga (presetId: shotgun, 3d6+2) -> migra para 3d6+1
+    const officialOld = {
+      name: "Escopeta",
+      type: "weapon",
+      _source: {
+        system: {
+          presetId: "shotgun",
+          category: "firearm",
+          damageFormula: "3d6",
+          flatDamageBonus: 2,
+          range: "short",
+          firearmSize: "long"
+        }
+      },
+      flags: {}
+    };
+    const r1 = buildV11ShotgunMigrationUpdate(officialOld);
+    expect(r1.manualReviewCandidate).toBe(false);
+    expect(r1.update).toMatchObject({
+      "system.flatDamageBonus": 1,
+      "flags.echoes.v11ShotgunMigrated": true
+    });
+
+    // 2. Segunda passagem após migração -> idempotente (update: null)
+    const alreadyMigrated = {
+      ...officialOld,
+      _source: { system: { ...officialOld._source.system, flatDamageBonus: 1 } },
+      flags: { echoes: { v11ShotgunMigrated: true } }
+    };
+    expect(buildV11ShotgunMigrationUpdate(alreadyMigrated)).toEqual({ update: null, manualReviewCandidate: false });
+
+    // 3. Escopeta modificada pelo GM (ex.: 3d6+4 ou fórmula 4d6) -> NÃO sobrescreve!
+    const customShotgun = {
+      name: "Escopeta Sobrenatural do Boss",
+      type: "weapon",
+      _source: {
+        system: {
+          presetId: "shotgun",
+          category: "firearm",
+          damageFormula: "3d6",
+          flatDamageBonus: 4,
+          range: "short",
+          firearmSize: "long"
+        }
+      },
+      flags: {}
+    };
+    expect(buildV11ShotgunMigrationUpdate(customShotgun)).toEqual({ update: null, manualReviewCandidate: false });
+
+    // 4. Arma homebrew incerta com 3d6+2 e nome diferente -> NÃO altera dano, apenas sinaliza revisão manual
+    const uncertainHomebrew = {
+      name: "Canhão de Mão Experimental",
+      type: "weapon",
+      _source: {
+        system: {
+          presetId: "",
+          category: "firearm",
+          damageFormula: "3d6",
+          flatDamageBonus: 2,
+          range: "short",
+          firearmSize: "long"
+        }
+      },
+      flags: {}
+    };
+    const r4 = buildV11ShotgunMigrationUpdate(uncertainHomebrew);
+    expect(r4.manualReviewCandidate).toBe(true);
+    expect(r4.update).toBeNull();
+  });
+});
+
+describe("Echoes v1.1.0 — 12.7 Limpeza Visual de Cicatrizes Permanentes", () => {
+  it("remove o texto explicativo permanente abaixo de Cicatrizes Permanentes mantendo título e textarea", () => {
+    const bioHbs = fs.readFileSync(path.join(ROOT, "templates", "actor", "parts", "character-bio.hbs"), "utf8");
+    const ptBR = JSON.parse(fs.readFileSync(path.join(ROOT, "lang", "pt-BR.json"), "utf8"));
+
+    expect(bioHbs).toContain("ECHOES.V1.permanentScarsTitle");
+    expect(bioHbs).toContain('name="system.permanentScars"');
+    expect(bioHbs).not.toContain("permanentScarsHint");
+    expect(ptBR.ECHOES.V1.permanentScarsHint).toBeUndefined();
+    expect(bioHbs).not.toContain("Registro narrativo livre de marcas permanentes");
+  });
+});

@@ -188,6 +188,9 @@
                 <label class="echoes-field">
                   <span>{{localize "ECHOES.Items.damageType"}}</span>
                   <select data-effect-instance-id="{{eff.id}}" data-effect-field="config.damageType">
+                    {{#if eff.allowAnyDamageType}}
+                      <option value="">— {{localize "ECHOES.Effects.Fields.anyCategory"}} —</option>
+                    {{/if}}
                     {{#each ../damageTypeOptions as |opt|}}
                       <option value="{{opt.value}}" {{#if (echoesEq opt.value eff.config.damageType)}}selected{{/if}}>{{opt.label}}</option>
                     {{/each}}

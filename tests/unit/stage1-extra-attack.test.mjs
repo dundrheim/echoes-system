@@ -15,7 +15,7 @@ import {
 
 describe("Etapa 1 — 32º Efeito: Ataque Adicional (extraAttack)", () => {
   it("existe na categoria Ofensiva e Controle com custos 3/6/9 PM (já incluindo passividade, sem taxa duplicada)", () => {
-    expect(EFFECT_CATALOG).toHaveLength(32);
+    expect(EFFECT_CATALOG).toHaveLength(33);
     const def = getEffectDefinition("extraAttack");
     expect(def).not.toBeNull();
     expect(def.category).toBe("offensiveControl");

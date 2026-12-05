@@ -207,7 +207,7 @@
       "skillId": "ranged",
       "attributeId": "reflexes",
       "damageFormula": "3d6",
-      "flatDamageBonus": 2,
+      "flatDamageBonus": 1,
       "attackBonus": null,
       "range": "short",
       "damageType": "physical",

@@ -77,7 +77,7 @@ export const DEFAULT_WEAPON_PRESETS = Object.freeze({
     attributeId: "reflexes",
     skillId: "ranged",
     damageFormula: "3d6",
-    flatDamageBonus: 2,
+    flatDamageBonus: 1,
     range: "short",
     damageType: "physical"
   }),

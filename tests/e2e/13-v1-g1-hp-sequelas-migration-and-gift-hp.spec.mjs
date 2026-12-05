@@ -56,13 +56,13 @@ test.describe("Echoes v1.0 Gate G1 (Foundry v14) — PV Unificados, Limiares M/S
       const sheet = page.locator(".echoes-character-sheet").last();
       await expect(sheet).toBeVisible();
 
-      // Verifica 3/3 PV, Guarda Alta, Defesa 10, Limiares Físicos 13/16/19, Mentais 10/13/16
+      // Verifica 3/3 PV, Guarda Alta, Defesa 10, Limiares Físicos v1.1 (Físico 2 -> R=1 + armadura 2 -> 12/15/18), Mentais 10/13/16
       await expect(sheet.locator('[data-testid="hp-count"]')).toHaveText("3 / 3");
       await expect(sheet.locator('[data-testid="guard-status-toggle"]')).toContainText("Guarda Alta");
       await expect(sheet.locator('[data-testid="pc-defense-physical-value"]')).toHaveText("10");
-      await expect(sheet.locator('[data-testid="pc-thresholds-physical"]')).toContainText("13");
-      await expect(sheet.locator('[data-testid="pc-thresholds-physical"]')).toContainText("16");
-      await expect(sheet.locator('[data-testid="pc-thresholds-physical"]')).toContainText("19");
+      await expect(sheet.locator('[data-testid="pc-thresholds-physical"]')).toContainText("12");
+      await expect(sheet.locator('[data-testid="pc-thresholds-physical"]')).toContainText("15");
+      await expect(sheet.locator('[data-testid="pc-thresholds-physical"]')).toContainText("18");
       await expect(sheet.locator('[data-testid="pc-thresholds-mental"]')).toContainText("10");
       await expect(sheet.locator('[data-testid="pc-thresholds-mental"]')).toContainText("13");
       await expect(sheet.locator('[data-testid="pc-thresholds-mental"]')).toContainText("16");

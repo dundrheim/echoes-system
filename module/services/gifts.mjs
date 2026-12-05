@@ -9,10 +9,11 @@ import {
   collectActiveManifestationModifiers,
   evaluateExtraAttackAvailability,
   resolveActorExtraAttackCapability,
+  resolveEffectiveShiftCap,
   resolveStackedModifiers
 } from "./modifiers.mjs";
 
-export { evaluateExtraAttackAvailability, resolveActorExtraAttackCapability };
+export { evaluateExtraAttackAvailability, resolveActorExtraAttackCapability, resolveEffectiveShiftCap };
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
 import { openAttackDialog } from "../ui/dialogs.mjs";
 
@@ -194,6 +195,7 @@ export function buildSupernaturalAttackWeapon(manifestation, attackInstance, par
       usesAttributeInDamage: false,
       attackBonus: 0,
       equipped: true,
+      giftId: manifestation.system?.giftId ?? "",
       traits: [],
       notes: cfg.notes || manifestation.system?.limitations || ""
     }
@@ -212,7 +214,8 @@ export function summarizeActorGiftModifiers(items = []) {
     { key: "thresholdMental", effectType: "thresholdMentalBonus" },
     { key: "initiative", effectType: "initiativeBonus" },
     { key: "mobility", effectType: "mobilityBonus" },
-    { key: "maxHp", effectType: "maxHpBonus" }
+    { key: "maxHp", effectType: "maxHpBonus" },
+    { key: "shiftCap", effectType: "shiftCapBonus" }
   ];
 
   const summary = {};

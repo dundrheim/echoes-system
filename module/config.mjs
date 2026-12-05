@@ -27,12 +27,12 @@ export const ECHOES_CONFIG = {
   rules: RULES,
 
   difficulties: [
-    { value: 7, id: "easy", label: "ECHOES.Difficulties.easy" },
-    { value: 10, id: "standard", label: "ECHOES.Difficulties.standard" },
-    { value: 13, id: "hard", label: "ECHOES.Difficulties.hard" },
-    { value: 16, id: "extreme", label: "ECHOES.Difficulties.extreme" },
-    { value: 19, id: "legendary", label: "ECHOES.Difficulties.legendary" },
-    { value: 22, id: "supernatural", label: "ECHOES.Difficulties.supernatural" }
+    { value: RULES.difficulties[0], id: "easy", label: "ECHOES.Difficulties.easy" },
+    { value: RULES.difficulties[1], id: "standard", label: "ECHOES.Difficulties.standard" },
+    { value: RULES.difficulties[2], id: "hard", label: "ECHOES.Difficulties.hard" },
+    { value: RULES.difficulties[3], id: "extreme", label: "ECHOES.Difficulties.extreme" },
+    { value: RULES.difficulties[4], id: "legendary", label: "ECHOES.Difficulties.legendary" },
+    { value: RULES.difficulties[5], id: "supernatural", label: "ECHOES.Difficulties.supernatural" }
   ],
 
   defaultImages: {
