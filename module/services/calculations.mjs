@@ -360,3 +360,169 @@ export function calculateCharacterDerived(system, items = []) {
     }
   };
 }
+
+function roundCoord(value) {
+  return Number(Number(value).toFixed(2));
+}
+
+function computeRadarRingLevels(scaleMax) {
+  const max = Math.max(1, Math.trunc(Number(scaleMax) || 1));
+  if (max <= 6) {
+    return Array.from({ length: max }, (_, idx) => idx + 1);
+  }
+  const step = Math.max(1, Math.ceil(max / 5));
+  const levels = [];
+  for (let v = step; v < max; v += step) {
+    levels.push(v);
+  }
+  if (!levels.includes(max)) {
+    levels.push(max);
+  }
+  return levels;
+}
+
+/**
+ * Gera os dados geométricos efêmeros (jamais persistidos no Actor) para o Radar Chart
+ * pentagonal dos 5 Atributos em sentido horário (FIS no vértice superior: FIS, REF, INT, PRE, ESP).
+ *
+ * - Usa `RULES.attributeMax` por padrão (sem hardcode; adapta-se automaticamente se mudar para 0–5).
+ * - Expande dinamicamente a escala quando houver Atributos extraordinários acima do máximo convencional.
+ */
+export function buildAttributeRadarData(
+  attributes = [],
+  {
+    conventionalMax = RULES.attributeMax,
+    width = 320,
+    height = 296,
+    centerX = 160,
+    centerY = 156,
+    radius = 96,
+    labelOffset = 22
+  } = {}
+) {
+  const safeConventionalMax = Math.max(1, Math.trunc(Number(conventionalMax) || RULES.attributeMax || 3));
+
+  // Normaliza entrada (array de attributeList ou mapa { physical, reflexes, ... }) preservando ordem canônica
+  const byId = new Map();
+  if (Array.isArray(attributes)) {
+    for (const entry of attributes) {
+      if (entry?.id) byId.set(entry.id, entry);
+    }
+  } else if (attributes && typeof attributes === "object") {
+    for (const id of ATTRIBUTE_IDS) {
+      byId.set(id, { id, value: attributes[id] });
+    }
+  }
+
+  const orderedEntries = ATTRIBUTE_IDS.map((id) => {
+    const raw = byId.get(id) ?? {};
+    const numVal = Number(raw.value);
+    const value = Number.isFinite(numVal) ? Math.max(0, numVal) : 0;
+    return {
+      id,
+      short: String(raw.short ?? id.slice(0, 3).toUpperCase()),
+      label: String(raw.label ?? id),
+      value,
+      isExtraordinary: Boolean(raw.isExtraordinary ?? value > safeConventionalMax)
+    };
+  });
+
+  const maxAttrValue = orderedEntries.reduce((acc, item) => Math.max(acc, item.value), 0);
+  const scaleMax = Math.max(safeConventionalMax, Math.ceil(maxAttrValue));
+  const isExpanded = maxAttrValue > safeConventionalMax;
+  const axisCount = orderedEntries.length;
+
+  const vertexPoint = (index, dist) => {
+    const angle = -Math.PI / 2 + (index * 2 * Math.PI) / axisCount;
+    return {
+      x: roundCoord(centerX + Math.cos(angle) * dist),
+      y: roundCoord(centerY + Math.sin(angle) * dist),
+      cos: Math.cos(angle),
+      sin: Math.sin(angle)
+    };
+  };
+
+  const buildPentagonPoints = (dist) =>
+    orderedEntries
+      .map((_, idx) => {
+        const pt = vertexPoint(idx, dist);
+        return `${pt.x},${pt.y}`;
+      })
+      .join(" ");
+
+  const ringLevels = computeRadarRingLevels(scaleMax);
+  const rings = ringLevels.map((level) => {
+    const ratio = level / scaleMax;
+    const dist = radius * ratio;
+    const topPt = vertexPoint(0, dist);
+    return {
+      value: level,
+      ratio: roundCoord(ratio),
+      points: buildPentagonPoints(dist),
+      labelX: roundCoord(topPt.x + 6),
+      labelY: roundCoord(topPt.y + 3),
+      isOuter: level === scaleMax,
+      isConventionalBoundary: level === safeConventionalMax
+    };
+  });
+
+  const conventionalBoundaryPoints = isExpanded
+    ? buildPentagonPoints(radius * (safeConventionalMax / scaleMax))
+    : null;
+
+  const axes = orderedEntries.map((entry, idx) => {
+    const outer = vertexPoint(idx, radius);
+    const labelPos = vertexPoint(idx, radius + labelOffset);
+    const valueRatio = scaleMax > 0 ? Math.min(1, entry.value / scaleMax) : 0;
+    const valPt = vertexPoint(idx, radius * valueRatio);
+
+    let textAnchor = "middle";
+    if (labelPos.cos > 0.35) textAnchor = "start";
+    else if (labelPos.cos < -0.35) textAnchor = "end";
+
+    // Pequeno ajuste vertical para rótulos laterais/inferiores manterem equilíbrio óptico
+    const labelY = idx === 0
+      ? roundCoord(labelPos.y - 2)
+      : (labelPos.sin > 0.5 ? roundCoord(labelPos.y + 4) : roundCoord(labelPos.y + 3));
+    const labelX = textAnchor === "start"
+      ? roundCoord(outer.x + 12)
+      : textAnchor === "end"
+        ? roundCoord(outer.x - 12)
+        : labelPos.x;
+
+    return {
+      id: entry.id,
+      short: entry.short,
+      label: entry.label,
+      value: entry.value,
+      tooltip: `${entry.label}: ${entry.value}`,
+      isExtraordinary: entry.isExtraordinary,
+      spokeX: outer.x,
+      spokeY: outer.y,
+      labelX,
+      labelY,
+      textAnchor,
+      pointX: valPt.x,
+      pointY: valPt.y
+    };
+  });
+
+  const polygonPoints = axes.map((a) => `${a.pointX},${a.pointY}`).join(" ");
+
+  return {
+    width,
+    height,
+    viewBox: `0 0 ${width} ${height}`,
+    centerX,
+    centerY,
+    radius,
+    scaleMin: 0,
+    scaleMax,
+    conventionalMax: safeConventionalMax,
+    isExpanded,
+    rings,
+    conventionalBoundaryPoints,
+    axes,
+    polygonPoints
+  };
+}

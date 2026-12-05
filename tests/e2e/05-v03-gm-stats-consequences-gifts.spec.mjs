@@ -52,15 +52,32 @@ test.describe("Echoes v0.3 (Foundry v14) — GM Extraordinário, Consequências 
       await expect(gmSheet).toBeVisible();
 
       await gmSheet.locator('nav.echoes-tabs [data-tab="stats"]').click();
+
+      // Radar Chart Pentagonal presente na aba Atributos e Skills (escala convencional 0–3), ausente na aba Bio
+      const radarCard = gmSheet.locator('[data-testid="pc-attribute-radar"]');
+      await expect(radarCard).toBeVisible();
+      await expect(radarCard).toHaveAttribute("data-scale-max", "3");
+      await expect(radarCard.locator('[data-testid="pc-radar-point-physical"]')).toHaveAttribute("data-tooltip", "Físico: 2");
+      const initialPolyPoints = await radarCard.locator('[data-testid="pc-radar-polygon"]').getAttribute("points");
+      await radarCard.scrollIntoViewIfNeeded();
+      await gmSheet.screenshot({ path: "tests/e2e/screenshots/radar-conventional.png" });
+
       const physInput = gmSheet.locator('[data-testid="pc-attr-input-physical"]');
       await physInput.fill("7");
       await physInput.press("Enter");
       await expect(gmSheet.locator('[data-testid="pc-attr-extraordinary-physical"]')).toBeVisible();
+      await expect(radarCard).toHaveAttribute("data-scale-max", "7");
+      await expect(radarCard.locator('[data-testid="pc-radar-point-physical"]')).toHaveAttribute("data-tooltip", "Físico: 7");
+      const expandedPolyPoints = await radarCard.locator('[data-testid="pc-radar-polygon"]').getAttribute("points");
+      expect(expandedPolyPoints).not.toBe(initialPolyPoints);
 
       const spiritInput = gmSheet.locator('[data-testid="pc-attr-input-spirit"]');
       await spiritInput.fill("10");
       await spiritInput.press("Enter");
       await expect(gmSheet.locator('[data-testid="pc-attr-extraordinary-spirit"]')).toBeVisible();
+      await expect(radarCard).toHaveAttribute("data-scale-max", "10");
+      await radarCard.scrollIntoViewIfNeeded();
+      await gmSheet.screenshot({ path: "tests/e2e/screenshots/radar-expanded.png" });
 
       const meleeInput = gmSheet.locator('[data-testid="pc-skill-input-melee"]');
       await meleeInput.fill("8");

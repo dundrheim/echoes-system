@@ -1,6 +1,6 @@
 import { ECHOES_CONFIG } from "../config.mjs";
 import { ATTRIBUTE_IDS, SKILL_IDS, CONSEQUENCE_SLOTS, DAMAGE_TYPES, RULES, SEQUELA_AFFECTED_ATTRIBUTES } from "../constants.mjs";
-import { calculateGiftPmSummary, clampNumber } from "../services/calculations.mjs";
+import { buildAttributeRadarData, calculateGiftPmSummary, clampNumber } from "../services/calculations.mjs";
 import {
   validateCreationRules,
   enforceStatChangePolicy,
@@ -335,6 +335,11 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
         canIncrease: isGM || value < RULES.attributeMax,
         isExtraordinary: extraordinary
       };
+    });
+
+    // Dados geométricos efêmeros do Radar Chart pentagonal (jamais persistidos no Actor)
+    context.attributeRadar = buildAttributeRadarData(context.attributeList, {
+      conventionalMax: RULES.attributeMax
     });
 
     // 15 Skills preparadas (ordenadas alfabeticamente em pt-BR para exibição; IDs internos intactos)

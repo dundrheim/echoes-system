@@ -466,6 +466,156 @@
   display: grid;
   grid-template-columns: minmax(250px, 0.95fr) minmax(320px, 1.25fr);
   gap: 12px;
+  align-items: start;
+}
+
+.echoes-stats-left-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* Radar Chart Pentagonal — Perfil de Capacidades (MI13 / Echoes) */
+.echoes-radar-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--e-surface);
+}
+
+.echoes-radar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.echoes-radar-title {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--e-muted);
+}
+
+.echoes-radar-scale-badge {
+  font-family: var(--e-font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: var(--e-warning);
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(216, 161, 95, 0.45);
+  background: rgba(216, 161, 95, 0.12);
+}
+
+.echoes-radar-wrap {
+  width: 100%;
+  max-width: 320px;
+  margin: 0 auto;
+  padding: 6px;
+  border-radius: var(--e-radius);
+  background: var(--e-bg);
+  border: 1px solid var(--e-line);
+}
+
+.echoes-radar-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  user-select: none;
+}
+
+.echoes-radar-ring {
+  fill: none;
+  stroke: var(--e-line);
+  stroke-width: 1;
+}
+
+.echoes-radar-ring.is-outer {
+  stroke: var(--e-line-strong);
+  stroke-width: 1.25;
+}
+
+.echoes-radar-conventional-ring {
+  fill: none;
+  stroke: rgba(216, 161, 95, 0.55);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.echoes-radar-spoke {
+  stroke: rgba(165, 160, 168, 0.24);
+  stroke-width: 1;
+}
+
+.echoes-radar-center-dot {
+  fill: var(--e-line-strong);
+}
+
+.echoes-radar-scale-label {
+  fill: var(--e-muted);
+  font-family: var(--e-font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.echoes-radar-polygon {
+  fill: rgba(181, 31, 48, 0.34);
+  stroke: var(--e-red-bright);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  transition: fill 150ms ease, stroke 150ms ease;
+}
+
+.echoes-radar-axis-group {
+  cursor: default;
+}
+
+.echoes-radar-axis-label {
+  fill: var(--e-text);
+  font-family: var(--e-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  transition: fill 120ms ease;
+}
+
+.echoes-radar-axis-group:hover .echoes-radar-axis-label {
+  fill: var(--e-red-bright);
+}
+
+.echoes-radar-axis-group.is-extraordinary .echoes-radar-axis-label {
+  fill: var(--e-warning);
+}
+
+.echoes-radar-vertex {
+  cursor: pointer;
+}
+
+.echoes-radar-hit {
+  fill: transparent;
+}
+
+.echoes-radar-point {
+  fill: var(--e-red-bright);
+  stroke: var(--e-bg);
+  stroke-width: 1.75;
+  transition: r 120ms ease, fill 120ms ease;
+}
+
+.echoes-radar-vertex:hover .echoes-radar-point {
+  fill: #ffffff;
+  stroke: var(--e-red-bright);
+}
+
+.echoes-radar-vertex.is-extraordinary .echoes-radar-point {
+  fill: var(--e-warning);
+  stroke: var(--e-bg);
 }
 
 .echoes-attributes-list,

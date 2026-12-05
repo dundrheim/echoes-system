@@ -116,75 +116,203 @@
   </div>
 
   <div class="echoes-stats-layout">
-    <div class="echoes-card">
-      <h2 class="echoes-section-title">{{localize "ECHOES.Stats.attributesTitle"}}</h2>
-      <div class="echoes-attributes-list">
-        {{#each attributeList as |attr|}}
-          <div class="echoes-attr-card {{#if attr.isExtraordinary}}is-extraordinary{{/if}}">
-            <button
-              type="button"
-              class="echoes-attr-trigger"
-              data-action="rollAttribute"
-              data-attribute="{{attr.id}}"
-              title="{{localize 'ECHOES.Rolls.clickToRollAttribute'}}"
-            >
-              <span class="echoes-attr-title-line">
-                <strong class="echoes-attr-name">{{attr.label}}</strong>
-                {{#if attr.isExtraordinary}}
-                  <span
-                    class="echoes-extraordinary-badge"
-                    data-testid="pc-attr-extraordinary-{{attr.id}}"
-                    title="{{localize 'ECHOES.Stats.extraordinaryTooltip' max=attr.conventionalMax}}"
-                  >
-                    {{localize "ECHOES.Stats.extraordinary"}}
-                  </span>
-                {{/if}}
-              </span>
-              <span class="echoes-attr-desc">{{attr.description}}</span>
-            </button>
-            <div class="echoes-stepper">
+    <div class="echoes-stats-left-col">
+      <div class="echoes-card">
+        <h2 class="echoes-section-title">{{localize "ECHOES.Stats.attributesTitle"}}</h2>
+        <div class="echoes-attributes-list">
+          {{#each attributeList as |attr|}}
+            <div class="echoes-attr-card {{#if attr.isExtraordinary}}is-extraordinary{{/if}}">
               <button
                 type="button"
-                class="echoes-step-btn"
-                data-action="stepStat"
-                data-path="system.attributes.{{attr.id}}"
-                data-delta="-1"
-                aria-label="{{localize 'ECHOES.Common.decrease'}}"
-              >−</button>
-              <input
-                type="number"
-                name="system.attributes.{{attr.id}}"
-                value="{{attr.value}}"
-                min="{{attr.min}}"
-                {{#unless ../isGM}}max="{{attr.inputMax}}"{{/unless}}
-                step="1"
-                class="echoes-num-input"
-                data-testid="pc-attr-input-{{attr.id}}"
-              />
+                class="echoes-attr-trigger"
+                data-action="rollAttribute"
+                data-attribute="{{attr.id}}"
+                title="{{localize 'ECHOES.Rolls.clickToRollAttribute'}}"
+              >
+                <span class="echoes-attr-title-line">
+                  <strong class="echoes-attr-name">{{attr.label}}</strong>
+                  {{#if attr.isExtraordinary}}
+                    <span
+                      class="echoes-extraordinary-badge"
+                      data-testid="pc-attr-extraordinary-{{attr.id}}"
+                      title="{{localize 'ECHOES.Stats.extraordinaryTooltip' max=attr.conventionalMax}}"
+                    >
+                      {{localize "ECHOES.Stats.extraordinary"}}
+                    </span>
+                  {{/if}}
+                </span>
+                <span class="echoes-attr-desc">{{attr.description}}</span>
+              </button>
+              <div class="echoes-stepper">
+                <button
+                  type="button"
+                  class="echoes-step-btn"
+                  data-action="stepStat"
+                  data-path="system.attributes.{{attr.id}}"
+                  data-delta="-1"
+                  aria-label="{{localize 'ECHOES.Common.decrease'}}"
+                >−</button>
+                <input
+                  type="number"
+                  name="system.attributes.{{attr.id}}"
+                  value="{{attr.value}}"
+                  min="{{attr.min}}"
+                  {{#unless ../isGM}}max="{{attr.inputMax}}"{{/unless}}
+                  step="1"
+                  class="echoes-num-input"
+                  data-testid="pc-attr-input-{{attr.id}}"
+                />
+                <button
+                  type="button"
+                  class="echoes-step-btn"
+                  data-action="stepStat"
+                  data-path="system.attributes.{{attr.id}}"
+                  data-delta="1"
+                  data-testid="pc-attr-inc-{{attr.id}}"
+                  {{#unless attr.canIncrease}}disabled title="{{localize 'ECHOES.Stats.conventionalCapTooltip' max=attr.conventionalMax}}"{{/unless}}
+                  aria-label="{{localize 'ECHOES.Common.increase'}}"
+                >+</button>
+              </div>
               <button
                 type="button"
-                class="echoes-step-btn"
-                data-action="stepStat"
-                data-path="system.attributes.{{attr.id}}"
-                data-delta="1"
-                data-testid="pc-attr-inc-{{attr.id}}"
-                {{#unless attr.canIncrease}}disabled title="{{localize 'ECHOES.Stats.conventionalCapTooltip' max=attr.conventionalMax}}"{{/unless}}
-                aria-label="{{localize 'ECHOES.Common.increase'}}"
-              >+</button>
+                class="echoes-icon-btn echoes-roll-btn"
+                data-action="rollAttribute"
+                data-attribute="{{attr.id}}"
+                data-testid="pc-attr-roll-{{attr.id}}"
+                title="{{localize 'ECHOES.Rolls.clickToRollAttribute'}}"
+              >
+                <i class="fa-solid fa-dice-d6" aria-hidden="true"></i>
+              </button>
             </div>
-            <button
-              type="button"
-              class="echoes-icon-btn echoes-roll-btn"
-              data-action="rollAttribute"
-              data-attribute="{{attr.id}}"
-              data-testid="pc-attr-roll-{{attr.id}}"
-              title="{{localize 'ECHOES.Rolls.clickToRollAttribute'}}"
-            >
-              <i class="fa-solid fa-dice-d6" aria-hidden="true"></i>
-            </button>
-          </div>
-        {{/each}}
+          {{/each}}
+        </div>
       </div>
+
+      <section
+        class="echoes-card echoes-radar-card"
+        data-testid="pc-attribute-radar"
+        data-scale-max="{{attributeRadar.scaleMax}}"
+      >
+        <div class="echoes-radar-head">
+          <h3 class="echoes-radar-title">{{localize "ECHOES.Stats.radarTitle"}}</h3>
+          {{#if attributeRadar.isExpanded}}
+            <span class="echoes-radar-scale-badge" data-testid="pc-radar-expanded-badge">
+              {{localize "ECHOES.Stats.radarScaleExpanded" max=attributeRadar.scaleMax}}
+            </span>
+          {{/if}}
+        </div>
+
+        <div class="echoes-radar-wrap">
+          <svg
+            class="echoes-radar-svg"
+            viewBox="{{attributeRadar.viewBox}}"
+            role="img"
+            aria-label="{{localize 'ECHOES.Stats.radarAria' max=attributeRadar.scaleMax}}"
+            data-testid="pc-radar-svg"
+          >
+            <!-- Anéis concêntricos da grade -->
+            <g class="echoes-radar-grid" aria-hidden="true">
+              {{#each attributeRadar.rings as |ring|}}
+                <polygon
+                  class="echoes-radar-ring {{#if ring.isOuter}}is-outer{{/if}}"
+                  points="{{ring.points}}"
+                  data-ring-value="{{ring.value}}"
+                />
+              {{/each}}
+
+              {{#if attributeRadar.conventionalBoundaryPoints}}
+                <polygon
+                  class="echoes-radar-conventional-ring"
+                  points="{{attributeRadar.conventionalBoundaryPoints}}"
+                />
+              {{/if}}
+
+              <!-- Eixos radiais -->
+              {{#each attributeRadar.axes as |axis|}}
+                <line
+                  class="echoes-radar-spoke"
+                  x1="{{../attributeRadar.centerX}}"
+                  y1="{{../attributeRadar.centerY}}"
+                  x2="{{axis.spokeX}}"
+                  y2="{{axis.spokeY}}"
+                />
+              {{/each}}
+
+              <circle
+                class="echoes-radar-center-dot"
+                cx="{{attributeRadar.centerX}}"
+                cy="{{attributeRadar.centerY}}"
+                r="2"
+              />
+            </g>
+
+            <!-- Indicadores numéricos da escala -->
+            <g class="echoes-radar-scale-labels" aria-hidden="true">
+              {{#each attributeRadar.rings as |ring|}}
+                <text
+                  class="echoes-radar-scale-label"
+                  x="{{ring.labelX}}"
+                  y="{{ring.labelY}}"
+                  data-testid="pc-radar-scale-{{ring.value}}"
+                >{{ring.value}}</text>
+              {{/each}}
+            </g>
+
+            <!-- Polígono preenchido dos Atributos -->
+            <polygon
+              class="echoes-radar-polygon"
+              points="{{attributeRadar.polygonPoints}}"
+              data-testid="pc-radar-polygon"
+            />
+
+            <!-- Rótulos dos 5 eixos (sentido horário: FIS, REF, INT, PRE, ESP) -->
+            <g class="echoes-radar-axis-labels">
+              {{#each attributeRadar.axes as |axis|}}
+                <g
+                  class="echoes-radar-axis-group {{#if axis.isExtraordinary}}is-extraordinary{{/if}}"
+                  data-tooltip="{{axis.tooltip}}"
+                  data-testid="pc-radar-axis-{{axis.id}}"
+                >
+                  <title>{{axis.tooltip}}</title>
+                  <text
+                    class="echoes-radar-axis-label"
+                    x="{{axis.labelX}}"
+                    y="{{axis.labelY}}"
+                    text-anchor="{{axis.textAnchor}}"
+                  >{{axis.short}}</text>
+                </g>
+              {{/each}}
+            </g>
+
+            <!-- Marcadores nos vértices com tooltips completos -->
+            <g class="echoes-radar-points">
+              {{#each attributeRadar.axes as |axis|}}
+                <g
+                  class="echoes-radar-vertex {{#if axis.isExtraordinary}}is-extraordinary{{/if}}"
+                  data-attribute="{{axis.id}}"
+                  data-value="{{axis.value}}"
+                  data-tooltip="{{axis.tooltip}}"
+                  data-testid="pc-radar-point-{{axis.id}}"
+                >
+                  <title>{{axis.tooltip}}</title>
+                  <circle
+                    class="echoes-radar-hit"
+                    cx="{{axis.pointX}}"
+                    cy="{{axis.pointY}}"
+                    r="11"
+                  />
+                  <circle
+                    class="echoes-radar-point"
+                    cx="{{axis.pointX}}"
+                    cy="{{axis.pointY}}"
+                    r="4"
+                  />
+                </g>
+              {{/each}}
+            </g>
+          </svg>
+        </div>
+      </section>
     </div>
 
     <div class="echoes-card">
