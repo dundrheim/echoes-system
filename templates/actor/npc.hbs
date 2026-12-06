@@ -18,7 +18,7 @@
         data-testid="npc-name-input"
         placeholder="{{localize 'ECHOES.Npc.namePlaceholder'}}"
       />
-      <div class="echoes-form-grid echoes-cols-3">
+      <div class="echoes-form-grid echoes-cols-2">
         <label class="echoes-field">
           <span>{{localize "ECHOES.Npc.creatureType"}}</span>
           <input type="text" name="system.npc.creatureType" value="{{system.npc.creatureType}}" />
@@ -33,10 +33,6 @@
                 </option>
               {{/each}}
             </select>
-          </label>
-          <label class="echoes-field">
-            <span>{{localize "ECHOES.V1.hpBaseLabel"}}</span>
-            <input type="number" name="system.hp.base" value="{{system.hp.base}}" min="0" step="1" data-testid="npc-hp-base" />
           </label>
         {{/unless}}
       </div>

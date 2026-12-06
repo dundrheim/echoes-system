@@ -14,7 +14,6 @@ const SHOT_DIR = path.resolve(process.cwd(), "tests/e2e/screenshots");
 
 test.describe("Echoes v1.0 Ajustes (Etapas 1, 3, 4, 6, 7 + Capturas UX-1) no Foundry VTT v14", () => {
   test("valida Ataque Adicional (#32), Sequelas por Atributo + Cicatrizes, Surpresa +4 no acerto, Dom/Dimensões/Downed e captura screenshots reais UX-1", async ({ page }) => {
-    test.setTimeout(150_000);
     const errors = attachErrorCollectors(page);
     const createdActorIds = [];
 
@@ -146,9 +145,9 @@ test.describe("Echoes v1.0 Ajustes (Etapas 1, 3, 4, 6, 7 + Capturas UX-1) no Fou
       await expect(scarsTextarea).toBeVisible();
       await expect(scarsTextarea).toHaveValue("Cicatriz prateada no antebraço (incidente MI13-07)");
 
-      // Recuperar PV NÃO apaga Cicatrizes Permanentes!
+      // Recuperar PV NÃO apaga Cicatrizes Permanentes (Fís 2 + Esp 2 -> Modelo C 5/5 PV)!
       await pcSheet.locator('[data-testid="hp-recover-all"]').click();
-      await expect(pcSheet.locator('[data-testid="hp-count"]')).toContainText("3 / 3");
+      await expect(pcSheet.locator('[data-testid="hp-count"]')).toContainText("5 / 5");
       await expect(scarsTextarea).toHaveValue("Cicatriz prateada no antebraço (incidente MI13-07)");
 
       await pcSheet.screenshot({ path: path.join(SHOT_DIR, "ux1-pc-bio.png") });

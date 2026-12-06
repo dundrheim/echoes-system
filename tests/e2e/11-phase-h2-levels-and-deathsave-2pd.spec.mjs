@@ -85,40 +85,38 @@ test.describe("Echoes Fase H2 (Foundry v14) — Níveis de Agente 1–10 e Rerro
       await expect(sheet.locator('[data-testid="pc-attr-budget"]')).toContainText("13 / 18");
       await expect(sheet.locator('[data-testid="pc-skill-budget"]')).toContainText("19 / 36");
 
-      // H2.2: Death Save com 1 PD -> NÃO oferece botão de reroll e exibe aviso claro de 2 PD
+      // Abre aba de chat para validar Death Save direto no chat (v2.0.1 — sem modal)
+      const chatTabBtn = page.locator('#sidebar-tabs [data-tab="chat"], menu [data-tab="chat"]').first();
+      if (await chatTabBtn.isVisible().catch(() => false)) await chatTabBtn.click();
+
+      // H2.2 / v2.0.1: Death Save com 1 PD -> envia direto ao chat, botão Rerrolar (2 PD) desabilitado
       await sheet.locator('[data-testid="open-death-save"]').click();
-      let dsPanel = page.locator(".echoes-dialog").last();
-      await expect(dsPanel.locator('[data-testid="death-save-panel"]')).toBeVisible();
-      await dsPanel.locator('button[data-action="rollSave"]').click();
+      await expect(page.locator('[data-testid="death-save-panel"]')).toHaveCount(0);
+      await expect(page.locator('[data-testid="death-save-confirm-dialog"]')).toHaveCount(0);
+      const dsCard1 = page.locator('[data-testid="chat-death-save-card"]').last();
+      await expect(dsCard1).toBeVisible();
+      await expect(dsCard1.locator('[data-testid="chat-death-save-reroll-pd"]')).toBeDisabled();
 
-      let dsConfirm = page.locator(".echoes-dialog").last();
-      await expect(dsConfirm.locator('[data-testid="death-save-confirm-dialog"]')).toBeVisible();
-      await expect(dsConfirm.locator('button[data-action="reroll"]')).toHaveCount(0);
-      await expect(dsConfirm.locator('[data-testid="death-save-pd-insufficient"]')).toContainText("2 PD");
-      await dsConfirm.locator('button[data-action="cancel"]').click();
-
-      // Com 3 PD -> oferece "Rerrolar com 2 PD", deduz exatamente 2 PD (3 -> 1) e bloqueia 2ª rerrolagem
+      // Com 3 PD -> novo Death Save oferece "Rerrolar (2 PD)", deduz exatamente 2 PD (3 -> 1) no mesmo card e bloqueia 2ª rerrolagem
       await page.evaluate(async (id) => {
         await game.actors.get(id).update({ "system.determination.value": 3 });
       }, agent.id);
       await expect(sheet.locator('[data-testid="pd-count"]')).toHaveText("3/3");
 
       await sheet.locator('[data-testid="open-death-save"]').click();
-      dsPanel = page.locator(".echoes-dialog").last();
-      await dsPanel.locator('button[data-action="rollSave"]').click();
-
-      dsConfirm = page.locator(".echoes-dialog").last();
-      const rerollBtn = dsConfirm.locator('button[data-action="reroll"]');
-      await expect(rerollBtn).toBeVisible();
+      const dsCard2 = page.locator('[data-testid="chat-death-save-card"]').last();
+      await expect(dsCard2).toBeVisible();
+      const rerollBtn = dsCard2.locator('[data-testid="chat-death-save-reroll-pd"]');
+      await expect(rerollBtn).toBeEnabled();
       await expect(rerollBtn).toContainText("2 PD");
       await rerollBtn.click();
 
-      // Novo diálogo de confirmação já mostra tag "Rerrolado (2 PD)", sem novo botão de reroll, e PD = 1/3
-      const dsAfterReroll = page.locator(".echoes-dialog").last();
-      await expect(dsAfterReroll.locator('[data-testid="death-save-confirm-dialog"]')).toContainText("Rerrolado (2 PD)");
-      await expect(dsAfterReroll.locator('button[data-action="reroll"]')).toHaveCount(0);
+      // Mesmo card atualizado in-place com tag "Rerrolado (2 PD)", sem novo botão de reroll, e PD = 1/3
+      await expect(dsCard2.locator('[data-testid="chat-death-save-rerolled-pd-badge"]')).toBeVisible();
+      await expect(dsCard2.locator('[data-testid="chat-death-save-reroll-pd"]')).toHaveCount(0);
       await expect(sheet.locator('[data-testid="pd-count"]')).toHaveText("1/3");
-      await dsAfterReroll.locator('button[data-action="confirm"]').click();
+      await dsCard2.locator('[data-testid="chat-death-save-register"]').click();
+      await expect(dsCard2.locator('[data-testid="chat-death-save-registered-banner"]')).toBeVisible();
 
       // Verifica persistência pós-reload (F5)
       await page.reload({ waitUntil: "domcontentloaded" });

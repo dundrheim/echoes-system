@@ -5,6 +5,9 @@ import {
   MANIFESTATION_INTENSITIES,
   MANIFESTATION_ACTIVATIONS,
   MANIFESTATION_AREAS,
+  MANIFESTATION_CONTROL_TIERS,
+  MANIFESTATION_VERSATILITY_TIERS,
+  MANIFESTATION_LIMITATION_TIERS,
   MANIFESTATION_EFFECT_TYPES,
   SCHEMA_VERSION
 } from "../constants.mjs";
@@ -42,15 +45,33 @@ export class ManifestationData extends foundry.abstract.TypeDataModel {
         { initial: [] }
       ),
 
-      // 7 Dimensões independentes dos Efeitos (todas opcionais)
+      // 6 Dimensões independentes dos Efeitos (todas opcionais — Intensidade removida em v2.0.1)
       dimensions: new fields.SchemaField({
-        intensity: new fields.StringField({ required: false, nullable: true, blank: true, initial: null }),
         range: new fields.StringField({ required: false, nullable: true, blank: true, initial: null }),
         area: new fields.StringField({ required: false, nullable: true, blank: true, initial: null }),
         duration: new fields.StringField({ required: false, nullable: true, blank: true, initial: null }),
         control: new fields.StringField({ required: false, nullable: true, blank: true, initial: null }),
         activation: new fields.StringField({ required: false, nullable: true, blank: true, initial: null }),
         versatility: new fields.StringField({ required: false, nullable: true, blank: true, initial: null })
+      }),
+
+      // Perfil opcional leve para a Calculadora de PM Sugerido (guia não restritivo — defaults em +0)
+      pmCalculator: new fields.SchemaField({
+        controlTier: new fields.StringField({
+          required: true,
+          choices: MANIFESTATION_CONTROL_TIERS,
+          initial: "standard"
+        }),
+        versatilityTier: new fields.StringField({
+          required: true,
+          choices: MANIFESTATION_VERSATILITY_TIERS,
+          initial: "single"
+        }),
+        limitationTier: new fields.StringField({
+          required: true,
+          choices: MANIFESTATION_LIMITATION_TIERS,
+          initial: "none"
+        })
       }),
 
       // Campos base e legados preservados
@@ -106,5 +127,23 @@ export class ManifestationData extends foundry.abstract.TypeDataModel {
       isAutomated: new fields.BooleanField({ required: true, initial: false }),
       metadata: new fields.ObjectField({ required: false, initial: {} })
     };
+  }
+
+  /**
+   * Tolerância defensiva v2.0.1: aceita Manifestações legadas que contenham `dimensions.intensity`
+   * sem lançar erro de schema e sem sobrescrever `pmCost`.
+   * @override
+   */
+  static migrateData(source) {
+    if (source?.dimensions && typeof source.dimensions === "object" && "intensity" in source.dimensions) {
+      const legacyDimIntensity = source.dimensions.intensity;
+      if (legacyDimIntensity && (!source.intensity || source.intensity === "minor")) {
+        if (MANIFESTATION_INTENSITIES.includes(legacyDimIntensity)) {
+          source.intensity = legacyDimIntensity;
+        }
+      }
+      delete source.dimensions.intensity;
+    }
+    return super.migrateData(source);
   }
 }

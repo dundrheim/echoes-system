@@ -28,39 +28,18 @@
         <strong
           class="echoes-hp-count"
           data-testid="hp-count"
-          title="{{localize 'ECHOES.V1.hpBreakdownTooltip' value=hpSummary.value max=hpSummary.max base=hpSummary.base gift=hpSummary.giftBonus}}"
+          title="{{hpSummary.breakdownTooltip}}"
         >{{hpSummary.value}} / {{hpSummary.max}}</strong>
-        {{#if isCharacterSheet}}
-          {{#if isGM}}
-            {{#if isEditable}}
-              <label class="echoes-hp-base-inline" title="{{localize 'ECHOES.V1.hpBaseGmTooltip'}}">
-                <span>{{localize "ECHOES.Header.baseLabel"}}</span>
-                <input
-                  type="number"
-                  name="system.hp.base"
-                  value="{{hpSummary.base}}"
-                  min="0"
-                  step="1"
-                  class="echoes-hp-base-input"
-                  data-testid="hp-base-input"
-                />
-              </label>
-            {{else}}
-              <span class="echoes-badge echoes-hp-base-pill" data-testid="hp-base-pill">{{localize "ECHOES.Header.baseLabel"}} {{hpSummary.base}}</span>
-            {{/if}}
-          {{else if hpSummary.hasBaseDiff}}
-            <span class="echoes-badge echoes-hp-base-pill" data-testid="hp-base-pill">{{localize "ECHOES.Header.baseLabel"}} {{hpSummary.base}}</span>
-          {{/if}}
-        {{else if hpSummary.hasBaseDiff}}
-          <span class="echoes-badge echoes-hp-base-pill" data-testid="hp-base-pill">{{localize "ECHOES.Header.baseLabel"}} {{hpSummary.base}}</span>
+        {{#if hpSummary.hasGmBonus}}
+          <span class="echoes-badge echoes-hp-base-pill" data-testid="hp-gm-bonus-pill" title="{{hpSummary.breakdownTooltip}}">GM {{hpSummary.gmBonusSigned}}</span>
         {{/if}}
         {{#if hpSummary.giftBonus}}
           <span class="echoes-badge is-good" title="{{localize 'ECHOES.V1.hpGiftBonusTooltip'}}">+{{hpSummary.giftBonus}} {{localize "ECHOES.Header.giftShort"}}</span>
         {{/if}}
         {{#if isEditable}}
           <div class="echoes-hp-controls">
-            <button type="button" class="echoes-step-btn" data-action="stepHp" data-delta="-1" data-testid="hp-dec" aria-label="{{localize 'ECHOES.Common.decrease'}}">−</button>
-            <button type="button" class="echoes-step-btn" data-action="stepHp" data-delta="1" data-testid="hp-inc" aria-label="{{localize 'ECHOES.Common.increase'}}">+</button>
+            <button type="button" class="echoes-step-btn" data-action="stepHp" data-delta="-1" data-testid="hp-dec" title="{{hpSummary.stepTooltip}}" aria-label="{{localize 'ECHOES.Common.decrease'}}">−</button>
+            <button type="button" class="echoes-step-btn" data-action="stepHp" data-delta="1" data-testid="hp-inc" title="{{hpSummary.stepTooltip}}" aria-label="{{localize 'ECHOES.Common.increase'}}">+</button>
             {{#if hpSummary.canRecover}}
               <button
                 type="button"

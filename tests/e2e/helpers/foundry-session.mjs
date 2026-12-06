@@ -229,9 +229,9 @@ export async function closeAllWindows(page) {
 /**
  * Remove exclusivamente os documentos temporários criados pela suíte E2E (prefixo `[E2E]`).
  */
-export async function cleanupE2EDocuments(page, { actorIds = [], chatIds = [] } = {}) {
+export async function cleanupE2EDocuments(page, { actorIds = [], chatIds = [], clearMessages = false } = {}) {
   await page.evaluate(
-    async ({ ids, msgIds, prefix }) => {
+    async ({ ids, msgIds, prefix, clearAllEchoesMsgs }) => {
       // Fecha janelas Echoes abertas
       if (foundry.applications?.instances) {
         for (const app of foundry.applications.instances.values()) {
@@ -251,7 +251,11 @@ export async function cleanupE2EDocuments(page, { actorIds = [], chatIds = [] } 
 
       const msgsToDelete = new Set(msgIds);
       for (const msg of game.messages) {
-        if (msg.speaker?.alias?.startsWith(prefix) || msg.content?.includes(prefix)) {
+        if (
+          clearAllEchoesMsgs
+          || msg.speaker?.alias?.startsWith(prefix)
+          || msg.content?.includes(prefix)
+        ) {
           msgsToDelete.add(msg.id);
         }
       }
@@ -259,6 +263,6 @@ export async function cleanupE2EDocuments(page, { actorIds = [], chatIds = [] } 
         await foundry.documents.ChatMessage.deleteDocuments(Array.from(msgsToDelete));
       }
     },
-    { ids: actorIds, msgIds: chatIds, prefix: E2E_PREFIX }
+    { ids: actorIds, msgIds: chatIds, prefix: E2E_PREFIX, clearAllEchoesMsgs: Boolean(clearMessages) }
   );
 }

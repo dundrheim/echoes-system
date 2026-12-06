@@ -1,10 +1,19 @@
 import { ECHOES_CONFIG } from "../config.mjs";
-import { ATTRIBUTE_IDS, SKILL_IDS, RULES } from "../constants.mjs";
+import {
+  ATTRIBUTE_IDS,
+  MANIFESTATION_CONTROL_TIERS,
+  MANIFESTATION_LIMITATION_TIERS,
+  MANIFESTATION_VERSATILITY_TIERS,
+  RULES,
+  SKILL_IDS
+} from "../constants.mjs";
 import { calculateGiftPmSummary } from "../services/calculations.mjs";
 import { computeWeaponPreview } from "../services/combat.mjs";
+import { calculateSuggestedPMCost } from "../services/gifts.mjs";
 import { sortLocalizedEntries } from "../services/rename-sync.mjs";
 import {
   getEffectDefinition,
+  getIntensityOptions,
   resolveEffectIntensityBonus,
   resolveInstanceAutomationStatus
 } from "../services/effects-catalog.mjs";
@@ -37,7 +46,8 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       attackWeapon: EchoesItemSheet.#onAttackWeapon,
       rollDamage: EchoesItemSheet.#onRollDamage,
       openEffectPicker: EchoesItemSheet.#onOpenEffectPicker,
-      removeEffectInstance: EchoesItemSheet.#onRemoveEffectInstance
+      removeEffectInstance: EchoesItemSheet.#onRemoveEffectInstance,
+      applySuggestedPm: EchoesItemSheet.#onApplySuggestedPm
     }
   };
 
@@ -100,10 +110,7 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       value,
       label: game.i18n.localize(key)
     }));
-    context.intensityOptions = Object.entries(ECHOES_CONFIG.manifestationIntensities).map(([value, key]) => ({
-      value,
-      label: game.i18n.localize(key)
-    }));
+    context.intensityOptions = getIntensityOptions();
     context.activationOptions = Object.entries(ECHOES_CONFIG.manifestationActivations).map(([value, key]) => ({
       value,
       label: game.i18n.localize(key)
@@ -164,6 +171,7 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
           automationTooltip: game.i18n.localize(`ECHOES.Effects.AutomationTooltip.${automationStatus}`),
           config: cfg,
           resolvedBonus: resolveEffectIntensityBonus(cfg),
+          intensityOptions: getIntensityOptions(inst.type),
           showIntensity: fields.has("intensity"),
           showDefense: fields.has("defense"),
           showThresholdKind: fields.has("thresholdKind"),
@@ -186,6 +194,27 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
           showScope: fields.has("scope")
         };
       });
+
+      const pmCalcRaw = calculateSuggestedPMCost(system);
+      context.pmCalc = {
+        ...pmCalcRaw,
+        breakdown: pmCalcRaw.breakdown.map((row) => ({
+          ...row,
+          signed: row.valor > 0 ? `+${row.valor}` : `${row.valor}`
+        }))
+      };
+      context.controlTierOptions = MANIFESTATION_CONTROL_TIERS.map((value) => ({
+        value,
+        label: game.i18n.localize(`ECHOES.PmCalculator.Control.${value}`)
+      }));
+      context.versatilityTierOptions = MANIFESTATION_VERSATILITY_TIERS.map((value) => ({
+        value,
+        label: game.i18n.localize(`ECHOES.PmCalculator.Versatility.${value}`)
+      }));
+      context.limitationTierOptions = MANIFESTATION_LIMITATION_TIERS.map((value) => ({
+        value,
+        label: game.i18n.localize(`ECHOES.PmCalculator.Limitation.${value}`)
+      }));
     }
 
     return context;
@@ -278,7 +307,7 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
     }
 
     if (sys.dimensions && typeof sys.dimensions === "object") {
-      for (const dimKey of ["intensity", "range", "area", "duration", "control", "activation", "versatility"]) {
+      for (const dimKey of ["range", "area", "duration", "control", "activation", "versatility"]) {
         if (sys.dimensions[dimKey] === "") {
           sys.dimensions[dimKey] = null;
         }
@@ -319,6 +348,12 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       console.error("Echoes | Erro ao rolar dano pela ficha da arma:", err);
       ui.notifications.error(err.message);
     }
+  }
+
+  static async #onApplySuggestedPm() {
+    if (!this.isEditable || this.document.type !== "manifestation") return;
+    const calc = calculateSuggestedPMCost(this.document.system);
+    await this.document.update({ "system.pmCost": calc.sugerido });
   }
 
   static async #onOpenEffectPicker() {

@@ -577,6 +577,23 @@ export function resolveDamageImpact({
 }
 
 /**
+ * Avalia se um ataque que ERROU pode restaurar a Guarda do alvo de Aberta para Alta (Echoes v2.0.1 §2.5).
+ * - Ataque acertado ou alvo já com Guarda Alta (ou ignorando Guarda): `podeRestaurarGuarda = false`.
+ * - Ataque errado contra alvo com Guarda Aberta: `podeRestaurarGuarda = true`, `proximaGuarda = true`.
+ */
+export function evaluateMissGuardRestoration({
+  hit = false,
+  targetGuardHigh = true,
+  ignoreGuard = false
+} = {}) {
+  const podeRestaurarGuarda = Boolean(!hit && !targetGuardHigh && !ignoreGuard);
+  return {
+    podeRestaurarGuarda,
+    proximaGuarda: podeRestaurarGuarda ? true : Boolean(targetGuardHigh)
+  };
+}
+
+/**
  * Classifica o dano em faixas v2.0 (`belowLr` | `normal` | `debilitating`) a partir do LR.
  */
 export function classifyDamageTier(damageTotal, thresholds) {
@@ -1242,7 +1259,13 @@ export async function rollWeaponAttack(
 
   const targetName = targetToken?.name ?? targetActor?.name ?? null;
   const targetGuardOpenOnMiss = Boolean(
-    targetActor && hitInfo.hasTarget && hitInfo.hit === false && targetActor.system?.guard?.high === false && !targetActor.system?.guard?.ignoreGuard
+    targetActor
+    && hitInfo.hasTarget
+    && evaluateMissGuardRestoration({
+      hit: hitInfo.hit !== false,
+      targetGuardHigh: targetActor.system?.guard?.high !== false,
+      ignoreGuard: Boolean(targetActor.system?.guard?.ignoreGuard)
+    }).podeRestaurarGuarda
   );
   const effectivePreviewTier = consequencePreview?.effectiveTier ?? (targetGuardOpenOnMiss ? "miss" : null);
   const consequenceLabel = effectivePreviewTier

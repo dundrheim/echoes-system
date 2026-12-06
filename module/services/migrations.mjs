@@ -1,4 +1,6 @@
 import { CONSEQUENCE_SLOTS, RULES, SCHEMA_VERSION, SEQUELA_AFFECTED_ATTRIBUTES, SYSTEM_ID, SYSTEM_VERSION } from "../constants.mjs";
+import { calculateMaxPV } from "./calculations.mjs";
+import { collectActiveManifestationModifiers, resolveStackedModifiers } from "./modifiers.mjs";
 import { mapLegacyEffectTypeToInstances, normalizeEffectTypeId } from "./effects-catalog.mjs";
 import { DEFAULT_WEAPON_PRESETS } from "./ranges.mjs";
 import { resolveFirearmSize } from "./combat.mjs";
@@ -320,13 +322,14 @@ export function buildV1ActorMigrationUpdate(actorDoc) {
   const flags = actorDoc?._source?.flags ?? actorDoc?.flags ?? {};
   const version = Number(src.schemaVersion ?? 1);
 
+  const pcNeedsV201 = type === "character" && src.pvGmBonus === undefined;
   const npcNeedsLr = type === "npc" && (
     src.thresholds?.physical?.lr === undefined
     || src.thresholds?.mental?.lr === undefined
     || src.npc?.supernaturalResilience === undefined
   );
 
-  if (version >= SCHEMA_VERSION && src.hp && src.guard && Array.isArray(src.sequelas) && !npcNeedsLr) {
+  if (version >= SCHEMA_VERSION && src.hp && src.guard && Array.isArray(src.sequelas) && !npcNeedsLr && !pcNeedsV201) {
     return null;
   }
 
@@ -340,8 +343,13 @@ export function buildV1ActorMigrationUpdate(actorDoc) {
     "system.migration.needsHpMigration": Boolean(src.migration?.needsHpMigration || needsManual)
   };
 
-  if (type === "character" && (src.level === undefined || src.level === null)) {
-    update["system.level"] = RULES.agentLevelMin;
+  if (type === "character") {
+    if (src.level === undefined || src.level === null) {
+      update["system.level"] = RULES.agentLevelMin;
+    }
+    if (src.pvGmBonus === undefined || src.pvGmBonus === null) {
+      update["system.pvGmBonus"] = 0;
+    }
   }
 
   if (type === "npc") {
@@ -366,12 +374,37 @@ export function buildV1ActorMigrationUpdate(actorDoc) {
     }
   }
 
-  // NUNCA sobrescrever PV de fichas já existentes (v1.1 com 3 PV preserva 3 PV!)
-  const defaultHp = type === "npc" ? RULES.npcHpBaseDefault : RULES.hpBaseDefault;
-  if (!src.hp || src.hp.base === undefined) {
-    update["system.hp.base"] = defaultHp;
-    update["system.hp.value"] = defaultHp;
-    update["system.hp.modifier"] = 0;
+  // PV Modelo C (v2.0.1): para PCs existentes, recalcula pvMax pelo Modelo C preservando bônus de Dom e pv.value atual
+  // (clamping somente se pv.value > novoMax; NUNCA cura PV perdidos!). NPCs preservam integralmente pv.base e pv.value.
+  if (type === "character") {
+    const items = actorDoc?.items ? Array.from(actorDoc.items) : [];
+    const maxHpMods = resolveStackedModifiers(
+      collectActiveManifestationModifiers(items, { effectTypes: ["maxHpBonus"] })
+    );
+    const gmBonus = Math.trunc(Number(src.pvGmBonus ?? 0)) + Math.trunc(Number(src.hp?.modifier ?? 0));
+    const pvModel = calculateMaxPV({
+      fisico: src.attributes?.physical ?? 0,
+      espirito: src.attributes?.spirit ?? 0,
+      bonusDons: maxHpMods.total,
+      gmBonus
+    });
+    if (!src.hp || src.hp.base === undefined) {
+      update["system.hp.base"] = pvModel.baseAuto;
+      update["system.hp.value"] = pvModel.max;
+      update["system.hp.modifier"] = 0;
+    } else {
+      const currentVal = Math.trunc(Number(src.hp.value ?? pvModel.max));
+      if (Number.isFinite(currentVal) && currentVal > pvModel.max) {
+        update["system.hp.value"] = pvModel.max;
+      }
+    }
+  } else {
+    const defaultHp = RULES.npcHpBaseDefault;
+    if (!src.hp || src.hp.base === undefined) {
+      update["system.hp.base"] = defaultHp;
+      update["system.hp.value"] = defaultHp;
+      update["system.hp.modifier"] = 0;
+    }
   }
   if (!src.guard || src.guard.high === undefined) {
     update["system.guard.high"] = true;

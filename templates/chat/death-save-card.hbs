@@ -1,4 +1,4 @@
-<div class="echoes-chat-card echoes-death-save-card" data-testid="chat-death-save-card">
+<div class="echoes-chat-card echoes-death-save-card {{#if registered}}is-registered{{else}}is-pending{{/if}}" data-testid="chat-death-save-card" data-registered="{{#if registered}}true{{else}}false{{/if}}">
   <header class="echoes-chat-card-header">
     <div class="echoes-chat-actor">
       {{#if actorImg}}
@@ -10,8 +10,13 @@
       </div>
     </div>
     <div class="echoes-chat-meta-tags">
+      {{#if registered}}
+        <span class="echoes-chat-tag is-applied" data-testid="chat-death-save-state-badge">{{localize "ECHOES.DeathSaveCard.registeredBadge"}}</span>
+      {{else}}
+        <span class="echoes-chat-tag" data-testid="chat-death-save-state-badge">{{localize "ECHOES.DeathSaveCard.pendingBadge"}}</span>
+      {{/if}}
       {{#if rerolledWithPd}}
-        <span class="echoes-chat-tag">{{localize "ECHOES.PhaseD.rerolledWithPdTag"}}</span>
+        <span class="echoes-chat-tag" data-testid="chat-death-save-rerolled-pd-badge">{{localize "ECHOES.PhaseD.rerolledWithPdTag"}}</span>
       {{/if}}
       {{#if hasGmReroll}}
         <span class="echoes-chat-tag echoes-gm-rerolled-tag" data-testid="chat-gm-rerolled-badge" title="{{localize 'ECHOES.V1.gmRerollInplaceTooltip'}}">
@@ -24,17 +29,17 @@
   <div class="echoes-chat-roll-body">
     <div class="echoes-chat-dice-row">
       <div class="echoes-chat-faces">
-        <span class="echoes-die-face is-d20">{{dieResult}}</span>
+        <span class="echoes-die-face is-d20" data-testid="chat-death-save-die">{{dieResult}}</span>
       </div>
       <div class="echoes-chat-total-box {{#if (echoesEq outcome 'success')}}is-success{{else if (echoesEq outcome 'critSuccess')}}is-success{{else}}is-failure{{/if}}">
         <span class="echoes-chat-total-label">1d20</span>
-        <strong class="echoes-chat-total-value">{{dieResult}}</strong>
+        <strong class="echoes-chat-total-value" data-testid="chat-death-save-total">{{dieResult}}</strong>
       </div>
     </div>
 
     <div class="echoes-chat-outcome">
-      <strong>{{outcomeLabel}}</strong>
-      <span class="echoes-chat-muted-result">
+      <strong data-testid="chat-death-save-outcome">{{outcomeLabel}}</strong>
+      <span class="echoes-chat-muted-result" data-testid="chat-death-save-counts">
         {{localize "ECHOES.PhaseD.successes"}}: <strong>{{successes}}/3</strong> ·
         {{localize "ECHOES.PhaseD.failures"}}: <strong>{{failures}}/3</strong>
       </span>
@@ -42,12 +47,48 @@
 
     {{#if dead}}
       <div class="echoes-chat-outcome">
-        <span class="echoes-outcome-badge is-failure">{{localize "ECHOES.PhaseD.deadBadge"}}</span>
+        <span class="echoes-outcome-badge is-failure" data-testid="chat-death-save-dead-badge">{{localize "ECHOES.PhaseD.deadBadge"}}</span>
       </div>
     {{else if stabilized}}
       <div class="echoes-chat-outcome">
-        <span class="echoes-outcome-badge is-success">{{localize "ECHOES.PhaseD.stabilizedBadge"}}</span>
+        <span class="echoes-outcome-badge is-success" data-testid="chat-death-save-stabilized-badge">{{localize "ECHOES.PhaseD.stabilizedBadge"}}</span>
       </div>
     {{/if}}
   </div>
+
+  <footer class="echoes-chat-footer" data-testid="chat-death-save-footer">
+    {{#if registered}}
+      <div class="echoes-chat-applied-banner" data-testid="chat-death-save-registered-banner">
+        <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+        <span>{{localize "ECHOES.DeathSaveCard.registeredSummary" successes=successes failures=failures}}</span>
+      </div>
+    {{else}}
+      <div class="echoes-chat-actions-row">
+        <button
+          type="button"
+          class="echoes-chat-apply-btn is-active"
+          data-action="registerDeathSave"
+          data-testid="chat-death-save-register"
+          title="{{localize 'ECHOES.DeathSaveCard.registerTooltip'}}"
+        >
+          <i class="fa-solid fa-check" aria-hidden="true"></i>
+          <span>{{localize "ECHOES.DeathSaveCard.registerBtn"}}</span>
+        </button>
+
+        {{#if showPdRerollButton}}
+          <button
+            type="button"
+            class="echoes-chat-apply-btn is-secondary"
+            data-action="rerollDeathSavePd"
+            data-testid="chat-death-save-reroll-pd"
+            title="{{pdRerollTooltip}}"
+            {{#unless canRerollWithPd}}disabled{{/unless}}
+          >
+            <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+            <span>{{localize "ECHOES.DeathSaveCard.rerollPdBtn"}}</span>
+          </button>
+        {{/if}}
+      </div>
+    {{/if}}
+  </footer>
 </div>

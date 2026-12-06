@@ -251,16 +251,8 @@
         {{/if}}
       </div>
     </footer>
-  {{else if isNaturalFumble}}
-    {{#unless hasTarget}}
-      <footer class="echoes-chat-footer" data-testid="chat-untargeted-deferred-footer">
-        <span class="echoes-chat-muted-result" data-testid="chat-deferred-fumble-blocked">
-          {{localize "ECHOES.V1.deferredDamageFumbleBlocked"}}
-        </span>
-      </footer>
-    {{/unless}}
   {{else if targetGuardOpenOnMiss}}
-    <footer class="echoes-chat-footer">
+    <footer class="echoes-chat-footer" data-testid="chat-miss-guard-footer">
       <div class="echoes-chat-resolved-summary is-neutral" data-testid="chat-resolved-damage-summary">
         <strong>{{resolvedSummary.headline}}</strong>
       </div>
@@ -269,30 +261,36 @@
           <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
           <span>{{localize "ECHOES.V1.cardState.applied"}}: <strong>{{appliedSummaryText}}</strong></span>
         </div>
+        <button
+          type="button"
+          class="echoes-chat-apply-btn is-applied"
+          data-action="applyAttackConsequence"
+          data-testid="chat-apply-consequence"
+          disabled
+        >
+          <i class="fa-solid fa-check" aria-hidden="true"></i>
+          <span>{{localize "ECHOES.V1.cardState.applied"}}</span>
+        </button>
       {{else if showApplyAction}}
-        <div class="echoes-chat-apply-split" data-testid="chat-apply-split">
-          <button
-            type="button"
-            class="echoes-chat-apply-btn is-active"
-            data-action="applyAttackConsequence"
-            data-testid="chat-apply-consequence"
-            title="{{localize 'ECHOES.V1.applyDamageDirectTooltip'}}"
-          >
-            <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
-            <span>{{localize "ECHOES.V1.restoreGuardBtn"}}</span>
-          </button>
-          <button
-            type="button"
-            class="echoes-chat-gear-btn"
-            data-action="configureAttackConsequence"
-            data-testid="chat-configure-consequence"
-            title="{{localize 'ECHOES.V1.configureApplyTooltip'}}"
-            aria-label="{{localize 'ECHOES.V1.configureApplyTooltip'}}"
-          >
-            <i class="fa-solid fa-gear" aria-hidden="true"></i>
-          </button>
-        </div>
+        <button
+          type="button"
+          class="echoes-chat-apply-btn is-active"
+          data-action="applyAttackConsequence"
+          data-testid="chat-apply-consequence"
+          title="{{localize 'ECHOES.V1.restoreGuardTooltip'}}"
+        >
+          <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+          <span>{{localize "ECHOES.V1.restoreGuardBtn"}}</span>
+        </button>
       {{/if}}
     </footer>
+  {{else if isNaturalFumble}}
+    {{#unless hasTarget}}
+      <footer class="echoes-chat-footer" data-testid="chat-untargeted-deferred-footer">
+        <span class="echoes-chat-muted-result" data-testid="chat-deferred-fumble-blocked">
+          {{localize "ECHOES.V1.deferredDamageFumbleBlocked"}}
+        </span>
+      </footer>
+    {{/unless}}
   {{/if}}
 </div>

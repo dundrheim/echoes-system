@@ -120,6 +120,72 @@
   margin-top: 8px;
 }
 
+/* Calculadora de PM Sugerido (Echoes v2.0.1) */
+.echoes-pm-calc-card {
+  border-left: 3px solid var(--e-red);
+}
+
+.echoes-pm-calc-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.echoes-pm-calc-summary::-webkit-details-marker {
+  display: none;
+}
+
+.echoes-pm-calc-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.echoes-pm-calc-badge {
+  font-family: var(--e-font-mono);
+  background: var(--e-red-soft);
+  border-color: var(--e-red);
+  color: var(--e-text);
+}
+
+.echoes-pm-calc-body {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--e-line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.echoes-pm-calc-breakdown {
+  list-style: none;
+  margin: 0;
+  padding: 6px 8px;
+  background: var(--e-surface-raised);
+  border: 1px solid var(--e-line);
+  border-radius: var(--e-radius);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.echoes-pm-calc-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+
+.echoes-pm-calc-row-val {
+  font-family: var(--e-font-mono);
+  white-space: nowrap;
+}
+
 .echoes-effect-instance-card {
   background: var(--e-surface-raised);
   border: 1px solid var(--e-line-strong);

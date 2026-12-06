@@ -1,5 +1,6 @@
 import { RULES } from "../constants.mjs";
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
+import { serializeRollsForChatUpdate } from "./combat.mjs";
 import { buildCheckFormula, evaluateCheckResult, formatSigned } from "./rolls.mjs";
 import { bindDialogRenameHooks, resolveLiveDisplayName } from "./rename-sync.mjs";
 import { spendDeterminationPoints } from "./determination.mjs";
@@ -91,10 +92,14 @@ export function evaluateDeathSaveRerollEligibility({
   isPc = true,
   currentPd = 0,
   alreadyRerolled = false,
+  registered = false,
   cost = RULES.determinationDeathSaveRerollCost
 } = {}) {
   const pd = Math.trunc(Number(currentPd) || 0);
   const reqCost = Math.max(1, Math.trunc(Number(cost) || RULES.determinationDeathSaveRerollCost));
+  if (registered) {
+    return { allowed: false, reason: "alreadyRegistered", cost: reqCost, currentPd: pd };
+  }
   if (!isPc) {
     return { allowed: false, reason: "npcNoPd", cost: reqCost, currentPd: pd };
   }
@@ -107,12 +112,127 @@ export function evaluateDeathSaveRerollEligibility({
   return { allowed: true, reason: null, cost: reqCost, currentPd: pd };
 }
 
+/**
+ * Função pura de transição de rerrolagem de Death Save no card com 2 PD (Echoes v2.0.1 §2.6):
+ * - Bloqueia se já registrado, se já rerrolado por PD, se NPC ou se PD < 2.
+ * - Consome 2 PD, substitui o resultado de 1d20 e recalcula prévia de marcas.
+ */
+export function applyDeathSaveCardPdReroll({
+  registered = false,
+  isPc = true,
+  currentPd = 0,
+  rerolledWithPd = false,
+  newDieResult,
+  currentSaves = {},
+  cost = RULES.determinationDeathSaveRerollCost
+} = {}) {
+  const eligibility = evaluateDeathSaveRerollEligibility({
+    isPc,
+    currentPd,
+    alreadyRerolled: rerolledWithPd,
+    registered,
+    cost
+  });
+  if (!eligibility.allowed) {
+    return {
+      allowed: false,
+      reason: eligibility.reason,
+      cost: eligibility.cost,
+      nextPd: eligibility.currentPd,
+      dieResult: null,
+      preview: null
+    };
+  }
+  const spend = spendDeterminationPoints(currentPd, eligibility.cost);
+  if (!spend.allowed) {
+    return {
+      allowed: false,
+      reason: "insufficientPD",
+      cost: eligibility.cost,
+      nextPd: spend.next,
+      dieResult: null,
+      preview: null
+    };
+  }
+  const preview = applyDeathSaveOutcome(currentSaves, newDieResult);
+  return {
+    allowed: true,
+    reason: null,
+    cost: eligibility.cost,
+    nextPd: spend.next,
+    dieResult: Math.trunc(Number(newDieResult)),
+    rerolledWithPd: true,
+    preview
+  };
+}
+
 /* ============================================================================
- * Adapters Foundry VTT v14 (DialogV2 Death Save + Reroll 1 PD + Medicina)
+ * Adapters Foundry VTT v14 (Death Save direto no chat + Registrar / Rerrolar 2 PD no card)
  * ============================================================================ */
 
+export const DEATH_SAVE_CARD_QUERY_KEY = "echoes.deathSaveCardAction";
+
+const deathSaveCardLocks = new Set();
+
 /**
- * Executa um Death Save 1d20 interativo com prévia ANTES de gravar marcas e opção de rerrolar com 1 PD.
+ * Renderiza o template `death-save-card.hbs` a partir do estado do card (pendente ou registrado).
+ */
+export async function renderDeathSaveCardHtml({
+  actorName = "—",
+  actorImg = "",
+  dieResult = 10,
+  outcome = "failure",
+  successes = 0,
+  failures = 0,
+  stabilized = false,
+  dead = false,
+  registered = false,
+  rerolledWithPd = false,
+  hasGmReroll = false,
+  isPc = true,
+  currentPd = 0
+} = {}) {
+  const rerollCost = RULES.determinationDeathSaveRerollCost;
+  const eligibility = evaluateDeathSaveRerollEligibility({
+    isPc,
+    currentPd,
+    alreadyRerolled: rerolledWithPd,
+    registered,
+    cost: rerollCost
+  });
+  const showPdRerollButton = Boolean(!registered && isPc && !rerolledWithPd);
+  const canRerollWithPd = Boolean(showPdRerollButton && eligibility.allowed);
+  const pdRerollTooltip = canRerollWithPd
+    ? game.i18n.format("ECHOES.DeathSaveCard.rerollPdTooltip", { cost: rerollCost })
+    : game.i18n.format("ECHOES.PhaseH.deathSavePdInsufficient", { cost: rerollCost, current: currentPd });
+
+  const outcomeLabel = game.i18n.localize(`ECHOES.PhaseD.deathSaveOutcomes.${outcome}`);
+
+  return foundry.applications.handlebars.renderTemplate(
+    "systems/echoes/templates/chat/death-save-card.hbs",
+    {
+      actorName,
+      actorImg,
+      dieResult,
+      outcome,
+      outcomeLabel,
+      successes,
+      failures,
+      stabilized: Boolean(stabilized),
+      dead: Boolean(dead),
+      registered: Boolean(registered),
+      rerolledWithPd: Boolean(rerolledWithPd),
+      hasGmReroll: Boolean(hasGmReroll),
+      showPdRerollButton,
+      canRerollWithPd,
+      pdRerollTooltip
+    }
+  );
+}
+
+/**
+ * Executa um Death Save 1d20 enviando o card DIRETAMENTE ao chat (sem modal de confirmação — v2.0.1 §2.6).
+ * O card nasce em estado pendente com botões "Registrar Resultado" e "Rerrolar (2 PD)".
  */
 export async function runInteractiveDeathSave(actor) {
   if (!actor) return null;
@@ -121,167 +241,325 @@ export async function runInteractiveDeathSave(actor) {
     return null;
   }
 
-  const saves = actor.system.deathSaves;
+  const saves = actor.system.deathSaves ?? { successes: 0, failures: 0, stabilized: false, dead: false };
   if (saves.dead || saves.stabilized) {
     ui.notifications.info(game.i18n.localize("ECHOES.PhaseD.deathSaveAlreadyFinished"));
     return null;
   }
 
-  let roll = new foundry.dice.Roll("1d20");
+  const roll = new foundry.dice.Roll("1d20");
   await roll.evaluate();
-  let dieResult = roll.total;
-  let rerolledWithPd = false;
-
+  const dieResult = roll.total;
+  const preview = applyDeathSaveOutcome(saves, dieResult);
   const isPc = actor.type === "character";
-  const rerollCost = RULES.determinationDeathSaveRerollCost;
-  let spendingLock = false;
+  const currentPd = isPc ? (Number(actor.system.determination?.value) || 0) : 0;
+  const displayName = resolveLiveDisplayName({ actor, token: actor.token });
 
-  // Permite ao jogador/GM ver o resultado antes de confirmar e opcionalmente gastar 2 PD para rerrolar (máx. 1x)
-  while (true) {
-    const preview = applyDeathSaveOutcome(saves, dieResult);
-    const outcomeLabel = game.i18n.localize(`ECHOES.PhaseD.deathSaveOutcomes.${preview.evaluation.outcome}`);
-    const livePd = isPc ? (Number(actor.system.determination?.value) || 0) : 0;
-    const rerollEligibility = evaluateDeathSaveRerollEligibility({
-      isPc,
-      currentPd: livePd,
-      alreadyRerolled: rerolledWithPd,
-      cost: rerollCost
-    });
-    const canRerollNow = rerollEligibility.allowed;
+  const cardHtml = await renderDeathSaveCardHtml({
+    actorName: displayName,
+    actorImg: actor.img,
+    dieResult,
+    outcome: preview.evaluation.outcome,
+    successes: preview.next.successes,
+    failures: preview.next.failures,
+    stabilized: preview.next.stabilized,
+    dead: preview.next.dead,
+    registered: false,
+    rerolledWithPd: false,
+    hasGmReroll: false,
+    isPc,
+    currentPd
+  });
 
-    const statusWarning = preview.next.dead
-      ? `<p class="echoes-creation-alerts is-error"><strong>${game.i18n.localize("ECHOES.PhaseD.deathSaveFatalPreview")}</strong></p>`
-      : preview.next.stabilized
-        ? `<p class="echoes-creation-ok"><strong>${game.i18n.localize("ECHOES.PhaseD.deathSaveStabilizedPreview")}</strong></p>`
-        : "";
-
-    const pdInsufficientHint = isPc && !rerolledWithPd && !canRerollNow
-      ? `<p class="echoes-muted-note" data-testid="death-save-pd-insufficient">${game.i18n.format("ECHOES.PhaseH.deathSavePdInsufficient", { cost: rerollCost, current: livePd })}</p>`
-      : "";
-
-    const content = `
-      <div class="echoes-dialog-form" data-testid="death-save-confirm-dialog">
-        <div class="echoes-card echoes-ds-preview-card">
-          <div class="echoes-ds-die-big is-${preview.evaluation.outcome}" data-testid="death-save-die-value">${dieResult}</div>
-          <div>
-            <strong>${foundry.utils.escapeHTML(outcomeLabel)}</strong>
-            <div class="echoes-item-meta">
-              ${game.i18n.localize("ECHOES.PhaseD.successes")}: ${saves.successes} → <strong>${preview.next.successes}/3</strong> ·
-              ${game.i18n.localize("ECHOES.PhaseD.failures")}: ${saves.failures} → <strong>${preview.next.failures}/3</strong>
-            </div>
-            ${rerolledWithPd ? `<span class="echoes-badge">${game.i18n.localize("ECHOES.PhaseD.rerolledWithPdTag")}</span>` : ""}
-          </div>
-        </div>
-        ${statusWarning}
-        ${pdInsufficientHint}
-      </div>
-    `;
-
-    const buttons = [
-      {
-        action: "confirm",
-        label: game.i18n.localize("ECHOES.PhaseD.confirmDeathSave"),
-        icon: "fa-solid fa-check",
-        default: true
+  const message = await createEchoesChatMessage(
+    {
+      speaker: foundry.documents.ChatMessage.getSpeaker({ actor }),
+      rolls: [roll],
+      content: cardHtml,
+      flags: {
+        echoes: {
+          cardType: "deathSave",
+          actorId: actor.id,
+          actorUuid: actor.uuid,
+          actorName: displayName,
+          actorImg: actor.img,
+          isPc,
+          registered: false,
+          deathSaveBeforeSnapshot: null,
+          dieResult,
+          outcome: preview.evaluation.outcome,
+          successes: preview.next.successes,
+          failures: preview.next.failures,
+          stabilized: preview.next.stabilized,
+          dead: preview.next.dead,
+          rerolledWithPd: false
+        }
       }
-    ];
+    },
+    getCurrentMessageMode()
+  );
 
-    if (canRerollNow) {
-      buttons.push({
-        action: "reroll",
-        label: game.i18n.localize("ECHOES.PhaseD.rerollDeathSavePd"),
-        icon: "fa-solid fa-rotate"
-      });
+  return { roll, result: preview.next, message, pending: true };
+}
+
+export const rollDeathSaveToChat = runInteractiveDeathSave;
+
+async function resolveDeathSaveActor(flags) {
+  if (!flags) return null;
+  if (flags.actorUuid) {
+    const doc = await fromUuid(flags.actorUuid).catch(() => null);
+    if (doc?.actor) return doc.actor;
+    if (doc) return doc;
+  }
+  if (flags.actorId) {
+    return game.actors?.get(flags.actorId) ?? null;
+  }
+  return null;
+}
+
+/**
+ * Aplica o resultado pendente do card de Death Save ao ator e atualiza o MESMO ChatMessage para "registrado".
+ */
+export async function registerDeathSaveCardResult(message) {
+  if (!message) return null;
+  const flags = foundry.utils.deepClone(message.flags?.echoes ?? {});
+  if (flags.cardType !== "deathSave") return null;
+  if (flags.registered) {
+    ui.notifications.info(game.i18n.localize("ECHOES.DeathSaveCard.alreadyRegistered"));
+    return null;
+  }
+
+  const actor = await resolveDeathSaveActor(flags);
+  if (!actor) {
+    ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.targetNotFound"));
+    return null;
+  }
+  if (!game.user.isGM && !actor.isOwner) {
+    ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.noPermissionTarget"));
+    return null;
+  }
+
+  // Se um jogador dono do ator clicar num card criado pelo GM, delega ao GM ativo via CONFIG.queries
+  if (!game.user.isGM && !message.isAuthor) {
+    const activeGM = game.users?.activeGM;
+    if (!activeGM) {
+      ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.noPermissionTarget"));
+      return null;
     }
-
-    buttons.push({
-      action: "cancel",
-      label: game.i18n.localize("ECHOES.Common.cancel")
+    const qRes = await activeGM.query(DEATH_SAVE_CARD_QUERY_KEY, {
+      action: "register",
+      messageId: message.id,
+      userId: game.user.id
     });
+    return qRes?.ok ? qRes : null;
+  }
 
-    const action = await foundry.applications.api.DialogV2.wait({
-      classes: ["echoes-sheet", "echoes-dialog"],
-      window: { title: `${game.i18n.localize("ECHOES.Header.deathSave")} — ${resolveLiveDisplayName({ actor, token: actor.token })}` },
-      position: { width: 420 },
-      content,
-      rejectClose: false,
-      buttons
-    });
+  const lockKey = `reg:${message.id}`;
+  if (deathSaveCardLocks.has(lockKey)) return null;
+  deathSaveCardLocks.add(lockKey);
 
-    if (!action || action === "cancel") {
-      // Se já gastou 2 PD no reroll mas cancelou, não aplica marcas (mantém PD gasto já registrado)
+  try {
+    const currentSaves = actor.system.deathSaves ?? { successes: 0, failures: 0, stabilized: false, dead: false };
+    if (currentSaves.dead || currentSaves.stabilized) {
+      ui.notifications.info(game.i18n.localize("ECHOES.PhaseD.deathSaveAlreadyFinished"));
       return null;
     }
 
-    if (action === "reroll" && canRerollNow) {
-      if (spendingLock || rerolledWithPd) continue;
-      spendingLock = true;
-      try {
-        const freshPd = Number(actor.system.determination?.value) || 0;
-        const spend = spendDeterminationPoints(freshPd, rerollCost);
-        if (!spend.allowed) {
-          ui.notifications.warn(
-            game.i18n.format("ECHOES.PhaseH.deathSavePdInsufficient", { cost: rerollCost, current: freshPd })
-          );
-          continue;
-        }
-        await actor.update({ "system.determination.value": spend.next });
-        rerolledWithPd = true;
-        roll = new foundry.dice.Roll("1d20");
-        await roll.evaluate();
-        dieResult = roll.total;
-      } finally {
-        spendingLock = false;
-      }
-      continue;
+    const deathSaveBeforeSnapshot = foundry.utils.deepClone(currentSaves);
+    const dieResult = Math.trunc(Number(flags.dieResult));
+    const applied = applyDeathSaveOutcome(currentSaves, dieResult);
+    if (!applied.applied) {
+      ui.notifications.info(game.i18n.localize("ECHOES.PhaseD.deathSaveAlreadyFinished"));
+      return null;
     }
 
-    // Confirmado: grava marcas e envia card no chat (salva snapshot `before` para reconciliação segura por Rerrolar GM)
-    const deathSaveBeforeSnapshot = foundry.utils.deepClone(actor.system.deathSaves);
-    await actor.update({ "system.deathSaves": preview.next });
+    await actor.update({ "system.deathSaves": applied.next });
 
-    const cardHtml = await foundry.applications.handlebars.renderTemplate(
-      "systems/echoes/templates/chat/death-save-card.hbs",
-      {
-        actorName: actor.name,
-        actorImg: actor.img,
-        dieResult,
-        outcome: preview.evaluation.outcome,
-        outcomeLabel,
-        successes: preview.next.successes,
-        failures: preview.next.failures,
-        stabilized: preview.next.stabilized,
-        dead: preview.next.dead,
-        rerolledWithPd
-      }
-    );
+    const displayName = resolveLiveDisplayName({ actor, token: actor.token, fallback: flags.actorName || actor.name });
+    const hasGmReroll = Array.isArray(flags.gmRerollHistory) && flags.gmRerollHistory.length > 0;
 
-    const message = await createEchoesChatMessage(
-      {
-        speaker: foundry.documents.ChatMessage.getSpeaker({ actor }),
-        rolls: [roll],
-        content: cardHtml,
-        flags: {
-          echoes: {
-            cardType: "deathSave",
-            actorId: actor.id,
-            actorUuid: actor.uuid,
-            deathSaveBeforeSnapshot,
-            dieResult,
-            outcome: preview.evaluation.outcome,
-            successes: preview.next.successes,
-            failures: preview.next.failures,
-            stabilized: preview.next.stabilized,
-            dead: preview.next.dead,
-            rerolledWithPd
-          }
-        }
-      },
-      getCurrentMessageMode()
-    );
+    const updatedHtml = await renderDeathSaveCardHtml({
+      actorName: displayName,
+      actorImg: flags.actorImg || actor.img,
+      dieResult,
+      outcome: applied.evaluation.outcome,
+      successes: applied.next.successes,
+      failures: applied.next.failures,
+      stabilized: applied.next.stabilized,
+      dead: applied.next.dead,
+      registered: true,
+      rerolledWithPd: Boolean(flags.rerolledWithPd),
+      hasGmReroll,
+      isPc: actor.type === "character",
+      currentPd: Number(actor.system.determination?.value) || 0
+    });
 
-    return { roll, result: preview.next, message };
+    flags.registered = true;
+    flags.deathSaveBeforeSnapshot = deathSaveBeforeSnapshot;
+    flags.outcome = applied.evaluation.outcome;
+    flags.successes = applied.next.successes;
+    flags.failures = applied.next.failures;
+    flags.stabilized = applied.next.stabilized;
+    flags.dead = applied.next.dead;
+    flags.registeredAt = new Date().toISOString();
+    flags.registeredBy = game.user.id;
+
+    await message.update({
+      content: updatedHtml,
+      "flags.echoes": flags
+    });
+
+    return { ok: true, result: applied.next, message };
+  } finally {
+    deathSaveCardLocks.delete(lockKey);
   }
+}
+
+/**
+ * Rerrola um Death Save pendente no MESMO ChatMessage gastando 2 PD (máx. 1 uso de PD por card — v2.0.1 §2.6).
+ */
+export async function rerollDeathSaveCardWithPd(message) {
+  if (!message) return null;
+  const flags = foundry.utils.deepClone(message.flags?.echoes ?? {});
+  if (flags.cardType !== "deathSave") return null;
+  if (flags.registered) {
+    ui.notifications.info(game.i18n.localize("ECHOES.DeathSaveCard.alreadyRegistered"));
+    return null;
+  }
+
+  const actor = await resolveDeathSaveActor(flags);
+  if (!actor) {
+    ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.targetNotFound"));
+    return null;
+  }
+  if (!game.user.isGM && !actor.isOwner) {
+    ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.noPermissionTarget"));
+    return null;
+  }
+
+  if (!game.user.isGM && !message.isAuthor) {
+    const activeGM = game.users?.activeGM;
+    if (!activeGM) {
+      ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.noPermissionTarget"));
+      return null;
+    }
+    const qRes = await activeGM.query(DEATH_SAVE_CARD_QUERY_KEY, {
+      action: "rerollPd",
+      messageId: message.id,
+      userId: game.user.id
+    });
+    return qRes?.ok ? qRes : null;
+  }
+
+  const lockKey = `pd:${message.id}`;
+  if (deathSaveCardLocks.has(lockKey)) return null;
+  deathSaveCardLocks.add(lockKey);
+
+  try {
+    const isPc = actor.type === "character";
+    const freshPd = isPc ? (Number(actor.system.determination?.value) || 0) : 0;
+    const preCheck = evaluateDeathSaveRerollEligibility({
+      isPc,
+      currentPd: freshPd,
+      alreadyRerolled: Boolean(flags.rerolledWithPd),
+      registered: Boolean(flags.registered),
+      cost: RULES.determinationDeathSaveRerollCost
+    });
+    if (!preCheck.allowed) {
+      if (preCheck.reason === "insufficientPD") {
+        ui.notifications.warn(
+          game.i18n.format("ECHOES.PhaseH.deathSavePdInsufficient", {
+            cost: preCheck.cost,
+            current: preCheck.currentPd
+          })
+        );
+      }
+      return null;
+    }
+
+    const newRoll = new foundry.dice.Roll("1d20");
+    await newRoll.evaluate();
+
+    const transition = applyDeathSaveCardPdReroll({
+      registered: Boolean(flags.registered),
+      isPc,
+      currentPd: freshPd,
+      rerolledWithPd: Boolean(flags.rerolledWithPd),
+      newDieResult: newRoll.total,
+      currentSaves: actor.system.deathSaves ?? {},
+      cost: RULES.determinationDeathSaveRerollCost
+    });
+    if (!transition.allowed) return null;
+
+    await actor.update({ "system.determination.value": transition.nextPd });
+
+    const preview = transition.preview;
+    const displayName = resolveLiveDisplayName({ actor, token: actor.token, fallback: flags.actorName || actor.name });
+    const hasGmReroll = Array.isArray(flags.gmRerollHistory) && flags.gmRerollHistory.length > 0;
+
+    const updatedHtml = await renderDeathSaveCardHtml({
+      actorName: displayName,
+      actorImg: flags.actorImg || actor.img,
+      dieResult: newRoll.total,
+      outcome: preview.evaluation.outcome,
+      successes: preview.next.successes,
+      failures: preview.next.failures,
+      stabilized: preview.next.stabilized,
+      dead: preview.next.dead,
+      registered: false,
+      rerolledWithPd: true,
+      hasGmReroll,
+      isPc,
+      currentPd: transition.nextPd
+    });
+
+    flags.dieResult = newRoll.total;
+    flags.outcome = preview.evaluation.outcome;
+    flags.successes = preview.next.successes;
+    flags.failures = preview.next.failures;
+    flags.stabilized = preview.next.stabilized;
+    flags.dead = preview.next.dead;
+    flags.rerolledWithPd = true;
+
+    await message.update({
+      rolls: serializeRollsForChatUpdate([newRoll]),
+      content: updatedHtml,
+      "flags.echoes": flags
+    });
+
+    return { ok: true, roll: newRoll, result: preview.next, nextPd: transition.nextPd, message };
+  } finally {
+    deathSaveCardLocks.delete(lockKey);
+  }
+}
+
+/**
+ * Registra query ponto-a-ponto Foundry v14 (CONFIG.queries) para ações de Death Save no chat
+ * acionadas por jogadores autorizados em cards criados por outro cliente (multiplayer).
+ */
+export function registerDeathSaveCardQuery() {
+  if (!CONFIG?.queries) return;
+  CONFIG.queries[DEATH_SAVE_CARD_QUERY_KEY] = async (payload = {}) => {
+    if (!game.user?.isGM) return { ok: false, reason: "gmOnly" };
+    const { action, messageId, userId } = payload;
+    const message = messageId ? game.messages?.get(messageId) : null;
+    if (!message) return { ok: false, reason: "missingMessage" };
+
+    const actor = await resolveDeathSaveActor(message.flags?.echoes);
+    if (!actor) return { ok: false, reason: "missingActor" };
+
+    const requester = userId ? game.users?.get(userId) : null;
+    const authorized = Boolean(!requester || requester.isGM || actor.testUserPermission?.(requester, "OWNER"));
+    if (!authorized) return { ok: false, reason: "noPermission" };
+
+    if (action === "register") {
+      return (await registerDeathSaveCardResult(message)) ?? { ok: false };
+    }
+    if (action === "rerollPd") {
+      return (await rerollDeathSaveCardWithPd(message)) ?? { ok: false };
+    }
+    return { ok: false, reason: "unknownAction" };
+  };
 }
 
 /**

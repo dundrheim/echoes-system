@@ -184,7 +184,7 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     const actors = Array.from(game.actors ?? []).map((a) => ({
       id: a.id,
-      name: `${a.name} (${game.i18n.localize(`TYPES.Actor.${a.type}`)})`
+      name: a.name
     }));
 
     const attributeOptions = ATTRIBUTE_IDS.map((id) => ({

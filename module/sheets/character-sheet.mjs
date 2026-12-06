@@ -16,6 +16,7 @@ import { openEffectPickerDialog } from "../ui/effect-picker.mjs";
 import { computeWeaponPreview } from "../services/combat.mjs";
 import {
   getEffectDefinition,
+  getIntensityLabel,
   resolveInstanceAutomationStatus
 } from "../services/effects-catalog.mjs";
 import {
@@ -23,7 +24,7 @@ import {
   openResolveCriticalInjuryDialog
 } from "../services/consequences.mjs";
 import { openLegacyHpMigrationWizard } from "../services/migrations.mjs";
-import { openDeathSavePanel } from "../services/death-saves.mjs";
+import { rollDeathSaveToChat } from "../services/death-saves.mjs";
 import { openDeterminationDialog } from "../services/determination.mjs";
 import {
   classifyManifestationActivation,
@@ -239,8 +240,20 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       max: Math.max(0, Math.trunc(Number(system.hp?.base ?? RULES.hpBaseDefault))),
       value: Math.max(0, Math.trunc(Number(system.hp?.value ?? RULES.hpBaseDefault)))
     };
-    const hpMax = Math.max(0, Math.trunc(Number(hpDerived.max) || 0));
+    const hpMax = Math.max(RULES.hpMinMax, Math.trunc(Number(hpDerived.max) || RULES.hpMinMax));
     const hpValue = clampNumber(Math.trunc(Number(hpDerived.value) || 0), 0, hpMax);
+    const gmBonusVal = Math.trunc(Number(hpDerived.gmBonus ?? system.pvGmBonus ?? 0));
+    const gmBonusSigned = gmBonusVal >= 0 ? `+${gmBonusVal}` : `${gmBonusVal}`;
+    const pcBreakdownTooltip = game.i18n.format("ECHOES.V1.hpModelCBreakdownTooltip", {
+      value: hpValue,
+      max: hpMax,
+      base: hpDerived.baseAuto ?? hpDerived.base,
+      gift: Number(hpDerived.giftBonus) || 0,
+      gm: gmBonusSigned
+    });
+    const pcStepTooltip = isGM
+      ? game.i18n.localize("ECHOES.V1.hpStepGmTooltip")
+      : game.i18n.localize("ECHOES.V1.hpStepPlayerTooltip");
     context.isCharacterSheet = true;
     context.hpSummary = {
       ...hpDerived,
@@ -248,6 +261,10 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       max: hpMax,
       canRecover: hpValue < hpMax,
       hasBaseDiff: hpDerived.base !== hpMax || (Number(hpDerived.giftBonus) || 0) > 0,
+      hasGmBonus: gmBonusVal !== 0,
+      gmBonusSigned,
+      breakdownTooltip: pcBreakdownTooltip,
+      stepTooltip: pcStepTooltip,
       pct: hpMax > 0 ? Math.round((hpValue / hpMax) * 100) : 0
     };
     context.showHpHearts = hpMax > 0 && hpMax <= 20;
@@ -401,11 +418,14 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
         const description = def && game.i18n.has(def.descriptionKey)
           ? game.i18n.localize(def.descriptionKey)
           : (def?.description ?? "");
+        const intensityVal = inst.config?.intensity;
+        const intensityLabel = intensityVal ? getIntensityLabel(intensityVal, [inst.type]) : "";
         return {
           id: inst.id,
           type: inst.type,
           enabled: inst.enabled !== false,
           label,
+          intensityLabel,
           description,
           automationStatus: status,
           automationLabel: game.i18n.localize(`ECHOES.Effects.Automation.${status}`)
@@ -413,7 +433,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       });
 
       const dims = m.system.dimensions ?? {};
-      const dimOrder = ["intensity", "range", "area", "duration", "control", "activation", "versatility"];
+      const dimOrder = ["range", "area", "duration", "control", "activation", "versatility"];
       const dimensionChips = [];
       for (const dimKey of dimOrder) {
         const val = dims[dimKey];
@@ -627,6 +647,33 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     for (const input of sequelaInputs) {
       input.addEventListener("change", this.#onSequelaFieldChange.bind(this));
     }
+
+    // Clique direito (GM) nos botões + / - de PV ajusta PV máximo (pvGmBonus; piso 1; nunca cura)
+    const hpStepButtons = this.element.querySelectorAll('[data-action="stepHp"]');
+    for (const btn of hpStepButtons) {
+      btn.addEventListener("contextmenu", this.#onStepHpMaxContextMenu.bind(this));
+    }
+  }
+
+  async #onStepHpMaxContextMenu(event) {
+    event.preventDefault();
+    if (!game.user?.isGM || !this.isEditable) return;
+    const delta = Math.trunc(Number(event.currentTarget?.dataset?.delta) || 0);
+    if (delta === 0) return;
+
+    const hpDerived = this.document.system.derived?.hp ?? {};
+    const currentMax = Math.max(RULES.hpMinMax, Math.trunc(Number(hpDerived.max ?? RULES.hpBaseDefault)));
+    if (delta < 0 && currentMax <= RULES.hpMinMax) return;
+
+    const currentGmBonus = Math.trunc(Number(this.document.system.pvGmBonus ?? 0));
+    const nextGmBonus = currentGmBonus + delta;
+    const nextMax = Math.max(RULES.hpMinMax, currentMax + delta);
+    const currentVal = Math.max(0, Math.trunc(Number(this.document.system.hp?.value ?? currentMax)));
+    const update = { "system.pvGmBonus": nextGmBonus };
+    if (currentVal > nextMax) {
+      update["system.hp.value"] = nextMax;
+    }
+    await this.document.update(update);
   }
 
   #bindItemDropHandlers() {
@@ -903,7 +950,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     try {
       await openCharacterCheckDialog(this.document);
     } catch (err) {
-      console.error("Echoes | Erro ao abrir Teste rápido:", err);
+      console.error("Echoes | Erro ao abrir Rolagem Rápida:", err);
       ui.notifications.error(err.message);
     }
   }
@@ -1205,7 +1252,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
 
   static async #onOpenDeathSave() {
     if (this.document.limited) return;
-    await openDeathSavePanel(this.document);
+    await rollDeathSaveToChat(this.document);
   }
 
   static async #onResolveCriticalInjury(event, target) {

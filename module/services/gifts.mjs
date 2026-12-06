@@ -1,7 +1,11 @@
 import { RULES } from "../constants.mjs";
 import { ECHOES_CONFIG } from "../config.mjs";
 import {
+  effectIncludesActivationCost,
   getEffectDefinition,
+  getEffectPmBaseCost,
+  getIntensityLabel,
+  normalizeEffectTypeId,
   resolveEffectIntensityBonus,
   resolveInstanceAutomationStatus
 } from "./effects-catalog.mjs";
@@ -41,7 +45,7 @@ import { openAttackDialog } from "../ui/dialogs.mjs";
  */
 export function classifyManifestationActivation(manifestationSystem = {}) {
   const raw = manifestationSystem?.dimensions?.activation || manifestationSystem?.activation || "action";
-  if (raw === "passive" || raw === "automatic") {
+  if (raw === "passive" || raw === "automatic" || raw === "free") {
     return {
       raw,
       category: "passive",
@@ -71,49 +75,197 @@ export function classifyManifestationActivation(manifestationSystem = {}) {
   };
 }
 
+const PM_CALC_RANGE_MODS = Object.freeze({
+  personal: { value: 0, label: "Pessoal" },
+  immediate: { value: 0, label: "Imediata" },
+  short: { value: 1, label: "Curta" },
+  medium: { value: 1, label: "Média" },
+  long: { value: 2, label: "Longa" },
+  veryLong: { value: 2, label: "Muito Longa" }
+});
+
+const PM_CALC_AREA_MODS = Object.freeze({
+  single: { value: 0, label: "Alvo único" },
+  small: { value: 1, label: "Pequena" },
+  group: { value: 1, label: "Poucos alvos" },
+  few: { value: 1, label: "Poucos alvos" },
+  medium: { value: 2, label: "Zona / Múltiplos" },
+  large: { value: 2, label: "Zona / Múltiplos" },
+  zone: { value: 2, label: "Zona" },
+  multiple: { value: 2, label: "Múltiplos alvos" }
+});
+
+const PM_CALC_DURATION_MODS = Object.freeze({
+  instant: { value: 0, label: "Instantânea" },
+  instantaneous: { value: 0, label: "Instantânea" },
+  round: { value: 0, label: "1 Rodada" },
+  scene: { value: 1, label: "Cena" },
+  sustained: { value: 1, label: "Sustentada" },
+  continuous: { value: 2, label: "Contínua" },
+  permanent: { value: 2, label: "Permanente" },
+  extended: { value: 2, label: "Prolongada" }
+});
+
+const PM_CALC_ACTIVATION_MODS = Object.freeze({
+  action: { value: 0, label: "Ação Principal" },
+  movement: { value: 1, label: "Movimento" },
+  reaction: { value: 1, label: "Reação" },
+  free: { value: 2, label: "Livre" },
+  passive: { value: 2, label: "Passiva" },
+  automatic: { value: 2, label: "Automática" }
+});
+
+const PM_CALC_CONTROL_MODS = Object.freeze({
+  standard: { value: 0, label: "Padrão" },
+  refined: { value: 1, label: "Refinado / Seletivo" }
+});
+
+const PM_CALC_VERSATILITY_MODS = Object.freeze({
+  single: { value: 0, label: "Aplicação única" },
+  broad: { value: 1, label: "Ampla" },
+  veryBroad: { value: 2, label: "Muito ampla" }
+});
+
+const PM_CALC_LIMITATION_MODS = Object.freeze({
+  none: { value: 0, label: "Nenhuma" },
+  moderate: { value: -1, label: "Moderada" },
+  severe: { value: -2, label: "Severa" }
+});
+
 /**
- * Calcula custo sugerido de PM (informativo apenas — JAMAIS sobrescreve `pmCost` do usuário).
+ * Calculadora de Custo Sugerido de PM (Echoes v2.0.1 §2.4 — guia não restritivo para o GM).
+ * - Nunca bloqueia nem sobrescreve automaticamente `pmCost`.
+ * - Retorna `{ sugerido, breakdown, base, activationExtra, dimensionsExtra, limitationAdjustment, totalSuggested }`.
  */
-export function calculateSuggestedPmCost(manifestationSystem = {}) {
-  const instances = Array.isArray(manifestationSystem?.effectInstances)
-    ? manifestationSystem.effectInstances.filter((i) => i && i.enabled !== false)
+export function calculateSuggestedPMCost(manifestationData = {}) {
+  const sys = manifestationData?.system ?? manifestationData ?? {};
+  const instances = Array.isArray(sys.effectInstances)
+    ? sys.effectInstances.filter((i) => i && i.enabled !== false)
     : [];
 
+  const breakdown = [];
   let base = 0;
-  let allIncludePassive = instances.length > 0;
-  for (const inst of instances) {
-    const intensity = inst?.config?.intensity;
-    if (inst.type === "increaseMaxHP") {
-      // Custo experimental 3/7/12 PM já inclui ativação passiva (não duplicar taxa passiva!)
-      const hpCost = RULES.increaseMaxHpPmCosts[intensity] ?? RULES.increaseMaxHpPmCosts.minor;
-      base += hpCost;
-    } else if (inst.type === "extraAttack") {
-      // Custo playtest 3/6/9 PM já inclui frequência/passividade (não duplicar taxa passiva!)
-      const eaCost = RULES.extraAttackPmCosts[intensity] ?? RULES.extraAttackPmCosts.minor;
-      base += eaCost;
-    } else if (intensity && RULES.intensityPmCosts[intensity] !== undefined) {
-      base += RULES.intensityPmCosts[intensity];
-      allIncludePassive = false;
-    } else if (inst.type === "enhancedMobility") {
-      base += Math.max(1, Number(inst?.config?.rangeBands) || 1) * 3;
-      allIncludePassive = false;
-    } else {
-      allIncludePassive = false;
+  let allIncludeActivation = instances.length > 0;
+
+  if (instances.length === 0) {
+    breakdown.push({
+      label: "Efeitos",
+      valor: 0,
+      nota: "Nenhum efeito selecionado"
+    });
+  } else {
+    for (const inst of instances) {
+      const normalizedType = normalizeEffectTypeId(inst.type);
+      const def = getEffectDefinition(normalizedType);
+      const intensity = inst?.config?.intensity || sys.intensity || "minor";
+      const cost = getEffectPmBaseCost(normalizedType, intensity);
+      const effectLabel = normalizedType === "custom"
+        ? (inst.customName || "Personalizado")
+        : (def?.label ?? normalizedType);
+      const intLabel = getIntensityLabel(intensity, [normalizedType]);
+      const includesAct = effectIncludesActivationCost(normalizedType);
+      if (!includesAct) allIncludeActivation = false;
+
+      base += cost;
+      breakdown.push({
+        label: `${effectLabel} — ${intLabel}`,
+        valor: cost,
+        ...(includesAct ? { nota: "já inclui passividade/frequência" } : {})
+      });
     }
   }
 
-  const act = classifyManifestationActivation(manifestationSystem);
+  const dims = sys.dimensions ?? {};
+  const calc = sys.pmCalculator ?? {};
+  let dimensionsExtra = 0;
+
+  // 1. Alcance
+  const rangeMod = PM_CALC_RANGE_MODS[dims.range];
+  if (rangeMod && rangeMod.value !== 0) {
+    dimensionsExtra += rangeMod.value;
+    breakdown.push({ label: `Alcance: ${rangeMod.label}`, valor: rangeMod.value });
+  }
+
+  // 2. Área
+  const areaMod = PM_CALC_AREA_MODS[dims.area];
+  if (areaMod && areaMod.value !== 0) {
+    dimensionsExtra += areaMod.value;
+    breakdown.push({ label: `Área: ${areaMod.label}`, valor: areaMod.value });
+  }
+
+  // 3. Duração
+  const durMod = PM_CALC_DURATION_MODS[dims.duration];
+  if (durMod && durMod.value !== 0) {
+    dimensionsExtra += durMod.value;
+    breakdown.push({ label: `Duração: ${durMod.label}`, valor: durMod.value });
+  }
+
+  // 4. Ativação (com regra anti-dupla cobrança do Manual §7)
+  const rawAct = dims.activation || sys.activation || "action";
+  const actMod = PM_CALC_ACTIVATION_MODS[rawAct];
   let activationExtra = 0;
-  if (act.raw === "reaction") activationExtra = 1;
-  else if (act.raw === "automatic") activationExtra = 6;
-  else if (act.raw === "passive" && base > 0 && !allIncludePassive) activationExtra = 3;
+  if (actMod && actMod.value !== 0) {
+    if (allIncludeActivation && instances.length > 0) {
+      breakdown.push({
+        label: `Ativação: ${actMod.label}`,
+        valor: 0,
+        nota: "+0 — já incluído no efeito"
+      });
+    } else {
+      activationExtra = actMod.value;
+      dimensionsExtra += actMod.value;
+      breakdown.push({ label: `Ativação: ${actMod.label}`, valor: actMod.value });
+    }
+  }
+
+  // 5. Controle
+  const ctrlTier = calc.controlTier || "standard";
+  const ctrlMod = PM_CALC_CONTROL_MODS[ctrlTier];
+  if (ctrlMod && ctrlMod.value !== 0) {
+    dimensionsExtra += ctrlMod.value;
+    breakdown.push({ label: `Controle: ${ctrlMod.label}`, valor: ctrlMod.value });
+  }
+
+  // 6. Versatilidade
+  const versTier = calc.versatilityTier || "single";
+  const versMod = PM_CALC_VERSATILITY_MODS[versTier];
+  if (versMod && versMod.value !== 0) {
+    dimensionsExtra += versMod.value;
+    breakdown.push({ label: `Versatilidade: ${versMod.label}`, valor: versMod.value });
+  }
+
+  // 7. Ajuste opcional de Limitação / Condição / Preço
+  const limTier = calc.limitationTier || "none";
+  const limMod = PM_CALC_LIMITATION_MODS[limTier];
+  let limitationAdjustment = 0;
+  if (limMod && limMod.value !== 0) {
+    limitationAdjustment = limMod.value;
+    breakdown.push({ label: `Limitação / Preço: ${limMod.label}`, valor: limMod.value });
+  }
+
+  const totalBruto = base + dimensionsExtra + limitationAdjustment;
+  const sugerido = instances.length > 0 ? Math.max(1, totalBruto) : 0;
+  if (instances.length > 0 && totalBruto < 1) {
+    breakdown.push({
+      label: "Piso mínimo",
+      valor: 1 - totalBruto,
+      nota: "mínimo 1 PM com efeito selecionado"
+    });
+  }
 
   return {
+    sugerido,
+    breakdown,
     base,
     activationExtra,
-    totalSuggested: base + activationExtra
+    dimensionsExtra,
+    limitationAdjustment,
+    totalSuggested: sugerido
   };
 }
+
+/** Alias retrocompatível preservado para consumidores v0.3–v2.0. */
+export const calculateSuggestedPmCost = calculateSuggestedPMCost;
 
 /**
  * Redefine explicitamente os usos por cena (e turno) de Ataque Adicional de um ator (Nova Cena).

@@ -18,7 +18,7 @@ import {
   EchoesGiftSheet,
   EchoesManifestationSheet
 } from "./sheets/item-sheet.mjs";
-import { EFFECT_CATALOG } from "./services/effects-catalog.mjs";
+import { EFFECT_CATALOG, getIntensityLabel } from "./services/effects-catalog.mjs";
 import { DEFAULT_WEAPON_PRESETS, getWeaponPresetData } from "./services/ranges.mjs";
 import {
   buildV11ShotgunMigrationUpdate,
@@ -30,7 +30,12 @@ import {
   migrateWorldToV2,
   openLegacyHpMigrationWizard
 } from "./services/migrations.mjs";
-import { calculateNpcDerived, calculateResistance, calculateResistanceThreshold } from "./services/calculations.mjs";
+import {
+  calculateMaxPV,
+  calculateNpcDerived,
+  calculateResistance,
+  calculateResistanceThreshold
+} from "./services/calculations.mjs";
 import { ensureOfficialCompendiumsPopulated } from "./services/compendium-seed.mjs";
 import {
   applyAttackConsequenceDirect,
@@ -38,12 +43,14 @@ import {
   applyV2DamagePlan,
   openApplyConsequenceDialog,
   openPostDamageSequelaPrompt,
-  openResolveCriticalInjuryDialog
+  openResolveCriticalInjuryDialog,
+  registerGuardRestoreQuery
 } from "./services/consequences.mjs";
 import {
   assignTargetToAttackCard,
   classifyDamageTier,
   detectTargetStateDrift,
+  evaluateMissGuardRestoration,
   formatResolvedDamageSummary,
   openLateTargetPickerDialog,
   resolveDamageImpact,
@@ -65,6 +72,10 @@ import {
 import {
   openDeathSavePanel,
   openMedicineStabilizeDialog,
+  registerDeathSaveCardQuery,
+  registerDeathSaveCardResult,
+  rerollDeathSaveCardWithPd,
+  rollDeathSaveToChat,
   runInteractiveDeathSave
 } from "./services/death-saves.mjs";
 import {
@@ -73,6 +84,7 @@ import {
   restoreDeterminationNewSession
 } from "./services/determination.mjs";
 import {
+  calculateSuggestedPMCost,
   evaluateExtraAttackAvailability,
   resetActorExtraAttackSceneUses,
   resetActorExtraAttackTurn,
@@ -243,9 +255,11 @@ Hooks.once("init", async () => {
     default: "0.0.0"
   });
 
-  // Registro de configurações e queries ponto-a-ponto v14 do Sistema de Duelos (Fase G / H3)
+  // Registro de configurações e queries ponto-a-ponto v14 do Sistema de Duelos (Fase G / H3) e ações de chat (v2.0.1)
   registerDuelSettingsAndQueries();
   registerDuelBroadcastOpenHandler(() => openDuelArena());
+  registerGuardRestoreQuery();
+  registerDeathSaveCardQuery();
 
   // Registro dos hooks Echoes v1.0 (G3): Menu Rerrolar (GM) no Chat + Drag-to-Hotbar de Armas
   registerChatRerollHook();
@@ -279,9 +293,13 @@ Hooks.once("init", async () => {
     buildV2ActorMigrationUpdate,
     buildV2WeaponMigrationUpdate,
     buildV2ManifestationMigrationUpdate,
+    calculateMaxPV,
     calculateResistance,
     calculateResistanceThreshold,
     calculateNpcDerived,
+    calculateSuggestedPMCost,
+    getIntensityLabel,
+    evaluateMissGuardRestoration,
     resolveDamageImpact,
     resolveEffectiveLethality,
     resolveEffectiveShiftCap,
@@ -307,7 +325,10 @@ Hooks.once("init", async () => {
     openPostDamageSequelaPrompt,
     openResolveCriticalInjuryDialog,
     openDeathSavePanel,
+    rollDeathSaveToChat,
     runInteractiveDeathSave,
+    registerDeathSaveCardResult,
+    rerollDeathSaveCardWithPd,
     openMedicineStabilizeDialog,
     openDeterminationDialog,
     rerollCheckWithDetermination,
@@ -582,6 +603,61 @@ Hooks.on("renderChatMessageHTML", (message, html) => {
           }
         }
       });
+    }
+  }
+
+  // 3c. Botões do Card de Death Save v2.0.1 ("Registrar Resultado" e "Rerrolar (2 PD)" no mesmo card)
+  const dsRegisterBtn = html.querySelector('[data-action="registerDeathSave"]');
+  const dsRerollPdBtn = html.querySelector('[data-action="rerollDeathSavePd"]');
+  if (dsRegisterBtn || dsRerollPdBtn) {
+    const isRegistered = Boolean(flags.registered);
+    const setDsButtonsDisabled = (disabled) => {
+      if (dsRegisterBtn) dsRegisterBtn.disabled = disabled;
+      if (dsRerollPdBtn) dsRerollPdBtn.disabled = disabled;
+    };
+
+    if (isRegistered) {
+      setDsButtonsDisabled(true);
+    } else {
+      if (dsRegisterBtn) {
+        dsRegisterBtn.addEventListener("click", async (event) => {
+          event.preventDefault();
+          if (dsRegisterBtn.disabled) return;
+          setDsButtonsDisabled(true);
+          try {
+            const res = await registerDeathSaveCardResult(message);
+            if (!res && !message.flags?.echoes?.registered) {
+              setDsButtonsDisabled(false);
+            }
+          } catch (err) {
+            console.error("Echoes | Erro ao registrar resultado de Death Save:", err);
+            ui.notifications.error(err.message);
+            if (!message.flags?.echoes?.registered) {
+              setDsButtonsDisabled(false);
+            }
+          }
+        });
+      }
+
+      if (dsRerollPdBtn && !dsRerollPdBtn.disabled) {
+        dsRerollPdBtn.addEventListener("click", async (event) => {
+          event.preventDefault();
+          if (dsRerollPdBtn.disabled) return;
+          setDsButtonsDisabled(true);
+          try {
+            const res = await rerollDeathSaveCardWithPd(message);
+            if (!res && !message.flags?.echoes?.registered) {
+              setDsButtonsDisabled(false);
+            }
+          } catch (err) {
+            console.error("Echoes | Erro ao rerrolar Death Save com 2 PD:", err);
+            ui.notifications.error(err.message);
+            if (!message.flags?.echoes?.registered) {
+              setDsButtonsDisabled(false);
+            }
+          }
+        });
+      }
     }
   }
 

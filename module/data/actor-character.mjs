@@ -102,6 +102,7 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
       }),
 
       hp: createHealthSchemaField({ initialBase: RULES.hpBaseDefault }),
+      pvGmBonus: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0 }),
       guard: createGuardSchemaField(),
       sequelas: createSequelasField(),
       permanentScars: new fields.StringField({ required: false, blank: true, initial: "" }),

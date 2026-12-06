@@ -28,10 +28,11 @@ describe("Etapas 6 e 7 — Dom x Manifestação, Dimensões e Downed sem '(letal
     expect(giftModel).toContain("range:");
     expect(giftModel).toContain("duration:");
 
-    // Manifestação mantém todas as 7 dimensões (incluindo Ativação, Alcance e Duração)
-    for (const dim of ["intensity", "range", "area", "duration", "control", "activation", "versatility"]) {
+    // Manifestação mantém as 6 dimensões (Intensidade removida das dimensões em v2.0.1)
+    for (const dim of ["range", "area", "duration", "control", "activation", "versatility"]) {
       expect(manTpl).toContain(`system.dimensions.${dim}`);
     }
+    expect(manTpl).not.toContain("system.dimensions.intensity");
   });
 
   it("Etapa 6.3: remove '(7 parâmetros independentes)' do título de Dimensões mantendo os 7 campos", () => {

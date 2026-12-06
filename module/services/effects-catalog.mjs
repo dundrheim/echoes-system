@@ -520,6 +520,120 @@ export const CUSTOM_EFFECT_DEFINITION = Object.freeze({
   defaultConfig: { scope: "", notes: "" }
 });
 
+export const EFFECT_PM_TIERS = Object.freeze({
+  standardAmp: Object.freeze({ minor: 1, major: 3, extreme: 6, custom: 1 }),
+  increaseMaxHP: Object.freeze({ minor: 2, major: 5, extreme: 9, custom: 2 }),
+  extraAttack: Object.freeze({ minor: 3, major: 6, extreme: 9, custom: 3 }),
+  tacticalUtility: Object.freeze({ minor: 1, major: 3, extreme: 5, custom: 1 }),
+  highImpact: Object.freeze({ minor: 2, major: 4, extreme: 7, custom: 2 })
+});
+
+export const EFFECT_PM_TIER_BY_ID = Object.freeze({
+  // Amplificações numéricas padrão (1 / 3 / 6)
+  amplifyTest: "standardAmp",
+  amplifyDamage: "standardAmp",
+  amplifyDefense: "standardAmp",
+  strengthenThresholds: "standardAmp",
+  amplifyInitiative: "standardAmp",
+  effectiveAttribute: "standardAmp",
+  amplifyLethality: "standardAmp",
+  // Específicos já com passividade / frequência inclusa
+  increaseMaxHP: "increaseMaxHP",
+  extraAttack: "extraAttack",
+  // Táticos / utilidade / sensoriais (1 / 3 / 5)
+  supernaturalAttack: "tacticalUtility",
+  penetration: "tacticalUtility",
+  forcedMovement: "tacticalUtility",
+  debilitation: "tacticalUtility",
+  specialResistance: "tacticalUtility",
+  enhancedMobility: "tacticalUtility",
+  adaptation: "tacticalUtility",
+  supernaturalSense: "tacticalUtility",
+  revelation: "tacticalUtility",
+  illusion: "tacticalUtility",
+  // Alto impacto / controle forte / criação (2 / 4 / 7)
+  immobilization: "highImpact",
+  supernaturalCondition: "highImpact",
+  barrier: "highImpact",
+  areaAttack: "highImpact",
+  flight: "highImpact",
+  teleportation: "highImpact",
+  intangibility: "highImpact",
+  metamorphosis: "highImpact",
+  creation: "highImpact",
+  summoning: "highImpact",
+  manipulation: "highImpact",
+  nullification: "highImpact",
+  restoration: "highImpact",
+  immunity: "highImpact"
+});
+
+const EFFECTS_WITH_INCLUDED_ACTIVATION_COST = new Set(["increaseMaxHP", "extraAttack"]);
+
+/**
+ * Retorna true quando o custo-base do efeito já embute passividade ou frequência própria
+ * (Manual §7: Ampliar Pontos de Vida e Ataque Adicional não sofrem dupla cobrança de Ativação).
+ */
+export function effectIncludesActivationCost(effectType) {
+  const normalized = normalizeEffectTypeId(effectType);
+  return EFFECTS_WITH_INCLUDED_ACTIVATION_COST.has(normalized);
+}
+
+/**
+ * Retorna o custo-base sugerido de PM para um efeito + intensidade (Echoes v2.0.1).
+ */
+export function getEffectPmBaseCost(effectType, intensity = "minor") {
+  const normalized = normalizeEffectTypeId(effectType);
+  const tierId = EFFECT_PM_TIER_BY_ID[normalized] ?? "tacticalUtility";
+  const table = EFFECT_PM_TIERS[tierId] ?? EFFECT_PM_TIERS.tacticalUtility;
+  const key = ["minor", "major", "extreme", "custom"].includes(intensity) ? intensity : "minor";
+  return table[key] ?? table.minor;
+}
+
+/**
+ * Retorna o rótulo formatado de Intensidade incluindo o bônus mecânico ou frequência correspondente
+ * (Echoes v2.0.1 §2.3):
+ * - Padrão numérico / geral: Menor (+1), Maior (+2), Extrema (+3)
+ * - Ataque Adicional: Menor (1 uso/cena), Maior (2 usos/cena), Extrema (1 uso/turno)
+ */
+export function getIntensityLabel(intensity, effectIds = []) {
+  const ids = Array.isArray(effectIds)
+    ? effectIds.map((id) => normalizeEffectTypeId(id))
+    : effectIds
+      ? [normalizeEffectTypeId(effectIds)]
+      : [];
+  const isExtraAttack = ids.length > 0 && ids.every((id) => id === "extraAttack");
+
+  if (isExtraAttack) {
+    switch (intensity) {
+      case "minor": return "Menor (1 uso/cena)";
+      case "major": return "Maior (2 usos/cena)";
+      case "extreme": return "Extrema (1 uso/turno)";
+      case "custom": return "Personalizada";
+      default: return String(intensity || "");
+    }
+  }
+
+  switch (intensity) {
+    case "minor": return "Menor (+1)";
+    case "major": return "Maior (+2)";
+    case "extreme": return "Extrema (+3)";
+    case "custom": return "Personalizada";
+    default: return String(intensity || "");
+  }
+}
+
+/**
+ * Constrói a lista de opções de Intensidade formatada para o tipo de efeito especificado.
+ */
+export function getIntensityOptions(effectType = null) {
+  const ids = effectType ? [effectType] : [];
+  return ["minor", "major", "extreme", "custom"].map((value) => ({
+    value,
+    label: getIntensityLabel(value, ids)
+  }));
+}
+
 export function getEffectDefinition(type) {
   const normalized = normalizeEffectTypeId(type);
   if (normalized === "custom") return CUSTOM_EFFECT_DEFINITION;

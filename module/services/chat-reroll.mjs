@@ -1,5 +1,5 @@
 import { RULES, SYSTEM_ID } from "../constants.mjs";
-import { applyDeathSaveOutcome } from "./death-saves.mjs";
+import { applyDeathSaveOutcome, evaluateDeathSaveDie, renderDeathSaveCardHtml } from "./death-saves.mjs";
 import {
   evaluateCheckResult,
   evaluateNatural2d6Faces,
@@ -634,53 +634,64 @@ export async function gmRerollChatMessage(
       flags.checkCard = checkCard;
 
     // ------------------------------------------------------------------
-    // 3. CARD DE DEATH SAVE (1d20 puro, custo 0 PD)
+    // 3. CARD DE DEATH SAVE (1d20 puro, custo 0 PD — suporta pendente e registrado)
     // ------------------------------------------------------------------
     } else if (cardType === "deathSave") {
       rollTypeLabel = "deathSave";
       nextRolls = [newRoll];
 
+      const isPending = flags.registered === false;
+      const actorDoc = flags.actorUuid ? await fromUuid(flags.actorUuid).catch(() => null) : null;
+      const actor = actorDoc?.actor ?? actorDoc ?? (flags.actorId ? game.actors?.get(flags.actorId) : null);
+
       let nextDsSummary = null;
-      if (chosenMode === "replace" && capability.canSafelyReconcile && flags.actorUuid) {
-        const actorDoc = await fromUuid(flags.actorUuid);
-        const actor = actorDoc?.actor ?? actorDoc;
-        if (actor) {
-          const beforeDs = foundry.utils.deepClone(flags.deathSaveBeforeSnapshot);
-          const nextDs = applyDeathSaveOutcome(beforeDs, newRoll.total);
-          await actor.update({ "system.deathSaves": nextDs.next });
-          reconciledActorUuid = actor.uuid;
-          nextDsSummary = nextDs;
-          historyNote = game.i18n.format("ECHOES.V1.gmRerollDeathSaveReconciled", {
-            name: actor.name,
-            die: newRoll.total,
-            successes: nextDs.next.successes,
-            failures: nextDs.next.failures
-          });
-        }
+      if (isPending) {
+        const liveSaves = actor?.system?.deathSaves ?? { successes: 0, failures: 0, stabilized: false, dead: false };
+        nextDsSummary = applyDeathSaveOutcome(liveSaves, newRoll.total);
+      } else if (chosenMode === "replace" && capability.canSafelyReconcile && actor && flags.deathSaveBeforeSnapshot) {
+        const beforeDs = foundry.utils.deepClone(flags.deathSaveBeforeSnapshot);
+        const nextDs = applyDeathSaveOutcome(beforeDs, newRoll.total);
+        await actor.update({ "system.deathSaves": nextDs.next });
+        reconciledActorUuid = actor.uuid;
+        nextDsSummary = nextDs;
+        historyNote = game.i18n.format("ECHOES.V1.gmRerollDeathSaveReconciled", {
+          name: actor.name,
+          die: newRoll.total,
+          successes: nextDs.next.successes,
+          failures: nextDs.next.failures
+        });
       } else {
         manualReconciliationNeeded = true;
       }
 
-      const speakerName = message.speaker?.alias || "—";
-      const outcome = nextDsSummary?.band ?? (newRoll.total === 20 ? "critSuccess" : newRoll.total === 1 ? "critFailure" : newRoll.total >= 11 ? "success" : "failure");
-      const outcomeLabel = game.i18n.localize(`ECHOES.PhaseD.deathSaveOutcomes.${outcome}`);
+      const evalDie = evaluateDeathSaveDie(newRoll.total);
+      const outcome = nextDsSummary?.evaluation?.outcome ?? evalDie.outcome;
+      const speakerName = flags.actorName || actor?.name || message.speaker?.alias || "—";
+      const isPc = actor ? actor.type === "character" : Boolean(flags.isPc);
+      const currentPd = isPc && actor ? (Number(actor.system?.determination?.value) || 0) : 0;
 
-      updatedContent = await foundry.applications.handlebars.renderTemplate(
-        "systems/echoes/templates/chat/death-save-card.hbs",
-        {
-          actorName: speakerName,
-          actorImg: "",
-          dieResult: newRoll.total,
-          outcome,
-          outcomeLabel,
-          successes: nextDsSummary?.next?.successes ?? 0,
-          failures: nextDsSummary?.next?.failures ?? 0,
-          stabilized: Boolean(nextDsSummary?.next?.stabilized),
-          dead: Boolean(nextDsSummary?.next?.dead),
-          rerolledWithPd: false,
-          hasGmReroll: true
-        }
-      );
+      flags.dieResult = newRoll.total;
+      flags.outcome = outcome;
+      flags.successes = nextDsSummary?.next?.successes ?? flags.successes ?? 0;
+      flags.failures = nextDsSummary?.next?.failures ?? flags.failures ?? 0;
+      flags.stabilized = Boolean(nextDsSummary?.next?.stabilized);
+      flags.dead = Boolean(nextDsSummary?.next?.dead);
+
+      updatedContent = await renderDeathSaveCardHtml({
+        actorName: speakerName,
+        actorImg: flags.actorImg || actor?.img || "",
+        dieResult: newRoll.total,
+        outcome,
+        successes: flags.successes,
+        failures: flags.failures,
+        stabilized: flags.stabilized,
+        dead: flags.dead,
+        registered: !isPending,
+        rerolledWithPd: Boolean(flags.rerolledWithPd),
+        hasGmReroll: true,
+        isPc,
+        currentPd
+      });
 
     // ------------------------------------------------------------------
     // 4. OUTROS CARDS ECHOES COM ROLL (damageManual, initiative, etc.)

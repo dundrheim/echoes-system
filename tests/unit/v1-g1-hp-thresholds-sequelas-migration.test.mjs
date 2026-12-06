@@ -32,8 +32,8 @@ describe("Echoes v1.0 — Gate G1: PV Unificados (3), Limiares M/S/R, Sequelas, 
       [armor]
     );
 
-    // PV base 3 unificado
-    expect(derived.hp.max).toBe(3);
+    // PV Modelo C (v2.0.1): Físico 2 + Espírito 1 = 3 -> 4 + floor(3/3) = 5 PV; hp.value 3 preservado (nunca cura)
+    expect(derived.hp.max).toBe(5);
     expect(derived.hp.value).toBe(3);
 
     // Defesa Física não recebe armadura (9 + Reflexos 1 = 10)
@@ -191,29 +191,29 @@ describe("Echoes v1.0 — Gate G1: PV Unificados (3), Limiares M/S/R, Sequelas, 
     expect(summary.categories.maxHp.total).toBe(2);
     expect(summary.suppressed.length).toBeGreaterThanOrEqual(1);
 
-    // Ativar +2 PV com 3/3 PV atuais -> máximo sobe para 5, PV atual PERMANECE 3 (nunca cura!)
+    // Ativar +2 PV com Fís 1 + Esp 1 (base auto 4) e 3 PV atuais -> máximo sobe para 6, PV atual PERMANECE 3 (nunca cura!)
     const afterEnable = calculateCharacterDerived(
-      { attributes: { physical: 1, reflexes: 1, spirit: 1 }, skills: {}, hp: { base: 3, value: 3, modifier: 0 } },
+      { attributes: { physical: 1, reflexes: 1, spirit: 1 }, skills: {}, pvGmBonus: 0, hp: { base: 4, value: 3, modifier: 0 } },
       [gift, man]
     );
-    expect(afterEnable.hp.max).toBe(5);
+    expect(afterEnable.hp.max).toBe(6);
     expect(afterEnable.hp.value).toBe(3);
 
-    // Se estava em 5/5 e desativa o Dom -> máximo volta a 3 e PV atual sofre clamp para 3 (3/3)
+    // Se estava em 6/6 e desativa o Dom -> máximo volta a 4 e PV atual sofre clamp para 4 (4/4)
     const afterDisable = calculateCharacterDerived(
-      { attributes: { physical: 1, reflexes: 1, spirit: 1 }, skills: {}, hp: { base: 3, value: 5, modifier: 0 } },
+      { attributes: { physical: 1, reflexes: 1, spirit: 1 }, skills: {}, pvGmBonus: 0, hp: { base: 4, value: 6, modifier: 0 } },
       [{ ...gift, system: { ...gift.system, active: false } }, man]
     );
-    expect(afterDisable.hp.max).toBe(3);
-    expect(afterDisable.hp.value).toBe(3);
+    expect(afterDisable.hp.max).toBe(4);
+    expect(afterDisable.hp.value).toBe(4);
 
-    // Ao reativar após clamp para 3, continua em 3/5 (sem exploit de cura!)
+    // Ao reativar após clamp para 4, continua em 4/6 (sem exploit de cura!)
     const afterReEnable = calculateCharacterDerived(
-      { attributes: { physical: 1, reflexes: 1, spirit: 1 }, skills: {}, hp: { base: 3, value: afterDisable.hp.value, modifier: 0 } },
+      { attributes: { physical: 1, reflexes: 1, spirit: 1 }, skills: {}, pvGmBonus: 0, hp: { base: 4, value: afterDisable.hp.value, modifier: 0 } },
       [gift, man]
     );
-    expect(afterReEnable.hp.max).toBe(5);
-    expect(afterReEnable.hp.value).toBe(3);
+    expect(afterReEnable.hp.max).toBe(6);
+    expect(afterReEnable.hp.value).toBe(4);
   });
 
   it("G1–G3: migração não destrutiva e idempotente preserva Consequências ocupadas em backup e bloqueia dano até revisão GM", () => {
@@ -243,8 +243,9 @@ describe("Echoes v1.0 — Gate G1: PV Unificados (3), Limiares M/S/R, Sequelas, 
       type: "character",
       system: {
         schemaVersion: SCHEMA_VERSION,
+        pvGmBonus: 0,
         migration: { migratedFromVersion: 2, needsHpMigration: false },
-        hp: { base: 3, value: 2 },
+        hp: { base: 4, value: 2 },
         guard: { high: true },
         sequelas: []
       },

@@ -14,7 +14,6 @@ const PLAYER_USER = process.env.FOUNDRY_PLAYER_USER || "TestBotPlayer";
 
 test.describe("Echoes v0.3 (Foundry v14) — GM Extraordinário, Consequências com Texto, 30 Efeitos e 7 Dimensões", () => {
   test("GM salva Atributo 7 e Skill 8 sem clamp; Jogador preserva valores ao salvar outros campos; 3 textos de Consequência persistem", async ({ browser }) => {
-    test.setTimeout(150_000);
     const gmContext = await browser.newContext();
     const playerContext = await browser.newContext();
     const gmPage = await gmContext.newPage();
@@ -94,8 +93,8 @@ test.describe("Echoes v0.3 (Foundry v14) — GM Extraordinário, Consequências 
       await expect(mentThr).toContainText("15");
       await expect(mentThr).toContainText("30");
 
-      // 2. PV Unificados (5/5 em v2.0), Guarda Alta e Sequelas descritivas individuais
-      await expect(gmSheet.locator('[data-testid="hp-count"]')).toHaveText("5 / 5");
+      // 2. PV Modelo C v2.0.1: começou em 5/5 (Fís 2+Esp 1); após GM subir para Fís 7+Esp 10 (=17 -> 9 PV máx), PV atual continua 5 (não cura!)
+      await expect(gmSheet.locator('[data-testid="hp-count"]')).toHaveText("5 / 9");
       await expect(gmSheet.locator('[data-testid="guard-status-toggle"]')).toContainText("Guarda Alta");
       await gmSheet.locator('[data-testid="add-sequela-btn"]').click();
       const firstSeq = gmSheet.locator('[data-testid="sequelas-list"] input').first();
@@ -223,8 +222,8 @@ test.describe("Echoes v0.3 (Foundry v14) — GM Extraordinário, Consequências 
       await expect(sheet.locator('[data-testid="pc-thresholds-physical"]')).toContainText("10");
       await expect(sheet.locator('[data-testid="pc-thresholds-physical"]')).toContainText("20");
 
-      // Edita todas as 7 Dimensões independentes na Manifestação
-      await manSheet.locator('[data-testid="dim-intensity"]').selectOption("major");
+      // Edita todas as 6 Dimensões independentes na Manifestação (Intensidade removida das Dimensões em v2.0.1)
+      await expect(manSheet.locator('[data-testid="dim-intensity"]')).toHaveCount(0);
       await manSheet.locator('[data-testid="dim-range"]').selectOption("personal");
       await manSheet.locator('[data-testid="dim-area"]').selectOption("single");
       await manSheet.locator('[data-testid="dim-duration"]').selectOption("scene");

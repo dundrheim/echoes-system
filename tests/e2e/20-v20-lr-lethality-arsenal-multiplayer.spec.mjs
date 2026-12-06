@@ -13,7 +13,6 @@ const PLAYER_USER = process.env.FOUNDRY_PLAYER_USER || "TestBotPlayer";
 
 test.describe("Echoes v2.0 (Foundry v14) — LR Único, Escalonamento em Degraus de 3, Letalidade, Resiliência Sobrenatural e Multiplayer", () => {
   test("valida novo PC 5 PV + LR/2×LR, Arsenal v2.0 (15 armas), Letalidade vs Shifts, sync GM↔Jogador, Golpe Debilitante, Resiliência Sobrenatural e card histórico v1.1", async ({ browser }) => {
-    test.setTimeout(150_000);
     const gmContext = await browser.newContext();
     const playerContext = await browser.newContext();
     const gmPage = await gmContext.newPage();

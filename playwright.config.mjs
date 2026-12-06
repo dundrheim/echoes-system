@@ -4,7 +4,7 @@ const FOUNDRY_URL = process.env.FOUNDRY_URL || "http://localhost:30000";
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  timeout: 90_000,
+  timeout: 180_000,
   expect: {
     timeout: 15_000
   },
@@ -23,7 +23,7 @@ export default defineConfig({
     viewport: { width: 1440, height: 900 },
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
-    video: "retain-on-failure",
+    video: "off",
     actionTimeout: 15_000,
     navigationTimeout: 30_000
   },

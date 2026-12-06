@@ -152,8 +152,8 @@
               {{#if eff.showIntensity}}
                 <label class="echoes-field">
                   <span>{{localize "ECHOES.Manifestations.intensity"}}</span>
-                  <select data-effect-instance-id="{{eff.id}}" data-effect-field="config.intensity">
-                    {{#each ../intensityOptions as |opt|}}
+                  <select data-effect-instance-id="{{eff.id}}" data-effect-field="config.intensity" data-testid="man-effect-intensity-{{eff.type}}">
+                    {{#each eff.intensityOptions as |opt|}}
                       <option value="{{opt.value}}" {{#if (echoesEq opt.value eff.config.intensity)}}selected{{/if}}>{{opt.label}}</option>
                     {{/each}}
                   </select>
@@ -380,22 +380,12 @@
     {{/if}}
   </section>
 
-  <!-- 7 Dimensões Independentes (todas opcionais) -->
+  <!-- 6 Dimensões Independentes (todas opcionais — Intensidade removida em v2.0.1) -->
   <section class="echoes-card echoes-dimensions-section" data-testid="man-dimensions-section">
     <h2 class="echoes-section-title">{{localize "ECHOES.Dimensions.sectionTitle"}}</h2>
     <p class="echoes-muted-note" title="{{localize 'ECHOES.Dimensions.sectionHintTooltip'}}">{{localize "ECHOES.Dimensions.sectionHint"}}</p>
 
     <div class="echoes-form-grid echoes-cols-2">
-      <label class="echoes-field">
-        <span>{{localize "ECHOES.Dimensions.Labels.intensity"}}</span>
-        <select name="system.dimensions.intensity" data-testid="dim-intensity">
-          <option value="">— {{localize "ECHOES.Dimensions.optionalNone"}} —</option>
-          {{#each intensityOptions as |opt|}}
-            <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.dimensions.intensity)}}selected{{/if}}>{{opt.label}}</option>
-          {{/each}}
-        </select>
-      </label>
-
       <label class="echoes-field">
         <span>{{localize "ECHOES.Dimensions.Labels.range"}}</span>
         <select name="system.dimensions.range" data-testid="dim-range">
@@ -447,7 +437,7 @@
         />
       </label>
 
-      <label class="echoes-field echoes-span-2">
+      <label class="echoes-field">
         <span>{{localize "ECHOES.Dimensions.Labels.versatility"}}</span>
         <input
           type="text"
@@ -459,6 +449,81 @@
       </label>
     </div>
   </section>
+
+  <!-- Calculadora de Custo Sugerido de PM (guia não restritivo para o GM) -->
+  <details class="echoes-card echoes-pm-calc-card" data-testid="man-pm-calculator" open>
+    <summary class="echoes-pm-calc-summary">
+      <div class="echoes-pm-calc-title-group">
+        <i class="fa-solid fa-calculator" aria-hidden="true"></i>
+        <strong>{{localize "ECHOES.PmCalculator.title"}}</strong>
+        <span class="echoes-badge echoes-pm-calc-badge" data-testid="man-pm-suggested-value">
+          {{localize "ECHOES.PmCalculator.suggestedCost" value=pmCalc.sugerido}}
+        </span>
+      </div>
+      <i class="fa-solid fa-chevron-down echoes-pm-calc-chevron" aria-hidden="true"></i>
+    </summary>
+
+    <div class="echoes-pm-calc-body">
+      <div class="echoes-subsection-head">
+        <p class="echoes-muted-note">{{localize "ECHOES.PmCalculator.guideNotice"}}</p>
+        {{#if isEditable}}
+          <button
+            type="button"
+            class="echoes-btn echoes-btn-secondary echoes-btn-xs"
+            data-action="applySuggestedPm"
+            data-testid="man-apply-suggested-pm"
+            title="{{localize 'ECHOES.PmCalculator.applyTooltip'}}"
+          >
+            <i class="fa-solid fa-check" aria-hidden="true"></i>
+            <span>{{localize "ECHOES.PmCalculator.applyBtn"}}</span>
+          </button>
+        {{/if}}
+      </div>
+
+      <div class="echoes-form-grid echoes-cols-3">
+        <label class="echoes-field">
+          <span>{{localize "ECHOES.Dimensions.Labels.control"}}</span>
+          <select name="system.pmCalculator.controlTier" data-testid="pm-calc-control">
+            {{#each controlTierOptions as |opt|}}
+              <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.pmCalculator.controlTier)}}selected{{/if}}>{{opt.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+
+        <label class="echoes-field">
+          <span>{{localize "ECHOES.Dimensions.Labels.versatility"}}</span>
+          <select name="system.pmCalculator.versatilityTier" data-testid="pm-calc-versatility">
+            {{#each versatilityTierOptions as |opt|}}
+              <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.pmCalculator.versatilityTier)}}selected{{/if}}>{{opt.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+
+        <label class="echoes-field">
+          <span>{{localize "ECHOES.PmCalculator.limitationLabel"}}</span>
+          <select name="system.pmCalculator.limitationTier" data-testid="pm-calc-limitation">
+            {{#each limitationTierOptions as |opt|}}
+              <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.pmCalculator.limitationTier)}}selected{{/if}}>{{opt.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+      </div>
+
+      <ul class="echoes-pm-calc-breakdown" data-testid="man-pm-calc-breakdown">
+        {{#each pmCalc.breakdown as |row|}}
+          <li class="echoes-pm-calc-row">
+            <span class="echoes-pm-calc-row-label">
+              {{row.label}}
+              {{#if row.nota}}
+                <small class="echoes-muted-note">({{row.nota}})</small>
+              {{/if}}
+            </span>
+            <strong class="echoes-pm-calc-row-val">{{row.signed}} PM</strong>
+          </li>
+        {{/each}}
+      </ul>
+    </div>
+  </details>
 
   <!-- Limitações e Preço -->
   <div class="echoes-card echoes-form-grid echoes-cols-2">

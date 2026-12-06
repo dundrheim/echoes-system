@@ -217,9 +217,10 @@ describe("Fase E — Dons Completos, Múltiplos Dons Independentes e Ativações
         { id: "1", type: "amplifyDefense", enabled: true, config: { intensity: "major" } }
       ]
     };
-    expect(calculateSuggestedPmCost(sys)).toEqual({
+    expect(calculateSuggestedPmCost(sys)).toMatchObject({
       base: 3,
       activationExtra: 1,
+      sugerido: 4,
       totalSuggested: 4
     });
 

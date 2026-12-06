@@ -176,15 +176,11 @@ test.describe("Echoes v1.0 Gate G1 (Foundry v14) — PV Unificados, Limiares M/S
 
       await expect(sheet.locator('[data-testid="hp-count"]')).toHaveText("4 / 5");
 
-      // Verifica edição livre de PV Base pelo GM em PC (sem curar automaticamente e sem teto)
-      const baseHpInput = sheet.locator('[data-testid="hp-base-input"]');
-      await expect(baseHpInput).toBeVisible();
-      await baseHpInput.fill("8");
-      await baseHpInput.press("Enter");
-      await expect(sheet.locator('[data-testid="hp-count"]')).toHaveText("4 / 8");
-      // Restaura base para 5 (PV atual 4 permanece intacto)
-      await baseHpInput.fill("5");
-      await baseHpInput.press("Enter");
+      // Verifica ausência do input editável de PV máximo e ajuste GM via clique direito em + / - (sem curar automaticamente)
+      await expect(sheet.locator('[data-testid="hp-base-input"]')).toHaveCount(0);
+      await sheet.locator('[data-testid="hp-inc"]').click({ button: "right" });
+      await expect(sheet.locator('[data-testid="hp-count"]')).toHaveText("4 / 6");
+      await sheet.locator('[data-testid="hp-dec"]').click({ button: "right" });
       await expect(sheet.locator('[data-testid="hp-count"]')).toHaveText("4 / 5");
 
       // 2. Ataque mental (Golpe Debilitante >= 20 -> Downed imediato): fluxo direto de 1 clique aplica imediatamente
@@ -310,9 +306,9 @@ test.describe("Echoes v1.0 Gate G1 (Foundry v14) — PV Unificados, Limiares M/S
       await expect(wizard.locator('[data-testid="mig-sequela-desc"]')).toHaveValue(/Trauma legado da Operação Zero/);
       await wizard.locator('button[data-action="confirm"]').click();
 
-      // Banner desaparece, PV = 1/5, Sequela criada e backup preservado!
+      // Banner desaparece, PV = 1/4 (Modelo C: Fís 0 + Esp 0 -> 4 PV máx), Sequela criada e backup preservado!
       await expect(sheet.locator('[data-testid="hp-migration-pending-banner"]')).toHaveCount(0);
-      await expect(sheet.locator('[data-testid="hp-count"]')).toHaveText("1 / 5");
+      await expect(sheet.locator('[data-testid="hp-count"]')).toHaveText("1 / 4");
       await expect(sheet.locator('[data-testid="sequelas-list"] input').first()).toContainText("");
 
       const afterWizard = await page.evaluate((actorId) => {

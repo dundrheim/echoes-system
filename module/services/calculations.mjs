@@ -23,6 +23,27 @@ export function calculateDefenseBase(attributeValue) {
 }
 
 /**
+ * Calcula PV máximos automáticos de Personagens Completos pelo Modelo C (Echoes v2.0.1):
+ * - pvBaseAuto = 4 + Math.floor((fisicoBase + espiritoBase) / 3)
+ * - pvMax = Math.max(1, pvBaseAuto + bonusDons + gmBonus)
+ * Usa exclusivamente os ranks BASE de Físico e Espírito (nunca Atributo Efetivo temporário).
+ */
+export function calculateMaxPV({ fisico = 0, espirito = 0, bonusDons = 0, gmBonus = 0 } = {}) {
+  const safeFisico = Math.max(0, Math.trunc(Number(fisico) || 0));
+  const safeEspirito = Math.max(0, Math.trunc(Number(espirito) || 0));
+  const safeDons = Math.trunc(Number(bonusDons) || 0);
+  const safeGm = Math.trunc(Number(gmBonus) || 0);
+  const baseAuto = RULES.hpModelCBase + Math.floor((safeFisico + safeEspirito) / RULES.hpModelCDivisor);
+  const max = Math.max(RULES.hpMinMax, baseAuto + safeDons + safeGm);
+  return {
+    baseAuto,
+    bonusDons: safeDons,
+    gmBonus: safeGm,
+    max
+  };
+}
+
+/**
  * Calcula a Resistência derivada (RF / RM) na v1.1/v2.0:
  * RF = Math.round(Físico × 0,6) | RM = Math.round(Espírito × 0,6).
  * Valor derivado apenas (jamais recurso/reserva/atributo editável).
@@ -243,10 +264,20 @@ export function calculateCharacterDerived(system, items = []) {
     collectActiveManifestationModifiers(items, { effectTypes: ["maxHpBonus"] })
   );
 
-  // PV únicos v1.0: 3 base + maior bônus passivo de Dom (sem acumular) + modifier GM; NUNCA cura ao aumentar máximo
-  const hpBase = Math.max(0, Math.trunc(Number(system?.hp?.base ?? RULES.hpBaseDefault)));
-  const hpModifier = Math.trunc(Number(system?.hp?.modifier ?? 0));
-  const hpMax = Math.max(0, hpBase + maxHpMods.total + hpModifier);
+  // PV Modelo C (v2.0.1): 4 + floor((FísicoBase + EspíritoBase)/3) + maior bônus passivo de Dom + pvGmBonus (piso 1; NUNCA cura ao aumentar máximo)
+  // Usa exclusivamente os ranks BASE de Físico e Espírito (Atributo Efetivo temporário não altera pvMax).
+  const pvGmBonus = Math.trunc(Number(system?.pvGmBonus ?? 0));
+  const legacyHpModifier = Math.trunc(Number(system?.hp?.modifier ?? 0));
+  const totalGmBonus = pvGmBonus + legacyHpModifier;
+  const pvModel = calculateMaxPV({
+    fisico: physical,
+    espirito: spirit,
+    bonusDons: maxHpMods.total,
+    gmBonus: totalGmBonus
+  });
+  const hpBase = pvModel.baseAuto;
+  const hpModifier = totalGmBonus;
+  const hpMax = pvModel.max;
   const hpRawVal = system?.hp?.value !== undefined && system?.hp?.value !== null
     ? Math.trunc(Number(system.hp.value))
     : hpMax;
@@ -355,6 +386,9 @@ export function calculateCharacterDerived(system, items = []) {
     mobilityBonusBands: mobilityMods.total,
     hp: {
       base: hpBase,
+      baseAuto: hpBase,
+      gmBonus: totalGmBonus,
+      pvGmBonus,
       modifier: hpModifier,
       giftBonus: maxHpMods.total,
       appliedMods: maxHpMods.applied,

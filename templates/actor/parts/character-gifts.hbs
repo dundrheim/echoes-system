@@ -236,7 +236,7 @@
                                 title="{{tag.description}} ({{tag.automationLabel}})"
                                 data-testid="gift-man-tag-{{tag.type}}"
                               >
-                                <span>{{tag.label}}</span>
+                                <span>{{tag.label}}{{#if tag.intensityLabel}} · {{tag.intensityLabel}}{{/if}}</span>
                                 {{#if ../../isEditable}}
                                   <button
                                     type="button"

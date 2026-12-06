@@ -65,8 +65,8 @@
       "initiative": "Iniciativa",
       "rollInitiative": "Rolar",
       "rollInitiativeTooltip": "Rolar Iniciativa (2d6 + bônus)",
-      "quickTest": "Teste rápido",
-      "quickTestTooltip": "Abrir janela de teste 2d6 livre",
+      "quickTest": "Rolagem Rápida",
+      "quickTestTooltip": "Abrir janela de rolagem rápida 2d6",
       "physicalDefense": "Defesa Física",
       "mentalDefense": "Defesa Mental",
       "defensePhysicalBreakdown": "Defesa Física: Base {base} + Dom {gift} (Armadura aplica-se aos Limiares)",
@@ -249,14 +249,16 @@
       "isAutomated": "Efeito automatizável"
     },
     "ManifestationIntensities": {
-      "minor": "Menor",
-      "major": "Maior",
-      "extreme": "Extrema",
-      "custom": "Customizada"
+      "minor": "Menor (+1)",
+      "major": "Maior (+2)",
+      "extreme": "Extrema (+3)",
+      "custom": "Personalizada"
     },
     "ManifestationActivations": {
       "action": "Ação Principal",
+      "movement": "Movimento",
       "reaction": "Reação",
+      "free": "Livre",
       "passive": "Passiva",
       "automatic": "Automática",
       "special": "Especial"
@@ -497,10 +499,13 @@
         "custom": "Personalizado / GM"
       },
       "Durations": {
-        "instant": "Instantâneo",
+        "instant": "Instantânea",
         "round": "Rodada",
         "scene": "Cena",
-        "extended": "Prolongado",
+        "sustained": "Sustentada",
+        "continuous": "Contínua",
+        "permanent": "Permanente",
+        "extended": "Prolongada",
         "custom": "Personalizado / Texto"
       },
       "Placeholders": {
@@ -738,7 +743,7 @@
       "recoverAllTooltip": "Recuperar todas as consequências ocupadas após pausa/tratamento",
       "recoverAllTitle": "Recuperar Consequências",
       "recoverAllConfirm": "Recuperar as {count} consequência(s) ocupada(s) de {name}? Os textos serão arquivados.",
-      "openDeathSaveTooltip": "Abrir painel de Death Saves, Downed e Medicina",
+      "openDeathSaveTooltip": "Rolar Death Save (1d20) diretamente no chat",
       "deadBadge": "MORTO",
       "stabilizedBadge": "ESTABILIZADO",
       "consciousBadge": "CONSCIENTE",
@@ -1218,7 +1223,43 @@
       "hotbarActorMissing": "O personagem associado a esta macro de arma não foi encontrado.",
       "hotbarNoPermission": "Você não tem permissão para atacar com esta arma.",
       "duelStageBonusBadge": "Vantagem +{bonus}",
-      "duelExperimentalTensionBadge": "Tensão 9 (Experimental)"
+      "duelExperimentalTensionBadge": "Tensão 9 (Experimental)",
+      "hpStepGmTooltip": "Clique esquerdo: PV atual | Clique direito (GM): ajustar PV máximo",
+      "hpStepPlayerTooltip": "Ajustar PV atual",
+      "hpModelCBreakdownTooltip": "PV: {value}/{max} (Base Modelo C: {base} · Dons: +{gift} · Ajuste GM: {gm})",
+      "restoreGuardTooltip": "Restaura a Guarda do alvo de Aberta para Alta neste mesmo card"
+    },
+    "PmCalculator": {
+      "title": "Calculadora de PM Sugerido",
+      "suggestedCost": "Custo sugerido: {value} PM",
+      "applyBtn": "Aplicar sugerido",
+      "applyTooltip": "Copia o valor sugerido para o campo Custo (PM) da Manifestação",
+      "guideNotice": "Guia não restritivo para o Mestre — você pode editar o Custo (PM) livremente para qualquer valor.",
+      "limitationLabel": "Limitação / Preço",
+      "Control": {
+        "standard": "Padrão (+0)",
+        "refined": "Refinado / Seletivo (+1)"
+      },
+      "Versatility": {
+        "single": "Aplicação única (+0)",
+        "broad": "Ampla (+1)",
+        "veryBroad": "Muito ampla (+2)"
+      },
+      "Limitation": {
+        "none": "Nenhuma (0)",
+        "moderate": "Moderada (−1)",
+        "severe": "Severa (−2)"
+      }
+    },
+    "DeathSaveCard": {
+      "pendingBadge": "Pendente",
+      "registeredBadge": "Registrado",
+      "registerBtn": "Registrar Resultado",
+      "registerTooltip": "Aplica as marcas deste Death Save na ficha e finaliza este card",
+      "rerollPdBtn": "Rerrolar (2 PD)",
+      "rerollPdTooltip": "Gasta {cost} PD para rerrolar este 1d20 no mesmo card (máx. 1x)",
+      "registeredSummary": "Resultado registrado na ficha ({successes}/3 Sucessos · {failures}/3 Falhas)",
+      "alreadyRegistered": "Este Death Save já foi registrado na ficha."
     },
     "V2": {
       "physicalLrLabel": "LR Físico",

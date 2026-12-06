@@ -32,18 +32,20 @@ describe("Melhorias incrementais — PV Base livre, Aplicação direta + Sequela
       }
     };
 
-    // GM aumenta base para 50 sem teto arbitrário; personagem estava com 2 PV atuais e NÃO cura automaticamente
+    // GM ajusta pvGmBonus = +45 sem teto arbitrário (Fís 2 + Esp 1 -> base auto 5 + Dom 2 + GM 45 = 52); PV atual 2 NÃO cura
     const derived = calculateCharacterDerived(
       {
         attributes: { physical: 2, reflexes: 1, intellect: 1, presence: 1, spirit: 1 },
         skills: {},
-        hp: { base: 50, value: 2, modifier: 0 }
+        pvGmBonus: 45,
+        hp: { base: 5, value: 2, modifier: 0 }
       },
       [giftItem, manItem]
     );
 
-    expect(derived.hp.base).toBe(50);
+    expect(derived.hp.base).toBe(5);
     expect(derived.hp.giftBonus).toBe(2);
+    expect(derived.hp.gmBonus).toBe(45);
     expect(derived.hp.max).toBe(52);
     expect(derived.hp.value).toBe(2);
   });

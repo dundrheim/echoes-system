@@ -4,9 +4,9 @@
  */
 
 export const SYSTEM_ID = "echoes";
-export const SYSTEM_VERSION = "2.0.0";
-export const SCHEMA_VERSION = 4;
-export const RULES_SCHEMA_VERSION = 200;
+export const SYSTEM_VERSION = "2.0.1";
+export const SCHEMA_VERSION = 5;
+export const RULES_SCHEMA_VERSION = 201;
 
 export const ACTOR_TYPES = Object.freeze(["character", "npc"]);
 export const ITEM_TYPES = Object.freeze(["weapon", "armor", "gear", "gift", "manifestation"]);
@@ -67,6 +67,9 @@ export const MANIFESTATION_DURATION_OPTIONS = Object.freeze([
   "instant",
   "round",
   "scene",
+  "sustained",
+  "continuous",
+  "permanent",
   "extended",
   "custom"
 ]);
@@ -103,11 +106,16 @@ export const GIFT_ORIGINS = Object.freeze([
 export const MANIFESTATION_INTENSITIES = Object.freeze(["minor", "major", "extreme", "custom"]);
 export const MANIFESTATION_ACTIVATIONS = Object.freeze([
   "action",
+  "movement",
   "reaction",
+  "free",
   "passive",
   "automatic",
   "special"
 ]);
+export const MANIFESTATION_CONTROL_TIERS = Object.freeze(["standard", "refined"]);
+export const MANIFESTATION_VERSATILITY_TIERS = Object.freeze(["single", "broad", "veryBroad"]);
+export const MANIFESTATION_LIMITATION_TIERS = Object.freeze(["none", "moderate", "severe"]);
 export const MANIFESTATION_AREAS = Object.freeze([
   "single",
   "group",
@@ -172,8 +180,11 @@ export const RULES = Object.freeze({
   skillMin: 0,
   skillMax: 5,
 
-  // Resistência v2.0: 5 PV base (PCs), figurantes ref. 2/3/4 PV, LR único (9 + RF/RM) com degrau de 3 e Golpe Debilitante (2 × LR)
-  hpBaseDefault: 5,
+  // Resistência v2.0.1: Modelo C de PV para PCs (4 + floor((Fís + Esp)/3)), mínimo 1 PV; figurantes ref. 2/3/4 PV; LR único (9 + RF/RM)
+  hpModelCBase: 4,
+  hpModelCDivisor: 3,
+  hpMinMax: 1,
+  hpBaseDefault: 4,
   npcHpBaseDefault: 3,
   npcExtraHpReference: Object.freeze({
     fragile: 2,

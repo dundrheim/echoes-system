@@ -309,7 +309,7 @@ describe("Echoes v2.0 — Letalidade por Arma e Ampliar Letalidade", () => {
     expect(getEffectDefinition("offensivePotential")?.id).toBe("amplifyLethality");
     expect(EFFECT_CATALOG.find((e) => e.id === "amplifyLethality")?.id).toBe("amplifyLethality");
     expect(RULES.increaseMaxHpPmCosts).toMatchObject({ minor: 2, major: 5, extreme: 9 });
-    expect(RULES.hpBaseDefault).toBe(5);
+    expect(RULES.hpModelCBase).toBe(4);
     expect(RULES.npcHpBaseDefault).toBe(3);
   });
 });
@@ -356,25 +356,27 @@ describe("Echoes v2.0 — Arsenal v2.0 (15 armas) e Migrações Idempotentes", (
   });
 
   it("migra PCs v1.1 sem sobrescrever PV (3 PV preservado), NPCs (major -> lr), Manifestações e Armas custom/oficiais com idempotência", () => {
-    expect(SYSTEM_VERSION).toBe("2.0.0");
-    expect(SCHEMA_VERSION).toBe(4);
+    expect(SYSTEM_VERSION).toBe("2.0.1");
+    expect(SCHEMA_VERSION).toBe(5);
 
-    // 1. PC existente da v1.1 com 3 PV -> mantém 3 PV, atualiza schemaVersion para 4
+    // 1. PC existente da v1.1 com 3 PV -> mantém 3 PV (não cura!), inicializa pvGmBonus=0 e atualiza schemaVersion para 5
     const v11Pc = {
       type: "character",
       system: {
         schemaVersion: 3,
+        attributes: { physical: 2, spirit: 1 },
         hp: { base: 3, value: 2, modifier: 0 },
         guard: { high: false, ignoreGuard: false, lastEventId: "e1" },
         sequelas: []
       }
     };
     const pcUpd1 = buildV2ActorMigrationUpdate(v11Pc);
-    expect(pcUpd1["system.schemaVersion"]).toBe(4);
+    expect(pcUpd1["system.schemaVersion"]).toBe(5);
+    expect(pcUpd1["system.pvGmBonus"]).toBe(0);
     expect(pcUpd1["system.hp.base"]).toBeUndefined();
     expect(pcUpd1["system.hp.value"]).toBeUndefined();
     // Segunda passada é idempotente
-    const pcAfter = { type: "character", system: { ...v11Pc.system, schemaVersion: 4 } };
+    const pcAfter = { type: "character", system: { ...v11Pc.system, pvGmBonus: 0, schemaVersion: 5 } };
     expect(buildV2ActorMigrationUpdate(pcAfter)).toBeNull();
 
     // 2. NPC v1.1 -> copia major para lr e adiciona supernaturalResilience=false
@@ -411,14 +413,14 @@ describe("Echoes v2.0 — Arsenal v2.0 (15 armas) e Migrações Idempotentes", (
       }
     };
     const manifUpd1 = buildV2ManifestationMigrationUpdate(legacyManif);
-    expect(manifUpd1["system.schemaVersion"]).toBe(4);
+    expect(manifUpd1["system.schemaVersion"]).toBe(5);
     expect(manifUpd1["system.effectType"]).toBe("lethalityBonus");
     expect(manifUpd1["system.effectInstances"][0].type).toBe("amplifyLethality");
     expect(manifUpd1["system.effectInstances"][1].config.lethality).toBe(5);
     const manifAfter = {
       type: "manifestation",
       system: {
-        schemaVersion: 4,
+        schemaVersion: 5,
         effectType: "lethalityBonus",
         effectInstances: manifUpd1["system.effectInstances"]
       }

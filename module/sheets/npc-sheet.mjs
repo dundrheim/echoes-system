@@ -12,7 +12,7 @@ import {
   openResolveCriticalInjuryDialog
 } from "../services/consequences.mjs";
 import { openLegacyHpMigrationWizard } from "../services/migrations.mjs";
-import { openDeathSavePanel } from "../services/death-saves.mjs";
+import { rollDeathSaveToChat } from "../services/death-saves.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
@@ -122,12 +122,25 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const hpMax = Math.max(0, Math.trunc(Number(hpDerived.max) || 0));
     const hpValue = clampNumber(Math.trunc(Number(hpDerived.value) || 0), 0, hpMax);
     context.isCharacterSheet = false;
+    const npcBreakdownTooltip = game.i18n.format("ECHOES.V1.hpBreakdownTooltip", {
+      value: hpValue,
+      max: hpMax,
+      base: hpDerived.base,
+      gift: Number(hpDerived.giftBonus) || 0
+    });
+    const npcStepTooltip = game.user.isGM
+      ? game.i18n.localize("ECHOES.V1.hpStepGmTooltip")
+      : game.i18n.localize("ECHOES.V1.hpStepPlayerTooltip");
     context.hpSummary = {
       ...hpDerived,
       value: hpValue,
       max: hpMax,
       canRecover: hpValue < hpMax,
       hasBaseDiff: hpDerived.base !== hpMax || (Number(hpDerived.giftBonus) || 0) > 0,
+      hasGmBonus: false,
+      gmBonusSigned: "+0",
+      breakdownTooltip: npcBreakdownTooltip,
+      stepTooltip: npcStepTooltip,
       pct: hpMax > 0 ? Math.round((hpValue / hpMax) * 100) : 0
     };
     context.showHpHearts = hpMax > 0 && hpMax <= 20;
@@ -231,7 +244,35 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       for (const input of sequelaInputs) {
         input.addEventListener("change", this.#onSequelaFieldChange.bind(this));
       }
+
+      // Clique direito (GM) nos botões + / - de PV ajusta PV máximo do NPC (mínimo 1; nunca cura)
+      const hpStepButtons = this.element.querySelectorAll('[data-action="stepHp"]');
+      for (const btn of hpStepButtons) {
+        btn.addEventListener("contextmenu", this.#onStepHpMaxContextMenu.bind(this));
+      }
     }
+  }
+
+  async #onStepHpMaxContextMenu(event) {
+    event.preventDefault();
+    if (!game.user?.isGM || !this.isEditable) return;
+    const delta = Math.trunc(Number(event.currentTarget?.dataset?.delta) || 0);
+    if (delta === 0) return;
+
+    const currentBase = Math.max(RULES.hpMinMax, Math.trunc(Number(this.document.system.hp?.base ?? RULES.npcHpBaseDefault)));
+    const giftBonus = Number(this.document.system.derived?.hp?.giftBonus) || 0;
+    const modifier = Math.trunc(Number(this.document.system.hp?.modifier ?? 0));
+    const currentMax = Math.max(RULES.hpMinMax, currentBase + giftBonus + modifier);
+    if (delta < 0 && currentMax <= RULES.hpMinMax) return;
+
+    const nextBase = Math.max(RULES.hpMinMax, currentBase + delta);
+    const nextMax = Math.max(RULES.hpMinMax, nextBase + giftBonus + modifier);
+    const currentVal = Math.max(0, Math.trunc(Number(this.document.system.hp?.value ?? currentMax)));
+    const update = { "system.hp.base": nextBase };
+    if (currentVal > nextMax) {
+      update["system.hp.value"] = nextMax;
+    }
+    await this.document.update(update);
   }
 
   async #onSequelaFieldChange(event) {
@@ -507,7 +548,7 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
   static async #onOpenDeathSave() {
     if (this.document.limited) return;
-    await openDeathSavePanel(this.document);
+    await rollDeathSaveToChat(this.document);
   }
 
   static async #onResolveCriticalInjury(event, target) {

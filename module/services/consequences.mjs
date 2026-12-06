@@ -978,6 +978,12 @@ async function executeApplyConsequenceCore({
     await attackMessage.update(updatePayload);
   }
 
+  // Echoes v2.0.1 (§2.5): em ataques que erraram (troca de Guarda Aberta -> Alta),
+  // toda a resolução acontece no MESMO card de ataque sem criar um segundo card no chat!
+  if (!hit) {
+    return { plan, message: attackMessage, eventId };
+  }
+
   const revealDetails =
     targetActor.type === "character" || targetActor.testUserPermission(game.user, "OBSERVER") || game.user.isGM;
 
@@ -1161,6 +1167,58 @@ export async function openPostDamageSequelaPrompt({
   return newSequela;
 }
 
+export const GUARD_RESTORE_QUERY_KEY = "echoes.applyAttackGuardRestore";
+
+/**
+ * Registra query ponto-a-ponto Foundry v14 (CONFIG.queries) para que jogadores autorizados
+ * possam acionar "Restaurar Guarda Alta" em cards de ataque errado mesmo quando o card/alvo
+ * exige gravação autoritativa pelo GM (multiplayer sincronizado no mesmo card).
+ */
+export function registerGuardRestoreQuery() {
+  if (!CONFIG?.queries) return;
+  CONFIG.queries[GUARD_RESTORE_QUERY_KEY] = async (payload = {}) => {
+    if (!game.user?.isGM) return { ok: false, reason: "gmOnly" };
+    const { messageId, targetActorUuid, userId } = payload;
+    const attackMessage = messageId ? game.messages?.get(messageId) : null;
+    if (!attackMessage) return { ok: false, reason: "missingMessage" };
+
+    let targetActor = null;
+    if (targetActorUuid) {
+      const doc = await fromUuid(targetActorUuid).catch(() => null);
+      targetActor = doc?.actor ?? doc ?? null;
+    }
+    if (!targetActor) {
+      const flags = attackMessage.flags?.echoes ?? {};
+      const actorId = flags.targetActorId;
+      if (actorId) targetActor = game.actors?.get(actorId) ?? null;
+    }
+    if (!targetActor) return { ok: false, reason: "missingTarget" };
+
+    const requester = userId ? game.users?.get(userId) : null;
+    const authorized = Boolean(
+      !requester
+      || requester.isGM
+      || targetActor.testUserPermission?.(requester, "OWNER")
+      || attackMessage.author?.id === requester.id
+    );
+    if (!authorized) return { ok: false, reason: "noPermission" };
+
+    const flags = attackMessage.flags?.echoes ?? {};
+    const res = await applyAttackConsequenceDirect({
+      targetActor,
+      attackMessage,
+      predictedTier: "miss",
+      predictedSeverity: "miss",
+      hit: false,
+      damageTotal: 0,
+      damageType: flags.damageType || "physical",
+      source: flags.weaponName || "",
+      attackId: attackMessage.id
+    });
+    return { ok: Boolean(res?.plan?.applied) };
+  };
+}
+
 /**
  * Fluxo simplificado de 1 clique: aplica imediatamente o resultado calculado (PV, Guarda, Downed)
  * sem abrir janela intermediária; após aplicar, abre janela compacta de Sequela apenas em Severa ou Downed.
@@ -1179,6 +1237,28 @@ export async function applyAttackConsequenceDirect({
   if (!targetActor) {
     ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.targetNotFound"));
     return null;
+  }
+
+  // Em ataques errados (Restaurar Guarda Alta), se o usuário atual não pode atualizar
+  // o alvo OU o próprio ChatMessage (ex.: jogador em multiplayer), delega ao GM ativo via CONFIG.queries!
+  const canUpdateMessage = !attackMessage || game.user.isGM || attackMessage.isAuthor;
+  if (!hit && (!game.user.isGM && (!targetActor.isOwner || !canUpdateMessage))) {
+    const canRequest = targetActor.isOwner || attackMessage?.isAuthor;
+    if (!canRequest) {
+      ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.noPermissionTarget"));
+      return null;
+    }
+    const activeGM = game.users?.activeGM;
+    if (!activeGM) {
+      ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.noPermissionTarget"));
+      return null;
+    }
+    const qRes = await activeGM.query(GUARD_RESTORE_QUERY_KEY, {
+      messageId: attackMessage?.id ?? null,
+      targetActorUuid: targetActor.uuid,
+      userId: game.user.id
+    });
+    return qRes?.ok ? { plan: { applied: true, guardRestored: true }, message: attackMessage } : null;
   }
 
   if (!game.user.isGM && !targetActor.isOwner) {
