@@ -923,6 +923,8 @@ export async function rollWeaponAttack(
     throw new Error("rollWeaponAttack requer Actor e Item weapon válidos.");
   }
 
+  targetActor = targetActor ?? targetToken?.actor ?? null;
+
   const actorLockKey = actor.uuid || actor.id;
   if (extraAttack) {
     if (extraAttackLocks.has(actorLockKey)) {
@@ -1600,12 +1602,12 @@ export function formatResolvedDamageSummary({
   if (hasTarget && hit === false) {
     if (targetGuardOpenOnMiss) {
       return {
-        headline: "Errou • Guarda do alvo restaurada",
+        headline: "Errou • Alvo com Guarda Aberta (Restaurar Guarda Alta)",
         tone: "neutral",
         pvLoss: 0,
         requiresSequelaPrompt: false,
         showApplyButton: true,
-        applyButtonLabel: "Restaurar Guarda",
+        applyButtonLabel: "Restaurar Guarda Alta",
         applyButtonIcon: "fa-solid fa-shield-halved"
       };
     }
@@ -1786,12 +1788,21 @@ export function detectTargetStateDrift({
  * Nunca executa rolagens nem muta estado.
  */
 export async function renderAttackCardContent(cardState) {
+  const targetGuardOpenOnMiss = Boolean(
+    cardState.targetGuardOpenOnMiss
+    || (
+      cardState.hasTarget
+      && cardState.hitInfo?.hit === false
+      && cardState.targetStateSnapshot?.guardHigh === false
+      && !cardState.targetStateSnapshot?.ignoreGuard
+    )
+  );
   const resolved = cardState.resolvedSummary ?? formatResolvedDamageSummary({
     damageTotal: cardState.damageCalc?.total ?? null,
     hasTarget: Boolean(cardState.hasTarget),
     hit: cardState.hitInfo?.hit,
     consequencePreview: cardState.consequencePreview,
-    targetGuardOpenOnMiss: Boolean(cardState.targetGuardOpenOnMiss)
+    targetGuardOpenOnMiss
   });
 
   const damageState = cardState.damageState || (cardState.hasDamage ? "damageRolled" : "notRolled");
@@ -1808,7 +1819,7 @@ export async function renderAttackCardContent(cardState) {
     && cardState.hasTarget
     && (
       (damageState === "damageRolled" && resolved.showApplyButton)
-      || Boolean(cardState.targetGuardOpenOnMiss)
+      || targetGuardOpenOnMiss
     )
   );
 
@@ -1821,6 +1832,7 @@ export async function renderAttackCardContent(cardState) {
     "systems/echoes/templates/chat/attack-card.hbs",
     {
       ...cardState,
+      targetGuardOpenOnMiss,
       resolvedSummary: resolved,
       damageState,
       damageStateLabel,

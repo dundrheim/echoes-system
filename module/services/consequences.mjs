@@ -1178,18 +1178,23 @@ export function registerGuardRestoreQuery() {
   if (!CONFIG?.queries) return;
   CONFIG.queries[GUARD_RESTORE_QUERY_KEY] = async (payload = {}) => {
     if (!game.user?.isGM) return { ok: false, reason: "gmOnly" };
-    const { messageId, targetActorUuid, userId } = payload;
+    const { messageId, targetActorUuid, targetTokenUuid, userId } = payload;
     const attackMessage = messageId ? game.messages?.get(messageId) : null;
     if (!attackMessage) return { ok: false, reason: "missingMessage" };
 
+    const msgFlags = attackMessage.flags?.echoes ?? {};
     let targetActor = null;
-    if (targetActorUuid) {
+    const tokenUuidToTry = targetTokenUuid || msgFlags.targetTokenUuid;
+    if (tokenUuidToTry) {
+      const tokenDoc = await fromUuid(tokenUuidToTry).catch(() => null);
+      targetActor = tokenDoc?.actor ?? null;
+    }
+    if (!targetActor && targetActorUuid) {
       const doc = await fromUuid(targetActorUuid).catch(() => null);
       targetActor = doc?.actor ?? doc ?? null;
     }
     if (!targetActor) {
-      const flags = attackMessage.flags?.echoes ?? {};
-      const actorId = flags.targetActorId;
+      const actorId = msgFlags.targetActorId;
       if (actorId) targetActor = game.actors?.get(actorId) ?? null;
     }
     if (!targetActor) return { ok: false, reason: "missingTarget" };
@@ -1256,6 +1261,7 @@ export async function applyAttackConsequenceDirect({
     const qRes = await activeGM.query(GUARD_RESTORE_QUERY_KEY, {
       messageId: attackMessage?.id ?? null,
       targetActorUuid: targetActor.uuid,
+      targetTokenUuid: attackMessage?.flags?.echoes?.targetTokenUuid ?? null,
       userId: game.user.id
     });
     return qRes?.ok ? { plan: { applied: true, guardRestored: true }, message: attackMessage } : null;

@@ -1062,7 +1062,7 @@
       "guardToggleTooltip": "Alternar manualmente entre Guarda Alta e Guarda Aberta (nunca reseta automaticamente no início do turno).",
       "guardOpenBonusTag": "Guarda Aberta → Maior garantida (-1 PV)",
       "missRestoresGuardHint": "Alvo com Guarda Aberta: este erro restaura a Guarda do alvo para Alta.",
-      "restoreGuardBtn": "Restaurar Guarda",
+      "restoreGuardBtn": "Restaurar Guarda Alta",
       "applyDamageBtn": "Aplicar Dano / Efeito",
       "applyDamageTooltip": "Abrir prévia Antes → Depois e aplicar dano/Guarda/PV/Sequela/Ruptura no alvo.",
       "applyDamageDirectTooltip": "Aplicar imediatamente o resultado calculado no alvo.",

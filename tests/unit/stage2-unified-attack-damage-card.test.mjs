@@ -63,7 +63,15 @@ describe("Etapa 2 — Card Único de Ataque/Dano Resolvido e Detecção de Drift
       targetGuardOpenOnMiss: true
     });
     expect(missGuardOpen.showApplyButton).toBe(true);
-    expect(missGuardOpen.applyButtonLabel).toBe("Restaurar Guarda");
+    expect(missGuardOpen.applyButtonLabel).toBe("Restaurar Guarda Alta");
+
+    const missGuardHigh = formatResolvedDamageSummary({
+      damageTotal: null,
+      hasTarget: true,
+      hit: false,
+      targetGuardOpenOnMiss: false
+    });
+    expect(missGuardHigh.showApplyButton).toBe(false);
   });
 
   it("detectTargetStateDrift detecta mudança fora de ordem de Guarda, PV ou Limiares antes de aplicar", () => {
