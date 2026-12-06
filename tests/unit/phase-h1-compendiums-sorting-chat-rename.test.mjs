@@ -32,66 +32,67 @@ describe("Fase H1 — Compêndios oficiais (packs-src & system.json)", () => {
     }
   });
 
-  it("contém todas as 8 armas oficiais v0.3 com fórmulas e faixas canônicas e IDs estáveis de 16 caracteres", () => {
-    expect(arsenal).toHaveLength(8);
+  it("contém todas as 15 armas oficiais v2.0 com fórmulas, Letalidade e faixas canônicas e IDs estáveis de 16 caracteres", () => {
+    expect(arsenal).toHaveLength(15);
     const byName = Object.fromEntries(arsenal.map((w) => [w.name, w]));
 
     expect(byName["Soco / Chute"].system).toMatchObject({
       damageFormula: "1d6",
-      flatDamageBonus: 1,
+      flatDamageBonus: 4,
+      lethality: 3,
       range: "immediate",
       usesAttributeInDamage: false,
       firearmSize: null
     });
-    expect(byName["Faca de Combate"].system).toMatchObject({
+    expect(byName["Faca de Combate / Adaga"].system).toMatchObject({
       damageFormula: "2d4",
-      flatDamageBonus: 2,
+      flatDamageBonus: 3,
+      lethality: 4,
       range: "immediate",
       usesAttributeInDamage: false
     });
-    expect(byName["Espada Longa"].system).toMatchObject({
+    expect(byName["Espada / Machete / Machado"].system).toMatchObject({
       damageFormula: "2d6",
-      flatDamageBonus: 1,
+      flatDamageBonus: 3,
+      lethality: 4,
       range: "immediate",
       usesAttributeInDamage: false
     });
-    expect(byName["Machado"].system).toMatchObject({
-      damageFormula: "2d6",
-      flatDamageBonus: 1,
-      range: "immediate",
-      usesAttributeInDamage: false
-    });
-    expect(byName["Pistola de Serviço"].system).toMatchObject({
+    expect(byName["Pistola de Serviço (9mm / .45)"].system).toMatchObject({
       damageFormula: "2d8",
-      flatDamageBonus: 0,
+      flatDamageBonus: 1,
+      lethality: 5,
       range: "medium",
       firearmSize: "short",
       usesAttributeInDamage: false
     });
     expect(byName["Rifle de Assalto"].system).toMatchObject({
       damageFormula: "3d6",
-      flatDamageBonus: 0,
+      flatDamageBonus: 1,
+      lethality: 6,
       range: "long",
       firearmSize: "long",
       usesAttributeInDamage: false
     });
-    expect(byName["Escopeta"].system).toMatchObject({
+    expect(byName["Escopeta (Calibre 12)"].system).toMatchObject({
       damageFormula: "3d6",
-      flatDamageBonus: 1,
+      flatDamageBonus: 2,
+      lethality: 4,
       range: "short",
       firearmSize: "long",
       usesAttributeInDamage: false
     });
-    expect(byName["Rifle Antimaterial"].system).toMatchObject({
+    expect(byName["Rifle Antimaterial (.50)"].system).toMatchObject({
       damageFormula: "4d6",
-      flatDamageBonus: 2,
+      flatDamageBonus: 3,
+      lethality: 8,
       range: "veryLong",
       firearmSize: "long",
       usesAttributeInDamage: false
     });
 
     const ids = new Set(arsenal.map((w) => w._id));
-    expect(ids.size).toBe(8);
+    expect(ids.size).toBe(15);
     for (const id of ids) {
       expect(id).toMatch(/^[A-Za-z0-9]{16}$/);
     }

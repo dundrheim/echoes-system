@@ -140,9 +140,9 @@ test.describe("Echoes v1.0 Gate G2 (Foundry v14) — Guarda Alta, Ataque Inconse
         return { after1, after2, after3 };
       }, defender.id);
 
-      expect(guardFlow.after1).toEqual({ hp: 3, guardHigh: false });
-      expect(guardFlow.after2).toEqual({ hp: 2, guardHigh: true });
-      expect(guardFlow.after3).toEqual({ hp: 2, guardHigh: true });
+      expect(guardFlow.after1).toEqual({ hp: 5, guardHigh: false });
+      expect(guardFlow.after2).toEqual({ hp: 4, guardHigh: true });
+      expect(guardFlow.after3).toEqual({ hp: 4, guardHigh: true });
 
       expect(errors.consoleErrors, `Console errors: ${errors.consoleErrors.join("; ")}`).toEqual([]);
       expect(errors.pageErrors, `Page errors: ${errors.pageErrors.join("; ")}`).toEqual([]);

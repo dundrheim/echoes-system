@@ -18,7 +18,7 @@ const ROOT = process.cwd();
 const SRC_DIR = path.join(ROOT, "packs-src");
 
 export const OFFICIAL_PACK_SPECS = [
-  { name: "arsenal", src: "arsenal.json", expectedType: "weapon", expectedCount: 8 },
+  { name: "arsenal", src: "arsenal.json", expectedType: "weapon", expectedCount: 15 },
   { name: "armors", src: "armors.json", expectedType: "armor", expectedCount: 4 },
   { name: "gear", src: "gear.json", expectedType: "gear", expectedCount: 8 }
 ];

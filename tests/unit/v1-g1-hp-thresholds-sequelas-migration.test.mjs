@@ -40,24 +40,20 @@ describe("Echoes v1.0 — Gate G1: PV Unificados (3), Limiares M/S/R, Sequelas, 
     expect(derived.defenses.physical.total).toBe(10);
     expect(derived.defenses.physical.armor).toBe(0);
 
-    // v1.1: Físico 2 -> Resistência = round(2 * 0.6) = 1; + armadura +2 -> Maior 12, Severa 15, Ruptura 18
-    expect(derived.thresholds.physical.major).toBe(12);
-    expect(derived.thresholds.physical.severe).toBe(15);
-    expect(derived.thresholds.physical.rupture).toBe(18);
+    // v2.0: Físico 2 -> RF = round(2 * 0.6) = 1; LR = 9 + 1 + armadura 2 = 12; Debilitante = 24
+    expect(derived.thresholds.physical.lr).toBe(12);
+    expect(derived.thresholds.physical.debilitating).toBe(24);
 
-    // Espírito 1 -> Resistência = round(1 * 0.6) = 1 -> Mental 10 / 13 / 16 (sem armadura física)
-    expect(derived.thresholds.mental.major).toBe(10);
-    expect(derived.thresholds.mental.severe).toBe(13);
-    expect(derived.thresholds.mental.rupture).toBe(16);
+    // Espírito 1 -> RM = round(1 * 0.6) = 1 -> LR Mental 10, Debilitante 20 (sem armadura física)
+    expect(derived.thresholds.mental.lr).toBe(10);
+    expect(derived.thresholds.mental.debilitating).toBe(20);
 
-    // Classificação exata de faixas (12/15/18)
-    expect(classifyDamageTier(11, derived.thresholds.physical)).toBe("belowMajor");
-    expect(classifyDamageTier(12, derived.thresholds.physical)).toBe("major");
-    expect(classifyDamageTier(14, derived.thresholds.physical)).toBe("major");
-    expect(classifyDamageTier(15, derived.thresholds.physical)).toBe("severe");
-    expect(classifyDamageTier(17, derived.thresholds.physical)).toBe("severe");
-    expect(classifyDamageTier(18, derived.thresholds.physical)).toBe("rupture");
-    expect(classifyDamageTier(25, derived.thresholds.physical)).toBe("rupture");
+    // Classificação exata v2.0 (belowLr / normal / debilitating para LR 12 / Debil 24)
+    expect(classifyDamageTier(11, derived.thresholds.physical)).toBe("belowLr");
+    expect(classifyDamageTier(12, derived.thresholds.physical)).toBe("normal");
+    expect(classifyDamageTier(23, derived.thresholds.physical)).toBe("normal");
+    expect(classifyDamageTier(24, derived.thresholds.physical)).toBe("debilitating");
+    expect(classifyDamageTier(30, derived.thresholds.physical)).toBe("debilitating");
   });
 
   it("A2: dano físico e dano mental consomem a MESMA reserva de PV até Downed (0 PV) e Ruptura derruba instantaneamente", () => {
@@ -156,12 +152,12 @@ describe("Echoes v1.0 — Gate G1: PV Unificados (3), Limiares M/S/R, Sequelas, 
       },
       items: []
     };
-    const preview = evaluateTargetConsequencePreview(pc, 18, { damageType: "physical" });
-    expect(preview.tier).toBe("rupture");
+    const preview = evaluateTargetConsequencePreview(pc, 20, { damageType: "physical" });
+    expect(preview.tier).toBe("debilitating");
     expect(preview.canMitigateWithDetermination).toBe(false);
   });
 
-  it("A3: Efeito #31 increaseMaxHP amplia PV máximo (+1/+2/+3, custo experimental 3/7/12 PM sem duplicar passivo), nunca cura ao ativar e faz clamp ao desativar", () => {
+  it("A3: Efeito #31 increaseMaxHP amplia PV máximo (+1/+2/+3, custo experimental v2.0 2/5/9 PM sem duplicar passivo), nunca cura ao ativar e faz clamp ao desativar", () => {
     const def = getEffectDefinition("increaseMaxHP");
     expect(def).toBeTruthy();
     expect(def.includesPassiveCost).toBe(true);
@@ -171,10 +167,10 @@ describe("Echoes v1.0 — Gate G1: PV Unificados (3), Limiares M/S/R, Sequelas, 
     const inst3 = createEffectInstance("increaseMaxHP", { config: { intensity: "extreme", bonus: 3 } });
     expect(resolveInstanceAutomationStatus(inst2)).toBe("automated");
 
-    // Custo experimental sugerido: 3 / 7 / 12 PM (incluindo custo passivo, SEM somar +3 novamente!)
-    expect(calculateSuggestedPmCost({ dimensions: { activation: "passive" }, effectInstances: [inst1] }).totalSuggested).toBe(3);
-    expect(calculateSuggestedPmCost({ dimensions: { activation: "passive" }, effectInstances: [inst2] }).totalSuggested).toBe(7);
-    expect(calculateSuggestedPmCost({ dimensions: { activation: "passive" }, effectInstances: [inst3] }).totalSuggested).toBe(12);
+    // Custo experimental sugerido v2.0: 2 / 5 / 9 PM (incluindo custo passivo, SEM somar +3 novamente!)
+    expect(calculateSuggestedPmCost({ dimensions: { activation: "passive" }, effectInstances: [inst1] }).totalSuggested).toBe(2);
+    expect(calculateSuggestedPmCost({ dimensions: { activation: "passive" }, effectInstances: [inst2] }).totalSuggested).toBe(5);
+    expect(calculateSuggestedPmCost({ dimensions: { activation: "passive" }, effectInstances: [inst3] }).totalSuggested).toBe(9);
 
     const gift = { id: "g1", type: "gift", name: "Vitalidade Sobrenatural", system: { active: true, degree: 3 } };
     const man = {
@@ -238,8 +234,8 @@ describe("Echoes v1.0 — Gate G1: PV Unificados (3), Limiares M/S/R, Sequelas, 
     const cleanUpdate = buildV1ActorMigrationUpdate(cleanActor);
     expect(cleanUpdate["system.schemaVersion"]).toBe(SCHEMA_VERSION);
     expect(cleanUpdate["system.migration.migratedFromVersion"]).toBe(2);
-    expect(cleanUpdate["system.hp.base"]).toBe(3);
-    expect(cleanUpdate["system.hp.value"]).toBe(3);
+    expect(cleanUpdate["system.hp.base"]).toBe(RULES.hpBaseDefault);
+    expect(cleanUpdate["system.hp.value"]).toBe(RULES.hpBaseDefault);
     expect(cleanUpdate["system.migration.needsHpMigration"]).toBe(false);
 
     // 2ª passagem sobre ator já migrado -> idempotente (null)

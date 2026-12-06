@@ -6,7 +6,9 @@ import {
   detectTargetStateDrift,
   evaluateTargetConsequencePreview,
   formatResolvedDamageSummary,
-  renderAttackCardContent
+  renderAttackCardContent,
+  resolveDamageImpact,
+  resolveTargetThresholds
 } from "./combat.mjs";
 
 const applyDamageLocks = new Set();
@@ -380,10 +382,16 @@ export function buildRecoverSlotUpdate(slotId, currentSlot) {
  * ============================================================================ */
 
 /**
- * Normaliza rótulos/enums legados (light/moderate/severe/critical) ou v1.0 (belowMajor/major/severe/rupture).
+ * Normaliza rótulos/enums legados (v0.3/v1.0) e v2.0 (`belowLr` | `normal` | `debilitating`).
  */
 export function normalizeDamageTierInput(raw) {
   switch (String(raw ?? "").trim()) {
+    case "debilitating":
+      return "debilitating";
+    case "normal":
+      return "normal";
+    case "belowLr":
+      return "belowLr";
     case "rupture":
     case "critical":
       return "rupture";
@@ -398,7 +406,7 @@ export function normalizeDamageTierInput(raw) {
     case "none":
       return "belowMajor";
     default:
-      return "belowMajor";
+      return "belowLr";
   }
 }
 
@@ -427,7 +435,10 @@ export function applyV1DamagePlan({
   sequelas = [],
   downed = { active: false, lethal: false, reason: "", cause: "", eventId: "" },
   criticalInjuriesPending = [],
-  tier = "belowMajor",
+  tier = "belowLr",
+  lr = null,
+  supernaturalResilience = false,
+  pvLossOverride = null,
   hit = true,
   damageType = "physical",
   damage = 0,
@@ -479,6 +490,9 @@ export function applyV1DamagePlan({
   let createdSequela = null;
   let triggeredDowned = false;
   let downedCause = null;
+  let isDebilitating = false;
+  let triggersSequela = false;
+  let triggersPermanentScar = false;
   let createdPermanentInjuryPending = false;
 
   const nextDowned = {
@@ -489,18 +503,146 @@ export function applyV1DamagePlan({
     eventId: String(downed?.eventId ?? "")
   };
 
+  const hasLr = lr !== null && lr !== undefined && Number.isFinite(Number(lr));
+  const hasPvOverride = pvLossOverride !== null && pvLossOverride !== undefined && Number.isFinite(Number(pvLossOverride));
+  const isV2Mode = hasLr || hasPvOverride || ["belowLr", "normal", "debilitating"].includes(normalizedTier);
+
   if (!hit) {
     effectiveTier = "miss";
     if (!ignoreGuard && !guardBefore) {
       guardAfter = true;
       guardRestored = true;
     }
+  } else if (isV2Mode) {
+    const safeLr = hasLr ? Math.max(0, Math.trunc(Number(lr))) : RULES.resistanceThresholdBase;
+    const baseImpact = resolveDamageImpact({
+      damage,
+      lr: safeLr,
+      guardHigh: guardBefore,
+      ignoreGuard,
+      supernaturalResilience: Boolean(supernaturalResilience),
+      hit: true,
+      currentHp: hpBefore
+    });
+
+    if (normalizedTier === "debilitating" || normalizedTier === "rupture") {
+      isDebilitating = true;
+      effectiveTier = "debilitating";
+      if (!ignoreGuard && !guardBefore) {
+        guardAfter = true;
+        guardRestored = true;
+      }
+      if (supernaturalResilience) {
+        pvLost = hasPvOverride ? Math.max(0, Math.trunc(Number(pvLossOverride))) : baseImpact.pvPerdidos;
+        hpAfter = Math.max(0, hpBefore - pvLost);
+        if (hpAfter <= 0) {
+          triggeredDowned = true;
+          downedCause = "hpZero";
+        }
+      } else {
+        pvLost = hpBefore;
+        hpAfter = 0;
+        triggeredDowned = true;
+        downedCause = "debilitating";
+      }
+      triggersSequela = true;
+      triggersPermanentScar = true;
+    } else if (normalizedTier === "belowLr" || normalizedTier === "belowMajor") {
+      if (ignoreGuard) {
+        effectiveTier = "belowLr";
+        pvLost = 0;
+      } else if (guardBefore) {
+        effectiveTier = "guardOpened";
+        pvLost = 0;
+        guardAfter = false;
+        guardOpened = true;
+      } else {
+        effectiveTier = "normal";
+        pvLost = hasPvOverride ? Math.max(0, Math.trunc(Number(pvLossOverride))) : 1;
+        hpAfter = Math.max(0, hpBefore - pvLost);
+        guardAfter = true;
+        guardRestored = true;
+        guardGuaranteedMajor = true;
+        if (hpAfter <= 0 && pvLost > 0) {
+          triggeredDowned = true;
+          downedCause = "hpZero";
+        }
+        triggersSequela = pvLost >= RULES.sequelaPvThreshold || triggeredDowned;
+        triggersPermanentScar = triggeredDowned;
+      }
+    } else {
+      // normal (or explicit v2 with lr)
+      const useImpact = hasLr && !hasPvOverride && normalizedTier === "normal" && baseImpact.golpeDebilitante;
+      if (useImpact) {
+        isDebilitating = true;
+        effectiveTier = "debilitating";
+        guardAfter = baseImpact.proximaGuarda;
+        guardRestored = baseImpact.guardRestores;
+        if (supernaturalResilience) {
+          pvLost = baseImpact.pvPerdidos;
+          hpAfter = Math.max(0, hpBefore - pvLost);
+          triggeredDowned = hpAfter <= 0;
+          if (triggeredDowned) downedCause = "hpZero";
+        } else {
+          pvLost = hpBefore;
+          hpAfter = 0;
+          triggeredDowned = true;
+          downedCause = "debilitating";
+        }
+        triggersSequela = true;
+        triggersPermanentScar = true;
+      } else {
+        effectiveTier = "normal";
+        pvLost = hasPvOverride
+          ? Math.max(0, Math.trunc(Number(pvLossOverride)))
+          : Math.max(1, baseImpact.pvPerdidos || 1);
+        hpAfter = Math.max(0, hpBefore - pvLost);
+        if (!ignoreGuard && !guardBefore) {
+          guardAfter = true;
+          guardRestored = true;
+        }
+        if (hpAfter <= 0 && pvLost > 0) {
+          triggeredDowned = true;
+          downedCause = "hpZero";
+        }
+        triggersSequela = pvLost >= RULES.sequelaPvThreshold || triggeredDowned;
+        triggersPermanentScar = triggeredDowned;
+      }
+    }
+
+    if (triggeredDowned) {
+      nextDowned.active = true;
+      nextDowned.lethal = Boolean(lethal);
+      nextDowned.reason = downedCause || "hpZero";
+      nextDowned.cause = downedCause || "hpZero";
+      nextDowned.eventId = eventId;
+    }
+
+    if (triggersSequela && createSequela && String(description ?? "").trim()) {
+      createdSequela = {
+        id: eventId ? `seq_${eventId}` : `seq_${Date.now().toString(36)}_${nextSequelas.length + 1}`,
+        description: String(description ?? "").trim(),
+        kind: damageType === "mental" ? "mental" : "physical",
+        affectedAttribute: normalizeSequelaAffectedAttribute(affectedAttribute),
+        source: String(source ?? ""),
+        active: true,
+        penaltyMax: RULES.sequelaMaxPenalty,
+        attackId: eventId,
+        createdAt: new Date().toISOString(),
+        resolvedAt: "",
+        notes: ""
+      };
+      nextSequelas.push(createdSequela);
+    }
   } else if (normalizedTier === "rupture") {
     effectiveTier = "rupture";
+    isDebilitating = true;
     hpAfter = 0;
     pvLost = hpBefore;
     triggeredDowned = true;
     downedCause = "rupture";
+    triggersSequela = true;
+    triggersPermanentScar = true;
     nextDowned.active = true;
     nextDowned.lethal = Boolean(lethal);
     nextDowned.reason = "rupture";
@@ -514,6 +656,7 @@ export function applyV1DamagePlan({
     effectiveTier = "severe";
     pvLost = 2;
     hpAfter = Math.max(0, hpBefore - pvLost);
+    triggersSequela = true;
     if (createSequela) {
       createdSequela = {
         id: eventId ? `seq_${eventId}` : `seq_${Date.now().toString(36)}_${nextSequelas.length + 1}`,
@@ -537,6 +680,7 @@ export function applyV1DamagePlan({
     if (hpAfter <= 0) {
       triggeredDowned = true;
       downedCause = "hpZero";
+      triggersPermanentScar = true;
       nextDowned.active = true;
       nextDowned.lethal = Boolean(lethal);
       nextDowned.reason = "hpZero";
@@ -554,6 +698,8 @@ export function applyV1DamagePlan({
     if (hpAfter <= 0) {
       triggeredDowned = true;
       downedCause = "hpZero";
+      triggersSequela = true;
+      triggersPermanentScar = true;
       nextDowned.active = true;
       nextDowned.lethal = Boolean(lethal);
       nextDowned.reason = "hpZero";
@@ -561,7 +707,7 @@ export function applyV1DamagePlan({
       nextDowned.eventId = eventId;
     }
   } else {
-    // belowMajor
+    // belowMajor (v1.0 fallback)
     if (ignoreGuard) {
       effectiveTier = "belowMajor";
       pvLost = 0;
@@ -580,6 +726,8 @@ export function applyV1DamagePlan({
       if (hpAfter <= 0) {
         triggeredDowned = true;
         downedCause = "hpZero";
+        triggersSequela = true;
+        triggersPermanentScar = true;
         nextDowned.active = true;
         nextDowned.lethal = Boolean(lethal);
         nextDowned.reason = "hpZero";
@@ -589,8 +737,8 @@ export function applyV1DamagePlan({
     }
   }
 
-  // Ruptura ou Downed gera exatamente 1 pendência de avaliação manual de Ferimento Permanente (idempotente por eventId)
-  if (triggeredDowned) {
+  // Golpe Debilitante ou Downed gera exatamente 1 pendência de avaliação manual de Cicatriz/Ferimento Permanente (idempotente por eventId)
+  if (triggersPermanentScar || triggeredDowned) {
     const alreadyPending = eventId && nextPending.some((p) => p.attackId === eventId);
     if (!alreadyPending) {
       nextPending.push({
@@ -623,6 +771,9 @@ export function applyV1DamagePlan({
     guardOpened,
     guardRestored,
     guardGuaranteedMajor,
+    isDebilitating,
+    triggersSequela,
+    triggersPermanentScar,
     createdSequela,
     sequelas: nextSequelas,
     downed: nextDowned,
@@ -638,13 +789,21 @@ export function applyV1DamagePlan({
   };
 }
 
+export const applyV2DamagePlan = applyV1DamagePlan;
+
 /**
  * Determina se um plano de dano já aplicado deve disparar a janela compacta opcional
- * de registro de Sequela (Consequência Severa, esgotamento de PV ou Ruptura — sempre 1 janela única).
+ * de registro de Sequela (v2.0: pvLost >= 3, Golpe Debilitante ou Downed — sempre 1 janela única).
  */
 export function shouldPromptPostDamageSequela(plan) {
   if (!plan?.applied) return false;
-  return plan.effectiveTier === "severe" || Boolean(plan.triggeredDowned);
+  return Boolean(
+    plan.triggersSequela
+    || plan.pvLost >= RULES.sequelaPvThreshold
+    || plan.isDebilitating
+    || plan.effectiveTier === "severe"
+    || plan.triggeredDowned
+  );
 }
 
 /**
@@ -652,9 +811,10 @@ export function shouldPromptPostDamageSequela(plan) {
  */
 export function formatAppliedDamageSummary(plan, { sequelaRegistered = Boolean(plan?.createdSequela) } = {}) {
   const parts = [];
-  if (plan.effectiveTier === "rupture") {
-    parts.push("Ruptura • Downed");
+  if ((plan.effectiveTier === "debilitating" || plan.effectiveTier === "rupture") && plan.triggeredDowned) {
+    parts.push("Golpe Debilitante • Downed");
   } else if (plan.pvLost > 0) {
+    if (plan.isDebilitating) parts.push("Golpe Debilitante");
     parts.push(`−${plan.pvLost} PV (${plan.hpBefore} → ${plan.hpAfter}/${plan.hpMax})`);
     if (plan.guardRestored) parts.push("Guarda restaurada");
     if (plan.triggeredDowned) parts.push("Downed");
@@ -678,7 +838,9 @@ export function formatAppliedDamageSummary(plan, { sequelaRegistered = Boolean(p
 async function executeApplyConsequenceCore({
   targetActor,
   attackMessage = null,
-  tier = "belowMajor",
+  tier = "belowLr",
+  lr = null,
+  pvLossOverride = null,
   hit = true,
   damageTotal = 0,
   damageType = "physical",
@@ -695,10 +857,22 @@ async function executeApplyConsequenceCore({
   }
 
   const eventId = attackId || attackMessage?.id || `dmg_${foundry.utils.randomID(8)}`;
+  const defaultHp = targetActor.type === "npc" ? RULES.npcHpBaseDefault : RULES.hpBaseDefault;
   const liveHp = targetActor.system?.derived?.hp ?? {
-    value: Number(targetActor.system?.hp?.value ?? RULES.hpBaseDefault),
-    max: Number(targetActor.system?.hp?.base ?? RULES.hpBaseDefault)
+    value: Number(targetActor.system?.hp?.value ?? defaultHp),
+    max: Number(targetActor.system?.hp?.base ?? defaultHp)
   };
+  const existingCard = attackMessage?.flags?.echoes?.attackCard ?? null;
+  const resolvedLr = lr !== null && lr !== undefined
+    ? Number(lr)
+    : resolveTargetThresholds(targetActor, {
+        damageType,
+        weaponCategory: existingCard?.weaponCategory || "firearm",
+        armorApplicable: existingCard?.armorApplicable !== false
+      })?.lr ?? RULES.resistanceThresholdBase;
+  const supernaturalResilience = Boolean(
+    targetActor.type === "npc" && targetActor.system?.npc?.supernaturalResilience
+  );
 
   const plan = applyV1DamagePlan({
     hp: liveHp,
@@ -707,6 +881,9 @@ async function executeApplyConsequenceCore({
     downed: targetActor.system.downed,
     criticalInjuriesPending: targetActor.system.criticalInjuriesPending,
     tier,
+    lr: resolvedLr,
+    supernaturalResilience,
+    pvLossOverride,
     hit: Boolean(hit),
     damageType,
     damage: damageTotal,
@@ -828,7 +1005,7 @@ async function executeApplyConsequenceCore({
       downedReasonLabel: plan.downedCause
         ? game.i18n.localize(`ECHOES.V1.downedReasons.${plan.downedCause}`)
         : "",
-      isRupture: plan.effectiveTier === "rupture",
+      isRupture: Boolean(plan.isDebilitating || plan.effectiveTier === "rupture" || plan.effectiveTier === "debilitating"),
       revealDetails
     }
   );
@@ -873,12 +1050,12 @@ export async function openPostDamageSequelaPrompt({
 } = {}) {
   if (!targetActor || (!game.user.isGM && !targetActor.isOwner)) return null;
 
-  const isSevere = plan?.effectiveTier === "severe";
-  const isRupture = plan?.effectiveTier === "rupture";
+  const isSevere = plan?.effectiveTier === "severe" || Number(plan?.pvLost || 0) >= RULES.sequelaPvThreshold;
+  const isDebilitating = Boolean(plan?.isDebilitating || plan?.effectiveTier === "debilitating" || plan?.effectiveTier === "rupture");
   const isDowned = Boolean(plan?.triggeredDowned);
   let reasonKey = "ECHOES.V1.sequelaPromptReasonSevere";
-  if (isRupture) {
-    reasonKey = "ECHOES.V1.sequelaPromptReasonRupture";
+  if (isDebilitating) {
+    reasonKey = "ECHOES.V2.sequelaPromptReasonDebilitating";
   } else if (isSevere && isDowned) {
     reasonKey = "ECHOES.V1.sequelaPromptReasonSevereDowned";
   } else if (isDowned) {
@@ -1152,20 +1329,45 @@ export async function openApplyConsequenceDialog({
     });
   }
 
-  const initialTier = normalizeDamageTierInput(effectivePredictedTier);
-  const tierValues = ["belowMajor", ...DAMAGE_TIERS];
+  const liveThresholds = resolveTargetThresholds(targetActor, {
+    damageType,
+    weaponCategory: existingCard?.weaponCategory || "firearm",
+    armorApplicable: existingCard?.armorApplicable !== false
+  });
+  const livePreview = hit
+    ? evaluateTargetConsequencePreview(targetActor, damageTotal, {
+        damageType,
+        weaponCategory: existingCard?.weaponCategory || "firearm",
+        armorApplicable: existingCard?.armorApplicable !== false
+      })
+    : null;
+  const supernaturalResilience = Boolean(
+    targetActor.type === "npc" && targetActor.system?.npc?.supernaturalResilience
+  );
+
+  const rawInitialTier = normalizeDamageTierInput(livePreview?.tier ?? effectivePredictedTier);
+  const initialTier = rawInitialTier === "rupture"
+    ? "debilitating"
+    : rawInitialTier === "major" || rawInitialTier === "severe"
+      ? "normal"
+      : rawInitialTier === "belowMajor"
+        ? "belowLr"
+        : rawInitialTier;
+  const tierValues = ["belowLr", "normal", "debilitating"];
   const severityOptions = tierValues.map((tierId) => ({
     value: tierId,
-    label: game.i18n.localize(`ECHOES.V1.tiers.${tierId}`),
+    label: game.i18n.localize(`ECHOES.V2.tiers.${tierId}`),
     selected: tierId === initialTier
   }));
 
   const defaultLethal = damageType !== "mental";
+  const defaultHp = targetActor.type === "npc" ? RULES.npcHpBaseDefault : RULES.hpBaseDefault;
   const hpState = targetActor.system?.derived?.hp ?? {
-    value: Number(targetActor.system?.hp?.value ?? RULES.hpBaseDefault),
-    max: Number(targetActor.system?.hp?.base ?? RULES.hpBaseDefault)
+    value: Number(targetActor.system?.hp?.value ?? defaultHp),
+    max: Number(targetActor.system?.hp?.base ?? defaultHp)
   };
   const guardHigh = targetActor.system?.guard?.high !== false;
+  const defaultPvLoss = Number(livePreview?.pvLossPreview ?? 0);
 
   const affectedAttributeOptions = SEQUELA_AFFECTED_ATTRIBUTES.map((attrId) => ({
     value: attrId,
@@ -1183,6 +1385,9 @@ export async function openApplyConsequenceDialog({
       damageTotal,
       damageType,
       damageTypeLabel: game.i18n.localize(`ECHOES.DamageTypes.${damageType}`),
+      targetLr: liveThresholds?.lr ?? RULES.resistanceThresholdBase,
+      targetDebilitating: liveThresholds?.debilitating ?? RULES.resistanceThresholdBase * 2,
+      defaultPvLoss,
       source,
       severityOptions,
       affectedAttributeOptions,
@@ -1196,7 +1401,7 @@ export async function openApplyConsequenceDialog({
     }
   );
 
-  const buildPreviewSummary = (tierVal, lethalVal) => {
+  const buildPreviewSummary = (tierVal, lethalVal, pvOverrideVal) => {
     const plan = applyV1DamagePlan({
       hp: hpState,
       guard: targetActor.system.guard,
@@ -1204,6 +1409,9 @@ export async function openApplyConsequenceDialog({
       downed: targetActor.system.downed,
       criticalInjuriesPending: targetActor.system.criticalInjuriesPending,
       tier: tierVal,
+      lr: liveThresholds?.lr ?? RULES.resistanceThresholdBase,
+      supernaturalResilience,
+      pvLossOverride: pvOverrideVal,
       hit: Boolean(hit),
       damageType,
       damage: damageTotal,
@@ -1215,9 +1423,9 @@ export async function openApplyConsequenceDialog({
 
     const parts = [];
     if (plan.guardGuaranteedMajor) {
-      parts.push(game.i18n.localize("ECHOES.V1.previewGuardGuaranteedMajor"));
+      parts.push(game.i18n.localize("ECHOES.V2.previewGuardGuaranteedHit"));
     }
-    if (plan.pvLost > 0 && plan.effectiveTier !== "rupture") {
+    if (plan.pvLost > 0 && !(plan.isDebilitating && !supernaturalResilience)) {
       parts.push(
         game.i18n.format("ECHOES.V1.previewHpChange", {
           before: plan.hpBefore,
@@ -1227,7 +1435,7 @@ export async function openApplyConsequenceDialog({
         })
       );
     }
-    if (plan.createdSequela) {
+    if (plan.triggersSequela) {
       parts.push(game.i18n.localize("ECHOES.V1.previewCreatesSequela"));
     }
     if (plan.guardOpened) {
@@ -1258,6 +1466,7 @@ export async function openApplyConsequenceDialog({
       const root = dialog?.element ?? dialog;
       if (!root?.querySelector) return;
       const sevEl = root.querySelector('[name="severity"]');
+      const pvEl = root.querySelector('[name="pvLossOverride"]');
       const lethalEl = root.querySelector('[name="lethal"]');
       const previewEl = root.querySelector("[data-consequence-preview]");
 
@@ -1265,11 +1474,16 @@ export async function openApplyConsequenceDialog({
         if (!previewEl) return;
         const tierVal = sevEl?.value || initialTier;
         const lethalVal = lethalEl ? lethalEl.checked : defaultLethal;
-        previewEl.textContent = buildPreviewSummary(tierVal, lethalVal);
+        const rawPv = pvEl?.value;
+        const pvOverride = rawPv !== undefined && rawPv !== "" && Number.isFinite(Number(rawPv))
+          ? Math.max(0, Math.trunc(Number(rawPv)))
+          : null;
+        previewEl.textContent = buildPreviewSummary(tierVal, lethalVal, pvOverride);
       };
 
-      for (const el of [sevEl, lethalEl]) {
+      for (const el of [sevEl, pvEl, lethalEl]) {
         el?.addEventListener("change", refresh);
+        el?.addEventListener("input", refresh);
       }
       refresh();
 
@@ -1293,8 +1507,13 @@ export async function openApplyConsequenceDialog({
           const form = button.form ?? dialog.element.querySelector("form");
           if (!form) return null;
           const fd = new FormData(form);
+          const rawPv = fd.get("pvLossOverride");
+          const pvLossOverride = rawPv !== null && rawPv !== "" && Number.isFinite(Number(rawPv))
+            ? Math.max(0, Math.trunc(Number(rawPv)))
+            : null;
           return {
             tier: fd.get("severity") || initialTier,
+            pvLossOverride,
             lethal: fd.get("lethal") === "on",
             description: String(fd.get("description") ?? "").trim(),
             affectedAttribute: normalizeSequelaAffectedAttribute(fd.get("affectedAttribute"))
@@ -1315,6 +1534,8 @@ export async function openApplyConsequenceDialog({
     targetActor,
     attackMessage,
     tier: formResult.tier,
+    lr: liveThresholds?.lr ?? RULES.resistanceThresholdBase,
+    pvLossOverride: formResult.pvLossOverride,
     hit: Boolean(hit),
     damageTotal,
     damageType,

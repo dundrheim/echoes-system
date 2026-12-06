@@ -21,18 +21,18 @@ describe("Defesas, Limiares (L/M/S/C), Armadura v0.3 e Valores Extraordinários 
     expect(calculateArmorDefenseBonus().bonus).toBe(0);
   });
 
-  it("calcula Limiares v1.1 (Maior 9 / Severa 12 / Ruptura 15 + Resistência = round(attr * 0.6)) inclusive para valores extraordinários do GM", () => {
-    // Físico 2 -> R=1 -> 10/13/16
-    expect(calculateThresholds(2)).toMatchObject({ resistance: 1, major: 10, severe: 13, rupture: 16 });
-    // Físico 1 -> R=1 -> 10/13/16
-    expect(calculateThresholds(1)).toMatchObject({ resistance: 1, major: 10, severe: 13, rupture: 16 });
-    // GM extraordinário: Físico 7 -> R=4 -> 13/16/19
-    expect(calculateThresholds(7)).toMatchObject({ resistance: 4, major: 13, severe: 16, rupture: 19 });
-    // GM extraordinário: Espírito 10 -> R=6 -> 15/18/21
-    expect(calculateThresholds(10)).toMatchObject({ resistance: 6, major: 15, severe: 18, rupture: 21 });
+  it("calcula LR único v2.0 (9 + RF/RM) e Golpe Debilitante (2 × LR) inclusive para valores extraordinários do GM", () => {
+    // Físico 2 -> R=1 -> LR 10 / Debilitante 20
+    expect(calculateThresholds(2)).toMatchObject({ resistance: 1, lr: 10, debilitating: 20, major: 10, rupture: 20 });
+    // Físico 1 -> R=1 -> LR 10 / Debilitante 20
+    expect(calculateThresholds(1)).toMatchObject({ resistance: 1, lr: 10, debilitating: 20, major: 10, rupture: 20 });
+    // GM extraordinário: Físico 7 -> R=4 -> LR 13 / Debilitante 26
+    expect(calculateThresholds(7)).toMatchObject({ resistance: 4, lr: 13, debilitating: 26, major: 13, rupture: 26 });
+    // GM extraordinário: Espírito 10 -> R=6 -> LR 15 / Debilitante 30
+    expect(calculateThresholds(10)).toMatchObject({ resistance: 6, lr: 15, debilitating: 30, major: 15, rupture: 30 });
   });
 
-  it("v1.1: armadura equipada aumenta os Limiares Físicos diretamente (sem multiplicar por 0.6), NUNCA a Defesa, sem empilhar coletes", () => {
+  it("v2.0: armadura equipada aumenta o LR Físico diretamente (e 2×LR acompanha), NUNCA a Defesa, sem empilhar coletes", () => {
     const items = [
       { type: "armor", name: "Jaqueta Reforçada", system: { equipped: true, physicalThresholdBonus: 1, mentalThresholdBonus: 0 } },
       { type: "armor", name: "Blindagem Pesada", system: { equipped: true, physicalThresholdBonus: 3, mentalThresholdBonus: 0 } },
@@ -55,17 +55,17 @@ describe("Defesas, Limiares (L/M/S/C), Armadura v0.3 e Valores Extraordinários 
     // Defesa Física permanece 11 mesmo com armadura +3!
     expect(derived.defenses.physical.total).toBe(11);
     expect(derived.defenses.physical.armor).toBe(0);
-    // Físico 2 -> R=1 -> base 7/10/13/16 + armadura +3 -> 10/13/16/19
-    expect(derived.thresholds.physical.light).toBe(10);
-    expect(derived.thresholds.physical.moderate).toBe(13);
-    expect(derived.thresholds.physical.severe).toBe(16);
-    expect(derived.thresholds.physical.critical).toBe(19);
-    // Mentais intocados (Espírito 1 -> R=1 -> 7/10/13/16)
-    expect(derived.thresholds.mental.light).toBe(7);
-    expect(derived.thresholds.mental.critical).toBe(16);
+    // Físico 2 -> RF=1 -> LR 10 + armadura 3 = 13; Debilitante = 26
+    expect(derived.lr.physical).toBe(13);
+    expect(derived.debilitating.physical).toBe(26);
+    expect(derived.thresholds.physical.lr).toBe(13);
+    expect(derived.thresholds.physical.debilitating).toBe(26);
+    // Mental intocado (Espírito 1 -> RM=1 -> LR 10, Debilitante 20)
+    expect(derived.lr.mental).toBe(10);
+    expect(derived.debilitating.mental).toBe(20);
   });
 
-  it("v1.1 exemplo canônico: Físico 2 (R=1) + armadura leve +1 resulta em limiares 8 / 11 / 14 / 17", () => {
+  it("v2.0 exemplo canônico: Físico 2 (RF=1) + armadura leve +1 resulta em LR 11 e Debilitante 22", () => {
     const derived = calculateCharacterDerived(
       {
         attributes: { physical: 2, reflexes: 2, intellect: 1, presence: 1, spirit: 1 },
@@ -76,14 +76,12 @@ describe("Defesas, Limiares (L/M/S/C), Armadura v0.3 e Valores Extraordinários 
 
     expect(derived.defenses.physical.total).toBe(11);
     expect(derived.defenses.mental.total).toBe(10);
-    expect(derived.thresholds.physical.light).toBe(8);
-    expect(derived.thresholds.physical.moderate).toBe(11);
-    expect(derived.thresholds.physical.severe).toBe(14);
-    expect(derived.thresholds.physical.critical).toBe(17);
+    expect(derived.thresholds.physical.lr).toBe(11);
+    expect(derived.thresholds.physical.debilitating).toBe(22);
     expect(derived.initiativeBonus).toBe(5);
   });
 
-  it("separa corretamente Manifestações: amplifyDefense só altera Defesa; strengthenThresholds só altera Limiares (bônus direto)", () => {
+  it("separa corretamente Manifestações: amplifyDefense só altera Defesa; strengthenThresholds só altera LR (e 2×LR)", () => {
     const items = [
       { id: "g1", type: "gift", name: "Égide", system: { active: true } },
       {
@@ -111,15 +109,15 @@ describe("Defesas, Limiares (L/M/S/C), Armadura v0.3 e Valores Extraordinários 
       items
     );
 
-    // amplifyDefense (+2 físico) -> Defesa Física 11+2=13, Limiares Físicos intocados (R=1 -> 7/10/13/16)
+    // amplifyDefense (+2 físico) -> Defesa Física 11+2=13, LR Físico intocado (RF=1 -> LR 10, Debilitante 20)
     expect(derived.defenses.physical.total).toBe(13);
-    expect(derived.thresholds.physical.light).toBe(7);
-    expect(derived.thresholds.physical.critical).toBe(16);
+    expect(derived.thresholds.physical.lr).toBe(10);
+    expect(derived.thresholds.physical.debilitating).toBe(20);
 
-    // strengthenThresholds (+1 mental direto) -> Limiares Mentais (R=1 -> 7/10/13/16 +1 -> 8/11/14/17), Defesa Mental intocada (10)
+    // strengthenThresholds (+1 mental direto) -> LR Mental (RM=1 -> 10+1=11, Debilitante 22), Defesa Mental intocada (10)
     expect(derived.defenses.mental.total).toBe(10);
-    expect(derived.thresholds.mental.light).toBe(8);
-    expect(derived.thresholds.mental.critical).toBe(17);
+    expect(derived.thresholds.mental.lr).toBe(11);
+    expect(derived.thresholds.mental.debilitating).toBe(22);
 
     // amplifyInitiative (+2) -> 2 + 3 + 2 = 7
     expect(derived.initiativeBonus).toBe(7);

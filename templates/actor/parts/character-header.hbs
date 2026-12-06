@@ -160,12 +160,11 @@
       </div>
 
       <div class="echoes-metric-card echoes-thresholds-card" data-testid="pc-thresholds-physical">
-        <span class="echoes-label-caps">{{localize "ECHOES.Header.physicalThresholds"}}</span>
-        <div class="echoes-threshold-quad">
-          <span title="{{localize 'ECHOES.V1.tiers.major'}}"><em>{{localize "ECHOES.V1.thresholdShort.major"}}</em> {{derived.thresholds.physical.major}}</span>
-          <span title="{{localize 'ECHOES.V1.tiers.severe'}}"><em>{{localize "ECHOES.V1.thresholdShort.severe"}}</em> {{derived.thresholds.physical.severe}}</span>
-          <span class="echoes-threshold-critical" title="{{localize 'ECHOES.V1.ruptureThresholdTooltip'}}">
-            <em>{{localize "ECHOES.V1.thresholdShort.rupture"}}</em> {{derived.thresholds.physical.rupture}}
+        <span class="echoes-label-caps">{{localize "ECHOES.V2.physicalLrLabel"}}</span>
+        <div class="echoes-lr-display">
+          <span class="echoes-lr-main" data-testid="pc-lr-physical-value" title="{{localize 'ECHOES.V2.lrPhysicalTooltip' rf=derived.rf}}">{{derived.thresholds.physical.lr}}</span>
+          <span class="echoes-lr-debilitating" data-testid="pc-debilitating-physical-value" title="{{localize 'ECHOES.V2.debilitatingTooltip'}}">
+            <em>{{localize "ECHOES.V2.debilitatingShort"}}</em> {{derived.thresholds.physical.debilitating}}
           </span>
         </div>
         {{#if derived.thresholds.physical.armor}}
@@ -181,12 +180,11 @@
       </div>
 
       <div class="echoes-metric-card echoes-thresholds-card" data-testid="pc-thresholds-mental">
-        <span class="echoes-label-caps">{{localize "ECHOES.Header.mentalThresholds"}}</span>
-        <div class="echoes-threshold-quad">
-          <span title="{{localize 'ECHOES.V1.tiers.major'}}"><em>{{localize "ECHOES.V1.thresholdShort.major"}}</em> {{derived.thresholds.mental.major}}</span>
-          <span title="{{localize 'ECHOES.V1.tiers.severe'}}"><em>{{localize "ECHOES.V1.thresholdShort.severe"}}</em> {{derived.thresholds.mental.severe}}</span>
-          <span class="echoes-threshold-critical" title="{{localize 'ECHOES.V1.ruptureThresholdTooltip'}}">
-            <em>{{localize "ECHOES.V1.thresholdShort.rupture"}}</em> {{derived.thresholds.mental.rupture}}
+        <span class="echoes-label-caps">{{localize "ECHOES.V2.mentalLrLabel"}}</span>
+        <div class="echoes-lr-display">
+          <span class="echoes-lr-main" data-testid="pc-lr-mental-value" title="{{localize 'ECHOES.V2.lrMentalTooltip' rm=derived.rm}}">{{derived.thresholds.mental.lr}}</span>
+          <span class="echoes-lr-debilitating" data-testid="pc-debilitating-mental-value" title="{{localize 'ECHOES.V2.debilitatingTooltip'}}">
+            <em>{{localize "ECHOES.V2.debilitatingShort"}}</em> {{derived.thresholds.mental.debilitating}}
           </span>
         </div>
         {{#if derived.thresholds.mental.armor}}

@@ -21,6 +21,7 @@
   <div class="echoes-card echoes-weapon-preview-banner">
     <span>{{localize "ECHOES.Combat.attackPreview"}}: <strong>{{weaponPreview.attackFormula}}</strong></span>
     <span>{{localize "ECHOES.Combat.damagePreview"}}: <strong>{{weaponPreview.damagePreview}}</strong></span>
+    <span>{{localize "ECHOES.V2.lethalityLabel"}}: <strong data-testid="weapon-lethality-preview">{{weaponPreview.effectiveLethality}}</strong></span>
   </div>
 
   <div class="echoes-card echoes-form-grid echoes-cols-2">
@@ -87,6 +88,11 @@
     <label class="echoes-field">
       <span>{{localize "ECHOES.Items.flatDamageBonus"}}</span>
       <input type="number" name="system.flatDamageBonus" value="{{system.flatDamageBonus}}" step="1" />
+    </label>
+
+    <label class="echoes-field" title="{{localize 'ECHOES.V2.lethalityTooltip'}}">
+      <span>{{localize "ECHOES.V2.lethalityLabel"}}</span>
+      <input type="number" name="system.lethality" value="{{system.lethality}}" min="0" step="1" data-testid="weapon-lethality-input" />
     </label>
 
     <label class="echoes-field">

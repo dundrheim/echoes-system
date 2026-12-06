@@ -1,7 +1,8 @@
 import { CONSEQUENCE_SLOTS, RULES, SCHEMA_VERSION, SEQUELA_AFFECTED_ATTRIBUTES, SYSTEM_ID, SYSTEM_VERSION } from "../constants.mjs";
-import { mapLegacyEffectTypeToInstances } from "./effects-catalog.mjs";
+import { mapLegacyEffectTypeToInstances, normalizeEffectTypeId } from "./effects-catalog.mjs";
 import { DEFAULT_WEAPON_PRESETS } from "./ranges.mjs";
 import { resolveFirearmSize } from "./combat.mjs";
+import { ensureOfficialCompendiumsPopulated } from "./compendium-seed.mjs";
 
 /**
  * Migrações idempotentes e seguras para Echoes v0.3.0 (schemaVersion 1 -> 2).
@@ -138,6 +139,134 @@ export function buildV11ShotgunMigrationUpdate(weaponDoc) {
 }
 
 /**
+ * Assinaturas imutáveis das armas oficiais da v0.3–v1.1 para identificar cópias NÃO customizadas
+ * durante a migração v2.0. Itens fora desta assinatura NUNCA têm fórmula/dano alterados!
+ */
+const OFFICIAL_V1_WEAPON_SIGNATURES = Object.freeze({
+  unarmedStrike: { catalogId: "echWpnUnarmed001", formula: "1d6", flats: [1], range: "immediate", category: "unarmed", preset: "unarmedStrike" },
+  combatKnife: { catalogId: "echWpnKnife00002", formula: "2d4", flats: [2], range: "immediate", category: "melee", preset: "combatKnife" },
+  longsword: { catalogId: "echWpnSword00003", formula: "2d6", flats: [1], range: "immediate", category: "melee", preset: "longsword" },
+  axe: { catalogId: "echWpnAxe0000004", formula: "2d6", flats: [1], range: "immediate", category: "melee", preset: "twoHandedWeapon" },
+  servicePistol: { catalogId: "echWpnPistol0005", formula: "2d8", flats: [0], range: "medium", category: "firearm", preset: "servicePistol" },
+  assaultRifle: { catalogId: "echWpnRifle00006", formula: "3d6", flats: [0], range: "long", category: "firearm", preset: "assaultRifle" },
+  shotgun: { catalogId: "echWpnShotgun007", formula: "3d6", flats: [1, 2], range: "short", category: "firearm", preset: "shotgun" },
+  antimaterielRifle: { catalogId: "echWpnAntiMat008", formula: "4d6", flats: [2], range: "veryLong", category: "firearm", preset: "antimaterielRifle" },
+  antiMaterielRifle: { catalogId: "echWpnAntiMat008", formula: "4d6", flats: [2], range: "veryLong", category: "firearm", preset: "antimaterielRifle" }
+});
+
+/**
+ * Migração idempotente e não destrutiva v2.0 para Armas (Spec §6.2):
+ * - Armas personalizadas sem `lethality`: recebem fallback seguro `lethality = 5` SEM alterar dano/nome.
+ * - Cópias oficiais identificáveis e não modificadas da v1.1: atualizam para dano + Letalidade v2.0.
+ * - Executar duas vezes retorna `{ update: null, manualReviewCandidate: false }`.
+ */
+export function buildV2WeaponMigrationUpdate(weaponDoc) {
+  if (!weaponDoc || weaponDoc.type !== "weapon") {
+    return { update: null, manualReviewCandidate: false };
+  }
+  const src = weaponDoc._source?.system ?? weaponDoc.system ?? {};
+  const flags = weaponDoc._source?.flags?.echoes ?? weaponDoc.flags?.echoes ?? {};
+  const version = Number(src.schemaVersion ?? 1);
+  const hasLethality = src.lethality !== undefined && src.lethality !== null && Number.isFinite(Number(src.lethality));
+
+  if (flags.v2WeaponMigrated === true && hasLethality && version >= SCHEMA_VERSION) {
+    return { update: null, manualReviewCandidate: false };
+  }
+
+  const presetKey = String(src.presetId ?? "").trim();
+  const docId = String(flags.catalogId ?? weaponDoc._id ?? weaponDoc.id ?? "").trim();
+  const sig = OFFICIAL_V1_WEAPON_SIGNATURES[presetKey]
+    ?? Object.values(OFFICIAL_V1_WEAPON_SIGNATURES).find((s) => s.catalogId === docId)
+    ?? null;
+
+  const formula = String(src.damageFormula ?? "").trim().toLowerCase();
+  const flatBonus = Number(src.flatDamageBonus ?? 0);
+  const isUntouchedOfficial = Boolean(
+    sig
+    && formula === sig.formula
+    && sig.flats.includes(flatBonus)
+    && src.range === sig.range
+    && src.category === sig.category
+    && (src.damageType ?? "physical") === "physical"
+  );
+
+  const update = {
+    "system.schemaVersion": SCHEMA_VERSION,
+    "flags.echoes.v2WeaponMigrated": true
+  };
+
+  if (isUntouchedOfficial && DEFAULT_WEAPON_PRESETS[sig.preset]) {
+    const v2Preset = DEFAULT_WEAPON_PRESETS[sig.preset];
+    update["system.damageFormula"] = v2Preset.damageFormula;
+    update["system.flatDamageBonus"] = v2Preset.flatDamageBonus;
+    update["system.lethality"] = v2Preset.lethality;
+    update["system.range"] = v2Preset.range;
+    update["system.firearmSize"] = v2Preset.firearmSize;
+    return { update, manualReviewCandidate: false, updatedOfficial: true };
+  }
+
+  // Arma personalizada ou modificada: JAMAIS sobrescrever dano/fórmula/nome! Apenas garantir `lethality` fallback 5.
+  if (!hasLethality) {
+    update["system.lethality"] = RULES.defaultLethality;
+  }
+
+  return { update, manualReviewCandidate: false, updatedOfficial: false };
+}
+
+/**
+ * Migração idempotente e não destrutiva v2.0 para Manifestações (Spec §6.3):
+ * - Converte instâncias legadas `offensivePotential` / `potencialOfensivo` → `amplifyLethality`
+ *   preservando integralmente intensidade, custo, escopo, filtros e notas.
+ * - Preenche `lethality: 5` em `supernaturalAttack` quando ausente.
+ * - Executar duas vezes retorna `null` na segunda passada.
+ */
+export function buildV2ManifestationMigrationUpdate(manDoc) {
+  if (!manDoc || manDoc.type !== "manifestation") return null;
+  const src = manDoc._source?.system ?? manDoc.system ?? {};
+  const version = Number(src.schemaVersion ?? 1);
+  const rawInstances = Array.isArray(src.effectInstances) ? src.effectInstances : [];
+
+  let instancesChanged = false;
+  const nextInstances = rawInstances.map((inst) => {
+    if (!inst || typeof inst !== "object") return inst;
+    const normalizedType = normalizeEffectTypeId(inst.type);
+    const nextCfg = { ...(inst.config ?? {}) };
+    let changed = normalizedType !== inst.type;
+
+    if (normalizedType === "supernaturalAttack" && (nextCfg.lethality === undefined || nextCfg.lethality === null)) {
+      nextCfg.lethality = RULES.defaultLethality;
+      changed = true;
+    }
+
+    if (changed) {
+      instancesChanged = true;
+      return {
+        ...inst,
+        type: normalizedType,
+        config: nextCfg
+      };
+    }
+    return inst;
+  });
+
+  const legacyEffectTypeNeedsUpdate = src.effectType === "shiftCapBonus";
+  const needsVersion = version < SCHEMA_VERSION;
+
+  if (!instancesChanged && !legacyEffectTypeNeedsUpdate && !needsVersion) {
+    return null;
+  }
+
+  const update = { "system.schemaVersion": SCHEMA_VERSION };
+  if (instancesChanged) {
+    update["system.effectInstances"] = nextInstances;
+  }
+  if (legacyEffectTypeNeedsUpdate) {
+    update["system.effectType"] = "lethalityBonus";
+  }
+  return update;
+}
+
+/**
  * Detecta se um Actor legado (v0.1–v0.3) possui consequências ocupadas que exigem
  * preservação em backup e revisão manual pelo GM antes da conversão para PV/Sequelas v1.0.
  */
@@ -191,18 +320,24 @@ export function buildV1ActorMigrationUpdate(actorDoc) {
   const flags = actorDoc?._source?.flags ?? actorDoc?.flags ?? {};
   const version = Number(src.schemaVersion ?? 1);
 
-  if (version >= SCHEMA_VERSION && src.hp && src.guard && Array.isArray(src.sequelas)) {
+  const npcNeedsLr = type === "npc" && (
+    src.thresholds?.physical?.lr === undefined
+    || src.thresholds?.mental?.lr === undefined
+    || src.npc?.supernaturalResilience === undefined
+  );
+
+  if (version >= SCHEMA_VERSION && src.hp && src.guard && Array.isArray(src.sequelas) && !npcNeedsLr) {
     return null;
   }
 
   const hasOccupied = hasOccupiedLegacyConsequences(src);
-  const isLegacyExtra = type === "npc" && src.npc?.category === "extra" && version < SCHEMA_VERSION;
-  const needsManual = hasOccupied || isLegacyExtra;
+  const isLegacyExtra = type === "npc" && src.npc?.category === "extra" && version < 3;
+  const needsManual = version < 3 && (hasOccupied || isLegacyExtra);
 
   const update = {
     "system.schemaVersion": SCHEMA_VERSION,
-    "system.migration.migratedFromVersion": version,
-    "system.migration.needsHpMigration": needsManual
+    "system.migration.migratedFromVersion": src.migration?.migratedFromVersion || version,
+    "system.migration.needsHpMigration": Boolean(src.migration?.needsHpMigration || needsManual)
   };
 
   if (type === "character" && (src.level === undefined || src.level === null)) {
@@ -210,21 +345,32 @@ export function buildV1ActorMigrationUpdate(actorDoc) {
   }
 
   if (type === "npc") {
+    if (src.npc?.supernaturalResilience === undefined) {
+      update["system.npc.supernaturalResilience"] = false;
+    }
     for (const kind of ["physical", "mental"]) {
       const grp = src.thresholds?.[kind] ?? {};
-      const major = Number(grp.major ?? grp.moderate ?? RULES.thresholdBases.major);
-      const severe = Number(grp.severe ?? RULES.thresholdBases.severe);
-      const rupture = Number(grp.rupture ?? grp.critical ?? (severe + RULES.ruptureThresholdStep));
-      update[`system.thresholds.${kind}.major`] = major;
-      update[`system.thresholds.${kind}.severe`] = severe;
-      update[`system.thresholds.${kind}.rupture`] = rupture;
-      update[`system.thresholds.${kind}.critical`] = rupture;
+      const lr = Number(grp.lr ?? grp.major ?? grp.moderate ?? RULES.resistanceThresholdBase);
+      if (grp.lr === undefined) {
+        update[`system.thresholds.${kind}.lr`] = lr;
+      }
+      if (grp.major === undefined) {
+        update[`system.thresholds.${kind}.major`] = lr;
+      }
+      if (grp.rupture === undefined) {
+        update[`system.thresholds.${kind}.rupture`] = lr * RULES.debilitatingMultiplier;
+      }
+      if (grp.critical === undefined) {
+        update[`system.thresholds.${kind}.critical`] = lr * RULES.debilitatingMultiplier;
+      }
     }
   }
 
+  // NUNCA sobrescrever PV de fichas já existentes (v1.1 com 3 PV preserva 3 PV!)
+  const defaultHp = type === "npc" ? RULES.npcHpBaseDefault : RULES.hpBaseDefault;
   if (!src.hp || src.hp.base === undefined) {
-    update["system.hp.base"] = RULES.hpBaseDefault;
-    update["system.hp.value"] = RULES.hpBaseDefault;
+    update["system.hp.base"] = defaultHp;
+    update["system.hp.value"] = defaultHp;
     update["system.hp.modifier"] = 0;
   }
   if (!src.guard || src.guard.high === undefined) {
@@ -372,9 +518,9 @@ async function migrateSingleItem(item, report) {
 
   if (item.type === "weapon") {
     const res = buildWeaponMigrationUpdate(item);
-    const v11Shotgun = buildV11ShotgunMigrationUpdate(item);
-    const combinedUpdate = res?.update || v11Shotgun?.update
-      ? { ...(res?.update ?? {}), ...(v11Shotgun?.update ?? {}) }
+    const v2Res = buildV2WeaponMigrationUpdate(item);
+    const combinedUpdate = res?.update || v2Res?.update
+      ? { ...(res?.update ?? {}), ...(v2Res?.update ?? {}) }
       : null;
 
     if (combinedUpdate) {
@@ -392,21 +538,17 @@ async function migrateSingleItem(item, report) {
         reason: "Arma personalizada: fórmula preservada sem sobrescrita automática"
       });
     }
-    if (v11Shotgun?.manualReviewCandidate) {
-      report.manualReviewCandidates.push({
-        id: item.id,
-        uuid: item.uuid ?? item.id,
-        name: item.name,
-        reason: "Possível Escopeta 3d6+2 sem origem oficial: preservada intacta (revise manualmente se desejar ajustar para 3d6+1)"
-      });
-    }
     return;
   }
 
   if (item.type === "manifestation") {
-    const upd = buildManifestationMigrationUpdate(item);
-    if (upd) {
-      await item.update(upd);
+    const updV03 = buildManifestationMigrationUpdate(item);
+    const updV2 = buildV2ManifestationMigrationUpdate(item);
+    const combinedUpd = updV03 || updV2
+      ? { ...(updV03 ?? {}), ...(updV2 ?? {}) }
+      : null;
+    if (combinedUpd) {
+      await item.update(combinedUpd);
       report.migratedItems += 1;
     } else {
       report.skipped += 1;
@@ -500,13 +642,39 @@ export async function migrateWorldToV1({ force = false } = {}) {
     console.warn("Echoes | Falha ao ajustar maxShiftDamageBonus padrão na migração v1.1:", err);
   }
 
-  // 0b. Atualiza Escopeta oficial não personalizada no compêndio echoes.arsenal (se ainda 3d6+2)
+  // 0b. Atualiza cópias oficiais não modificadas no compêndio echoes.arsenal para v2.0 e preenche armas ausentes (sem sobrescrever custom)
   try {
     const arsenalPack = game.packs?.get(`${SYSTEM_ID}.arsenal`);
     if (arsenalPack) {
+      let officialCatalogById = new Map();
+      try {
+        const resp = await fetch("systems/echoes/packs-src/arsenal.json");
+        if (resp.ok) {
+          const catalog = await resp.json();
+          for (const entry of Array.isArray(catalog) ? catalog : []) {
+            if (entry?._id) officialCatalogById.set(String(entry._id), entry);
+          }
+        }
+      } catch {
+        // segue apenas com presets em memória
+      }
+
       const docs = await arsenalPack.getDocuments();
       const toMigrate = docs
-        .map((doc) => ({ doc, res: buildV11ShotgunMigrationUpdate(doc) }))
+        .map((doc) => {
+          const res = buildV2WeaponMigrationUpdate(doc);
+          const catalogId = String(doc.flags?.echoes?.catalogId ?? doc._id ?? doc.id ?? "");
+          const catalogEntry = officialCatalogById.get(catalogId);
+          if (res?.update && res.updatedOfficial && catalogEntry) {
+            res.update.name = catalogEntry.name;
+            res.update["system.presetId"] = catalogEntry.system?.presetId ?? res.update["system.presetId"];
+            res.update["system.description"] = catalogEntry.system?.description ?? "";
+            res.update["system.notes"] = catalogEntry.system?.notes ?? "";
+            res.update["flags.echoes.catalogId"] = catalogId;
+            res.update["flags.echoes.officialCatalog"] = true;
+          }
+          return { doc, res };
+        })
         .filter((entry) => Boolean(entry.res?.update));
       if (toMigrate.length > 0) {
         const wasLocked = Boolean(arsenalPack.locked);
@@ -520,9 +688,10 @@ export async function migrateWorldToV1({ force = false } = {}) {
           if (wasLocked) await arsenalPack.configure({ locked: true });
         }
       }
+      await ensureOfficialCompendiumsPopulated({ fillMissing: true });
     }
   } catch (err) {
-    console.warn("Echoes | Falha ao atualizar Escopeta oficial no compêndio echoes.arsenal:", err);
+    console.warn("Echoes | Falha ao atualizar compêndio echoes.arsenal para v2.0:", err);
   }
 
   // 1. World Actors e itens embutidos
@@ -562,11 +731,13 @@ export async function migrateWorldToV1({ force = false } = {}) {
     await game.settings.set(SYSTEM_ID, "systemMigrationVersion", SYSTEM_VERSION);
   }
 
-  console.info("Echoes | Relatório de migração v1.0:", report);
+  console.info("Echoes | Relatório de migração v2.0:", report);
   return report;
 }
 
-/** Alias de compatibilidade preservado para scripts/macros existentes. */
+/** Aliases de compatibilidade preservados para scripts/macros existentes. */
+export const buildV2ActorMigrationUpdate = buildV1ActorMigrationUpdate;
+export const migrateWorldToV2 = migrateWorldToV1;
 export const migrateWorldToV03 = migrateWorldToV1;
 
 /**

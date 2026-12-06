@@ -110,7 +110,7 @@ describe("Melhorias incrementais — PV Base livre, Aplicação direta + Sequela
     });
     expect(rupture.triggeredDowned).toBe(true);
     expect(shouldPromptPostDamageSequela(rupture)).toBe(true);
-    expect(formatAppliedDamageSummary(rupture)).toContain("Ruptura • Downed");
+    expect(formatAppliedDamageSummary(rupture)).toContain("Golpe Debilitante • Downed");
 
     // Abrir Guarda: NÃO abre janela de Sequela
     const guardOpen = applyV1DamagePlan({

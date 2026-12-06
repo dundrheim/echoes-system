@@ -23,8 +23,8 @@ export function calculateDefenseBase(attributeValue) {
 }
 
 /**
- * Calcula a Resistência derivada (Física ou Mental) na v1.1:
- * Resistência = arredondar(Atributo × 0,6), usando arredondamento ao inteiro mais próximo.
+ * Calcula a Resistência derivada (RF / RM) na v1.1/v2.0:
+ * RF = Math.round(Físico × 0,6) | RM = Math.round(Espírito × 0,6).
  * Valor derivado apenas (jamais recurso/reserva/atributo editável).
  */
 export function calculateResistance(attributeValue) {
@@ -33,33 +33,60 @@ export function calculateResistance(attributeValue) {
 }
 
 /**
- * Calcula os 3 limiares v1.1 (Maior, Severa, Ruptura) a partir da Resistência derivada
- * (`round(Atributo × 0,6)`) e bônus diretos aplicáveis (armadura / Dons — nunca multiplicados por 0,6).
- * Mantém aliases de leitura legados (`moderate`, `critical`, `light`) apenas para compatibilidade
- * com testes antigos e migração não destrutiva.
+ * Calcula o Limiar de Resistência (LR) único e o Golpe Debilitante (2 × LR) — Echoes v2.0 (§2.1):
+ * - `resistance = Math.round(effectiveAttr × 0,6)`
+ * - `lr = (overrideLr ?? (9 + resistance)) + bonus` (armadura + Fortalecer Limiares somam ao LR)
+ * - `debilitating = lr × 2` (sempre derivado automaticamente do LR final!)
+ */
+export function calculateResistanceThreshold(
+  attributeValue,
+  { bonus = 0, overrideLr = null, effectiveAttributeBonus = 0 } = {}
+) {
+  const effectiveAttr = Math.max(0, (Number(attributeValue) || 0) + (Number(effectiveAttributeBonus) || 0));
+  const resistance = calculateResistance(effectiveAttr);
+  const extra = Number(bonus) || 0;
+  const hasOverride = overrideLr !== null && overrideLr !== undefined && Number.isFinite(Number(overrideLr));
+  const baseLr = hasOverride ? Math.max(0, Math.trunc(Number(overrideLr))) : (RULES.resistanceThresholdBase + resistance);
+  const lr = Math.max(0, baseLr + extra);
+  const debilitating = lr * RULES.debilitatingMultiplier;
+
+  return {
+    resistance,
+    baseLr,
+    lr,
+    debilitating
+  };
+}
+
+/**
+ * Calcula Limiar de Resistência (LR) e Golpe Debilitante (2 × LR) mantendo aliases legados
+ * (`major`, `severe`, `rupture`, `light`, `moderate`, `critical`) apenas para compatibilidade
+ * de leitura com documentos/cards pré-v2.0.
  */
 export function calculateThresholds(
   attributeValue,
   { bonus = 0, overrides = null, effectiveAttributeBonus = 0 } = {}
 ) {
-  const effectiveAttr = Math.max(0, (Number(attributeValue) || 0) + (Number(effectiveAttributeBonus) || 0));
-  const resistance = calculateResistance(effectiveAttr);
-  const extra = Number(bonus) || 0;
-
-  const baseMajor = overrides?.major ?? overrides?.moderate ?? (RULES.thresholdBases.major + resistance);
-  const baseSevere = overrides?.severe ?? (RULES.thresholdBases.severe + resistance);
-  const baseRupture = overrides?.rupture ?? overrides?.critical ?? (baseSevere + RULES.ruptureThresholdStep);
-  const baseLight = overrides?.light ?? (RULES.thresholdBases.light + resistance);
+  const overrideLr = overrides?.lr ?? overrides?.major ?? overrides?.moderate ?? null;
+  const res = calculateResistanceThreshold(attributeValue, {
+    bonus,
+    overrideLr,
+    effectiveAttributeBonus
+  });
+  const lr = res.lr;
+  const debilitating = res.debilitating;
 
   return {
-    major: baseMajor + extra,
-    severe: baseSevere + extra,
-    rupture: baseRupture + extra,
-    resistance,
-    // Aliases legados de leitura
-    light: baseLight + extra,
-    moderate: baseMajor + extra,
-    critical: baseRupture + extra
+    lr,
+    debilitating,
+    resistance: res.resistance,
+    // Aliases legados de leitura (v1.1 / v0.3)
+    major: lr,
+    severe: lr + RULES.damageEscalationStep,
+    rupture: debilitating,
+    light: Math.max(0, lr - RULES.damageEscalationStep),
+    moderate: lr,
+    critical: debilitating
   };
 }
 
@@ -252,9 +279,12 @@ export function calculateCharacterDerived(system, items = []) {
     })
   );
 
-  // Armaduras v0.3/v1.1: aplicam-se diretamente aos Limiares (sem empilhar coletes, sem multiplicar por 0,6)
+  // Armaduras e Fortalecer Limiares v2.0: somam DIRETAMENTE ao LR antes do cálculo de 2 × LR
   const physicalArmor = calculateArmorThresholdBonus(items, "physical");
   const mentalArmor = calculateArmorThresholdBonus(items, "mental");
+
+  const physThresholdTotalBonus = physicalArmor.bonus + physThrMods.total;
+  const mentThresholdTotalBonus = mentalArmor.bonus + mentThrMods.total;
 
   const physicalThresholdsBase = calculateThresholds(physical, {
     bonus: 0,
@@ -267,17 +297,19 @@ export function calculateCharacterDerived(system, items = []) {
     effectiveAttributeBonus: mentEffAttrMods.total
   });
 
-  const physThresholdTotalBonus = physicalArmor.bonus + physThrMods.total;
-  const mentThresholdTotalBonus = mentalArmor.bonus + mentThrMods.total;
+  const physicalFinal = calculateThresholds(physical, {
+    bonus: physThresholdTotalBonus,
+    overrides: overrides.physicalThresholds,
+    effectiveAttributeBonus: physEffAttrMods.total
+  });
+  const mentalFinal = calculateThresholds(spirit, {
+    bonus: mentThresholdTotalBonus,
+    overrides: overrides.mentalThresholds,
+    effectiveAttributeBonus: mentEffAttrMods.total
+  });
 
   const physicalThresholds = {
-    major: physicalThresholdsBase.major + physThresholdTotalBonus,
-    severe: physicalThresholdsBase.severe + physThresholdTotalBonus,
-    rupture: physicalThresholdsBase.rupture + physThresholdTotalBonus,
-    resistance: physicalThresholdsBase.resistance,
-    light: physicalThresholdsBase.light + physThresholdTotalBonus,
-    moderate: physicalThresholdsBase.major + physThresholdTotalBonus,
-    critical: physicalThresholdsBase.rupture + physThresholdTotalBonus,
+    ...physicalFinal,
     base: physicalThresholdsBase,
     armor: physicalArmor.bonus,
     armorSource: physicalArmor.sourceName,
@@ -285,13 +317,7 @@ export function calculateCharacterDerived(system, items = []) {
   };
 
   const mentalThresholds = {
-    major: mentalThresholdsBase.major + mentThresholdTotalBonus,
-    severe: mentalThresholdsBase.severe + mentThresholdTotalBonus,
-    rupture: mentalThresholdsBase.rupture + mentThresholdTotalBonus,
-    resistance: mentalThresholdsBase.resistance,
-    light: mentalThresholdsBase.light + mentThresholdTotalBonus,
-    moderate: mentalThresholdsBase.major + mentThresholdTotalBonus,
-    critical: mentalThresholdsBase.rupture + mentThresholdTotalBonus,
+    ...mentalFinal,
     base: mentalThresholdsBase,
     armor: mentalArmor.bonus,
     armorSource: mentalArmor.sourceName,
@@ -366,6 +392,16 @@ export function calculateCharacterDerived(system, items = []) {
       physical: physicalThresholds,
       mental: mentalThresholds
     },
+    rf: physicalThresholdsBase.resistance,
+    rm: mentalThresholdsBase.resistance,
+    lr: {
+      physical: physicalThresholds.lr,
+      mental: mentalThresholds.lr
+    },
+    debilitating: {
+      physical: physicalThresholds.debilitating,
+      mental: mentalThresholds.debilitating
+    },
     resistance: {
       physical: physicalThresholdsBase.resistance,
       mental: mentalThresholdsBase.resistance
@@ -399,6 +435,99 @@ export function calculateCharacterDerived(system, items = []) {
       overSkillBudget: remainingSkillPoints < 0,
       skillsAtFour,
       hasSkillFive
+    }
+  };
+}
+
+/**
+ * Calcula todos os valores derivados de um NPC/Criatura (`Actor.type === "npc"`) na v2.0 (DRY):
+ * - LR Físico e Mental editáveis diretamente pelo GM, somando armaduras equipadas e `Fortalecer Limiares`.
+ * - Golpe Debilitante (`2 × LR`) sempre derivado automaticamente do LR final.
+ * - PV editáveis livremente + bônus de Dom `increaseMaxHP` + flag `supernaturalResilience`.
+ */
+export function calculateNpcDerived(system, items = []) {
+  const maxHpMods = resolveStackedModifiers(
+    collectActiveManifestationModifiers(items, { effectTypes: ["maxHpBonus"] })
+  );
+  const physThrMods = resolveStackedModifiers(
+    collectActiveManifestationModifiers(items, { effectTypes: ["thresholdPhysicalBonus"] })
+  );
+  const mentThrMods = resolveStackedModifiers(
+    collectActiveManifestationModifiers(items, { effectTypes: ["thresholdMentalBonus"] })
+  );
+  const physicalArmor = calculateArmorThresholdBonus(items, "physical");
+  const mentalArmor = calculateArmorThresholdBonus(items, "mental");
+
+  const hpBase = Math.max(0, Math.trunc(Number(system?.hp?.base ?? RULES.npcHpBaseDefault)));
+  const hpModifier = Math.trunc(Number(system?.hp?.modifier ?? 0));
+  const hpGiftBonus = Math.max(0, Math.trunc(Number(maxHpMods.total) || 0));
+  const hpMax = Math.max(0, hpBase + hpGiftBonus + hpModifier);
+  const hpValue = Math.min(hpMax, Math.max(0, Math.trunc(Number(system?.hp?.value ?? hpMax))));
+
+  const rawPhys = system?.thresholds?.physical ?? {};
+  const rawMent = system?.thresholds?.mental ?? {};
+  const basePhysLr = Math.max(0, Math.trunc(Number(rawPhys.lr ?? rawPhys.major ?? rawPhys.moderate ?? RULES.resistanceThresholdBase)));
+  const baseMentLr = Math.max(0, Math.trunc(Number(rawMent.lr ?? rawMent.major ?? rawMent.moderate ?? RULES.resistanceThresholdBase)));
+
+  const physLr = Math.max(0, basePhysLr + physicalArmor.bonus + physThrMods.total);
+  const mentLr = Math.max(0, baseMentLr + mentalArmor.bonus + mentThrMods.total);
+  const physDebilitating = physLr * RULES.debilitatingMultiplier;
+  const mentDebilitating = mentLr * RULES.debilitatingMultiplier;
+
+  const activeSequelas = Array.isArray(system?.sequelas)
+    ? system.sequelas.filter((s) => s && s.active !== false)
+    : [];
+
+  return {
+    isExtra: system?.npc?.category === "extra",
+    supernaturalResilience: Boolean(system?.npc?.supernaturalResilience),
+    usesSharedSlots: false,
+    hp: {
+      base: hpBase,
+      modifier: hpModifier,
+      giftBonus: hpGiftBonus,
+      max: hpMax,
+      value: hpValue
+    },
+    guard: {
+      high: system?.guard?.high !== false,
+      ignoreGuard: Boolean(system?.guard?.ignoreGuard)
+    },
+    lr: {
+      physical: physLr,
+      mental: mentLr
+    },
+    debilitating: {
+      physical: physDebilitating,
+      mental: mentDebilitating
+    },
+    thresholds: {
+      physical: {
+        lr: physLr,
+        debilitating: physDebilitating,
+        baseLr: basePhysLr,
+        armor: physicalArmor.bonus,
+        armorSource: physicalArmor.sourceName,
+        manifestation: physThrMods.total,
+        major: physLr,
+        severe: physLr + RULES.damageEscalationStep,
+        rupture: physDebilitating
+      },
+      mental: {
+        lr: mentLr,
+        debilitating: mentDebilitating,
+        baseLr: baseMentLr,
+        armor: mentalArmor.bonus,
+        armorSource: mentalArmor.sourceName,
+        manifestation: mentThrMods.total,
+        major: mentLr,
+        severe: mentLr + RULES.damageEscalationStep,
+        rupture: mentDebilitating
+      }
+    },
+    sequelas: {
+      activeCount: activeSequelas.length,
+      maxPenalty: activeSequelas.length > 0 ? RULES.sequelaMaxPenalty : 0
     }
   };
 }

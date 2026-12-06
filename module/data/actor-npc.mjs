@@ -1,5 +1,5 @@
 import { NPC_CATEGORIES, CONSEQUENCE_SLOTS, RULES, SCHEMA_VERSION } from "../constants.mjs";
-import { collectActiveManifestationModifiers, resolveStackedModifiers } from "../services/modifiers.mjs";
+import { calculateNpcDerived } from "../services/calculations.mjs";
 import {
   createHealthSchemaField,
   createGuardSchemaField,
@@ -40,6 +40,7 @@ export class NpcData extends foundry.abstract.TypeDataModel {
           initial: "moderate"
         }),
         creatureType: new fields.StringField({ required: false, blank: true, initial: "" }),
+        supernaturalResilience: new fields.BooleanField({ required: true, initial: false }),
         description: new fields.StringField({ required: false, blank: true, initial: "" }),
         notes: new fields.StringField({ required: false, blank: true, initial: "" }),
         gmNotes: new fields.StringField({ required: false, blank: true, initial: "" })
@@ -59,21 +60,23 @@ export class NpcData extends foundry.abstract.TypeDataModel {
 
       thresholds: new fields.SchemaField({
         physical: new fields.SchemaField({
-          major: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 9, min: 0 }),
-          severe: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 12, min: 0 }),
-          rupture: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 15, min: 0 }),
-          // Legado preservado para leitura compatível de fichas v0.1–v0.3
+          lr: new fields.NumberField({ required: true, nullable: false, integer: true, initial: RULES.resistanceThresholdBase, min: 0 }),
+          // Legado preservado para leitura compatível de fichas v0.1–v1.1
+          major: new fields.NumberField({ required: false, nullable: false, integer: true, initial: 9, min: 0 }),
+          severe: new fields.NumberField({ required: false, nullable: false, integer: true, initial: 12, min: 0 }),
+          rupture: new fields.NumberField({ required: false, nullable: false, integer: true, initial: 18, min: 0 }),
           light: new fields.NumberField({ required: false, nullable: false, integer: true, initial: 6, min: 0 }),
           moderate: new fields.NumberField({ required: false, nullable: false, integer: true, initial: 9, min: 0 }),
-          critical: new fields.NumberField({ required: false, nullable: false, integer: true, initial: 15, min: 0 })
+          critical: new fields.NumberField({ required: false, nullable: false, integer: true, initial: 18, min: 0 })
         }),
         mental: new fields.SchemaField({
-          major: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 9, min: 0 }),
-          severe: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 12, min: 0 }),
-          rupture: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 15, min: 0 }),
+          lr: new fields.NumberField({ required: true, nullable: false, integer: true, initial: RULES.resistanceThresholdBase, min: 0 }),
+          major: new fields.NumberField({ required: false, nullable: false, integer: true, initial: 9, min: 0 }),
+          severe: new fields.NumberField({ required: false, nullable: false, integer: true, initial: 12, min: 0 }),
+          rupture: new fields.NumberField({ required: false, nullable: false, integer: true, initial: 18, min: 0 }),
           light: new fields.NumberField({ required: false, nullable: false, integer: true, initial: 6, min: 0 }),
           moderate: new fields.NumberField({ required: false, nullable: false, integer: true, initial: 9, min: 0 }),
-          critical: new fields.NumberField({ required: false, nullable: false, integer: true, initial: 15, min: 0 })
+          critical: new fields.NumberField({ required: false, nullable: false, integer: true, initial: 18, min: 0 })
         })
       }),
 
@@ -86,7 +89,7 @@ export class NpcData extends foundry.abstract.TypeDataModel {
         { initial: [] }
       ),
 
-      hp: createHealthSchemaField({ initialBase: RULES.hpBaseDefault }),
+      hp: createHealthSchemaField({ initialBase: RULES.npcHpBaseDefault }),
       guard: createGuardSchemaField(),
       sequelas: createSequelasField(),
       permanentScars: new fields.StringField({ required: false, blank: true, initial: "" }),
@@ -103,66 +106,30 @@ export class NpcData extends foundry.abstract.TypeDataModel {
   }
 
   /**
-   * Compatibilidade em leitura para NPCs v0.1–v0.3 (mapeia moderate->major e critical->rupture).
+   * Compatibilidade em leitura para NPCs v0.1–v1.1 (mapeia major/moderate -> lr).
    * Não altera schemaVersion (persistência definitiva ocorre na migração idempotente).
    */
   static migrateData(source) {
     for (const kind of ["physical", "mental"]) {
       const grp = source?.thresholds?.[kind];
       if (!grp) continue;
-      if (grp.major === undefined && grp.moderate !== undefined) {
-        grp.major = Number(grp.moderate);
+      if (grp.lr === undefined) {
+        if (grp.major !== undefined) grp.lr = Number(grp.major);
+        else if (grp.moderate !== undefined) grp.lr = Number(grp.moderate);
+        else grp.lr = RULES.resistanceThresholdBase;
       }
+      if (grp.major === undefined) grp.major = grp.lr;
+      if (grp.moderate === undefined) grp.moderate = grp.lr;
       if (grp.rupture === undefined) {
-        if (grp.critical !== undefined) {
-          grp.rupture = Number(grp.critical);
-        } else {
-          const sev = Number(grp.severe ?? RULES.thresholdBases.severe);
-          grp.rupture = sev + RULES.ruptureThresholdStep;
-        }
+        grp.rupture = grp.critical !== undefined ? Number(grp.critical) : grp.lr * RULES.debilitatingMultiplier;
       }
-      if (grp.critical === undefined) {
-        grp.critical = grp.rupture;
-      }
-      if (grp.moderate === undefined) {
-        grp.moderate = grp.major ?? RULES.thresholdBases.major;
-      }
+      if (grp.critical === undefined) grp.critical = grp.rupture;
     }
     return super.migrateData(source);
   }
 
   prepareDerivedData() {
     const items = this.parent?.items ? Array.from(this.parent.items) : [];
-    const maxHpMods = resolveStackedModifiers(
-      collectActiveManifestationModifiers(items, { effectTypes: ["maxHpBonus"] })
-    );
-    const hpBase = Math.max(0, Math.trunc(Number(this.hp?.base ?? RULES.hpBaseDefault)));
-    const hpModifier = Math.trunc(Number(this.hp?.modifier ?? 0));
-    const hpGiftBonus = Math.max(0, Math.trunc(Number(maxHpMods.total) || 0));
-    const hpMax = Math.max(0, hpBase + hpGiftBonus + hpModifier);
-    const hpValue = Math.min(hpMax, Math.max(0, Math.trunc(Number(this.hp?.value ?? hpMax))));
-    const activeSequelas = Array.isArray(this.sequelas)
-      ? this.sequelas.filter((s) => s && s.active !== false)
-      : [];
-
-    this.derived = {
-      isExtra: this.npc.category === "extra",
-      usesSharedSlots: false,
-      hp: {
-        base: hpBase,
-        modifier: hpModifier,
-        giftBonus: hpGiftBonus,
-        max: hpMax,
-        value: hpValue
-      },
-      guard: {
-        high: this.guard?.high !== false,
-        ignoreGuard: Boolean(this.guard?.ignoreGuard)
-      },
-      sequelas: {
-        activeCount: activeSequelas.length,
-        maxPenalty: activeSequelas.length > 0 ? RULES.sequelaMaxPenalty : 0
-      }
-    };
+    this.derived = calculateNpcDerived(this, items);
   }
 }

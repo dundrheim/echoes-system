@@ -142,7 +142,7 @@ export const EFFECT_CATALOG = Object.freeze([
     category: "amplificationResistance",
     label: "Ampliar Pontos de Vida",
     labelKey: "ECHOES.Effects.Items.increaseMaxHP.label",
-    description: "Passivo: aumenta PV máximos em +1 (Menor / 3 PM), +2 (Maior / 7 PM) ou +3 (Extremo / 12 PM — custos experimentais já com passivo embutido). Nunca cura automaticamente ao ativar.",
+    description: "Passivo: aumenta PV máximos em +1 (Menor / 2 PM), +2 (Maior / 5 PM) ou +3 (Extremo / 9 PM — custos experimentais já com passivo embutido). Nunca cura automaticamente ao ativar.",
     descriptionKey: "ECHOES.Effects.Items.increaseMaxHP.description",
     automationStatus: "automated",
     applicability: "hp",
@@ -154,22 +154,23 @@ export const EFFECT_CATALOG = Object.freeze([
   }),
 
   // =========================================================================
-  // 2. Ofensiva e Controle (8)
+  // 2. Ofensiva e Controle (10)
   // =========================================================================
   Object.freeze({
     id: "supernaturalAttack",
     category: "offensiveControl",
     label: "Ataque Sobrenatural",
     labelKey: "ECHOES.Effects.Items.supernaturalAttack.label",
-    description: "Ataque sobrenatural físico ou mental com fórmula de dados própria.",
+    description: "Ataque sobrenatural físico ou mental com fórmula de dados e Letalidade próprias.",
     descriptionKey: "ECHOES.Effects.Items.supernaturalAttack.description",
     automationStatus: "partial",
     applicability: "attack",
     supportsMultipleInstances: true,
-    configFields: ["damageType", "damageFormula", "skillId", "range", "lethal", "notes"],
+    configFields: ["damageType", "damageFormula", "lethality", "skillId", "range", "lethal", "notes"],
     defaultConfig: {
       damageType: "physical",
       damageFormula: "2d6",
+      lethality: RULES.defaultLethality,
       skillId: "channeling",
       range: "short",
       lethal: true,
@@ -283,12 +284,12 @@ export const EFFECT_CATALOG = Object.freeze([
     defaultConfig: { intensity: "minor", scope: "", notes: "" }
   }),
   Object.freeze({
-    id: "offensivePotential",
+    id: "amplifyLethality",
     category: "offensiveControl",
-    label: "Potencial Ofensivo",
-    labelKey: "ECHOES.Effects.Items.offensivePotential.label",
-    description: "Amplia o limite máximo de bônus de dano proveniente dos Shifts em ataques compatíveis: Menor (+1 → máx. 6, 1 PM), Maior (+2 → máx. 7, 3 PM) ou Extrema (+3 → máx. 8, 6 PM). Não concede acerto nem dano direto.",
-    descriptionKey: "ECHOES.Effects.Items.offensivePotential.description",
+    label: "Ampliar Letalidade",
+    labelKey: "ECHOES.Effects.Items.amplifyLethality.label",
+    description: "Amplia a Letalidade (limite de conversão de Shifts em dano) em ataques compatíveis: Menor (+1, 1 PM), Maior (+2, 3 PM) ou Extrema (+3, 6 PM). Não concede acerto nem dano direto.",
+    descriptionKey: "ECHOES.Effects.Items.amplifyLethality.description",
     automationStatus: "automated",
     applicability: "attack",
     supportsMultipleInstances: true,
@@ -488,16 +489,29 @@ export const EFFECT_CATALOG = Object.freeze([
 ]);
 
 export const CANONICAL_EFFECT_IDS = Object.freeze(EFFECT_CATALOG.map((e) => e.id));
-export const EFFECT_INSTANCE_TYPES = Object.freeze([...CANONICAL_EFFECT_IDS, "custom"]);
+export const LEGACY_EFFECT_ID_ALIASES = Object.freeze({
+  offensivePotential: "amplifyLethality",
+  potencialOfensivo: "amplifyLethality"
+});
+export const EFFECT_INSTANCE_TYPES = Object.freeze([
+  ...CANONICAL_EFFECT_IDS,
+  ...Object.keys(LEGACY_EFFECT_ID_ALIASES),
+  "custom"
+]);
 
 const EFFECT_BY_ID = new Map(EFFECT_CATALOG.map((entry) => [entry.id, entry]));
+
+export function normalizeEffectTypeId(type) {
+  const key = String(type ?? "").trim();
+  return LEGACY_EFFECT_ID_ALIASES[key] ?? key;
+}
 
 export const CUSTOM_EFFECT_DEFINITION = Object.freeze({
   id: "custom",
   category: "custom",
   label: "Aplicação Personalizada (Manual)",
   labelKey: "ECHOES.Effects.customLabel",
-  description: "Aplicação narrativa personalizada fora dos 30 tipos canônicos; resolvida manualmente.",
+  description: "Aplicação narrativa personalizada fora dos 33 tipos canônicos; resolvida manualmente.",
   descriptionKey: "ECHOES.Effects.customDescription",
   automationStatus: "manual",
   applicability: "manual",
@@ -507,8 +521,9 @@ export const CUSTOM_EFFECT_DEFINITION = Object.freeze({
 });
 
 export function getEffectDefinition(type) {
-  if (type === "custom") return CUSTOM_EFFECT_DEFINITION;
-  return EFFECT_BY_ID.get(type) ?? null;
+  const normalized = normalizeEffectTypeId(type);
+  if (normalized === "custom") return CUSTOM_EFFECT_DEFINITION;
+  return EFFECT_BY_ID.get(normalized) ?? null;
 }
 
 /**
@@ -604,6 +619,8 @@ export function resolveInstanceAutomationStatus(instance) {
     case "extraAttack":
       return ["minor", "major", "extreme"].includes(cfg.intensity) ? "automated" : "manual";
     case "amplifyDamage":
+      return resolveEffectIntensityBonus(cfg) !== 0 ? "automated" : "manual";
+    case "amplifyLethality":
       return resolveEffectIntensityBonus(cfg) !== 0 ? "automated" : "manual";
     case "amplifyTest":
       return (cfg.attributeId || cfg.skillId) && resolveEffectIntensityBonus(cfg) !== 0

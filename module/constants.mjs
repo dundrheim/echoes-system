@@ -4,9 +4,9 @@
  */
 
 export const SYSTEM_ID = "echoes";
-export const SYSTEM_VERSION = "1.1.0";
-export const SCHEMA_VERSION = 3;
-export const RULES_SCHEMA_VERSION = 110;
+export const SYSTEM_VERSION = "2.0.0";
+export const SCHEMA_VERSION = 4;
+export const RULES_SCHEMA_VERSION = 200;
 
 export const ACTOR_TYPES = Object.freeze(["character", "npc"]);
 export const ITEM_TYPES = Object.freeze(["weapon", "armor", "gear", "gift", "manifestation"]);
@@ -134,6 +134,7 @@ export const MANIFESTATION_EFFECT_TYPES = Object.freeze([
   "movementBonus",
   "effectiveAttribute",
   "supernaturalAttack",
+  "lethalityBonus",
   "shiftCapBonus",
   "narrativePermission",
   "specialManual"
@@ -171,15 +172,26 @@ export const RULES = Object.freeze({
   skillMin: 0,
   skillMax: 5,
 
-  // Resistência v1.1: 3 PV base compartilhados, Resistência derivada = round(Atributo × 0.6), Limiares Maior/Severa/Ruptura
-  hpBaseDefault: 3,
+  // Resistência v2.0: 5 PV base (PCs), figurantes ref. 2/3/4 PV, LR único (9 + RF/RM) com degrau de 3 e Golpe Debilitante (2 × LR)
+  hpBaseDefault: 5,
+  npcHpBaseDefault: 3,
+  npcExtraHpReference: Object.freeze({
+    fragile: 2,
+    common: 3,
+    sturdy: 4
+  }),
   defenseBase: 9,
   resistanceAttributeMultiplier: 0.6,
+  resistanceThresholdBase: 9,
+  damageEscalationStep: 3,
+  debilitatingMultiplier: 2,
+  sequelaPvThreshold: 3,
   thresholdBases: Object.freeze({
+    lr: 9,
     major: 9,
     severe: 12,
     rupture: 15,
-    // Aliases legados mantidos apenas para migração segura de documentos v0.1–v0.3
+    // Aliases legados mantidos apenas para migração segura de documentos v0.1–v1.1
     light: 6,
     moderate: 9,
     critical: 15
@@ -220,9 +232,9 @@ export const RULES = Object.freeze({
     custom: 0
   }),
   increaseMaxHpPmCosts: Object.freeze({
-    minor: 3,
-    major: 7,
-    extreme: 12,
+    minor: 2,
+    major: 5,
+    extreme: 9,
     custom: 0
   }),
 
@@ -257,10 +269,17 @@ export const RULES = Object.freeze({
   creationMaxSkill: 4,
   creationMaxSkillsAtFour: 1,
 
-  // Determinação, Cap Ofensivo e Dificuldades (v1.1: +1 em todas as dificuldades padronizadas, cap +5)
+  // Determinação, Letalidade (v2.0) e Dificuldades (v1.1/v2.0: 8/11/14/17/20/23)
   determinationInitial: 3,
   determinationMax: 3,
+  defaultLethality: 5,
   maxShiftDamageBonus: 5,
+  amplifyLethalityBonuses: Object.freeze({
+    minor: 1,
+    major: 2,
+    extreme: 3,
+    custom: 0
+  }),
   offensivePotentialBonuses: Object.freeze({
     minor: 1,
     major: 2,

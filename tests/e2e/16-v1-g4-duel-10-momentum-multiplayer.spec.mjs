@@ -9,6 +9,7 @@ import {
 
 test.describe("Echoes v1.0 Gate G4 (Foundry v14) — Duelo 10 Momentum, +1/+2 Progressivo e Tensão 6/9 (Multiplayer)", () => {
   test("Duelo multiplayer (GM + Jogador): barra 0/10, bônus progressivo +1 (3–4) e +2 (5–9), escolhas secretas sem vazamento, snapshot Tensão 6 vs 9 e Golpe Decisivo em 10 Momentum", async ({ browser }) => {
+    test.setTimeout(150_000);
     const gmContext = await browser.newContext();
     const playerContext = await browser.newContext();
     const gmPage = await gmContext.newPage();

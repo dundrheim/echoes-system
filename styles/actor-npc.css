@@ -83,6 +83,36 @@
   gap: 6px;
 }
 
+.echoes-npc-lr-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.echoes-npc-debilitating-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 10px;
+  min-width: 96px;
+  border-radius: var(--e-radius);
+  background: rgba(181, 31, 48, 0.14);
+  border: 1px solid rgba(224, 56, 73, 0.4);
+}
+
+.echoes-npc-debilitating-box strong {
+  font-family: var(--e-font-mono);
+  font-size: 1rem;
+  color: var(--e-red-bright);
+}
+
+.echoes-npc-resilience-toggle {
+  font-size: 0.8rem;
+  color: var(--e-muted);
+}
+
 .echoes-extra-note {
   margin: 0;
   padding: 8px 10px;

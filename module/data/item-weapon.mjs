@@ -5,6 +5,7 @@ import {
   FIREARM_SIZES,
   RANGE_BANDS,
   DAMAGE_TYPES,
+  RULES,
   SCHEMA_VERSION
 } from "../constants.mjs";
 
@@ -47,6 +48,7 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       }),
       damageFormula: new fields.StringField({ required: true, blank: false, initial: "1d6" }),
       flatDamageBonus: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0 }),
+      lethality: new fields.NumberField({ required: true, nullable: false, integer: true, initial: RULES.defaultLethality, min: 0 }),
       attackBonus: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
       range: new fields.StringField({
         required: true,

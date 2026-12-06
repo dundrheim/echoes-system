@@ -223,6 +223,22 @@
                 </label>
               {{/if}}
 
+              {{#if eff.showLethality}}
+                <label class="echoes-field" title="{{localize 'ECHOES.V2.lethalityTooltip'}}">
+                  <span>{{localize "ECHOES.V2.lethalityLabel"}}</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value="{{eff.config.lethality}}"
+                    placeholder="5"
+                    data-effect-instance-id="{{eff.id}}"
+                    data-effect-field="config.lethality"
+                    data-testid="man-effect-lethality"
+                  />
+                </label>
+              {{/if}}
+
               {{#if eff.showRange}}
                 <label class="echoes-field">
                   <span>{{localize "ECHOES.Items.range"}}</span>

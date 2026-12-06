@@ -19,24 +19,33 @@ import {
 } from "../../module/services/combat.mjs";
 
 describe("Armas v0.3, Alcance Abstrato, Engajamento, Armaduras nos Limiares, Dano e Crítico", () => {
-  it("valida a tabela oficial de 7 presets de armas v0.3 sem Atributo no dano", () => {
-    expect(Object.keys(DEFAULT_WEAPON_PRESETS)).toHaveLength(7);
+  it("valida a tabela oficial de 15 presets de armas v2.0 sem Atributo no dano e com Letalidade", () => {
+    expect(Object.keys(DEFAULT_WEAPON_PRESETS)).toHaveLength(15);
 
     const expected = [
-      ["unarmedStrike", "1d6", 1, "immediate", null],
-      ["combatKnife", "2d4", 2, "immediate", null],
-      ["longsword", "2d6", 1, "immediate", null],
-      ["servicePistol", "2d8", 0, "medium", "short"],
-      ["assaultRifle", "3d6", 0, "long", "long"],
-      ["shotgun", "3d6", 1, "short", "long"],
-      ["antimaterielRifle", "4d6", 2, "veryLong", "long"]
+      ["unarmedStrike", "1d6", 4, 3, "immediate", null],
+      ["brassKnuckles", "2d4", 4, 3, "immediate", null],
+      ["combatKnife", "2d4", 3, 4, "immediate", null],
+      ["tacticalBaton", "1d8", 4, 3, "immediate", null],
+      ["longsword", "2d6", 3, 4, "immediate", null],
+      ["twoHandedWeapon", "2d6", 4, 4, "immediate", null],
+      ["compoundBow", "2d6", 3, 5, "medium", "long"],
+      ["compactPistol", "2d6", 2, 5, "short", "short"],
+      ["servicePistol", "2d8", 1, 5, "medium", "short"],
+      ["magnumPistol", "2d8", 2, 5, "medium", "short"],
+      ["submachineGun", "2d8", 2, 6, "medium", "long"],
+      ["shotgun", "3d6", 2, 4, "short", "long"],
+      ["assaultRifle", "3d6", 1, 6, "long", "long"],
+      ["sniperRifle", "3d6", 3, 7, "veryLong", "long"],
+      ["antimaterielRifle", "4d6", 3, 8, "veryLong", "long"]
     ];
 
-    for (const [id, formula, flat, range, size] of expected) {
+    for (const [id, formula, flat, lethality, range, size] of expected) {
       const preset = getWeaponPresetData(id);
       expect(preset.system.presetId).toBe(id);
       expect(preset.system.damageFormula).toBe(formula);
       expect(preset.system.flatDamageBonus).toBe(flat);
+      expect(preset.system.lethality).toBe(lethality);
       expect(preset.system.range).toBe(range);
       expect(preset.system.firearmSize).toBe(size);
       expect(preset.system.usesAttributeInDamage).toBe(false);
@@ -95,9 +104,9 @@ describe("Armas v0.3, Alcance Abstrato, Engajamento, Armaduras nos Limiares, Dan
 
     // Defesa NÃO inclui armadura (9 + 2 = 11)
     expect(resolveTargetDefense(targetPc, { damageType: "physical" }).total).toBe(11);
-    // v1.1: Físico 2 -> Resistência = round(2 * 0.6) = 1; base 7/10/13/16 + armadura +3 -> 10/13/16/19
+    // v2.0: Físico 2 -> RF = round(2 * 0.6) = 1; LR = 9 + 1 + armadura 3 = 13; Debilitante = 26
     const thr = resolveTargetThresholds(targetPc, { damageType: "physical", weaponCategory: "firearm", armorApplicable: true });
-    expect(thr).toMatchObject({ light: 10, moderate: 13, severe: 16, critical: 19, major: 13, rupture: 19, armorBonus: 3 });
+    expect(thr).toMatchObject({ lr: 13, debilitating: 26, major: 13, rupture: 26, armorBonus: 3 });
   });
 
   it("calcula dano v1.1 SEM Atributo e SEM Surpresa (+4 de Surpresa atua só no acerto), shifts máx. +5", () => {
@@ -223,7 +232,8 @@ describe("Armas v0.3, Alcance Abstrato, Engajamento, Armaduras nos Limiares, Dan
     const knife = getWeaponPresetData("combatKnife");
     const pcPreview = computeWeaponPreview(pc, knife);
     expect(pcPreview.attackBonus).toBe(15); // 7 + 8 (valores extraordinários GM!)
-    expect(pcPreview.damagePreview).toBe("2d4 + 2"); // NUNCA soma Físico 7 nem duplica +2!
+    expect(pcPreview.damagePreview).toBe("2d4 + 3"); // v2.0 Faca 2d4+3, NUNCA soma Físico 7 nem duplica +3!
+    expect(pcPreview.lethality).toBe(4);
 
     const npc = { type: "npc", system: {} };
     const npcClaw = {

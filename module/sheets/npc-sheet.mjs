@@ -89,6 +89,17 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     context.isGM = game.user.isGM;
     context.isLimited = Boolean(actor.limited);
     context.isExtra = system.npc.category === "extra";
+    context.derived = system.derived ?? {
+      lr: {
+        physical: Number(system.thresholds?.physical?.lr ?? system.thresholds?.physical?.major ?? RULES.resistanceThresholdBase),
+        mental: Number(system.thresholds?.mental?.lr ?? system.thresholds?.mental?.major ?? RULES.resistanceThresholdBase)
+      },
+      debilitating: {
+        physical: Number(system.thresholds?.physical?.lr ?? system.thresholds?.physical?.major ?? RULES.resistanceThresholdBase) * RULES.debilitatingMultiplier,
+        mental: Number(system.thresholds?.mental?.lr ?? system.thresholds?.mental?.major ?? RULES.resistanceThresholdBase) * RULES.debilitatingMultiplier
+      },
+      supernaturalResilience: Boolean(system.npc?.supernaturalResilience)
+    };
 
     context.categoryOptions = Object.entries(ECHOES_CONFIG.npcCategories).map(([value, key]) => ({
       value,
@@ -100,13 +111,13 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       label: game.i18n.localize(`ECHOES.Consequences.${value}`)
     }));
 
-    // Núcleo Echoes v1.0: PV editável, Guarda Alta e Sequelas descritivas
+    // Núcleo Echoes v2.0: PV editável, Guarda Alta, LR único, Resiliência Sobrenatural e Sequelas descritivas
     const hpDerived = system.derived?.hp ?? {
-      base: Math.max(0, Math.trunc(Number(system.hp?.base ?? RULES.hpBaseDefault))),
+      base: Math.max(0, Math.trunc(Number(system.hp?.base ?? RULES.npcHpBaseDefault))),
       giftBonus: 0,
       modifier: Number(system.hp?.modifier) || 0,
-      max: Math.max(0, Math.trunc(Number(system.hp?.base ?? RULES.hpBaseDefault))),
-      value: Math.max(0, Math.trunc(Number(system.hp?.value ?? RULES.hpBaseDefault)))
+      max: Math.max(0, Math.trunc(Number(system.hp?.base ?? RULES.npcHpBaseDefault))),
+      value: Math.max(0, Math.trunc(Number(system.hp?.value ?? RULES.npcHpBaseDefault)))
     };
     const hpMax = Math.max(0, Math.trunc(Number(hpDerived.max) || 0));
     const hpValue = clampNumber(Math.trunc(Number(hpDerived.value) || 0), 0, hpMax);

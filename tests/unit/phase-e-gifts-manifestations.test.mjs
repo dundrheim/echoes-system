@@ -108,9 +108,9 @@ describe("Fase E — Dons Completos, Múltiplos Dons Independentes e Ativações
     // Defesa Física = 9 + 2 (Reflexos) + 2 (maior entre +2 e +1) = 13 (NUNCA 14)
     expect(derived.defenses.physical.total).toBe(13);
     expect(derived.defenses.physical.manifestation).toBe(2);
-    // Atributo Efetivo +3 NÃO altera Limiares Físicos (Físico 2 -> R=1 -> permanecem 7/10/13/16)
-    expect(derived.thresholds.physical.light).toBe(7);
-    expect(derived.thresholds.physical.critical).toBe(16);
+    // Atributo Efetivo +3 NÃO altera LR Físico (Físico 2 -> RF=1 -> LR 10, Debilitante 20)
+    expect(derived.thresholds.physical.lr).toBe(10);
+    expect(derived.thresholds.physical.debilitating).toBe(20);
     // Mobilidade aprimorada coletada corretamente (+1 faixa)
     expect(derived.mobilityBonusBands).toBe(1);
 

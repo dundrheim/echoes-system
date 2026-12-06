@@ -52,7 +52,7 @@ const ROOT = path.resolve(import.meta.dirname, "..", "..");
 
 describe("Echoes v1.1.0 — 12.1 Escala de Atributos 0–5, Progressão 1–10 e Radar Chart", () => {
   it("expande escala convencional para 0–5, permite GM 6+ e valida tabela de níveis 1–10", () => {
-    expect(SYSTEM_VERSION).toBe("1.1.0");
+    expect(SYSTEM_VERSION).toBe("2.0.0");
     expect(RULES.attributeMax).toBe(5);
     expect(RULES.creationAttributeBudget).toBe(12);
     expect(RULES.creationMaxAttribute).toBe(4);
@@ -217,53 +217,52 @@ describe("Echoes v1.1.0 — 12.3 Defesas Fixas Preservadas (NUNCA multiplicadas 
   });
 });
 
-describe("Echoes v1.1.0 — 12.4 Limiares de Dano com Resistência Derivada (round(attr * 0.6))", () => {
-  it("valida TODA a tabela oficial de Atributo 0..10 -> Resistência -> Maior / Severa / Ruptura", () => {
+describe("Echoes v1.1/v2.0 — 12.4 Limiar de Resistência com Resistência Derivada (round(attr * 0.6))", () => {
+  it("valida TODA a tabela oficial de Atributo 0..10 -> Resistência -> LR / Debilitante (2×LR)", () => {
     const expectedTable = [
-      [0, 0, 9, 12, 15],
-      [1, 1, 10, 13, 16],
-      [2, 1, 10, 13, 16],
-      [3, 2, 11, 14, 17],
-      [4, 2, 11, 14, 17],
-      [5, 3, 12, 15, 18],
-      [6, 4, 13, 16, 19],
-      [7, 4, 13, 16, 19],
-      [8, 5, 14, 17, 20],
-      [9, 5, 14, 17, 20],
-      [10, 6, 15, 18, 21]
+      [0, 0, 9, 18],
+      [1, 1, 10, 20],
+      [2, 1, 10, 20],
+      [3, 2, 11, 22],
+      [4, 2, 11, 22],
+      [5, 3, 12, 24],
+      [6, 4, 13, 26],
+      [7, 4, 13, 26],
+      [8, 5, 14, 28],
+      [9, 5, 14, 28],
+      [10, 6, 15, 30]
     ];
 
-    for (const [attr, expectedR, major, severe, rupture] of expectedTable) {
+    for (const [attr, expectedR, lr, debilitating] of expectedTable) {
       expect(calculateResistance(attr)).toBe(expectedR);
       expect(calculateThresholds(attr)).toMatchObject({
         resistance: expectedR,
-        major,
-        severe,
-        rupture
+        lr,
+        debilitating
       });
     }
   });
 
-  it("soma armadura e strengthenThresholds DIRETAMENTE após Resistência (sem multiplicar por 0.6)", () => {
-    // Físico 5 + Armadura +2 -> R=3 -> 14 / 17 / 20
+  it("soma armadura e strengthenThresholds DIRETAMENTE ao LR (elevando 2×LR automaticamente)", () => {
+    // Físico 5 + Armadura +2 -> RF=3 -> LR 14, Debilitante 28
     const d1 = calculateCharacterDerived(
       { attributes: { physical: 5, reflexes: 2, spirit: 5 }, skills: {} },
       [{ type: "armor", name: "Colete Tático", system: { equipped: true, physicalThresholdBonus: 2, mentalThresholdBonus: 0 } }]
     );
     expect(d1.resistance.physical).toBe(3);
-    expect(d1.thresholds.physical).toMatchObject({ major: 14, severe: 17, rupture: 20 });
-    // Limiar mental NÃO recebe armadura física (Espírito 5 -> R=3 -> 12/15/18)
-    expect(d1.thresholds.mental).toMatchObject({ major: 12, severe: 15, rupture: 18 });
+    expect(d1.thresholds.physical).toMatchObject({ lr: 14, debilitating: 28 });
+    // Limiar mental NÃO recebe armadura física (Espírito 5 -> RM=3 -> LR 12, Debil 24)
+    expect(d1.thresholds.mental).toMatchObject({ lr: 12, debilitating: 24 });
 
-    // Físico 8 + Armadura +3 -> R=5 -> 17 / 20 / 23
+    // Físico 8 + Armadura +3 -> RF=5 -> LR 17, Debilitante 34
     const d2 = calculateCharacterDerived(
       { attributes: { physical: 8, reflexes: 2, spirit: 2 }, skills: {} },
       [{ type: "armor", name: "Blindagem Pesada", system: { equipped: true, physicalThresholdBonus: 3, mentalThresholdBonus: 0 } }]
     );
     expect(d2.resistance.physical).toBe(5);
-    expect(d2.thresholds.physical).toMatchObject({ major: 17, severe: 20, rupture: 23 });
+    expect(d2.thresholds.physical).toMatchObject({ lr: 17, debilitating: 34 });
 
-    // strengthenThresholds (+2 direto) soma direto sem passar por 0.6 (Físico 5 R=3 +2 = 14/17/20)
+    // strengthenThresholds (+2 direto) soma direto ao LR (Físico 5 RF=3 +2 -> LR 14, Debilitante 28)
     const d3 = calculateCharacterDerived(
       { attributes: { physical: 5, reflexes: 2, spirit: 2 }, skills: {} },
       [
@@ -282,13 +281,13 @@ describe("Echoes v1.1.0 — 12.4 Limiares de Dano com Resistência Derivada (rou
         }
       ]
     );
-    expect(d3.thresholds.physical).toMatchObject({ major: 14, severe: 17, rupture: 20 });
+    expect(d3.thresholds.physical).toMatchObject({ lr: 14, debilitating: 28 });
   });
 
-  it("effectiveAttribute contextual NÃO altera limiares; apenas appliesToThresholds: true eleva o atributo antes de 0.6", () => {
+  it("effectiveAttribute contextual NÃO altera LR; apenas appliesToThresholds: true eleva o atributo antes de 0.6", () => {
     const gift = { id: "g1", type: "gift", name: "Força Titânica", system: { active: true } };
 
-    // Contextual (sem appliesToThresholds): Físico 5 permanece R=3 -> 12/15/18
+    // Contextual (sem appliesToThresholds): Físico 5 permanece RF=3 -> LR 12, Debilitante 24
     const contextualMan = {
       id: "m1",
       type: "manifestation",
@@ -302,9 +301,9 @@ describe("Echoes v1.1.0 — 12.4 Limiares de Dano com Resistência Derivada (rou
       }
     };
     const dContextual = calculateCharacterDerived({ attributes: { physical: 5, reflexes: 2, spirit: 2 }, skills: {} }, [gift, contextualMan]);
-    expect(dContextual.thresholds.physical).toMatchObject({ resistance: 3, major: 12, severe: 15, rupture: 18 });
+    expect(dContextual.thresholds.physical).toMatchObject({ resistance: 3, lr: 12, debilitating: 24 });
 
-    // Explícito appliesToThresholds: true: Físico efetivo = 5 + 3 = 8 -> R=round(8*0.6)=5 -> 14/17/20
+    // Explícito appliesToThresholds: true: Físico efetivo = 5 + 3 = 8 -> RF=5 -> LR 14, Debilitante 28
     const explicitMan = {
       id: "m2",
       type: "manifestation",
@@ -318,24 +317,25 @@ describe("Echoes v1.1.0 — 12.4 Limiares de Dano com Resistência Derivada (rou
       }
     };
     const dExplicit = calculateCharacterDerived({ attributes: { physical: 5, reflexes: 2, spirit: 2 }, skills: {} }, [gift, explicitMan]);
-    expect(dExplicit.thresholds.physical).toMatchObject({ resistance: 5, major: 14, severe: 17, rupture: 20 });
+    expect(dExplicit.thresholds.physical).toMatchObject({ resistance: 5, lr: 14, debilitating: 28 });
 
     // resolveTargetThresholds respeita a mesma regra
     const thrTarget = resolveTargetThresholds(
       { type: "character", system: { attributes: { physical: 5, spirit: 2 }, overrides: {} }, items: [gift, explicitMan] },
       { damageType: "physical" }
     );
-    expect(thrTarget).toMatchObject({ resistance: 5, major: 14, severe: 17, rupture: 20 });
+    expect(thrTarget).toMatchObject({ resistance: 5, lr: 14, debilitating: 28 });
   });
 });
 
-describe("Echoes v1.1.0 — 12.5 Teto de Shifts (+5) e 33º Efeito Potencial Ofensivo (offensivePotential)", () => {
-  it("registra Potencial Ofensivo no catálogo (33 efeitos, Ofensiva e Controle, custos 1/3/6 PM)", () => {
+describe("Echoes v2.0 — 12.5 Letalidade e 33º Efeito Ampliar Letalidade (alias offensivePotential)", () => {
+  it("registra Ampliar Letalidade no catálogo (33 efeitos, Ofensiva e Controle, custos 1/3/6 PM) com alias offensivePotential", () => {
     expect(EFFECT_CATALOG).toHaveLength(33);
-    const def = getEffectDefinition("offensivePotential");
+    const def = getEffectDefinition("amplifyLethality");
     expect(def).toBeTruthy();
     expect(def.category).toBe("offensiveControl");
-    expect(searchEffectCatalog("potencial ofensivo").some((e) => e.id === "offensivePotential")).toBe(true);
+    expect(getEffectDefinition("offensivePotential")?.id).toBe("amplifyLethality");
+    expect(searchEffectCatalog("ampliar letalidade").some((e) => e.id === "amplifyLethality")).toBe(true);
 
     for (const [intensity, expectedBonus, expectedPm] of [
       ["minor", 1, 1],
@@ -423,10 +423,10 @@ describe("Echoes v1.1.0 — 12.5 Teto de Shifts (+5) e 33º Efeito Potencial Ofe
     expect(resolveEffectiveShiftCap([giftA, inactiveMan], {}).effectiveCap).toBe(5);
     expect(resolveEffectiveShiftCap([{ ...giftA, system: { active: false } }, mMajor], {}).effectiveCap).toBe(5);
 
-    // Breakdown de dano e resumo da aba Dons expõem Potencial Ofensivo corretamente
+    // Breakdown de dano e resumo da aba Dons expõem Ampliar Letalidade corretamente
     const summary = summarizeActorGiftModifiers([giftA, giftB, mMinor, mExtreme]);
-    expect(summary.categories.shiftCap.total).toBe(3);
-    expect(summary.suppressed.some((s) => s.effectType === "shiftCapBonus" && s.value === 1)).toBe(true);
+    expect(summary.categories.lethality.total).toBe(3);
+    expect(summary.suppressed.some((s) => s.effectType === "lethalityBonus" && s.value === 1)).toBe(true);
 
     const ptBR = JSON.parse(fs.readFileSync(path.join(ROOT, "lang", "pt-BR.json"), "utf8"));
     const resolveKey = (k) => k.split(".").reduce((acc, part) => acc?.[part], ptBR) ?? k;
@@ -439,19 +439,21 @@ describe("Echoes v1.1.0 — 12.5 Teto de Shifts (+5) e 33º Efeito Potencial Ofe
           weaponRollTotal: 8,
           flatDamageBonus: 1,
           shiftBonus: 7,
+          shifts: 9,
           manifestationDamageBonus: 0,
           situationalDamageBonus: 0,
           critBonusTotal: 0
         },
         hasTarget: true,
-        maxShiftBonus: 7,
-        baseShiftCap: 5,
-        shiftCapBonus: 2
+        shifts: 9,
+        effectiveLethality: 7,
+        baseLethality: 5,
+        lethalityBonus: 2
       });
       const shiftLine = breakdown.find((e) => e.signed === "+7");
       expect(shiftLine).toBeTruthy();
-      expect(shiftLine.label).toContain("Potencial Ofensivo +2");
-      expect(shiftLine.label).toContain("máx. +7");
+      expect(shiftLine.label).toContain("Ampliar Letalidade +2");
+      expect(shiftLine.label).toContain("Letalidade 7");
       expect(shiftLine.isGift).toBe(true);
     } finally {
       globalThis.game = prevGame;
@@ -485,28 +487,32 @@ describe("Echoes v1.1.0 — 12.5 Teto de Shifts (+5) e 33º Efeito Potencial Ofe
   });
 });
 
-describe("Echoes v1.1.0 — 12.6 Rebalanceamento da Escopeta (3d6+1) e Migração Segura", () => {
-  it("atualiza Escopeta oficial para 3d6+1 e preserva outras armas (Rifle 3d6, Pistola 2d8)", () => {
+describe("Echoes v2.0 — 12.6 Arsenal v2.0 (Escopeta 3d6+2 Letalidade 4, Rifle 3d6+1 Letalidade 6, Pistola 2d8+1 Letalidade 5)", () => {
+  it("valida presets e compêndio oficial v2.0 de Escopeta, Rifle de Assalto e Pistola de Serviço", () => {
     const shotgun = getWeaponPresetData("shotgun");
     expect(shotgun.system.damageFormula).toBe("3d6");
-    expect(shotgun.system.flatDamageBonus).toBe(1);
+    expect(shotgun.system.flatDamageBonus).toBe(2);
+    expect(shotgun.system.lethality).toBe(4);
 
     const rifle = getWeaponPresetData("assaultRifle");
     expect(rifle.system.damageFormula).toBe("3d6");
-    expect(rifle.system.flatDamageBonus).toBe(0);
+    expect(rifle.system.flatDamageBonus).toBe(1);
+    expect(rifle.system.lethality).toBe(6);
 
     const pistol = getWeaponPresetData("servicePistol");
     expect(pistol.system.damageFormula).toBe("2d8");
-    expect(pistol.system.flatDamageBonus).toBe(0);
+    expect(pistol.system.flatDamageBonus).toBe(1);
+    expect(pistol.system.lethality).toBe(5);
 
     const arsenal = JSON.parse(fs.readFileSync(path.join(ROOT, "packs-src", "arsenal.json"), "utf8"));
     const packShotgun = arsenal.find((w) => w.system?.presetId === "shotgun");
     expect(packShotgun.system.damageFormula).toBe("3d6");
-    expect(packShotgun.system.flatDamageBonus).toBe(1);
+    expect(packShotgun.system.flatDamageBonus).toBe(2);
+    expect(packShotgun.system.lethality).toBe(4);
   });
 
   it("migra SOMENTE escopetas oficiais não modificadas (idempotente) e nunca sobrescreve armas customizadas", () => {
-    // 1. Escopeta oficial antiga (presetId: shotgun, 3d6+2) -> migra para 3d6+1
+    // 1. Escopeta oficial antiga (presetId: shotgun, 3d6+2) -> retorna update idempotente com flag v11ShotgunMigrated
     const officialOld = {
       name: "Escopeta",
       type: "weapon",
@@ -525,7 +531,7 @@ describe("Echoes v1.1.0 — 12.6 Rebalanceamento da Escopeta (3d6+1) e Migraçã
     const r1 = buildV11ShotgunMigrationUpdate(officialOld);
     expect(r1.manualReviewCandidate).toBe(false);
     expect(r1.update).toMatchObject({
-      "system.flatDamageBonus": 1,
+      "system.flatDamageBonus": 2,
       "flags.echoes.v11ShotgunMigrated": true
     });
 

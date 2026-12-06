@@ -22,15 +22,20 @@ import { EFFECT_CATALOG } from "./services/effects-catalog.mjs";
 import { DEFAULT_WEAPON_PRESETS, getWeaponPresetData } from "./services/ranges.mjs";
 import {
   buildV11ShotgunMigrationUpdate,
+  buildV2ActorMigrationUpdate,
+  buildV2ManifestationMigrationUpdate,
+  buildV2WeaponMigrationUpdate,
   migrateWorldToV03,
   migrateWorldToV1,
+  migrateWorldToV2,
   openLegacyHpMigrationWizard
 } from "./services/migrations.mjs";
-import { calculateResistance } from "./services/calculations.mjs";
+import { calculateNpcDerived, calculateResistance, calculateResistanceThreshold } from "./services/calculations.mjs";
 import { ensureOfficialCompendiumsPopulated } from "./services/compendium-seed.mjs";
 import {
   applyAttackConsequenceDirect,
   applyV1DamagePlan,
+  applyV2DamagePlan,
   openApplyConsequenceDialog,
   openPostDamageSequelaPrompt,
   openResolveCriticalInjuryDialog
@@ -41,6 +46,7 @@ import {
   detectTargetStateDrift,
   formatResolvedDamageSummary,
   openLateTargetPickerDialog,
+  resolveDamageImpact,
   resolveRecklessAttackChoice,
   rollAttackCardDamageInPlace,
   rollDeferredUntargetedDamage
@@ -71,6 +77,7 @@ import {
   resetActorExtraAttackSceneUses,
   resetActorExtraAttackTurn,
   resolveActorExtraAttackCapability,
+  resolveEffectiveLethality,
   resolveEffectiveShiftCap,
   summarizeActorGiftModifiers,
   triggerManifestationUse
@@ -253,19 +260,35 @@ Hooks.once("init", async () => {
   Handlebars.registerHelper("echoesEq", (a, b) => a === b);
 
   // API pública utilitária do sistema para macros/GM/testes
+  let resolveReadyPromise = null;
+  const readyPromise = new Promise((resolve) => {
+    resolveReadyPromise = resolve;
+  });
+
   game.echoes = {
     version: SYSTEM_VERSION,
+    readyPromise,
+    _resolveReadyPromise: resolveReadyPromise,
     effectCatalog: EFFECT_CATALOG,
     weaponPresets: DEFAULT_WEAPON_PRESETS,
     getWeaponPresetData,
     migrateWorldToV03,
     migrateWorldToV1,
+    migrateWorldToV2,
     buildV11ShotgunMigrationUpdate,
+    buildV2ActorMigrationUpdate,
+    buildV2WeaponMigrationUpdate,
+    buildV2ManifestationMigrationUpdate,
     calculateResistance,
+    calculateResistanceThreshold,
+    calculateNpcDerived,
+    resolveDamageImpact,
+    resolveEffectiveLethality,
     resolveEffectiveShiftCap,
     openLegacyHpMigrationWizard,
     ensureOfficialCompendiumsPopulated,
     applyV1DamagePlan,
+    applyV2DamagePlan,
     classifyDamageTier,
     formatResolvedDamageSummary,
     detectTargetStateDrift,
@@ -336,13 +359,17 @@ Hooks.once("i18nInit", () => {
 });
 
 Hooks.once("ready", async () => {
-  await ensureEchoesTranslations();
-  if (game.user?.isGM) {
-    await ensureOfficialCompendiumsPopulated();
-    await migrateWorldToV03();
+  try {
+    await ensureEchoesTranslations();
+    if (game.user?.isGM) {
+      await ensureOfficialCompendiumsPopulated();
+      await migrateWorldToV2();
+    }
+    checkBroadcastDuelOnReady();
+    console.info(`Echoes | Sistema pronto v${SYSTEM_VERSION} (Foundry VTT v14)`);
+  } finally {
+    game.echoes?._resolveReadyPromise?.();
   }
-  checkBroadcastDuelOnReady();
-  console.info(`Echoes | Sistema pronto v${SYSTEM_VERSION} (Foundry VTT v14)`);
 });
 
 /**
@@ -605,7 +632,7 @@ async function clampActorHpAfterItemChange(item, options, userId) {
   if (!actor || (actor.type !== "character" && actor.type !== "npc")) return;
   if (item.type !== "gift" && item.type !== "manifestation") return;
   if (!actor.canUserModify(game.user, "update")) return;
-  const maxHp = Number(actor.system?.derived?.hp?.max ?? actor.system?.hp?.base ?? 3);
+  const maxHp = Number(actor.system?.derived?.hp?.max ?? actor.system?.hp?.base ?? (actor.type === "npc" ? RULES.npcHpBaseDefault : RULES.hpBaseDefault));
   const storedVal = Number(actor._source?.system?.hp?.value ?? actor.system?.hp?.value ?? maxHp);
   if (storedVal > maxHp) {
     await actor.update({ "system.hp.value": maxHp });

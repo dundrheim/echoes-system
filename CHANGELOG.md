@@ -2,6 +2,21 @@
 
 Todas as alterações notáveis no sistema **Echoes** para Foundry VTT serão documentadas neste arquivo.
 
+## [2.0.0] — Motor de Dano v2.0: LR Único, Degrau de 3, Golpe Debilitante, Letalidade e Arsenal v2.0 (Foundry VTT v14)
+
+### Adicionado e Alterado — Revisão Mecânica 2.0
+- **Limiar de Resistência (LR) único e Golpe Debilitante (`2×LR`):** substituídos os 3 limiares fixos (`Maior / Severa / Ruptura`) por um **Limiar de Resistência (LR)** Físico (`9 + RF + armadura + mods`) e Mental (`9 + RM + mods`), derivando automaticamente **Golpe Debilitante = `2 × LR`**. Armaduras passivas (`+0/+1/+2/+3`) elevam o LR Físico (e, consequentemente, o Golpe Debilitante em `+0/+2/+4/+6`), sem conceder Defesa ou PV.
+- **Resolução de dano em degraus de 3 e Guarda Alta (`resolveDamageImpact`):**
+  - `Dano < LR`: Guarda Alta → `0 PV` e abre a Guarda; Guarda Aberta → `1 PV` garantido e restaura Guarda Alta.
+  - `LR ≤ Dano < 2×LR`: `pvPerdidos = 1 + Math.floor((dano - LR) / 3)` (restaura Guarda Aberta).
+  - `Dano ≥ 2×LR` (**Golpe Debilitante**): causa **Downed** imediato (ou, com **Resiliência Sobrenatural**, aplica `1 + Math.floor((dano - LR) / 3)` PV sem Downed instantâneo, mantendo gatilhos de Sequela e Cicatriz Permanente).
+- **Gatilhos de Sequela e Cicatriz Permanente:** Sequela disparada quando `pvPerdidos >= 3`, Golpe Debilitante ou Downed; avaliação única de Cicatriz Permanente em Golpe Debilitante ou Downed (sem duplicação quando ambos ocorrem juntos).
+- **Novos PV base e custos de `Ampliar Pontos de Vida`:** novos personagens completos iniciam com **`5 PV`** base (referência de figurantes NPC: `2 / 3 / 4 PV`, editável livremente pelo GM). Custos de referência de `Ampliar Pontos de Vida` atualizados para **`2 / 5 / 9 PM`** (`+1 / +2 / +3 PV máx`).
+- **Letalidade individual e efeito `Ampliar Letalidade`:** substituído o cap global `+5` por propriedade `lethality` individual em armas, ataques de NPC e Manifestações `Ataque Sobrenatural` (`bonusShifts = Math.min(shifts, letalidadeEfetiva)`; Shifts reais, dado crítico `+1d6` e bônus diretos permanecem livres). Efeito #33 `Potencial Ofensivo` renomeado para **`Ampliar Letalidade`** (`amplifyLethality`, `+1/+2/+3`, `1/3/6 PM`) com alias de leitura e migração automática de `offensivePotential`.
+- **Arsenal v2.0 (15 armas calibradas):** compêndio oficial `echoes.arsenal` e `module/services/ranges.mjs` atualizados com as 15 armas oficiais v2.0 (desarmado, armas brancas, arco/besta e armas de fogo) com dano base, Letalidade e alcance efetivo calibrados.
+- **Interface e compatibilidade:** cabeçalho PC e ficha NPC atualizados para exibir `LR` + `Debil. (2×LR)` (com checkbox **Resiliência Sobrenatural** em NPCs), campo `Letalidade` em armas/manifestações/inventário, card de ataque exibindo Shifts reais vs Letalidade e LR do alvo, além de renderização defensiva para cards históricos da v1.1.
+- **Migração idempotente e não destrutiva (`schemaVersion: 4`):** preserva PV existentes de fichas v1.1, converte `lr` de NPCs, aplica fallback `lethality = 5` em armas customizadas sem tocar dano, migra `offensivePotential → amplifyLethality` e atualiza apenas cópias oficiais não modificadas.
+
 ## [1.1.0] — Atualização de Balanceamento 1.1 + Radar Chart + UX de Combate e Duelos (Foundry VTT v14)
 
 ### Adicionado e Alterado — Balanceamento 1.1

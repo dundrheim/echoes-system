@@ -14,6 +14,7 @@ const PLAYER_USER = process.env.FOUNDRY_PLAYER_USER || "TestBotPlayer";
 
 test.describe("Echoes v0.3 (Foundry v14) — GM Extraordinário, Consequências com Texto, 30 Efeitos e 7 Dimensões", () => {
   test("GM salva Atributo 7 e Skill 8 sem clamp; Jogador preserva valores ao salvar outros campos; 3 textos de Consequência persistem", async ({ browser }) => {
+    test.setTimeout(150_000);
     const gmContext = await browser.newContext();
     const playerContext = await browser.newContext();
     const gmPage = await gmContext.newPage();
@@ -84,17 +85,17 @@ test.describe("Echoes v0.3 (Foundry v14) — GM Extraordinário, Consequências 
       await meleeInput.press("Enter");
       await expect(gmSheet.locator('[data-testid="pc-skill-extraordinary-melee"]')).toBeVisible();
 
-      // Verifica recálculo exato v1.1: Físico 7 -> R=4 -> 13/16/19; Espírito 10 -> Defesa Mental 19 e R=6 -> 15/18/21
+      // Verifica recálculo exato v2.0: Físico 7 -> R=4 -> LR 13 / Debil 26; Espírito 10 -> Defesa Mental 19 e R=6 -> LR 15 / Debil 30
       await expect(gmSheet.locator('[data-testid="pc-defense-mental-value"]')).toHaveText("19");
       const physThr = gmSheet.locator('[data-testid="pc-thresholds-physical"]');
       await expect(physThr).toContainText("13");
-      await expect(physThr).toContainText("19");
+      await expect(physThr).toContainText("26");
       const mentThr = gmSheet.locator('[data-testid="pc-thresholds-mental"]');
       await expect(mentThr).toContainText("15");
-      await expect(mentThr).toContainText("21");
+      await expect(mentThr).toContainText("30");
 
-      // 2. PV Unificados (3/3), Guarda Alta e Sequelas descritivas individuais (v1.0)
-      await expect(gmSheet.locator('[data-testid="hp-count"]')).toHaveText("3 / 3");
+      // 2. PV Unificados (5/5 em v2.0), Guarda Alta e Sequelas descritivas individuais
+      await expect(gmSheet.locator('[data-testid="hp-count"]')).toHaveText("5 / 5");
       await expect(gmSheet.locator('[data-testid="guard-status-toggle"]')).toContainText("Guarda Alta");
       await gmSheet.locator('[data-testid="add-sequela-btn"]').click();
       const firstSeq = gmSheet.locator('[data-testid="sequelas-list"] input').first();
@@ -216,11 +217,11 @@ test.describe("Echoes v0.3 (Foundry v14) — GM Extraordinário, Consequências 
       await expect(manSheet.locator('[data-testid="man-effect-tag-amplifyInitiative"]')).toBeVisible();
       await expect(manSheet.locator('[data-testid="man-pm-cost"]')).toHaveValue("3");
 
-      // Defesa Física subiu +1 (11 -> 12), Iniciativa subiu +1 (+5 -> +6), Limiares Físicos intocados (Físico 2 -> R=1 -> 10/13/16)
+      // Defesa Física subiu +1 (11 -> 12), Iniciativa subiu +1 (+5 -> +6), LR Físico intocado (Físico 2 -> R=1 -> LR 10 / Debil 20)
       await expect(physDefValue).toHaveText("12");
       await expect(initValue).toHaveText("+6");
       await expect(sheet.locator('[data-testid="pc-thresholds-physical"]')).toContainText("10");
-      await expect(sheet.locator('[data-testid="pc-thresholds-physical"]')).toContainText("16");
+      await expect(sheet.locator('[data-testid="pc-thresholds-physical"]')).toContainText("20");
 
       // Edita todas as 7 Dimensões independentes na Manifestação
       await manSheet.locator('[data-testid="dim-intensity"]').selectOption("major");

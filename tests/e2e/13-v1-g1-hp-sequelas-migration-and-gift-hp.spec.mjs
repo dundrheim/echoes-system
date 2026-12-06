@@ -56,16 +56,14 @@ test.describe("Echoes v1.0 Gate G1 (Foundry v14) — PV Unificados, Limiares M/S
       const sheet = page.locator(".echoes-character-sheet").last();
       await expect(sheet).toBeVisible();
 
-      // Verifica 3/3 PV, Guarda Alta, Defesa 10, Limiares Físicos v1.1 (Físico 2 -> R=1 + armadura 2 -> 12/15/18), Mentais 10/13/16
-      await expect(sheet.locator('[data-testid="hp-count"]')).toHaveText("3 / 3");
+      // Verifica 5/5 PV (v2.0), Guarda Alta, Defesa 10, LR Físico 12 / Debil 24 (Físico 2 -> R=1 + armadura 2), LR Mental 10 / Debil 20
+      await expect(sheet.locator('[data-testid="hp-count"]')).toHaveText("5 / 5");
       await expect(sheet.locator('[data-testid="guard-status-toggle"]')).toContainText("Guarda Alta");
       await expect(sheet.locator('[data-testid="pc-defense-physical-value"]')).toHaveText("10");
       await expect(sheet.locator('[data-testid="pc-thresholds-physical"]')).toContainText("12");
-      await expect(sheet.locator('[data-testid="pc-thresholds-physical"]')).toContainText("15");
-      await expect(sheet.locator('[data-testid="pc-thresholds-physical"]')).toContainText("18");
+      await expect(sheet.locator('[data-testid="pc-thresholds-physical"]')).toContainText("24");
       await expect(sheet.locator('[data-testid="pc-thresholds-mental"]')).toContainText("10");
-      await expect(sheet.locator('[data-testid="pc-thresholds-mental"]')).toContainText("13");
-      await expect(sheet.locator('[data-testid="pc-thresholds-mental"]')).toContainText("16");
+      await expect(sheet.locator('[data-testid="pc-thresholds-mental"]')).toContainText("20");
 
       // Verifica efeito #31 increaseMaxHP (+2 PV): nunca cura ao ativar e faz clamp ao desativar
       const hpGiftCheck = await page.evaluate(async (targetId) => {
@@ -80,7 +78,7 @@ test.describe("Echoes v1.0 Gate G1 (Foundry v14) — PV Unificados, Limiares M/S
             system: {
               giftId: gift.id,
               active: true,
-              pmCost: 7,
+              pmCost: 5,
               dimensions: { activation: "passive", intensity: "major" },
               effectInstances: [
                 {
@@ -93,13 +91,13 @@ test.describe("Echoes v1.0 Gate G1 (Foundry v14) — PV Unificados, Limiares M/S
             }
           }
         ]);
-        // Ativar em 3/3 -> max 5, value CONTINUA 3 (não cura!)
+        // Ativar em 5/5 -> max 7, value CONTINUA 5 (não cura!)
         const afterEnable = {
           value: actor.system.derived.hp.value,
           max: actor.system.derived.hp.max
         };
-        // Cura narrativa para 5/5, depois desativa o Dom -> clamp para 3/3
-        await actor.update({ "system.hp.value": 5 });
+        // Cura narrativa para 7/7, depois desativa o Dom -> clamp para 5/5
+        await actor.update({ "system.hp.value": 7 });
         await gift.update({ "system.active": false });
         // Aguarda hook assíncrono de clamping persistir
         await new Promise((r) => setTimeout(r, 150));
@@ -107,22 +105,22 @@ test.describe("Echoes v1.0 Gate G1 (Foundry v14) — PV Unificados, Limiares M/S
           value: actor.system.hp.value,
           max: actor.system.derived.hp.max
         };
-        // Reativa o Dom -> max volta a 5, value CONTINUA 3 (sem exploit de cura!)
+        // Reativa o Dom -> max volta a 7, value CONTINUA 5 (sem exploit de cura!)
         await gift.update({ "system.active": true });
         await new Promise((r) => setTimeout(r, 100));
         const afterReEnable = {
           value: actor.system.hp.value,
           max: actor.system.derived.hp.max
         };
-        // Limpa o Dom para voltar a 3/3 para o teste de dano
+        // Limpa o Dom para voltar a 5/5 para o teste de dano
         await actor.deleteEmbeddedDocuments("Item", [man.id, gift.id]);
         await new Promise((r) => setTimeout(r, 100));
         return { afterEnable, afterDisable, afterReEnable };
       }, target.id);
 
-      expect(hpGiftCheck.afterEnable).toEqual({ value: 3, max: 5 });
-      expect(hpGiftCheck.afterDisable).toEqual({ value: 3, max: 3 });
-      expect(hpGiftCheck.afterReEnable).toEqual({ value: 3, max: 5 });
+      expect(hpGiftCheck.afterEnable).toEqual({ value: 5, max: 7 });
+      expect(hpGiftCheck.afterDisable).toEqual({ value: 5, max: 5 });
+      expect(hpGiftCheck.afterReEnable).toEqual({ value: 5, max: 7 });
 
       // Abre aba de chat
       const chatTabBtn = page.locator('#sidebar-tabs [data-tab="chat"], menu [data-tab="chat"]').first();
@@ -170,25 +168,26 @@ test.describe("Echoes v1.0 Gate G1 (Foundry v14) — PV Unificados, Limiares M/S
 
       const dlg1 = page.locator(".echoes-dialog").last();
       await expect(dlg1.locator('[data-testid="apply-consequence-dialog"]')).toBeVisible();
-      // Garante ausência de mitigação por PD em v1.0
+      // Garante ausência de mitigação por PD em v2.0
       await expect(dlg1.locator('[data-testid="apply-mitigate-pd"]')).toHaveCount(0);
-      await dlg1.locator('[data-testid="apply-severity-select"]').selectOption("major");
+      await dlg1.locator('[data-testid="apply-severity-select"]').selectOption("normal");
+      await dlg1.locator('[data-testid="apply-pv-override"]').fill("1");
       await dlg1.locator('button[data-action="apply"]').click();
 
-      await expect(sheet.locator('[data-testid="hp-count"]')).toHaveText("2 / 3");
+      await expect(sheet.locator('[data-testid="hp-count"]')).toHaveText("4 / 5");
 
       // Verifica edição livre de PV Base pelo GM em PC (sem curar automaticamente e sem teto)
       const baseHpInput = sheet.locator('[data-testid="hp-base-input"]');
       await expect(baseHpInput).toBeVisible();
-      await baseHpInput.fill("6");
+      await baseHpInput.fill("8");
       await baseHpInput.press("Enter");
-      await expect(sheet.locator('[data-testid="hp-count"]')).toHaveText("2 / 6");
-      // Restaura base para 3 (PV atual 2 permanece intacto)
-      await baseHpInput.fill("3");
+      await expect(sheet.locator('[data-testid="hp-count"]')).toHaveText("4 / 8");
+      // Restaura base para 5 (PV atual 4 permanece intacto)
+      await baseHpInput.fill("5");
       await baseHpInput.press("Enter");
-      await expect(sheet.locator('[data-testid="hp-count"]')).toHaveText("2 / 3");
+      await expect(sheet.locator('[data-testid="hp-count"]')).toHaveText("4 / 5");
 
-      // 2. Ataque mental (Severa = -2 PV + Downed simultâneo): fluxo direto de 1 clique aplica imediatamente
+      // 2. Ataque mental (Golpe Debilitante >= 20 -> Downed imediato): fluxo direto de 1 clique aplica imediatamente
       //    e abre APENAS UMA janela compacta perguntando se deseja registrar Sequela
       await page.evaluate(
         async ({ attackerId, targetId }) => {
@@ -204,7 +203,7 @@ test.describe("Echoes v1.0 Gate G1 (Foundry v14) — PV Unificados, Limiares M/S
                 attributeId: "reflexes",
                 skillId: "ranged",
                 damageFormula: "1d6",
-                flatDamageBonus: 12,
+                flatDamageBonus: 22,
                 damageType: "mental"
               }
             }
@@ -227,12 +226,12 @@ test.describe("Echoes v1.0 Gate G1 (Foundry v14) — PV Unificados, Limiares M/S
       await applyBtn2.click();
 
       // Dano aplicado IMEDIATAMENTE antes de responder a janela de Sequela (sem janela intermediária de config)
-      await expect(sheet.locator('[data-testid="hp-count"]')).toHaveText("0 / 3");
+      await expect(sheet.locator('[data-testid="hp-count"]')).toHaveText("0 / 5");
       await expect(sheet.locator('[data-testid="status-downed-badge"]')).toBeVisible();
       await expect(sheet.locator('[data-testid="critical-injuries-bar"]')).toBeVisible();
       await expect(page.locator('[data-testid="apply-consequence-dialog"]')).toHaveCount(0);
 
-      // Apenas 1 janela compacta de Sequela aberta (mesmo com Severa + Downed simultâneos)
+      // Apenas 1 janela compacta de Sequela aberta (mesmo com Golpe Debilitante + Downed simultâneos)
       const seqPrompt = page.locator('[data-testid="post-damage-sequela-dialog"]');
       await expect(seqPrompt).toHaveCount(1);
       await expect(seqPrompt).toBeVisible();
@@ -247,7 +246,7 @@ test.describe("Echoes v1.0 Gate G1 (Foundry v14) — PV Unificados, Limiares M/S
       await reloadAndWaitReady(page);
       await openActorSheet(page, target.id);
       const reloadedSheet = page.locator(".echoes-character-sheet").last();
-      await expect(reloadedSheet.locator('[data-testid="hp-count"]')).toHaveText("0 / 3");
+      await expect(reloadedSheet.locator('[data-testid="hp-count"]')).toHaveText("0 / 5");
       await expect(reloadedSheet.locator('[data-testid="sequelas-list"] input').first()).toHaveValue("Choque dissociativo severo");
 
       expect(errors.consoleErrors, `Console errors: ${errors.consoleErrors.join("; ")}`).toEqual([]);
@@ -311,9 +310,9 @@ test.describe("Echoes v1.0 Gate G1 (Foundry v14) — PV Unificados, Limiares M/S
       await expect(wizard.locator('[data-testid="mig-sequela-desc"]')).toHaveValue(/Trauma legado da Operação Zero/);
       await wizard.locator('button[data-action="confirm"]').click();
 
-      // Banner desaparece, PV = 1/3, Sequela criada e backup preservado!
+      // Banner desaparece, PV = 1/5, Sequela criada e backup preservado!
       await expect(sheet.locator('[data-testid="hp-migration-pending-banner"]')).toHaveCount(0);
-      await expect(sheet.locator('[data-testid="hp-count"]')).toHaveText("1 / 3");
+      await expect(sheet.locator('[data-testid="hp-count"]')).toHaveText("1 / 5");
       await expect(sheet.locator('[data-testid="sequelas-list"] input').first()).toContainText("");
 
       const afterWizard = await page.evaluate((actorId) => {

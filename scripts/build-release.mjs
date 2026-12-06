@@ -142,38 +142,20 @@ async function main() {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 
-  const releaseNotes = `# Echoes v${version} — Alpha Consolidado (Foundry VTT v14)
+  const changelogPath = path.join(ROOT, "CHANGELOG.md");
+  let versionSection = "";
+  if (fs.existsSync(changelogPath)) {
+    const rawChangelog = fs.readFileSync(changelogPath, "utf-8");
+    const escapedVer = version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const match = rawChangelog.match(new RegExp(`## \\[${escapedVer}\\][\\s\\S]*?(?=\\n## \\[|$)`));
+    if (match) versionSection = match[0].trim();
+  }
 
-Versão candidata Alpha do sistema nativo **Echoes** para **Foundry VTT v14** (verificado na \`${manifest.compatibility.verified}\`), consolidando todas as Fases A–H e a revisão v0.3.
+  const releaseNotes = `# Echoes v${version} (Foundry VTT v14)
 
-## Principais novidades (Fases D–H)
+Versão oficial do sistema nativo **Echoes** para **Foundry VTT v14** (verificado na \`${manifest.compatibility.verified}\`).
 
-### 1. Compêndios Oficiais LevelDB e Inventário (H1)
-- 3 compêndios oficiais montados no Foundry v14: **Arsenal — Echoes** (8 armas v0.3), **Armaduras — Echoes** (4 armaduras nos Limiares) e **Equipamentos — Echoes** (8 itens de campo).
-- Arrastar e soltar no Inventário cria cópia independente editável sem alterar o compêndio; criação manual de armas personalizadas preservada (sem dropdown de presets).
-
-### 2. Usabilidade e Fidelidade Foundry v14 (H1)
-- **15 Skills ordenadas alfabeticamente em pt-BR** na ficha e nos diálogos, mantendo 100% dos IDs canônicos internos intactos.
-- **Modo de rolagem nativo do chat (\`core.messageMode\`):** removido seletor redundante dos diálogos Echoes; todas as rolagens obedecem ao modo nativo ativo no chat v14 (\`public\`, \`gm\`, \`blind\`, \`self\`).
-- **Propagação ao vivo de renomeação:** renomear Actors ou Tokens atualiza imediatamente janelas/diálogos abertos (ataque, rolagem, consequência, Death Save, Medicina, Painel Tático e Arena de Duelos) sem perder dados preenchidos nem alterar cards históricos no chat.
-
-### 3. Níveis de Experiência de Agente 1–10 e Death Save = 2 PD (H2)
-- Progressão de **Nível de Agente (1–10)** independente da Classe/Patente MI13, com orçamentos automáticos (\`7/18\` no Nível 1 até \`11/36\` no Nível 10), liberação de Skill 5 a partir do Nível 2, redução de nível não destrutiva com alerta de orçamento excedido e liberdade total para valores extraordinários do GM.
-- **Rerrolagem de Death Save atualizada para 2 PD** (com bloqueio em 0 ou 1 PD, confirmação atômica e proteção anti-duplo-gasto); demais custos de PD preservados (\`1 PD\` teste 2d6 / detalhe narrativo; \`2 PD\` mitigação de consequência).
-
-### 4. Duelos 1.0 Multiplayer — Espectadores, Popups e Histórico Narrativo (G + H3)
-- Arena dedicada (\`ApplicationV2\`) com escolhas secretas ponto-a-ponto via \`CONFIG.queries\` (zero vazamento antes da revelação simultânea).
-- **Popup/Toast dedicado por Troca** (deduplicado por \`exchangeId\`, não reaparece após F5).
-- **Modo Espectador (\`Mostrar Duelo para Todos\`):** controle do GM que abre e sincroniza o duelo em modo somente leitura para todos os clientes conectados sem vazar escolhas secretas.
-- **Controle de Chat por Troca (\`Publicar resumos das Trocas no Chat\`):** toggle do GM com idempotência garantida (máx. 1 card autoritativo por Troca).
-- **Histórico narrativo determinístico em português** destacando vencedor, totais, margens, bônus de postura/aposta, Momentum e Tensão.
-
-### 5. Combate v0.3, Consequências, Dons e Tática (A–F)
-- Armaduras nos 4 Limiares (\`L/M/S/C\`), dano sem Atributo, tiros Engajados (\`-1\`/\`-2\`), agravamento em cadeia nos 3 slots compartilhados, Downed, Medicina (\`Dif. 13\`), 30 efeitos modulares + 7 Dimensões em múltiplos Dons independentes e Painel Tático integrado ao Combat Tracker v14.
-
-## Limitações conhecidas
-- **Efeitos sobrenaturais narrativos:** efeitos puramente narrativos da biblioteca de 30 efeitos (Voo, Ilusão, Teletransporte, Invocação, etc.) são cadastrados com transparência como \`Manual\`, sem automação fictícia.
-- **Migração de mundos existentes:** migrações automáticas são idempotentes e não destrutivas (adicionam \`level: 1\` em PCs legados sem tocar atributos, skills, Dons ou itens homebrew). Faça backup antes de atualizar mundos de campanha.
+${versionSection || `Consulte o \`CHANGELOG.md\` para a lista completa de mudanças da versão ${version}.`}
 
 ## Instalação no Foundry VTT v14
 - **Manifest URL:** \`${manifest.manifest}\`

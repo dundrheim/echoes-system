@@ -369,7 +369,7 @@
         },
         "increaseMaxHP": {
           "label": "Ampliar Pontos de Vida",
-          "description": "Aumenta o máximo de PV em +1/+2/+3 (referência experimental 3/7/12 PM, incluindo passivo). Nunca cura ao ativar."
+          "description": "Aumenta o máximo de PV em +1/+2/+3 (referência experimental 2/5/9 PM, incluindo passivo). Nunca cura ao ativar."
         },
         "supernaturalAttack": {
           "label": "Ataque Sobrenatural",
@@ -407,9 +407,13 @@
           "label": "Ataque Adicional",
           "description": "Durante uma Ação Principal usada para atacar, permite 1 ataque extra opcional com −2 no acerto: Menor (1/cena, 3 PM), Maior (2/cena, 6 PM) ou Extrema (1/turno, 9 PM — já inclui passividade). Máx. 1/turno."
         },
+        "amplifyLethality": {
+          "label": "Ampliar Letalidade",
+          "description": "Amplia a Letalidade (limite de conversão de Shifts em dano) em ataques compatíveis: Menor (+1, 1 PM), Maior (+2, 3 PM) ou Extrema (+3, 6 PM). Não concede acerto nem dano direto."
+        },
         "offensivePotential": {
-          "label": "Potencial Ofensivo",
-          "description": "Amplia o limite máximo de bônus de dano proveniente dos Shifts em ataques compatíveis: Menor (+1 → máx. 6, 1 PM), Maior (+2 → máx. 7, 3 PM) ou Extrema (+3 → máx. 8, 6 PM). Não concede acerto nem dano direto."
+          "label": "Ampliar Letalidade",
+          "description": "Alias legado de Potencial Ofensivo — amplia a Letalidade em +1/+2/+3."
         },
         "enhancedMobility": {
           "label": "Mobilidade Aprimorada",
@@ -1102,11 +1106,14 @@
         "rupture": "Ruptura"
       },
       "tiers": {
-        "belowMajor": "Abaixo de Maior",
+        "belowLr": "Abaixo do LR",
+        "normal": "Dano Normal (≥ LR)",
+        "debilitating": "Golpe Debilitante (≥ 2×LR)",
+        "belowMajor": "Abaixo do LR",
         "guardOpened": "Guarda Aberta (0 PV)",
         "major": "Maior (−1 PV)",
         "severe": "Severa (−2 PV + Sequela)",
-        "rupture": "Ruptura (Downed)",
+        "rupture": "Golpe Debilitante (Downed)",
         "miss": "Errou (Restaura Guarda)"
       },
       "previewHpChange": "PV: {before}/{max} → {after}/{max}",
@@ -1134,6 +1141,7 @@
       "permanentScarsPlaceholder": "Descreva cicatrizes físicas, traumas duradouros ou marcas sobrenaturais permanentes...",
       "downedReasons": {
         "hpZero": "PV reduzidos a 0",
+        "debilitating": "Golpe Debilitante (≥ 2×LR — Cicatriz Permanente pendente)",
         "rupture": "Limiar de Ruptura atingido (Ferimento Permanente pendente)",
         "manual": "Marcado manualmente pelo Mestre"
       },
@@ -1212,10 +1220,35 @@
       "duelStageBonusBadge": "Vantagem +{bonus}",
       "duelExperimentalTensionBadge": "Tensão 9 (Experimental)"
     },
+    "V2": {
+      "physicalLrLabel": "LR Físico",
+      "mentalLrLabel": "LR Mental",
+      "lrShort": "LR",
+      "lrSectionTitle": "Limiar de Resistência (LR)",
+      "debilitatingLabel": "Golpe Debilitante",
+      "debilitatingShort": "Debil.",
+      "debilitatingTooltip": "Golpe Debilitante (2 × LR): causa Downed imediato (ou dano escalável com Resiliência Sobrenatural).",
+      "lrPhysicalTooltip": "Limiar de Resistência Físico: 9 + RF ({rf}) + armadura + Dons. Degrau de 3 pontos por PV.",
+      "lrMentalTooltip": "Limiar de Resistência Mental: 9 + RM ({rm}) + Dons. Degrau de 3 pontos por PV.",
+      "targetLrLabel": "Resistência do Alvo",
+      "lethalityLabel": "Letalidade",
+      "lethalityShort": "Let.",
+      "lethalityTooltip": "Limite máximo de Shifts convertidos em dano adicional para esta arma ou ataque (ampliável por Ampliar Letalidade).",
+      "supernaturalResilienceLabel": "Resiliência Sobrenatural",
+      "supernaturalResilienceTooltip": "Não sofre Downed instantâneo por Golpe Debilitante (2×LR); recebe dano normal em degraus de 3 mantendo Sequela e Cicatriz Permanente.",
+      "pvLossOverrideLabel": "PV a perder",
+      "sequelaPromptReasonDebilitating": "Golpe Debilitante atingido (≥ 2×LR)",
+      "previewGuardGuaranteedHit": "Guarda Aberta: garante 1 PV mesmo abaixo do LR",
+      "tiers": {
+        "belowLr": "Abaixo do LR (Guarda)",
+        "normal": "Dano Normal (Degrau de 3)",
+        "debilitating": "Golpe Debilitante (≥ 2×LR)"
+      }
+    },
     "Settings": {
       "maxShiftDamageBonus": {
-        "name": "Bônus máximo de dano por Shifts",
-        "hint": "Teto base de dano adicional proveniente de Shifts em um acerto (padrão: +5; pode ser ampliado por Potencial Ofensivo)."
+        "name": "Letalidade padrão de fallback",
+        "hint": "Valor de referência para itens legados sem Letalidade definida (padrão v2.0: 5; cada arma possui sua própria Letalidade)."
       },
       "recklessAttackBonus": {
         "name": "Bônus de Ataque Inconsequente (Experimental)",

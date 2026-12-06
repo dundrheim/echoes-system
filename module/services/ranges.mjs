@@ -1,11 +1,12 @@
 import { RANGE_BANDS, RULES } from "../constants.mjs";
 
 /**
- * Serviços puros de distâncias abstratas (5 faixas ordenadas) e tabela de presets de armas v0.3.0.
+ * Serviços puros de distâncias abstratas (5 faixas ordenadas) e tabela oficial do Arsenal v2.0 (15 armas).
  * Sem dependência de globais do Foundry para testes unitários isolados.
  *
- * Tabela oficial v0.3 (Parte I, seção 1.4):
- * - damageFormula contém apenas os dados; flatDamageBonus separado (nunca somar Atributo no dano).
+ * Tabela oficial v2.0 (Spec §2.6):
+ * - `damageFormula` contém apenas os dados; `flatDamageBonus` separado (nunca somar Atributo no dano).
+ * - Cada arma define sua própria `lethality` (limite individual de conversão de Shifts em dano).
  */
 
 export const DEFAULT_WEAPON_PRESETS = Object.freeze({
@@ -17,44 +18,152 @@ export const DEFAULT_WEAPON_PRESETS = Object.freeze({
     attributeId: "physical",
     skillId: "unarmed",
     damageFormula: "1d6",
-    flatDamageBonus: 1,
+    flatDamageBonus: 4,
+    lethality: 3,
+    range: "immediate",
+    damageType: "physical"
+  }),
+  brassKnuckles: Object.freeze({
+    id: "brassKnuckles",
+    name: "Soco Inglês / Luva Tática",
+    category: "unarmed",
+    firearmSize: null,
+    attributeId: "physical",
+    skillId: "unarmed",
+    damageFormula: "2d4",
+    flatDamageBonus: 4,
+    lethality: 3,
     range: "immediate",
     damageType: "physical"
   }),
   combatKnife: Object.freeze({
     id: "combatKnife",
-    name: "Faca de Combate",
+    name: "Faca de Combate / Adaga",
     category: "melee",
     firearmSize: null,
     attributeId: "physical",
     skillId: "melee",
     damageFormula: "2d4",
-    flatDamageBonus: 2,
+    flatDamageBonus: 3,
+    lethality: 4,
+    range: "immediate",
+    damageType: "physical"
+  }),
+  tacticalBaton: Object.freeze({
+    id: "tacticalBaton",
+    name: "Bastão Tático / Porrete",
+    category: "melee",
+    firearmSize: null,
+    attributeId: "physical",
+    skillId: "melee",
+    damageFormula: "1d8",
+    flatDamageBonus: 4,
+    lethality: 3,
     range: "immediate",
     damageType: "physical"
   }),
   longsword: Object.freeze({
     id: "longsword",
-    name: "Espada Longa / Machado",
+    name: "Espada / Machete / Machado",
     category: "melee",
     firearmSize: null,
     attributeId: "physical",
     skillId: "melee",
     damageFormula: "2d6",
-    flatDamageBonus: 1,
+    flatDamageBonus: 3,
+    lethality: 4,
     range: "immediate",
+    damageType: "physical"
+  }),
+  twoHandedWeapon: Object.freeze({
+    id: "twoHandedWeapon",
+    name: "Machado 2M / Marreta / Lança",
+    category: "melee",
+    firearmSize: null,
+    attributeId: "physical",
+    skillId: "melee",
+    damageFormula: "2d6",
+    flatDamageBonus: 4,
+    lethality: 4,
+    range: "immediate",
+    damageType: "physical"
+  }),
+  compoundBow: Object.freeze({
+    id: "compoundBow",
+    name: "Arco Composto / Besta",
+    category: "rangedSpecial",
+    firearmSize: "long",
+    attributeId: "reflexes",
+    skillId: "ranged",
+    damageFormula: "2d6",
+    flatDamageBonus: 3,
+    lethality: 5,
+    range: "medium",
+    damageType: "physical"
+  }),
+  compactPistol: Object.freeze({
+    id: "compactPistol",
+    name: "Pistola Compacta / Revólver .38",
+    category: "firearm",
+    firearmSize: "short",
+    attributeId: "reflexes",
+    skillId: "ranged",
+    damageFormula: "2d6",
+    flatDamageBonus: 2,
+    lethality: 5,
+    range: "short",
     damageType: "physical"
   }),
   servicePistol: Object.freeze({
     id: "servicePistol",
-    name: "Pistola de Serviço",
+    name: "Pistola de Serviço (9mm / .45)",
     category: "firearm",
     firearmSize: "short",
     attributeId: "reflexes",
     skillId: "ranged",
     damageFormula: "2d8",
-    flatDamageBonus: 0,
+    flatDamageBonus: 1,
+    lethality: 5,
     range: "medium",
+    damageType: "physical"
+  }),
+  magnumPistol: Object.freeze({
+    id: "magnumPistol",
+    name: "Pistola Magnum (.357 / .44)",
+    category: "firearm",
+    firearmSize: "short",
+    attributeId: "reflexes",
+    skillId: "ranged",
+    damageFormula: "2d8",
+    flatDamageBonus: 2,
+    lethality: 5,
+    range: "medium",
+    damageType: "physical"
+  }),
+  submachineGun: Object.freeze({
+    id: "submachineGun",
+    name: "Submetralhadora (SMG)",
+    category: "firearm",
+    firearmSize: "long",
+    attributeId: "reflexes",
+    skillId: "ranged",
+    damageFormula: "2d8",
+    flatDamageBonus: 2,
+    lethality: 6,
+    range: "medium",
+    damageType: "physical"
+  }),
+  shotgun: Object.freeze({
+    id: "shotgun",
+    name: "Escopeta (Calibre 12)",
+    category: "firearm",
+    firearmSize: "long",
+    attributeId: "reflexes",
+    skillId: "ranged",
+    damageFormula: "3d6",
+    flatDamageBonus: 2,
+    lethality: 4,
+    range: "short",
     damageType: "physical"
   }),
   assaultRifle: Object.freeze({
@@ -65,31 +174,34 @@ export const DEFAULT_WEAPON_PRESETS = Object.freeze({
     attributeId: "reflexes",
     skillId: "ranged",
     damageFormula: "3d6",
-    flatDamageBonus: 0,
+    flatDamageBonus: 1,
+    lethality: 6,
     range: "long",
     damageType: "physical"
   }),
-  shotgun: Object.freeze({
-    id: "shotgun",
-    name: "Escopeta",
+  sniperRifle: Object.freeze({
+    id: "sniperRifle",
+    name: "Rifle de Precisão (Sniper)",
     category: "firearm",
     firearmSize: "long",
     attributeId: "reflexes",
     skillId: "ranged",
     damageFormula: "3d6",
-    flatDamageBonus: 1,
-    range: "short",
+    flatDamageBonus: 3,
+    lethality: 7,
+    range: "veryLong",
     damageType: "physical"
   }),
   antimaterielRifle: Object.freeze({
     id: "antimaterielRifle",
-    name: "Rifle Antimaterial",
+    name: "Rifle Antimaterial (.50)",
     category: "firearm",
     firearmSize: "long",
     attributeId: "reflexes",
     skillId: "ranged",
     damageFormula: "4d6",
-    flatDamageBonus: 2,
+    flatDamageBonus: 3,
+    lethality: 8,
     range: "veryLong",
     damageType: "physical"
   })
@@ -147,8 +259,8 @@ export function evaluateRange(weaponRange, targetRange, { gmOverride = false } =
 }
 
 /**
- * Retorna os dados completos de um preset oficial de arma v0.3.0.
- * `usesAttributeInDamage` permanece sempre `false` na v0.3.
+ * Retorna os dados completos de um preset oficial de arma v2.0.0.
+ * `usesAttributeInDamage` permanece sempre `false`.
  */
 export function getWeaponPresetData(presetId) {
   const preset = DEFAULT_WEAPON_PRESETS[presetId];
@@ -164,6 +276,7 @@ export function getWeaponPresetData(presetId) {
       skillId: preset.skillId,
       damageFormula: preset.damageFormula,
       flatDamageBonus: preset.flatDamageBonus,
+      lethality: preset.lethality,
       range: preset.range,
       damageType: preset.damageType,
       usesAttributeInDamage: false

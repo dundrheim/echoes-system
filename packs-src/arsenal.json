@@ -5,9 +5,9 @@
     "type": "weapon",
     "img": "systems/echoes/assets/icons/weapon.svg",
     "system": {
-      "schemaVersion": 2,
+      "schemaVersion": 4,
       "presetId": "unarmedStrike",
-      "description": "Golpe desarmado convencional (soco, chute, cotovelada ou joelhada). Regra v0.3: sem bônus de Atributo diretamente no dano.",
+      "description": "Golpe desarmado convencional (soco, chute, cotovelada ou joelhada). Não-letal opcional.",
       "equipped": true,
       "quantity": 1,
       "category": "unarmed",
@@ -15,31 +15,69 @@
       "skillId": "unarmed",
       "attributeId": "physical",
       "damageFormula": "1d6",
-      "flatDamageBonus": 1,
+      "flatDamageBonus": 4,
+      "lethality": 3,
       "attackBonus": null,
       "range": "immediate",
       "damageType": "physical",
       "usesAttributeInDamage": false,
-      "traits": ["desarmado"],
+      "traits": ["desarmado", "nao-letal-opcional"],
       "tags": ["arsenal-echoes", "corpo-a-corpo"],
-      "notes": ""
+      "notes": "Não-letal opcional."
     },
     "flags": {
       "echoes": {
         "compendiumPack": "arsenal",
-        "officialCatalog": true
+        "officialCatalog": true,
+        "catalogId": "echWpnUnarmed001",
+        "v2WeaponMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnKnuckle009",
+    "name": "Soco Inglês / Luva Tática",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 4,
+      "presetId": "brassKnuckles",
+      "description": "Manopla metálica ou luva reforçada com proteção de impacto para Combate Desarmado.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "unarmed",
+      "firearmSize": null,
+      "skillId": "unarmed",
+      "attributeId": "physical",
+      "damageFormula": "2d4",
+      "flatDamageBonus": 4,
+      "lethality": 3,
+      "attackBonus": null,
+      "range": "immediate",
+      "damageType": "physical",
+      "usesAttributeInDamage": false,
+      "traits": ["desarmado", "contundente"],
+      "tags": ["arsenal-echoes", "corpo-a-corpo"],
+      "notes": "Combate Desarmado."
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnKnuckle009",
+        "v2WeaponMigrated": true
       }
     }
   },
   {
     "_id": "echWpnKnife00002",
-    "name": "Faca de Combate",
+    "name": "Faca de Combate / Adaga",
     "type": "weapon",
     "img": "systems/echoes/assets/icons/weapon.svg",
     "system": {
-      "schemaVersion": 2,
+      "schemaVersion": 4,
       "presetId": "combatKnife",
-      "description": "Lâmina tática curta de emprego rápido em distância Imediata.",
+      "description": "Lâmina tática curta de emprego rápido. Discreta; pode ser arremessada em alcance Curta.",
       "equipped": false,
       "quantity": 1,
       "category": "melee",
@@ -47,31 +85,69 @@
       "skillId": "melee",
       "attributeId": "physical",
       "damageFormula": "2d4",
-      "flatDamageBonus": 2,
+      "flatDamageBonus": 3,
+      "lethality": 4,
       "attackBonus": null,
       "range": "immediate",
       "damageType": "physical",
       "usesAttributeInDamage": false,
-      "traits": ["leve", "ocultavel"],
+      "traits": ["discreta", "arremesso-curta"],
       "tags": ["arsenal-echoes", "arma-branca"],
-      "notes": ""
+      "notes": "Discreta; arremesso Curta."
     },
     "flags": {
       "echoes": {
         "compendiumPack": "arsenal",
-        "officialCatalog": true
+        "officialCatalog": true,
+        "catalogId": "echWpnKnife00002",
+        "v2WeaponMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnBaton00010",
+    "name": "Bastão Tático / Porrete",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 4,
+      "presetId": "tacticalBaton",
+      "description": "Bastão retrátil policial ou porrete contundente. Não-letal opcional.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "melee",
+      "firearmSize": null,
+      "skillId": "melee",
+      "attributeId": "physical",
+      "damageFormula": "1d8",
+      "flatDamageBonus": 4,
+      "lethality": 3,
+      "attackBonus": null,
+      "range": "immediate",
+      "damageType": "physical",
+      "usesAttributeInDamage": false,
+      "traits": ["contundente", "nao-letal-opcional"],
+      "tags": ["arsenal-echoes", "arma-branca"],
+      "notes": "Não-letal opcional."
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnBaton00010",
+        "v2WeaponMigrated": true
       }
     }
   },
   {
     "_id": "echWpnSword00003",
-    "name": "Espada Longa",
+    "name": "Espada / Machete / Machado",
     "type": "weapon",
     "img": "systems/echoes/assets/icons/weapon.svg",
     "system": {
-      "schemaVersion": 2,
+      "schemaVersion": 4,
       "presetId": "longsword",
-      "description": "Lâmina longa balanceada para combate corpo a corpo intenso.",
+      "description": "Arma branca balanceada de uma mão para combate corpo a corpo intenso.",
       "equipped": false,
       "quantity": 1,
       "category": "melee",
@@ -79,31 +155,34 @@
       "skillId": "melee",
       "attributeId": "physical",
       "damageFormula": "2d6",
-      "flatDamageBonus": 1,
+      "flatDamageBonus": 3,
+      "lethality": 4,
       "attackBonus": null,
       "range": "immediate",
       "damageType": "physical",
       "usesAttributeInDamage": false,
-      "traits": ["cortante"],
+      "traits": ["uma-mao", "cortante"],
       "tags": ["arsenal-echoes", "arma-branca"],
-      "notes": ""
+      "notes": "Uma mão."
     },
     "flags": {
       "echoes": {
         "compendiumPack": "arsenal",
-        "officialCatalog": true
+        "officialCatalog": true,
+        "catalogId": "echWpnSword00003",
+        "v2WeaponMigrated": true
       }
     }
   },
   {
     "_id": "echWpnAxe0000004",
-    "name": "Machado",
+    "name": "Machado 2M / Marreta / Lança",
     "type": "weapon",
     "img": "systems/echoes/assets/icons/weapon.svg",
     "system": {
-      "schemaVersion": 2,
-      "presetId": "axe",
-      "description": "Machado de combate pesado de alto impacto em distância Imediata.",
+      "schemaVersion": 4,
+      "presetId": "twoHandedWeapon",
+      "description": "Arma branca pesada de duas mãos de alto impacto físico.",
       "equipped": false,
       "quantity": 1,
       "category": "melee",
@@ -111,31 +190,104 @@
       "skillId": "melee",
       "attributeId": "physical",
       "damageFormula": "2d6",
-      "flatDamageBonus": 1,
+      "flatDamageBonus": 4,
+      "lethality": 4,
       "attackBonus": null,
       "range": "immediate",
       "damageType": "physical",
       "usesAttributeInDamage": false,
-      "traits": ["pesado"],
+      "traits": ["duas-maos", "pesada"],
       "tags": ["arsenal-echoes", "arma-branca"],
-      "notes": ""
+      "notes": "Duas mãos."
     },
     "flags": {
       "echoes": {
         "compendiumPack": "arsenal",
-        "officialCatalog": true
+        "officialCatalog": true,
+        "catalogId": "echWpnAxe0000004",
+        "v2WeaponMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnBow0000012",
+    "name": "Arco Composto / Besta",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 4,
+      "presetId": "compoundBow",
+      "description": "Arma de projéteis silenciosa de alcance Médio (−2 no acerto se Engajado).",
+      "equipped": false,
+      "quantity": 1,
+      "category": "rangedSpecial",
+      "firearmSize": "long",
+      "skillId": "ranged",
+      "attributeId": "reflexes",
+      "damageFormula": "2d6",
+      "flatDamageBonus": 3,
+      "lethality": 5,
+      "attackBonus": null,
+      "range": "medium",
+      "damageType": "physical",
+      "usesAttributeInDamage": false,
+      "traits": ["silenciosa", "duas-maos"],
+      "tags": ["arsenal-echoes", "a-distancia"],
+      "notes": "Silenciosa; −2 Engajado."
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnBow0000012",
+        "v2WeaponMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnCompact013",
+    "name": "Pistola Compacta / Revólver .38",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 4,
+      "presetId": "compactPistol",
+      "description": "Arma curta ocultável para porte velado em alcance Curto (−1 no acerto se Engajado).",
+      "equipped": false,
+      "quantity": 1,
+      "category": "firearm",
+      "firearmSize": "short",
+      "skillId": "ranged",
+      "attributeId": "reflexes",
+      "damageFormula": "2d6",
+      "flatDamageBonus": 2,
+      "lethality": 5,
+      "attackBonus": null,
+      "range": "short",
+      "damageType": "physical",
+      "usesAttributeInDamage": false,
+      "traits": ["arma-curta", "ocultavel"],
+      "tags": ["arsenal-echoes", "arma-de-fogo"],
+      "notes": "Ocultável; −1 Engajado."
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnCompact013",
+        "v2WeaponMigrated": true
       }
     }
   },
   {
     "_id": "echWpnPistol0005",
-    "name": "Pistola de Serviço",
+    "name": "Pistola de Serviço (9mm / .45)",
     "type": "weapon",
     "img": "systems/echoes/assets/icons/weapon.svg",
     "system": {
-      "schemaVersion": 2,
+      "schemaVersion": 4,
       "presetId": "servicePistol",
-      "description": "Pistola semiautomática padrão de agentes MI13/C.O.P.S. Arma de fogo curta (−1 no acerto se Engajado).",
+      "description": "Pistola semiautomática padrão de agentes MI13/C.O.P.S. Arma curta (−1 no acerto se Engajado).",
       "equipped": false,
       "quantity": 1,
       "category": "firearm",
@@ -143,19 +295,127 @@
       "skillId": "ranged",
       "attributeId": "reflexes",
       "damageFormula": "2d8",
-      "flatDamageBonus": 0,
+      "flatDamageBonus": 1,
+      "lethality": 5,
       "attackBonus": null,
       "range": "medium",
       "damageType": "physical",
       "usesAttributeInDamage": false,
       "traits": ["arma-curta", "semiautomatica"],
       "tags": ["arsenal-echoes", "arma-de-fogo"],
-      "notes": ""
+      "notes": "−1 Engajado."
     },
     "flags": {
       "echoes": {
         "compendiumPack": "arsenal",
-        "officialCatalog": true
+        "officialCatalog": true,
+        "catalogId": "echWpnPistol0005",
+        "v2WeaponMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnMagnum0014",
+    "name": "Pistola Magnum (.357 / .44)",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 4,
+      "presetId": "magnumPistol",
+      "description": "Revólver ou pistola pesada de alto poder de parada. Arma curta (−1 no acerto se Engajado).",
+      "equipped": false,
+      "quantity": 1,
+      "category": "firearm",
+      "firearmSize": "short",
+      "skillId": "ranged",
+      "attributeId": "reflexes",
+      "damageFormula": "2d8",
+      "flatDamageBonus": 2,
+      "lethality": 5,
+      "attackBonus": null,
+      "range": "medium",
+      "damageType": "physical",
+      "usesAttributeInDamage": false,
+      "traits": ["arma-curta", "alto-calibre"],
+      "tags": ["arsenal-echoes", "arma-de-fogo"],
+      "notes": "−1 Engajado."
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnMagnum0014",
+        "v2WeaponMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnSmg0000015",
+    "name": "Submetralhadora (SMG)",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 4,
+      "presetId": "submachineGun",
+      "description": "Submetralhadora tática de alta cadência para distância Curta / Média (−2 no acerto se Engajado).",
+      "equipped": false,
+      "quantity": 1,
+      "category": "firearm",
+      "firearmSize": "long",
+      "skillId": "ranged",
+      "attributeId": "reflexes",
+      "damageFormula": "2d8",
+      "flatDamageBonus": 2,
+      "lethality": 6,
+      "attackBonus": null,
+      "range": "medium",
+      "damageType": "physical",
+      "usesAttributeInDamage": false,
+      "traits": ["arma-longa", "rajada"],
+      "tags": ["arsenal-echoes", "arma-de-fogo"],
+      "notes": "Alcance Curta / Média; −2 Engajado."
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnSmg0000015",
+        "v2WeaponMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnShotgun007",
+    "name": "Escopeta (Calibre 12)",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 4,
+      "presetId": "shotgun",
+      "description": "Espingarda tática calibre 12 de alto impacto em alcance Curto. Arma longa (−2 no acerto se Engajado).",
+      "equipped": false,
+      "quantity": 1,
+      "category": "firearm",
+      "firearmSize": "long",
+      "skillId": "ranged",
+      "attributeId": "reflexes",
+      "damageFormula": "3d6",
+      "flatDamageBonus": 2,
+      "lethality": 4,
+      "attackBonus": null,
+      "range": "short",
+      "damageType": "physical",
+      "usesAttributeInDamage": false,
+      "traits": ["arma-longa", "duas-maos"],
+      "tags": ["arsenal-echoes", "arma-de-fogo"],
+      "notes": "−2 Engajado."
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnShotgun007",
+        "v2WeaponMigrated": true
       }
     }
   },
@@ -165,41 +425,9 @@
     "type": "weapon",
     "img": "systems/echoes/assets/icons/weapon.svg",
     "system": {
-      "schemaVersion": 2,
+      "schemaVersion": 4,
       "presetId": "assaultRifle",
-      "description": "Carabina/rifle tático de longo alcance. Arma de fogo longa (−2 no acerto se Engajado).",
-      "equipped": false,
-      "quantity": 1,
-      "category": "firearm",
-      "firearmSize": "long",
-      "skillId": "ranged",
-      "attributeId": "reflexes",
-      "damageFormula": "3d6",
-      "flatDamageBonus": 0,
-      "attackBonus": null,
-      "range": "long",
-      "damageType": "physical",
-      "usesAttributeInDamage": false,
-      "traits": ["arma-longa", "duas-maos"],
-      "tags": ["arsenal-echoes", "arma-de-fogo"],
-      "notes": ""
-    },
-    "flags": {
-      "echoes": {
-        "compendiumPack": "arsenal",
-        "officialCatalog": true
-      }
-    }
-  },
-  {
-    "_id": "echWpnShotgun007",
-    "name": "Escopeta",
-    "type": "weapon",
-    "img": "systems/echoes/assets/icons/weapon.svg",
-    "system": {
-      "schemaVersion": 2,
-      "presetId": "shotgun",
-      "description": "Espingarda tática de alto impacto em alcance Curto. Arma de fogo longa (−2 no acerto se Engajado).",
+      "description": "Carabina/rifle tático de alcance Longo. Arma longa (−2 no acerto se Engajado).",
       "equipped": false,
       "quantity": 1,
       "category": "firearm",
@@ -208,30 +436,68 @@
       "attributeId": "reflexes",
       "damageFormula": "3d6",
       "flatDamageBonus": 1,
+      "lethality": 6,
       "attackBonus": null,
-      "range": "short",
+      "range": "long",
       "damageType": "physical",
       "usesAttributeInDamage": false,
       "traits": ["arma-longa", "duas-maos"],
       "tags": ["arsenal-echoes", "arma-de-fogo"],
-      "notes": ""
+      "notes": "−2 Engajado."
     },
     "flags": {
       "echoes": {
         "compendiumPack": "arsenal",
-        "officialCatalog": true
+        "officialCatalog": true,
+        "catalogId": "echWpnRifle00006",
+        "v2WeaponMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnSniper0016",
+    "name": "Rifle de Precisão (Sniper)",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 4,
+      "presetId": "sniperRifle",
+      "description": "Rifle de precisão de longo alcance equipado com óptica tática (−2 no acerto se Engajado).",
+      "equipped": false,
+      "quantity": 1,
+      "category": "firearm",
+      "firearmSize": "long",
+      "skillId": "ranged",
+      "attributeId": "reflexes",
+      "damageFormula": "3d6",
+      "flatDamageBonus": 3,
+      "lethality": 7,
+      "attackBonus": null,
+      "range": "veryLong",
+      "damageType": "physical",
+      "usesAttributeInDamage": false,
+      "traits": ["arma-longa", "precisao", "duas-maos"],
+      "tags": ["arsenal-echoes", "arma-de-fogo"],
+      "notes": "−2 Engajado."
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnSniper0016",
+        "v2WeaponMigrated": true
       }
     }
   },
   {
     "_id": "echWpnAntiMat008",
-    "name": "Rifle Antimaterial",
+    "name": "Rifle Antimaterial (.50)",
     "type": "weapon",
     "img": "systems/echoes/assets/icons/weapon.svg",
     "system": {
-      "schemaVersion": 2,
-      "presetId": "antiMaterielRifle",
-      "description": "Rifle de precisão pesado de calibre antimaterial para alvos extremos em distância Muito Longa. Arma de fogo longa (−2 no acerto se Engajado).",
+      "schemaVersion": 4,
+      "presetId": "antimaterielRifle",
+      "description": "Rifle antimaterial calibre .50 para alvos extremos em distância Muito Longa. Pesada / apoio; −2 Engajado.",
       "equipped": false,
       "quantity": 1,
       "category": "firearm",
@@ -239,19 +505,22 @@
       "skillId": "ranged",
       "attributeId": "reflexes",
       "damageFormula": "4d6",
-      "flatDamageBonus": 2,
+      "flatDamageBonus": 3,
+      "lethality": 8,
       "attackBonus": null,
       "range": "veryLong",
       "damageType": "physical",
       "usesAttributeInDamage": false,
-      "traits": ["arma-longa", "pesado", "duas-maos"],
+      "traits": ["arma-longa", "pesada", "apoio", "duas-maos"],
       "tags": ["arsenal-echoes", "arma-de-fogo"],
-      "notes": ""
+      "notes": "Pesada / apoio; −2 Engajado."
     },
     "flags": {
       "echoes": {
         "compendiumPack": "arsenal",
-        "officialCatalog": true
+        "officialCatalog": true,
+        "catalogId": "echWpnAntiMat008",
+        "v2WeaponMigrated": true
       }
     }
   }

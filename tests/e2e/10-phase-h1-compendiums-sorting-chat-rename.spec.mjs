@@ -41,7 +41,7 @@ test.describe("Echoes Fase H1 (Foundry v14) — Compêndios, Skills Alfabéticas
       expect(packCheck["echoes.arsenal"], "Compêndio echoes.arsenal deve estar montado no mundo").not.toBeNull();
       expect(packCheck["echoes.armors"], "Compêndio echoes.armors deve estar montado no mundo").not.toBeNull();
       expect(packCheck["echoes.gear"], "Compêndio echoes.gear deve estar montado no mundo").not.toBeNull();
-      expect(packCheck["echoes.arsenal"].count).toBe(8);
+      expect(packCheck["echoes.arsenal"].count).toBe(15);
       expect(packCheck["echoes.armors"].count).toBe(4);
       expect(packCheck["echoes.gear"].count).toBeGreaterThanOrEqual(6);
 
@@ -108,7 +108,7 @@ test.describe("Echoes Fase H1 (Foundry v14) — Compêndios, Skills Alfabéticas
       const dropResult = await page.evaluate(async ({ actorId }) => {
         const pack = game.packs.get("echoes.arsenal");
         const docs = await pack.getDocuments();
-        const pistol = docs.find((d) => d.name === "Pistola de Serviço");
+        const pistol = docs.find((d) => d.name.startsWith("Pistola de Serviço"));
         const sheetEl = document.querySelector(".echoes-character-sheet");
         const dropZone = sheetEl?.querySelector('[data-testid="inventory-dropzone"]') || sheetEl;
         const dt = new DataTransfer();
@@ -118,7 +118,7 @@ test.describe("Echoes Fase H1 (Foundry v14) — Compêndios, Skills Alfabéticas
         // Aguarda criação assíncrona no banco
         await new Promise((r) => setTimeout(r, 450));
         const actor = game.actors.get(actorId);
-        const copied = actor.items.find((i) => i.name === "Pistola de Serviço");
+        const copied = actor.items.find((i) => i.name.startsWith("Pistola de Serviço"));
         return {
           copiedId: copied?.id ?? null,
           copiedFormula: copied?.system?.damageFormula ?? null,
@@ -140,7 +140,7 @@ test.describe("Echoes Fase H1 (Foundry v14) — Compêndios, Skills Alfabéticas
         await item.update({ name: "Pistola Customizada do Agente" });
         const pack = game.packs.get("echoes.arsenal");
         const docs = await pack.getDocuments();
-        const original = docs.find((d) => d.name === "Pistola de Serviço");
+        const original = docs.find((d) => d.name.startsWith("Pistola de Serviço"));
         return {
           actorItemName: actor.items.get(itemId)?.name,
           packStillHasOriginal: Boolean(original)

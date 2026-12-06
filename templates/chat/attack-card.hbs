@@ -48,12 +48,18 @@
     </div>
     {{#if canRevealTargetStats}}
       {{#if targetThresholdsInfo}}
-        <div class="echoes-chat-thresholds-bar">
+        <div class="echoes-chat-thresholds-bar" data-testid="chat-target-lr-bar">
           <span>
-            {{localize "ECHOES.Combat.contextualThresholds"}}:
-            <strong>{{localize "ECHOES.V1.thresholdShort.major"}} {{targetThresholdsInfo.major}}</strong> ·
-            <strong>{{localize "ECHOES.V1.thresholdShort.severe"}} {{targetThresholdsInfo.severe}}</strong> ·
-            <strong class="echoes-text-critical">{{localize "ECHOES.V1.thresholdShort.rupture"}} {{targetThresholdsInfo.rupture}}</strong>
+            {{#if targetThresholdsInfo.lr}}
+              {{localize "ECHOES.V2.targetLrLabel"}}:
+              <strong>{{localize "ECHOES.V2.lrShort"}} {{targetThresholdsInfo.lr}}</strong> ·
+              <strong class="echoes-text-critical">{{localize "ECHOES.V2.debilitatingShort"}} {{targetThresholdsInfo.debilitating}}</strong>
+            {{else}}
+              {{localize "ECHOES.Combat.contextualThresholds"}}:
+              <strong>{{localize "ECHOES.V1.thresholdShort.major"}} {{targetThresholdsInfo.major}}</strong> ·
+              <strong>{{localize "ECHOES.V1.thresholdShort.severe"}} {{targetThresholdsInfo.severe}}</strong> ·
+              <strong class="echoes-text-critical">{{localize "ECHOES.V1.thresholdShort.rupture"}} {{targetThresholdsInfo.rupture}}</strong>
+            {{/if}}
             {{#if targetThresholdsInfo.armorBonus}}
               ({{localize "ECHOES.Header.armorShort"}} +{{targetThresholdsInfo.armorBonus}})
             {{/if}}
@@ -108,7 +114,12 @@
       <div class="echoes-chat-outcome">
         {{#if hitInfo.hit}}
           <span class="echoes-outcome-badge is-success">{{localize "ECHOES.Combat.hit"}}</span>
-          <span class="echoes-shifts-badge">{{localize "ECHOES.Rolls.shifts"}}: <strong>+{{hitInfo.shifts}}</strong></span>
+          <span class="echoes-shifts-badge" data-testid="chat-shifts-badge">
+            {{localize "ECHOES.Rolls.shifts"}}: <strong>+{{hitInfo.shifts}}</strong>
+            {{#if effectiveLethality}}
+              · {{localize "ECHOES.V2.lethalityShort"}} <strong>{{effectiveLethality}}</strong> (+{{hitInfo.shiftDamageBonus}})
+            {{/if}}
+          </span>
         {{else}}
           <span class="echoes-outcome-badge is-failure">{{localize "ECHOES.Combat.miss"}}</span>
         {{/if}}

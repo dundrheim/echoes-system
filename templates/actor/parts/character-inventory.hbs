@@ -37,9 +37,9 @@
                 <strong>{{weapon.name}}</strong>
                 <span class="echoes-item-meta">
                   {{weapon.attributeShort}} + {{weapon.skillLabel}} ({{echoesSigned weapon.preview.attackBonus}}) ·
-                  {{weapon.preview.damagePreview}} ·
-                  {{localize (concat "ECHOES.Ranges." weapon.system.range)}} ·
-                  {{localize (concat "ECHOES.DamageTypes." weapon.system.damageType)}}
+                  {{weapon.preview.damagePreview}} |
+                  {{localize "ECHOES.V2.lethalityLabel"}} {{weapon.preview.effectiveLethality}} |
+                  {{localize (concat "ECHOES.Ranges." weapon.system.range)}}
                   {{#if weapon.firearmSizeLabel}} · {{weapon.firearmSizeLabel}}{{/if}}
                 </span>
               </div>

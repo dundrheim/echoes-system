@@ -97,41 +97,44 @@
   </section>
 
   <section class="echoes-card">
-    <h2 class="echoes-section-title">{{localize "ECHOES.Npc.thresholdsTitle"}}</h2>
+    <div class="echoes-subsection-head">
+      <h2 class="echoes-section-title">{{localize "ECHOES.V2.lrSectionTitle"}}</h2>
+      <label class="echoes-checkbox-inline echoes-npc-resilience-toggle" title="{{localize 'ECHOES.V2.supernaturalResilienceTooltip'}}">
+        <input
+          type="checkbox"
+          name="system.npc.supernaturalResilience"
+          {{checked system.npc.supernaturalResilience}}
+          data-testid="npc-supernatural-resilience"
+        />
+        <span>{{localize "ECHOES.V2.supernaturalResilienceLabel"}}</span>
+      </label>
+    </div>
     <div class="echoes-npc-thresholds">
       <div class="echoes-threshold-group">
-        <span class="echoes-label-caps">{{localize "ECHOES.Header.physicalThresholds"}}</span>
-        <div class="echoes-form-grid echoes-cols-3">
-          <label class="echoes-field" title="{{localize 'ECHOES.V1.tiers.major'}}">
-            <span>{{localize "ECHOES.V1.tierNames.major"}}</span>
-            <input type="number" name="system.thresholds.physical.major" value="{{system.thresholds.physical.major}}" min="0" step="1" data-testid="npc-phys-major" />
+        <span class="echoes-label-caps">{{localize "ECHOES.V2.physicalLrLabel"}}</span>
+        <div class="echoes-npc-lr-row">
+          <label class="echoes-field">
+            <span>{{localize "ECHOES.V2.lrShort"}}</span>
+            <input type="number" name="system.thresholds.physical.lr" value="{{system.thresholds.physical.lr}}" min="0" step="1" data-testid="npc-phys-lr" />
           </label>
-          <label class="echoes-field" title="{{localize 'ECHOES.V1.tiers.severe'}}">
-            <span>{{localize "ECHOES.V1.tierNames.severe"}}</span>
-            <input type="number" name="system.thresholds.physical.severe" value="{{system.thresholds.physical.severe}}" min="0" step="1" data-testid="npc-phys-severe" />
-          </label>
-          <label class="echoes-field echoes-field-critical" title="{{localize 'ECHOES.V1.tiers.rupture'}}">
-            <span>{{localize "ECHOES.V1.tierNames.rupture"}}</span>
-            <input type="number" name="system.thresholds.physical.rupture" value="{{system.thresholds.physical.rupture}}" min="0" step="1" data-testid="npc-phys-rupture" />
-          </label>
+          <div class="echoes-npc-debilitating-box" title="{{localize 'ECHOES.V2.debilitatingTooltip'}}">
+            <span class="echoes-label-caps">{{localize "ECHOES.V2.debilitatingShort"}} (2×LR)</span>
+            <strong data-testid="npc-phys-debilitating">{{derived.debilitating.physical}}</strong>
+          </div>
         </div>
       </div>
 
       <div class="echoes-threshold-group">
-        <span class="echoes-label-caps">{{localize "ECHOES.Header.mentalThresholds"}}</span>
-        <div class="echoes-form-grid echoes-cols-3">
-          <label class="echoes-field" title="{{localize 'ECHOES.V1.tiers.major'}}">
-            <span>{{localize "ECHOES.V1.tierNames.major"}}</span>
-            <input type="number" name="system.thresholds.mental.major" value="{{system.thresholds.mental.major}}" min="0" step="1" data-testid="npc-ment-major" />
+        <span class="echoes-label-caps">{{localize "ECHOES.V2.mentalLrLabel"}}</span>
+        <div class="echoes-npc-lr-row">
+          <label class="echoes-field">
+            <span>{{localize "ECHOES.V2.lrShort"}}</span>
+            <input type="number" name="system.thresholds.mental.lr" value="{{system.thresholds.mental.lr}}" min="0" step="1" data-testid="npc-ment-lr" />
           </label>
-          <label class="echoes-field" title="{{localize 'ECHOES.V1.tiers.severe'}}">
-            <span>{{localize "ECHOES.V1.tierNames.severe"}}</span>
-            <input type="number" name="system.thresholds.mental.severe" value="{{system.thresholds.mental.severe}}" min="0" step="1" data-testid="npc-ment-severe" />
-          </label>
-          <label class="echoes-field echoes-field-critical" title="{{localize 'ECHOES.V1.tiers.rupture'}}">
-            <span>{{localize "ECHOES.V1.tierNames.rupture"}}</span>
-            <input type="number" name="system.thresholds.mental.rupture" value="{{system.thresholds.mental.rupture}}" min="0" step="1" data-testid="npc-ment-rupture" />
-          </label>
+          <div class="echoes-npc-debilitating-box" title="{{localize 'ECHOES.V2.debilitatingTooltip'}}">
+            <span class="echoes-label-caps">{{localize "ECHOES.V2.debilitatingShort"}} (2×LR)</span>
+            <strong data-testid="npc-ment-debilitating">{{derived.debilitating.mental}}</strong>
+          </div>
         </div>
       </div>
     </div>
@@ -171,6 +174,7 @@
               <span class="echoes-item-meta">
                 {{#if atk.system.attackBonus}}{{echoesSigned atk.system.attackBonus}} · {{/if}}
                 {{atk.system.damageFormula}}{{#if atk.system.flatDamageBonus}} {{echoesSigned atk.system.flatDamageBonus}}{{/if}}
+                · {{localize "ECHOES.V2.lethalityShort"}} {{atk.system.lethality}}
                 · {{localize (concat "ECHOES.Ranges." atk.system.range)}}
                 · {{localize (concat "ECHOES.DamageTypes." atk.system.damageType)}}
               </span>

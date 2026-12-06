@@ -139,10 +139,11 @@ export function createCombatResourcesSchemaField() {
 export function createNullableThresholdsField() {
   const fields = foundry.data.fields;
   return new fields.SchemaField({
+    lr: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null, min: 0 }),
+    // Campos legados preservados somente para leitura/migração não destrutiva (v0.1–v1.1)
     major: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null, min: 0 }),
     severe: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null, min: 0 }),
     rupture: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null, min: 0 }),
-    // Campos legados preservados somente para leitura/migração não destrutiva
     light: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null, min: 0 }),
     moderate: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null, min: 0 }),
     critical: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null, min: 0 })

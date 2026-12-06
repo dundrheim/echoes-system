@@ -25,10 +25,11 @@ const LEGACY_TO_CANONICAL_REQUEST = Object.freeze({
   initiativeBonus: "initiativeBonus",
   mobilityBonus: "mobilityBonus",
   maxHpBonus: "maxHpBonus",
-  shiftCapBonus: "shiftCapBonus",
+  lethalityBonus: "lethalityBonus",
+  shiftCapBonus: "lethalityBonus",
   effectiveAttribute: "effectiveAttribute",
   effectiveAttributeThresholds: "effectiveAttributeThresholds",
-  // Aliases v0.3 / v1.0 / v1.1
+  // Aliases v0.3 / v1.0 / v1.1 / v2.0
   amplifyTest: "testBonus",
   amplifyDamage: "damageBonus",
   amplifyDefensePhysical: "defensePhysicalBonus",
@@ -38,7 +39,9 @@ const LEGACY_TO_CANONICAL_REQUEST = Object.freeze({
   amplifyInitiative: "initiativeBonus",
   enhancedMobility: "mobilityBonus",
   increaseMaxHP: "maxHpBonus",
-  offensivePotential: "shiftCapBonus"
+  amplifyLethality: "lethalityBonus",
+  offensivePotential: "lethalityBonus",
+  potencialOfensivo: "lethalityBonus"
 });
 
 function normalizeRequestedEffectTypes(effectTypes = []) {
@@ -200,8 +203,8 @@ export function collectActiveManifestationModifiers(
           continue;
         }
 
-        if (inst.type === "offensivePotential") {
-          if (!allowedTypes.has("shiftCapBonus")) continue;
+        if (inst.type === "amplifyLethality" || inst.type === "offensivePotential" || inst.type === "potencialOfensivo") {
+          if (!allowedTypes.has("lethalityBonus") && !allowedTypes.has("shiftCapBonus")) continue;
           if (cfg.damageType && (!damageType || cfg.damageType !== damageType)) continue;
           if (cfg.weaponCategory && (!weaponCategory || cfg.weaponCategory !== weaponCategory)) continue;
           if (cfg.skillId && (!skillId || cfg.skillId !== skillId)) continue;
@@ -210,7 +213,7 @@ export function collectActiveManifestationModifiers(
             sourceId,
             label: baseLabel,
             value: bonus,
-            effectType: "shiftCapBonus",
+            effectType: "lethalityBonus",
             giftId: sys.giftId ?? "",
             giftName,
             scope: String(cfg.scope ?? "").trim(),
@@ -547,25 +550,30 @@ export function evaluateExtraAttackAvailability({
 }
 
 /**
- * Resolve o Cap Ofensivo Efetivo de conversão de Shifts em bônus de dano (Echoes 1.1 §7–§8):
- * Cap Ofensivo Efetivo = baseCap (padrão 5) + maior modificador aplicável de `Potencial Ofensivo`.
+ * Resolve a Letalidade Efetiva de uma arma/ataque/manifestação (Echoes v2.0 §2.5):
+ * Letalidade Efetiva = letalidadeBase + maior modificador aplicável de `Ampliar Letalidade`
+ * (também aceita instâncias legadas `offensivePotential` / `potencialOfensivo` sem duplicação).
  * - Respeita filtros de escopo (`weaponCategory`, `damageType`, `skillId`, `giftId`).
- * - Não empilha instâncias equivalentes (usa o maior; preserva exceção `gmAllowStack`).
+ * - Não empilha instâncias equivalentes (prevalece o maior; preserva exceção `gmAllowStack`).
  * - Manifestações inativas ou de Dons inativos são ignoradas automaticamente.
  */
-export function resolveEffectiveShiftCap(
+export function resolveEffectiveLethality(
   items = [],
   {
-    baseCap = RULES.maxShiftDamageBonus,
+    baseLethality = RULES.defaultLethality,
     damageType = null,
     weaponCategory = null,
     skillId = null,
     giftId = null
   } = {}
 ) {
-  const safeBase = Math.max(0, Math.trunc(Number(baseCap) || 0));
+  const parsedBase = Number(baseLethality);
+  const safeBase = Number.isFinite(parsedBase)
+    ? Math.max(0, Math.trunc(parsedBase))
+    : RULES.defaultLethality;
+
   const raw = collectActiveManifestationModifiers(Array.from(items ?? []), {
-    effectTypes: ["shiftCapBonus"],
+    effectTypes: ["lethalityBonus"],
     damageType,
     weaponCategory,
     skillId,
@@ -575,10 +583,42 @@ export function resolveEffectiveShiftCap(
   const bonus = Math.max(0, Math.trunc(Number(resolved.total) || 0));
 
   return {
-    baseCap: safeBase,
+    baseLethality: safeBase,
     bonus,
-    effectiveCap: safeBase + bonus,
+    effectiveLethality: safeBase + bonus,
     applied: resolved.applied,
     suppressed: resolved.suppressed
+  };
+}
+
+/**
+ * Alias retrocompatível (v1.1 → v2.0) para `resolveEffectiveLethality`.
+ */
+export function resolveEffectiveShiftCap(
+  items = [],
+  {
+    baseCap = RULES.defaultLethality,
+    baseLethality = null,
+    damageType = null,
+    weaponCategory = null,
+    skillId = null,
+    giftId = null
+  } = {}
+) {
+  const res = resolveEffectiveLethality(items, {
+    baseLethality: baseLethality !== null && baseLethality !== undefined ? baseLethality : baseCap,
+    damageType,
+    weaponCategory,
+    skillId,
+    giftId
+  });
+  return {
+    baseCap: res.baseLethality,
+    baseLethality: res.baseLethality,
+    bonus: res.bonus,
+    effectiveCap: res.effectiveLethality,
+    effectiveLethality: res.effectiveLethality,
+    applied: res.applied,
+    suppressed: res.suppressed
   };
 }

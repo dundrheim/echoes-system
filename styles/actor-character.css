@@ -827,6 +827,41 @@
   border: 1px solid rgba(224, 56, 73, 0.45);
 }
 
+/* Echoes v2.0 — Limiar de Resistência (LR) único + Golpe Debilitante (2×LR) */
+.echoes-character-sheet .echoes-lr-display {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.echoes-character-sheet .echoes-lr-main {
+  font-family: var(--e-font-mono);
+  font-size: 1.45rem;
+  font-weight: 800;
+  line-height: 1.05;
+  color: var(--e-text);
+}
+
+.echoes-character-sheet .echoes-lr-debilitating {
+  font-family: var(--e-font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--e-red-bright);
+  padding: 1px 5px;
+  border-radius: var(--e-radius);
+  background: rgba(181, 31, 48, 0.16);
+  border: 1px solid rgba(224, 56, 73, 0.42);
+  white-space: nowrap;
+}
+
+.echoes-character-sheet .echoes-lr-debilitating em {
+  font-style: normal;
+  opacity: 0.85;
+  margin-right: 2px;
+}
+
 /* Consequências com bolinha interativa + input individual */
 .echoes-slot-toggle-group {
   display: flex;

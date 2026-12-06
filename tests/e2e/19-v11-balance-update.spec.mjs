@@ -114,7 +114,7 @@ test.describe("Echoes v1.1.0 (Foundry v14) — Atualização de Balanceamento 1.
         };
       }, pc.id);
 
-      expect(setupCheck.officialFlatAfter).toBe(1);
+      expect(setupCheck.officialFlatAfter).toBe(2);
       expect(setupCheck.officialSecondPassNoop).toBe(true);
       expect(setupCheck.customFlatAfter).toBe(4);
       expect(setupCheck.customUntouched).toBe(true);
@@ -129,15 +129,13 @@ test.describe("Echoes v1.1.0 (Foundry v14) — Atualização de Balanceamento 1.
       await expect(scarsTextarea).toHaveValue("Marca de queimadura no ombro esquerdo");
       await expect(sheet.locator('[data-testid="pc-panel-bio"]')).not.toContainText("Registro narrativo livre de marcas permanentes");
 
-      // 2. Defesas Fixas (9+5=14) e Limiares com Resistência (Físico 5 -> R=3 + Armadura +2 -> 14/17/20; Mental Espírito 5 -> 12/15/18)
+      // 2. Defesas Fixas (9+5=14) e LR v2.0 com Resistência (Físico 5 -> R=3 + Armadura +2 -> LR 14 / Debil 28; Mental Espírito 5 -> LR 12 / Debil 24)
       await expect(sheet.locator('[data-testid="pc-defense-physical-value"]')).toHaveText("14");
       await expect(sheet.locator('[data-testid="pc-defense-mental-value"]')).toHaveText("14");
       await expect(sheet.locator('[data-testid="pc-thresholds-physical"]')).toContainText("14");
-      await expect(sheet.locator('[data-testid="pc-thresholds-physical"]')).toContainText("17");
-      await expect(sheet.locator('[data-testid="pc-thresholds-physical"]')).toContainText("20");
+      await expect(sheet.locator('[data-testid="pc-thresholds-physical"]')).toContainText("28");
       await expect(sheet.locator('[data-testid="pc-thresholds-mental"]')).toContainText("12");
-      await expect(sheet.locator('[data-testid="pc-thresholds-mental"]')).toContainText("15");
-      await expect(sheet.locator('[data-testid="pc-thresholds-mental"]')).toContainText("18");
+      await expect(sheet.locator('[data-testid="pc-thresholds-mental"]')).toContainText("24");
 
       // 3. Aba Atributos e Skills: Radar Chart escala 0–5 e Atributo 5 convencional (sem badge extraordinário!)
       await sheet.locator('nav.echoes-tabs [data-tab="stats"]').click();
@@ -159,7 +157,7 @@ test.describe("Echoes v1.1.0 (Foundry v14) — Atualização de Balanceamento 1.
       expect(joinedDiff).toContain("23");
       await rollDialog.locator('button[data-action="cancel"]').click();
 
-      // 5. Aba Dons: adiciona 33º efeito Potencial Ofensivo (Maior = +2 no teto de Shifts -> máx. +7) via Effect Picker
+      // 5. Aba Dons: adiciona 33º efeito Ampliar Letalidade (Maior = +2 na Letalidade -> 5 + 2 = 7) via Effect Picker
       await sheet.locator('nav.echoes-tabs [data-tab="gifts"]').click();
       await sheet.locator('[data-testid="pc-add-gift"]').click();
       const giftCard = sheet.locator(".echoes-gift-card").last();
@@ -172,56 +170,49 @@ test.describe("Echoes v1.1.0 (Foundry v14) — Atualização de Balanceamento 1.
       const picker = page.locator('[data-testid="effect-picker-dialog"]');
       await expect(picker).toBeVisible();
       await expect(picker.locator('[data-effect-card]')).toHaveCount(33);
-      await picker.locator('[data-testid="effect-picker-search"]').fill("potencial ofensivo");
-      await expect(picker.locator('[data-effect-card="offensivePotential"]')).toBeVisible();
-      await picker.locator('[data-testid="effect-choice-offensivePotential"]').check();
+      await picker.locator('[data-testid="effect-picker-search"]').fill("ampliar letalidade");
+      await expect(picker.locator('[data-effect-card="amplifyLethality"]')).toBeVisible();
+      await picker.locator('[data-testid="effect-choice-amplifyLethality"]').check();
       await page.locator('.echoes-effect-picker-dialog button[data-action="confirm"]').click();
 
       // Configura intensidade Maior (+2) na Manifestação
-      await expect(manSheet.locator('[data-testid="man-effect-tag-offensivePotential"]')).toBeVisible();
+      await expect(manSheet.locator('[data-testid="man-effect-tag-amplifyLethality"]')).toBeVisible();
       await manSheet.locator('select[data-effect-field="config.intensity"]').first().selectOption("major");
       await manSheet.locator('button[data-action="close"]').click();
 
-      // Verifica pill "Potencial Ofensivo +2" no resumo da aba Dons
-      await expect(sheet.locator('[data-testid="pc-panel-gifts"]')).toContainText("Potencial Ofensivo +2");
+      // Verifica pill "Ampliar Letalidade +2" no resumo da aba Dons
+      await expect(sheet.locator('[data-testid="pc-panel-gifts"]')).toContainText("Ampliar Letalidade +2");
 
-      // 6. Rola ataque real contra Alvo com Defesa 5 (5+4+2d6 >= 11 -> >= 6 shifts) e valida teto efetivo = 7 (5 + 2)
+      // 6. Rola ataque real contra Alvo com Defesa 5 (5+4+2d6 >= 11 -> >= 6 shifts) e valida Letalidade efetiva = 7 (5 + 2)
       const atkResult = await page.evaluate(async ({ pcId, weaponId, targetId }) => {
-        // Garante world setting maxShiftDamageBonus = 5 (valor padrão v1.1)
-        const prevMaxShift = game.settings.get("echoes", "maxShiftDamageBonus");
-        await game.settings.set("echoes", "maxShiftDamageBonus", 5);
-        try {
-          const attacker = game.actors.get(pcId);
-          const weapon = attacker.items.get(weaponId);
-          const tgt = game.actors.get(targetId);
-          const { rollWeaponAttack } = await import("/systems/echoes/module/services/combat.mjs");
-          const res = await rollWeaponAttack(attacker, weapon, {
-            targetActor: tgt,
-            targetRange: "short",
-            armorApplicable: false
-          });
-          const state = res?.message?.getFlag?.("echoes", "attackCard");
-          return {
-            hit: res?.hitInfo?.hit,
-            shifts: res?.hitInfo?.shifts,
-            shiftDamageBonus: res?.hitInfo?.shiftDamageBonus,
-            maxShiftBonus: state?.maxShiftBonus,
-            baseShiftCap: state?.baseShiftCap,
-            shiftCapBonus: state?.shiftCapBonus,
-            cardContent: res?.message?.content ?? ""
-          };
-        } finally {
-          await game.settings.set("echoes", "maxShiftDamageBonus", prevMaxShift);
-        }
+        const attacker = game.actors.get(pcId);
+        const weapon = attacker.items.get(weaponId);
+        const tgt = game.actors.get(targetId);
+        const { rollWeaponAttack } = await import("/systems/echoes/module/services/combat.mjs");
+        const res = await rollWeaponAttack(attacker, weapon, {
+          targetActor: tgt,
+          targetRange: "short",
+          armorApplicable: false
+        });
+        const state = res?.message?.getFlag?.("echoes", "attackCard");
+        return {
+          hit: res?.hitInfo?.hit,
+          shifts: res?.hitInfo?.shifts,
+          shiftDamageBonus: res?.hitInfo?.shiftDamageBonus,
+          effectiveLethality: state?.effectiveLethality,
+          baseLethality: state?.baseLethality,
+          lethalityBonus: state?.lethalityBonus,
+          cardContent: res?.message?.content ?? ""
+        };
       }, { pcId: pc.id, weaponId: setupCheck.weaponId, targetId: target.id });
 
       expect(atkResult.hit).toBe(true);
       expect(atkResult.shifts).toBeGreaterThanOrEqual(6);
-      expect(atkResult.baseShiftCap).toBe(5);
-      expect(atkResult.shiftCapBonus).toBe(2);
-      expect(atkResult.maxShiftBonus).toBe(7);
+      expect(atkResult.baseLethality).toBe(5);
+      expect(atkResult.lethalityBonus).toBe(2);
+      expect(atkResult.effectiveLethality).toBe(7);
       expect(atkResult.shiftDamageBonus).toBe(Math.min(atkResult.shifts, 7));
-      expect(atkResult.cardContent).toContain("Potencial Ofensivo +2");
+      expect(atkResult.cardContent).toContain("Ampliar Letalidade +2");
 
       errors.assertNoErrors("v11-balance-update");
     } finally {

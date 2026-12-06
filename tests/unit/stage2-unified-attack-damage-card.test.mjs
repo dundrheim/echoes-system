@@ -7,45 +7,45 @@ import {
 } from "../../module/services/combat.mjs";
 
 describe("Etapa 2 — Card Único de Ataque/Dano Resolvido e Detecção de Drift", () => {
-  it("formatResolvedDamageSummary elimina 'Efeito previsto' e exibe PV/Guarda/Sequela/Ruptura explicitamente", () => {
-    const severe = formatResolvedDamageSummary({
-      damageTotal: 16,
+  it("formatResolvedDamageSummary elimina 'Efeito previsto' e exibe PV/Guarda/Sequela/Golpe Debilitante explicitamente", () => {
+    const heavy = formatResolvedDamageSummary({
+      damageTotal: 18,
       hasTarget: true,
       hit: true,
-      consequencePreview: { isSevere: true, isRupture: false, isMajor: false, guardOpens: false, pvLossPreview: 2 }
+      consequencePreview: { isDebilitating: false, triggersSequela: true, guardOpens: false, pvLossPreview: 3 }
     });
-    expect(severe.headline).toBe("Dano: 16 • Severa • −2 PV • Sequela");
-    expect(severe.headline).not.toContain("Efeito previsto");
-    expect(severe.requiresSequelaPrompt).toBe(true);
-    expect(severe.pvLoss).toBe(2);
-    expect(severe.showApplyButton).toBe(true);
+    expect(heavy.headline).toBe("Dano: 18 • −3 PV • Sequela");
+    expect(heavy.headline).not.toContain("Efeito previsto");
+    expect(heavy.requiresSequelaPrompt).toBe(true);
+    expect(heavy.pvLoss).toBe(3);
+    expect(heavy.showApplyButton).toBe(true);
 
     const guardOpen = formatResolvedDamageSummary({
       damageTotal: 8,
       hasTarget: true,
       hit: true,
-      consequencePreview: { isSevere: false, isRupture: false, isMajor: false, guardOpens: true, pvLossPreview: 0 }
+      consequencePreview: { isDebilitating: false, guardOpens: true, pvLossPreview: 0 }
     });
-    expect(guardOpen.headline).toBe("Dano: 8 • Guarda aberta • −0 PV");
+    expect(guardOpen.headline).toBe("Dano: 8 • Abaixo do LR • Abrir Guarda (−0 PV)");
     expect(guardOpen.applyButtonLabel).toBe("Abrir Guarda (−0 PV)");
     expect(guardOpen.showApplyButton).toBe(true);
 
-    const guardGuaranteedMajor = formatResolvedDamageSummary({
+    const guardGuaranteedHit = formatResolvedDamageSummary({
       damageTotal: 8,
       hasTarget: true,
       hit: true,
-      consequencePreview: { isSevere: false, isRupture: false, isMajor: true, guardGuaranteedMajor: true, pvLossPreview: 1 }
+      consequencePreview: { isDebilitating: false, guardGuaranteedHit: true, pvLossPreview: 1 }
     });
-    expect(guardGuaranteedMajor.headline).toBe("Dano: 8 • Maior (Guarda aberta) • −1 PV");
-    expect(guardGuaranteedMajor.pvLoss).toBe(1);
+    expect(guardGuaranteedHit.headline).toBe("Dano: 8 • Abaixo do LR (Guarda aberta) • −1 PV");
+    expect(guardGuaranteedHit.pvLoss).toBe(1);
 
-    const rupture = formatResolvedDamageSummary({
-      damageTotal: 19,
+    const debilitating = formatResolvedDamageSummary({
+      damageTotal: 24,
       hasTarget: true,
       hit: true,
-      consequencePreview: { isRupture: true, isSevere: false, isMajor: false, pvLossPreview: 3 }
+      consequencePreview: { isDebilitating: true, debilitatingThreshold: 24, pvLossPreview: 5 }
     });
-    expect(rupture.headline).toBe("Dano: 19 • Ruptura • Downed imediato");
+    expect(debilitating.headline).toBe("Dano: 24 • Golpe Debilitante (≥ 24) • Downed imediato");
 
     const untargeted = formatResolvedDamageSummary({
       damageTotal: 12,

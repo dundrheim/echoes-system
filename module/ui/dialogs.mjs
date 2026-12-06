@@ -513,7 +513,9 @@ export async function openAttackDialog(
       damageTypeLabel: game.i18n.localize(`ECHOES.DamageTypes.${sys.damageType}`),
       weaponRangeLabel: game.i18n.localize(`ECHOES.Ranges.${effectiveRange}`),
       initialAttackPreview: preview.attackFormula,
-      damagePreview: preview.damagePreview
+      damagePreview: preview.damagePreview,
+      lethality: preview.lethality,
+      effectiveLethality: preview.effectiveLethality
     }
   );
 
@@ -621,7 +623,7 @@ export async function openAttackDialog(
             const armorNote = thr.armorBonus > 0
               ? ` (${game.i18n.localize("ECHOES.Header.armorShort")} +${thr.armorBonus})`
               : "";
-            targetThrValue.textContent = `M ${thr.major} · S ${thr.severe} · R ${thr.rupture}${armorNote}`;
+            targetThrValue.textContent = `LR ${thr.lr} · ${game.i18n.localize("ECHOES.V2.debilitatingShort")} ${thr.debilitating}${armorNote}`;
             targetThrWrap.hidden = false;
           } else {
             targetThrWrap.hidden = true;

@@ -372,12 +372,12 @@ export async function gmRerollChatMessage(
               defenseOverride: card.defenseOverride ?? null
             })
           : card.targetDefenseInfo ?? null;
-        const maxShiftBonus = card.maxShiftBonus ?? RULES.maxShiftDamageBonus;
+        const effectiveLethality = card.effectiveLethality ?? card.maxShiftBonus ?? RULES.defaultLethality;
 
         const hitInfo = calculateHit({
           attackTotal: newRoll.total,
           targetDefense: targetDefenseInfo?.total ?? null,
-          maxShiftDamageBonus: maxShiftBonus,
+          lethality: effectiveLethality,
           isNaturalFumble: natEval.isNaturalFumble
         });
 
@@ -477,12 +477,12 @@ export async function gmRerollChatMessage(
         }
 
         const shifts = card.hasTarget ? (Number(card.hitInfo?.shifts) || 0) : 0;
-        const maxShiftBonus = card.maxShiftBonus ?? RULES.maxShiftDamageBonus;
+        const effectiveLethality = card.effectiveLethality ?? card.maxShiftBonus ?? RULES.defaultLethality;
         const damageCalc = calculateDamage({
           weaponRollTotal: newRoll.total,
           flatDamageBonus: card.weaponFlatDamageBonus ?? 0,
           shifts,
-          maxShiftDamageBonus: maxShiftBonus,
+          lethality: effectiveLethality,
           surprise: false,
           manifestationDamageBonus: card.damageModsTotal ?? 0,
           situationalDamageBonus: card.situationalDamageBonus ?? 0,
@@ -493,9 +493,10 @@ export async function gmRerollChatMessage(
           damageFormula: card.damageFormula || card.weaponDamageFormula || formula,
           damageCalc,
           hasTarget: Boolean(card.hasTarget),
-          maxShiftBonus,
-          shiftCapBonus: card.shiftCapBonus ?? 0,
-          baseShiftCap: card.baseShiftCap ?? RULES.maxShiftDamageBonus,
+          shifts,
+          effectiveLethality,
+          baseLethality: card.baseLethality ?? card.baseShiftCap ?? RULES.defaultLethality,
+          lethalityBonus: card.lethalityBonus ?? card.shiftCapBonus ?? 0,
           critBonusFormula: card.critBonusFormula,
           damageModsApplied: card.damageModsApplied ?? []
         });

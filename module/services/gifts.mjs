@@ -9,11 +9,17 @@ import {
   collectActiveManifestationModifiers,
   evaluateExtraAttackAvailability,
   resolveActorExtraAttackCapability,
+  resolveEffectiveLethality,
   resolveEffectiveShiftCap,
   resolveStackedModifiers
 } from "./modifiers.mjs";
 
-export { evaluateExtraAttackAvailability, resolveActorExtraAttackCapability, resolveEffectiveShiftCap };
+export {
+  evaluateExtraAttackAvailability,
+  resolveActorExtraAttackCapability,
+  resolveEffectiveLethality,
+  resolveEffectiveShiftCap
+};
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
 import { openAttackDialog } from "../ui/dialogs.mjs";
 
@@ -178,6 +184,11 @@ export function buildSupernaturalAttackWeapon(manifestation, attackInstance, par
     ? range
     : "short";
 
+  const rawLethality = Number(cfg.lethality);
+  const lethality = Number.isFinite(rawLethality) && rawLethality >= 0
+    ? Math.trunc(rawLethality)
+    : RULES.defaultLethality;
+
   return {
     id: `man_atk_${manifestation.id}`,
     name: parentGift ? `${manifestation.name} (${parentGift.name})` : manifestation.name,
@@ -192,6 +203,7 @@ export function buildSupernaturalAttackWeapon(manifestation, attackInstance, par
       damageFormula: (cfg.damageFormula || "2d6").trim(),
       damageType: cfg.damageType === "mental" ? "mental" : "physical",
       flatDamageBonus: 0,
+      lethality,
       usesAttributeInDamage: false,
       attackBonus: 0,
       equipped: true,
@@ -215,7 +227,7 @@ export function summarizeActorGiftModifiers(items = []) {
     { key: "initiative", effectType: "initiativeBonus" },
     { key: "mobility", effectType: "mobilityBonus" },
     { key: "maxHp", effectType: "maxHpBonus" },
-    { key: "shiftCap", effectType: "shiftCapBonus" }
+    { key: "lethality", effectType: "lethalityBonus" }
   ];
 
   const summary = {};
@@ -229,6 +241,7 @@ export function summarizeActorGiftModifiers(items = []) {
       allSuppressed.push({ ...sup, category: cat.key });
     }
   }
+  summary.shiftCap = summary.lethality;
 
   // Coleta efeitos manuais/narrativos ativos em Dons ativos
   const giftMap = new Map();

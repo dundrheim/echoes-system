@@ -9,13 +9,14 @@
     <strong>{{targetName}}</strong>
     <div class="echoes-item-meta">
       {{localize "ECHOES.Combat.damageLabel"}}: <strong>{{damageTotal}}</strong> ({{damageTypeLabel}})
+      {{#if targetLr}} · {{localize "ECHOES.V2.lrShort"}} <strong>{{targetLr}}</strong> / {{localize "ECHOES.V2.debilitatingShort"}} <strong>{{targetDebilitating}}</strong>{{/if}}
       {{#if source}} · {{source}}{{/if}}
       · {{localize "ECHOES.V1.hpShort"}}: <strong>{{hpValue}}/{{hpMax}}</strong>
       · {{guardLabel}}
     </div>
   </div>
 
-  <div class="echoes-form-grid echoes-cols-2">
+  <div class="echoes-form-grid echoes-cols-3">
     <label class="echoes-field">
       <span>{{localize "ECHOES.V1.damageTierLabel"}}</span>
       <select name="severity" data-testid="apply-severity-select" {{#unless isGM}}disabled{{/unless}}>
@@ -23,6 +24,11 @@
           <option value="{{opt.value}}" {{#if opt.selected}}selected{{/if}}>{{opt.label}}</option>
         {{/each}}
       </select>
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.V2.pvLossOverrideLabel"}}</span>
+      <input type="number" name="pvLossOverride" value="{{defaultPvLoss}}" min="0" step="1" data-testid="apply-pv-override" {{#unless isGM}}disabled{{/unless}} />
     </label>
 
     <div class="echoes-field echoes-checkbox-stack">

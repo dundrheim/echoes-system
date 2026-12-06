@@ -8,6 +8,7 @@ import {
   collectActiveManifestationModifiers,
   evaluateExtraAttackAvailability,
   resolveActorExtraAttackCapability,
+  resolveEffectiveLethality,
   resolveEffectiveShiftCap,
   resolveStackedModifiers
 } from "./modifiers.mjs";
@@ -180,11 +181,10 @@ export function resolveTargetDefense(
 }
 
 /**
- * Resolve os 4 Limiares contextuais (L/M/S/C) do alvo para um ataque específico:
- * - Soma maior armadura equipada aplicável ao tipo/cobertura do ataque (se `armorApplicable`).
- * - Soma Manifestações `strengthenThresholds` (se houver).
- * - Para NPCs com limiares customizados, soma proteção contextual após o valor customizado,
- *   garantindo `critical = customCritical ?? (severe + 3)`.
+ * Resolve o Limiar de Resistência (LR) contextual e o Golpe Debilitante (`2 × LR`) do alvo (Echoes v2.0 §2.1):
+ * - Soma maior armadura equipada aplicável ao tipo/cobertura do ataque (se `armorApplicable`) ao LR.
+ * - Soma Manifestações `strengthenThresholds` diretamente ao LR.
+ * - `debilitating = lr × 2` é SEMPRE derivado automaticamente do LR final (já incluindo armadura e mods).
  */
 export function resolveTargetThresholds(
   targetActor,
@@ -205,19 +205,28 @@ export function resolveTargetThresholds(
   const thrMods = resolveStackedModifiers(
     collectActiveManifestationModifiers(items, { effectTypes: [thresholdEffectType] })
   );
+  const totalBonus = armor.bonus + thrMods.total;
 
   let baseThresholds;
+  let finalLr;
   if (targetActor.type === "npc") {
     const raw = targetActor.system?.thresholds?.[damageType] ?? {};
-    const major = Number(raw.major ?? raw.moderate ?? RULES.thresholdBases.major);
-    const severe = Number(raw.severe ?? RULES.thresholdBases.severe);
-    const rupture = raw.rupture !== null && raw.rupture !== undefined
-      ? Number(raw.rupture)
-      : raw.critical !== null && raw.critical !== undefined
-        ? Number(raw.critical)
-        : severe + RULES.ruptureThresholdStep;
-    const light = Number(raw.light ?? RULES.thresholdBases.light);
-    baseThresholds = { major, severe, rupture, light, moderate: major, critical: rupture };
+    const baseLr = Math.max(
+      0,
+      Math.trunc(Number(raw.lr ?? raw.major ?? raw.moderate ?? RULES.resistanceThresholdBase))
+    );
+    finalLr = Math.max(0, baseLr + totalBonus);
+    baseThresholds = {
+      resistance: null,
+      lr: baseLr,
+      debilitating: baseLr * RULES.debilitatingMultiplier,
+      major: baseLr,
+      severe: baseLr + RULES.damageEscalationStep,
+      rupture: baseLr * RULES.debilitatingMultiplier,
+      light: Math.max(0, baseLr - RULES.damageEscalationStep),
+      moderate: baseLr,
+      critical: baseLr * RULES.debilitatingMultiplier
+    };
   } else {
     const sys = targetActor.system ?? {};
     const attrId = damageType === "mental" ? "spirit" : "physical";
@@ -236,18 +245,21 @@ export function resolveTargetThresholds(
       overrides,
       effectiveAttributeBonus: effAttrMods.total
     });
+    finalLr = Math.max(0, baseThresholds.lr + totalBonus);
   }
 
-  const totalBonus = armor.bonus + thrMods.total;
+  const finalDebilitating = finalLr * RULES.debilitatingMultiplier;
   return {
     resistance: baseThresholds.resistance ?? null,
-    major: baseThresholds.major + totalBonus,
-    severe: baseThresholds.severe + totalBonus,
-    rupture: baseThresholds.rupture + totalBonus,
-    // Aliases legados de leitura
-    light: baseThresholds.light + totalBonus,
-    moderate: baseThresholds.major + totalBonus,
-    critical: baseThresholds.rupture + totalBonus,
+    lr: finalLr,
+    debilitating: finalDebilitating,
+    // Aliases legados de leitura (v1.1 / v0.3)
+    major: finalLr,
+    severe: finalLr + RULES.damageEscalationStep,
+    rupture: finalDebilitating,
+    light: Math.max(0, finalLr - RULES.damageEscalationStep),
+    moderate: finalLr,
+    critical: finalDebilitating,
     base: baseThresholds,
     armorBonus: armor.bonus,
     armorSource: armor.sourceName,
@@ -300,12 +312,25 @@ export function resolveRecklessAttackChoice({
   };
 }
 
+export function resolveWeaponBaseLethality(weapon) {
+  const raw = weapon?.system?.lethality ?? weapon?.lethality;
+  if (raw !== undefined && raw !== null && raw !== "") {
+    const num = Number(raw);
+    if (Number.isFinite(num) && num >= 0) return Math.trunc(num);
+  }
+  return RULES.defaultLethality;
+}
+
 export function calculateHit({
   attackTotal,
   targetDefense = null,
-  maxShiftDamageBonus = RULES.maxShiftDamageBonus,
+  lethality = null,
+  maxShiftDamageBonus = RULES.defaultLethality,
   isNaturalFumble = false
 } = {}) {
+  const effectiveLethality = lethality !== null && lethality !== undefined
+    ? Math.max(0, Math.trunc(Number(lethality) || 0))
+    : Math.max(0, Math.trunc(Number(maxShiftDamageBonus) || 0));
   const total = Number(attackTotal) || 0;
   if (targetDefense === null || targetDefense === undefined) {
     return {
@@ -314,6 +339,7 @@ export function calculateHit({
       targetDefense: null,
       shifts: 0,
       shiftDamageBonus: 0,
+      effectiveLethality,
       isNaturalFumble: Boolean(isNaturalFumble)
     };
   }
@@ -321,7 +347,7 @@ export function calculateHit({
   const def = Number(targetDefense);
   const hit = isNaturalFumble ? false : total >= def;
   const shifts = hit ? Math.max(0, total - def) : 0;
-  const shiftDamageBonus = hit ? Math.min(shifts, Math.max(0, Number(maxShiftDamageBonus) || 0)) : 0;
+  const shiftDamageBonus = hit ? Math.min(shifts, effectiveLethality) : 0;
 
   return {
     hasTarget: true,
@@ -329,6 +355,7 @@ export function calculateHit({
     targetDefense: def,
     shifts,
     shiftDamageBonus,
+    effectiveLethality,
     isNaturalFumble: Boolean(isNaturalFumble)
   };
 }
@@ -354,18 +381,20 @@ export function calculateDamage({
   weaponRollTotal = 0,
   flatDamageBonus = 0,
   shifts = 0,
-  maxShiftDamageBonus = RULES.maxShiftDamageBonus,
+  lethality = null,
+  maxShiftDamageBonus = RULES.defaultLethality,
   surprise = false,
   manifestationDamageBonus = 0,
   situationalDamageBonus = 0,
   critBonusTotal = 0
 } = {}) {
+  const effectiveLethality = lethality !== null && lethality !== undefined
+    ? Math.max(0, Math.trunc(Number(lethality) || 0))
+    : Math.max(0, Math.trunc(Number(maxShiftDamageBonus) || 0));
   const diceTotal = Number(weaponRollTotal) || 0;
   const flatBonus = Number(flatDamageBonus) || 0;
-  const shiftBonus = Math.min(
-    Math.max(0, Number(shifts) || 0),
-    Math.max(0, Number(maxShiftDamageBonus) || 0)
-  );
+  const realShifts = Math.max(0, Math.trunc(Number(shifts) || 0));
+  const shiftBonus = Math.min(realShifts, effectiveLethality);
   // Etapa 4: Surpresa NÃO soma ao dano (atua exclusivamente no acerto).
   const surpriseBonus = 0;
   const manBonus = Number(manifestationDamageBonus) || 0;
@@ -386,28 +415,10 @@ export function calculateDamage({
     surpriseBonus,
     manifestationDamageBonus: manBonus,
     situationalDamageBonus: sitBonus,
-    critBonusTotal: critBonus
+    critBonusTotal: critBonus,
+    shifts: realShifts,
+    effectiveLethality
   };
-}
-
-/**
- * Classifica o dano final na maior faixa alcançada pelos 3 limiares v1.0 do alvo:
- * `rupture` (>= Ruptura) → `severe` (>= Severa) → `major` (>= Maior) → `belowMajor` (< Maior).
- */
-export function classifyDamageTier(damageTotal, thresholds) {
-  const dmg = Number(damageTotal) || 0;
-  const major = Number(thresholds?.major ?? thresholds?.moderate ?? RULES.thresholdBases.major);
-  const severe = Number(thresholds?.severe ?? RULES.thresholdBases.severe);
-  const rupture = thresholds?.rupture !== null && thresholds?.rupture !== undefined
-    ? Number(thresholds.rupture)
-    : thresholds?.critical !== null && thresholds?.critical !== undefined
-      ? Number(thresholds.critical)
-      : severe + RULES.ruptureThresholdStep;
-
-  if (dmg >= rupture) return "rupture";
-  if (dmg >= severe) return "severe";
-  if (dmg >= major) return "major";
-  return "belowMajor";
 }
 
 /**
@@ -432,8 +443,154 @@ export function classifyConsequence(damageTotal, thresholds) {
 }
 
 /**
- * Gera a prévia contextual v1.0 de dano no alvo (PV únicos, Limiares Maior/Severa/Ruptura,
- * Guarda Alta/Aberta, Sequela e Downed; SEM mitigação por PD).
+ * Função pura centralizada de resolução de impacto v2.0 (DRY — Spec §2.2, §2.3 e §3.1):
+ * - Erro (`hit === false`): 0 PV; Guarda Aberta retorna para Alta.
+ * - Dano < LR:
+ *   * Guarda Alta -> 0 PV, Guarda passa para Aberta.
+ *   * Guarda Aberta -> 1 PV garantido, Guarda retorna para Alta.
+ * - LR <= Dano < 2×LR:
+ *   * `pvPerdidos = 1 + Math.floor((dano - LR) / 3)`; Guarda Aberta retorna para Alta.
+ * - Dano >= 2×LR (Golpe Debilitante):
+ *   * Padrão: Downed imediato independentemente dos PV; Guarda Aberta retorna para Alta.
+ *   * Com `resilienciaSobrenatural`: NÃO fica Downed instantaneamente; sofre `1 + Math.floor((dano - LR) / 3)` PV
+ *     (Downed apenas se PV chegarem a 0), mantendo gatilhos de Sequela e Cicatriz Permanente.
+ * - Gatilhos:
+ *   * `disparaSequela`: `pvPerdidos >= 3 || golpeDebilitante || causaDowned`
+ *   * `disparaCicatriz`: `golpeDebilitante || causaDowned` (avaliação única sem duplicação)
+ */
+export function resolveDamageImpact({
+  dano = null,
+  damage = null,
+  lr = RULES.resistanceThresholdBase,
+  guardaAlta = null,
+  guardHigh = true,
+  ignoreGuard = false,
+  resilienciaSobrenatural = null,
+  supernaturalResilience = false,
+  hit = true,
+  currentHp = null
+} = {}) {
+  const dmg = Math.max(0, Math.trunc(Number(dano ?? damage ?? 0) || 0));
+  const safeLr = Math.max(0, Math.trunc(Number(lr) || 0));
+  const debilitatingThreshold = safeLr * RULES.debilitatingMultiplier;
+  const guardBefore = guardaAlta !== null && guardaAlta !== undefined ? Boolean(guardaAlta) : guardHigh !== false;
+  const hasResilience = resilienciaSobrenatural !== null && resilienciaSobrenatural !== undefined
+    ? Boolean(resilienciaSobrenatural)
+    : Boolean(supernaturalResilience);
+  const hasHpContext = currentHp !== null && currentHp !== undefined && Number.isFinite(Number(currentHp));
+  const hpBefore = hasHpContext ? Math.max(0, Math.trunc(Number(currentHp))) : null;
+
+  let pvPerdidos = 0;
+  let golpeDebilitante = false;
+  let causaDowned = false;
+  let abaixoDoLimiar = false;
+  let proximaGuarda = guardBefore;
+  let guardOpens = false;
+  let guardRestores = false;
+  let guardGuaranteedHit = false;
+  let tier = "belowLr";
+
+  if (!hit) {
+    tier = "miss";
+    if (!ignoreGuard && !guardBefore) {
+      proximaGuarda = true;
+      guardRestores = true;
+    }
+  } else if (dmg < safeLr) {
+    abaixoDoLimiar = true;
+    tier = "belowLr";
+    if (ignoreGuard) {
+      pvPerdidos = 0;
+    } else if (guardBefore) {
+      pvPerdidos = 0;
+      proximaGuarda = false;
+      guardOpens = true;
+    } else {
+      pvPerdidos = 1;
+      proximaGuarda = true;
+      guardRestores = true;
+      guardGuaranteedHit = true;
+    }
+  } else if (dmg < debilitatingThreshold) {
+    tier = "normal";
+    pvPerdidos = 1 + Math.floor((dmg - safeLr) / RULES.damageEscalationStep);
+    if (!ignoreGuard && !guardBefore) {
+      proximaGuarda = true;
+      guardRestores = true;
+    }
+  } else {
+    tier = "debilitating";
+    golpeDebilitante = true;
+    if (!ignoreGuard && !guardBefore) {
+      proximaGuarda = true;
+      guardRestores = true;
+    }
+    if (hasResilience) {
+      pvPerdidos = 1 + Math.floor((dmg - safeLr) / RULES.damageEscalationStep);
+      causaDowned = hasHpContext ? Math.max(0, hpBefore - pvPerdidos) <= 0 : false;
+    } else {
+      pvPerdidos = hasHpContext ? hpBefore : 1 + Math.floor((dmg - safeLr) / RULES.damageEscalationStep);
+      causaDowned = true;
+    }
+  }
+
+  if (!causaDowned && hasHpContext && pvPerdidos > 0 && Math.max(0, hpBefore - pvPerdidos) <= 0) {
+    causaDowned = true;
+  }
+
+  const hpAfter = hasHpContext
+    ? (causaDowned && !hasResilience && golpeDebilitante ? 0 : Math.max(0, hpBefore - pvPerdidos))
+    : null;
+  const disparaSequela = Boolean(
+    hit && (pvPerdidos >= RULES.sequelaPvThreshold || golpeDebilitante || causaDowned)
+  );
+  const disparaCicatriz = Boolean(hit && (golpeDebilitante || causaDowned));
+
+  return {
+    // Campos canônicos em português (Spec §3.1)
+    pvPerdidos,
+    golpeDebilitante,
+    causaDowned,
+    disparaSequela,
+    disparaCicatriz,
+    proximaGuarda,
+    abaixoDoLimiar,
+    // Campos e aliases em inglês para interoperabilidade interna
+    tier,
+    damage: dmg,
+    lr: safeLr,
+    debilitatingThreshold,
+    pvLost: pvPerdidos,
+    debilitatingBlow: golpeDebilitante,
+    causesDowned: causaDowned,
+    triggersSequela: disparaSequela,
+    triggersPermanentScar: disparaCicatriz,
+    guardBefore,
+    nextGuardHigh: proximaGuarda,
+    belowLr: abaixoDoLimiar,
+    guardOpens,
+    guardRestores,
+    guardGuaranteedHit,
+    supernaturalResilience: hasResilience,
+    hpAfter
+  };
+}
+
+/**
+ * Classifica o dano em faixas v2.0 (`belowLr` | `normal` | `debilitating`) a partir do LR.
+ */
+export function classifyDamageTier(damageTotal, thresholds) {
+  const dmg = Number(damageTotal) || 0;
+  const lr = Number(thresholds?.lr ?? thresholds?.major ?? thresholds?.moderate ?? RULES.resistanceThresholdBase);
+  const debilitating = Number(thresholds?.debilitating ?? (lr * RULES.debilitatingMultiplier));
+  if (dmg >= debilitating) return "debilitating";
+  if (dmg >= lr) return "normal";
+  return "belowLr";
+}
+
+/**
+ * Gera a prévia contextual v2.0 de dano no alvo (LR único, degrau de 3, Guarda Alta,
+ * Golpe Debilitante `2×LR`, Resiliência Sobrenatural, Sequela >= 3 PV e Downed).
  */
 export function evaluateTargetConsequencePreview(
   targetActor,
@@ -453,79 +610,62 @@ export function evaluateTargetConsequencePreview(
     armorApplicable
   });
 
-  const tier = classifyDamageTier(damageTotal, thresholds);
   const ignoreGuard = Boolean(targetActor.system?.guard?.ignoreGuard);
   const guardHighBefore = targetActor.system?.guard?.high !== false;
+  const supernaturalResilience = Boolean(
+    targetActor.type === "npc" && targetActor.system?.npc?.supernaturalResilience
+  );
+  const defaultHp = targetActor.type === "npc" ? RULES.npcHpBaseDefault : RULES.hpBaseDefault;
+  const currentHp = Number(targetActor.system?.derived?.hp?.value ?? targetActor.system?.hp?.value ?? defaultHp);
 
-  let effectiveTier = tier;
-  let pvLossPreview = 0;
-  let guardOpens = false;
-  let guardRestores = false;
-  let guardGuaranteedMajor = false;
-  let createsSequela = false;
-  let triggersImmediateDowned = false;
+  const impact = resolveDamageImpact({
+    damage: damageTotal,
+    lr: thresholds.lr,
+    guardHigh: guardHighBefore,
+    ignoreGuard,
+    supernaturalResilience,
+    hit: true,
+    currentHp
+  });
 
-  if (tier === "rupture") {
-    triggersImmediateDowned = true;
-    guardRestores = !ignoreGuard && !guardHighBefore;
-  } else if (tier === "severe") {
-    pvLossPreview = 2;
-    createsSequela = true;
-    guardRestores = !ignoreGuard && !guardHighBefore;
-  } else if (tier === "major") {
-    pvLossPreview = 1;
-    guardRestores = !ignoreGuard && !guardHighBefore;
-  } else {
-    // belowMajor
-    if (ignoreGuard) {
-      pvLossPreview = 0;
-    } else if (guardHighBefore) {
-      pvLossPreview = 0;
-      guardOpens = true;
-    } else {
-      effectiveTier = "major";
-      pvLossPreview = 1;
-      guardRestores = true;
-      guardGuaranteedMajor = true;
-    }
-  }
-
-  const currentHp = Number(targetActor.system?.derived?.hp?.value ?? targetActor.system?.hp?.value ?? RULES.hpBaseDefault);
-  const hpAfterPreview = triggersImmediateDowned ? 0 : Math.max(0, currentHp - pvLossPreview);
-  if (hpAfterPreview <= 0 && pvLossPreview > 0) {
-    triggersImmediateDowned = true;
-  }
-
-  const legacySeverity = tier === "rupture"
-    ? "critical"
-    : tier === "severe"
-      ? "severe"
-      : tier === "major"
-        ? "moderate"
-        : null;
+  const effectiveTier = impact.golpeDebilitante
+    ? "debilitating"
+    : impact.abaixoDoLimiar
+      ? (impact.guardOpens ? "guardOpened" : impact.guardGuaranteedHit ? "normal" : "belowLr")
+      : "normal";
 
   const isExtra = targetActor.type === "npc" && targetActor.system?.npc?.category === "extra";
   return {
-    tier,
+    rulesVersion: "2.0",
+    tier: impact.tier,
     effectiveTier,
-    severity: legacySeverity,
-    isRupture: tier === "rupture",
-    isCritical: tier === "rupture",
-    isSevere: tier === "severe",
-    isMajor: effectiveTier === "major",
-    isBelowMajor: tier === "belowMajor",
+    severity: impact.golpeDebilitante ? "debilitating" : impact.pvPerdidos > 0 ? "normal" : null,
+    lr: thresholds.lr,
+    debilitatingThreshold: thresholds.debilitating,
+    isDebilitating: impact.golpeDebilitante,
+    isRupture: impact.golpeDebilitante,
+    isCritical: impact.golpeDebilitante,
+    isSevere: impact.disparaSequela && !impact.golpeDebilitante,
+    isMajor: impact.pvPerdidos > 0 && !impact.golpeDebilitante,
+    isBelowLr: impact.abaixoDoLimiar,
+    isBelowMajor: impact.abaixoDoLimiar,
+    supernaturalResilience,
     guardHighBefore,
-    guardOpens,
-    guardRestores,
-    guardGuaranteedMajor,
-    pvLossPreview,
-    hpAfterPreview,
-    createsSequela,
+    guardOpens: impact.guardOpens,
+    guardRestores: impact.guardRestores,
+    guardGuaranteedMajor: impact.guardGuaranteedHit,
+    guardGuaranteedHit: impact.guardGuaranteedHit,
+    pvLossPreview: impact.pvPerdidos,
+    hpAfterPreview: impact.hpAfter ?? Math.max(0, currentHp - impact.pvPerdidos),
+    createsSequela: impact.disparaSequela,
+    triggersSequela: impact.disparaSequela,
+    triggersPermanentScar: impact.disparaCicatriz,
     thresholds,
+    impact,
     isExtra,
     extraResistance: null,
-    incapacitatesExtra: Boolean(isExtra && triggersImmediateDowned),
-    triggersImmediateDowned,
+    incapacitatesExtra: Boolean(isExtra && impact.causaDowned),
+    triggersImmediateDowned: impact.causaDowned,
     canMitigateWithDetermination: false
   };
 }
@@ -677,6 +817,18 @@ export function computeWeaponPreview(actor, weapon) {
     ? dice
     : `${dice} ${effectiveFlat > 0 ? `+ ${effectiveFlat}` : `- ${Math.abs(effectiveFlat)}`}`;
 
+  const baseLethality = resolveWeaponBaseLethality(weapon);
+  const actorItems = actor?.items ? Array.from(actor.items) : [];
+  const lethalityInfo = !isNpc && actorItems.length > 0
+    ? resolveEffectiveLethality(actorItems, {
+        baseLethality,
+        damageType: sys.damageType || "physical",
+        weaponCategory: sys.category || "melee",
+        skillId: sys.skillId || null,
+        giftId: sys.giftId ?? null
+      })
+    : { baseLethality, bonus: 0, effectiveLethality: baseLethality };
+
   return {
     attackBonus,
     attackFormula: buildCheckFormula([attackBonus]),
@@ -685,7 +837,10 @@ export function computeWeaponPreview(actor, weapon) {
     firearmSize: resolveFirearmSize(weapon),
     damageDice: dice,
     damageFlat: effectiveFlat,
-    damagePreview
+    damagePreview,
+    lethality: baseLethality,
+    lethalityBonus: lethalityInfo.bonus,
+    effectiveLethality: lethalityInfo.effectiveLethality
   };
 }
 
@@ -876,18 +1031,22 @@ export async function rollWeaponAttack(
     bonusDice: getConfiguredNaturalCritBonusDice()
   });
 
-  // Defesa do alvo (SEM armadura) e acerto (1,1 força erro automático; 6,6 NÃO soma no acerto!)
-  const baseShiftCap = getConfiguredMaxShiftBonus();
-  const shiftCapInfo = resolveEffectiveShiftCap(items, {
-    baseCap: baseShiftCap,
+  // Defesa do alvo (SEM armadura) e Letalidade efetiva individual da arma/ataque (Echoes v2.0 §2.5)
+  const baseLethality = resolveWeaponBaseLethality(weapon);
+  const lethalityInfo = resolveEffectiveLethality(items, {
+    baseLethality,
     damageType: sys.damageType,
     weaponCategory: sys.category,
     skillId: sys.skillId,
     giftId: sys.giftId ?? null
   });
-  const maxShiftBonus = shiftCapInfo.effectiveCap;
-  const shiftCapBonus = shiftCapInfo.bonus;
-  const shiftCapModsApplied = shiftCapInfo.applied;
+  const effectiveLethality = lethalityInfo.effectiveLethality;
+  const lethalityBonus = lethalityInfo.bonus;
+  const lethalityModsApplied = lethalityInfo.applied;
+  const maxShiftBonus = effectiveLethality;
+  const baseShiftCap = baseLethality;
+  const shiftCapBonus = lethalityBonus;
+  const shiftCapModsApplied = lethalityModsApplied;
   const targetDefenseInfo = targetActor
     ? resolveTargetDefense(targetActor, {
         damageType: sys.damageType,
@@ -1035,13 +1194,15 @@ export async function rollWeaponAttack(
       });
     }
     if (damageCalc.shiftBonus > 0) {
-      const shiftLabel = shiftCapBonus > 0
-        ? `${game.i18n.localize("ECHOES.Rolls.shifts")} (máx. +${maxShiftBonus} · ${game.i18n.localize("ECHOES.Effects.Items.offensivePotential.label")} +${shiftCapBonus})`
-        : `${game.i18n.localize("ECHOES.Rolls.shifts")} (máx. +${maxShiftBonus})`;
+      const lethalityLabel = game.i18n.localize("ECHOES.V2.lethalityLabel");
+      const ampLabel = game.i18n.localize("ECHOES.Effects.Items.amplifyLethality.label");
+      const shiftLabel = lethalityBonus > 0
+        ? `${game.i18n.localize("ECHOES.Rolls.shifts")} (${hitInfo.shifts} reais · ${lethalityLabel} ${effectiveLethality} · ${ampLabel} +${lethalityBonus})`
+        : `${game.i18n.localize("ECHOES.Rolls.shifts")} (${hitInfo.shifts} reais · ${lethalityLabel} ${effectiveLethality})`;
       damageBreakdown.push({
         label: shiftLabel,
         signed: formatSigned(damageCalc.shiftBonus),
-        isGift: shiftCapBonus > 0 && damageCalc.shiftBonus > baseShiftCap
+        isGift: lethalityBonus > 0 && damageCalc.shiftBonus > baseLethality
       });
     }
     if (damageCalc.surpriseBonus > 0) {
@@ -1149,6 +1310,10 @@ export async function rollWeaponAttack(
     baseShiftCap,
     shiftCapBonus,
     shiftCapModsApplied: shiftCapModsApplied.map((m) => ({ label: m.label, value: m.value })),
+    baseLethality,
+    lethalityBonus,
+    effectiveLethality,
+    lethalityModsApplied: lethalityModsApplied.map((m) => ({ label: m.label, value: m.value })),
     damageType: sys.damageType,
     damageTypeLabel: game.i18n.localize(`ECHOES.DamageTypes.${sys.damageType}`),
     targetRange: chosenRange,
@@ -1218,7 +1383,7 @@ export async function rollWeaponAttack(
       flags: {
         echoes: {
           cardType: "attack",
-          rulesVersion: "1.1",
+          rulesVersion: "2.0",
           actorId: actor.id,
           actorUuid: actor.uuid,
           weaponId: weapon.id,
@@ -1458,57 +1623,68 @@ export function formatResolvedDamageSummary({
     };
   }
 
-  if (consequencePreview.isRupture) {
+  const isDebilitating = Boolean(consequencePreview.isDebilitating || consequencePreview.isRupture);
+  const pvLoss = Math.max(0, Math.trunc(Number(consequencePreview.pvLossPreview ?? 0)));
+  const hasSupernaturalResilience = Boolean(consequencePreview.supernaturalResilience);
+  const triggersSequela = Boolean(consequencePreview.triggersSequela || consequencePreview.createsSequela || pvLoss >= RULES.sequelaPvThreshold);
+
+  if (isDebilitating && !hasSupernaturalResilience) {
+    const debLabel = consequencePreview.debilitatingThreshold
+      ? `Golpe Debilitante (≥ ${consequencePreview.debilitatingThreshold})`
+      : "Golpe Debilitante";
     return {
-      headline: `Dano: ${dmg} • Ruptura • Downed imediato`,
+      headline: `Dano: ${dmg} • ${debLabel} • Downed imediato`,
       tone: "critical",
-      pvLoss: consequencePreview.pvLossPreview ?? 0,
-      requiresSequelaPrompt: false,
+      pvLoss,
+      requiresSequelaPrompt: true,
       showApplyButton: true,
-      applyButtonLabel: "Aplicar Ruptura (Downed)",
+      applyButtonLabel: "Aplicar Golpe Debilitante (Downed)",
       applyButtonIcon: "fa-solid fa-skull"
     };
   }
 
-  if (consequencePreview.isSevere) {
+  if (isDebilitating && hasSupernaturalResilience) {
+    const downedSuffix = consequencePreview.triggersImmediateDowned ? " • Downed" : "";
     return {
-      headline: `Dano: ${dmg} • Severa • −2 PV • Sequela`,
+      headline: `Dano: ${dmg} • Golpe Debilitante (Resiliência Sobrenatural) • −${pvLoss} PV • Sequela${downedSuffix}`,
       tone: "severe",
-      pvLoss: 2,
+      pvLoss,
       requiresSequelaPrompt: true,
       showApplyButton: true,
-      applyButtonLabel: "Aplicar dano (−2 PV + Sequela)",
+      applyButtonLabel: `Aplicar dano (−${pvLoss} PV + Sequela)`,
       applyButtonIcon: "fa-solid fa-burst"
     };
   }
 
-  if (consequencePreview.guardGuaranteedMajor) {
+  if (consequencePreview.guardGuaranteedHit || consequencePreview.guardGuaranteedMajor) {
     return {
-      headline: `Dano: ${dmg} • Maior (Guarda aberta) • −1 PV`,
+      headline: `Dano: ${dmg} • Abaixo do LR (Guarda aberta) • −1 PV`,
       tone: "major",
       pvLoss: 1,
-      requiresSequelaPrompt: false,
+      requiresSequelaPrompt: Boolean(consequencePreview.triggersImmediateDowned),
       showApplyButton: true,
       applyButtonLabel: "Aplicar dano (−1 PV)",
       applyButtonIcon: "fa-solid fa-burst"
     };
   }
 
-  if (consequencePreview.isMajor) {
+  if (pvLoss > 0) {
+    const seqTag = triggersSequela ? " • Sequela" : "";
+    const downedTag = consequencePreview.triggersImmediateDowned ? " • Downed" : "";
     return {
-      headline: `Dano: ${dmg} • Maior • −1 PV`,
-      tone: "major",
-      pvLoss: 1,
-      requiresSequelaPrompt: false,
+      headline: `Dano: ${dmg} • −${pvLoss} PV${seqTag}${downedTag}`,
+      tone: triggersSequela ? "severe" : "major",
+      pvLoss,
+      requiresSequelaPrompt: triggersSequela,
       showApplyButton: true,
-      applyButtonLabel: "Aplicar dano (−1 PV)",
+      applyButtonLabel: triggersSequela ? `Aplicar dano (−${pvLoss} PV + Sequela)` : `Aplicar dano (−${pvLoss} PV)`,
       applyButtonIcon: "fa-solid fa-burst"
     };
   }
 
   if (consequencePreview.guardOpens) {
     return {
-      headline: `Dano: ${dmg} • Guarda aberta • −0 PV`,
+      headline: `Dano: ${dmg} • Abaixo do LR • Abrir Guarda (−0 PV)`,
       tone: "guard",
       pvLoss: 0,
       requiresSequelaPrompt: false,
@@ -1519,7 +1695,7 @@ export function formatResolvedDamageSummary({
   }
 
   return {
-    headline: `Dano: ${dmg} • Abaixo de Maior • −0 PV`,
+    headline: `Dano: ${dmg} • Abaixo do LR • −0 PV`,
     tone: "muted",
     pvLoss: 0,
     requiresSequelaPrompt: false,
@@ -1536,19 +1712,21 @@ export function formatResolvedDamageSummary({
 export function buildTargetStateSnapshot(targetActor, { damageType = "physical", weaponCategory = "firearm", armorApplicable = true } = {}) {
   if (!targetActor) return null;
   const thr = resolveTargetThresholds(targetActor, { damageType, weaponCategory, armorApplicable });
-  const hpVal = Math.max(0, Math.trunc(Number(targetActor.system?.derived?.hp?.value ?? targetActor.system?.hp?.value ?? RULES.hpBaseDefault)));
-  const hpMax = Math.max(0, Math.trunc(Number(targetActor.system?.derived?.hp?.max ?? targetActor.system?.hp?.base ?? RULES.hpBaseDefault)));
+  const defaultHp = targetActor.type === "npc" ? RULES.npcHpBaseDefault : RULES.hpBaseDefault;
+  const hpVal = Math.max(0, Math.trunc(Number(targetActor.system?.derived?.hp?.value ?? targetActor.system?.hp?.value ?? defaultHp)));
+  const hpMax = Math.max(0, Math.trunc(Number(targetActor.system?.derived?.hp?.max ?? targetActor.system?.hp?.base ?? defaultHp)));
   return {
     hpValue: hpVal,
     hpMax,
     guardHigh: targetActor.system?.guard?.high !== false,
     ignoreGuard: Boolean(targetActor.system?.guard?.ignoreGuard),
-    thresholds: thr ? { major: thr.major, severe: thr.severe, rupture: thr.rupture } : null
+    supernaturalResilience: Boolean(targetActor.type === "npc" && targetActor.system?.npc?.supernaturalResilience),
+    thresholds: thr ? { lr: thr.lr, debilitating: thr.debilitating, major: thr.lr, severe: thr.severe, rupture: thr.debilitating } : null
   };
 }
 
 /**
- * Detecta se Guarda, PV ou Limiares do alvo mudaram entre a rolagem de dano e o clique em Aplicar.
+ * Detecta se Guarda, PV ou Limiar de Resistência (LR) do alvo mudaram entre a rolagem de dano e o clique em Aplicar.
  */
 export function detectTargetStateDrift({
   snapshot = null,
@@ -1568,16 +1746,10 @@ export function detectTargetStateDrift({
   if (Number(snapshot.hpValue) !== Number(liveSnapshot.hpValue)) {
     changes.push(`PV (${snapshot.hpValue} → ${liveSnapshot.hpValue})`);
   }
-  if (
-    snapshot.thresholds && liveSnapshot.thresholds && (
-      snapshot.thresholds.major !== liveSnapshot.thresholds.major
-      || snapshot.thresholds.severe !== liveSnapshot.thresholds.severe
-      || snapshot.thresholds.rupture !== liveSnapshot.thresholds.rupture
-    )
-  ) {
-    changes.push(
-      `Limiares (${snapshot.thresholds.major}/${snapshot.thresholds.severe}/${snapshot.thresholds.rupture} → ${liveSnapshot.thresholds.major}/${liveSnapshot.thresholds.severe}/${liveSnapshot.thresholds.rupture})`
-    );
+  const snapLr = snapshot.thresholds?.lr ?? snapshot.thresholds?.major ?? null;
+  const liveLr = liveSnapshot.thresholds?.lr ?? null;
+  if (snapLr !== null && liveLr !== null && Number(snapLr) !== Number(liveLr)) {
+    changes.push(`LR (${snapLr} → ${liveLr})`);
   }
   return {
     drifted: changes.length > 0,
@@ -1647,12 +1819,29 @@ export function buildDamageBreakdownEntries({
   damageFormula = "1d6",
   damageCalc,
   hasTarget = false,
-  maxShiftBonus = RULES.maxShiftDamageBonus,
+  shifts = null,
+  effectiveLethality = null,
+  baseLethality = null,
+  lethalityBonus = null,
+  maxShiftBonus = RULES.defaultLethality,
   shiftCapBonus = 0,
-  baseShiftCap = RULES.maxShiftDamageBonus,
+  baseShiftCap = RULES.defaultLethality,
   critBonusFormula = null,
   damageModsApplied = []
 } = {}) {
+  const effLeth = effectiveLethality !== null && effectiveLethality !== undefined
+    ? Math.max(0, Math.trunc(Number(effectiveLethality) || 0))
+    : Math.max(0, Math.trunc(Number(maxShiftBonus) || 0));
+  const baseLeth = baseLethality !== null && baseLethality !== undefined
+    ? Math.max(0, Math.trunc(Number(baseLethality) || 0))
+    : Math.max(0, Math.trunc(Number(baseShiftCap) || 0));
+  const lethBonus = lethalityBonus !== null && lethalityBonus !== undefined
+    ? Math.max(0, Math.trunc(Number(lethalityBonus) || 0))
+    : Math.max(0, Math.trunc(Number(shiftCapBonus) || 0));
+  const realShifts = shifts !== null && shifts !== undefined
+    ? Math.max(0, Math.trunc(Number(shifts) || 0))
+    : Math.max(0, Math.trunc(Number(damageCalc?.shifts ?? damageCalc?.shiftBonus ?? 0) || 0));
+
   const entries = [
     {
       label: `${game.i18n.localize("ECHOES.Combat.weaponDice")} (${damageFormula})`,
@@ -1678,14 +1867,15 @@ export function buildDamageBreakdownEntries({
       signed: "+0"
     });
   } else if (damageCalc.shiftBonus > 0) {
-    const capBonus = Math.max(0, Math.trunc(Number(shiftCapBonus) || 0));
-    const shiftLabel = capBonus > 0
-      ? `${game.i18n.localize("ECHOES.Rolls.shifts")} (máx. +${maxShiftBonus} · ${game.i18n.localize("ECHOES.Effects.Items.offensivePotential.label")} +${capBonus})`
-      : `${game.i18n.localize("ECHOES.Rolls.shifts")} (máx. +${maxShiftBonus})`;
+    const lethalityLabel = game.i18n.localize("ECHOES.V2.lethalityLabel");
+    const ampLabel = game.i18n.localize("ECHOES.Effects.Items.amplifyLethality.label");
+    const shiftLabel = lethBonus > 0
+      ? `${game.i18n.localize("ECHOES.Rolls.shifts")} (${realShifts} reais · ${lethalityLabel} ${effLeth} · ${ampLabel} +${lethBonus})`
+      : `${game.i18n.localize("ECHOES.Rolls.shifts")} (${realShifts} reais · ${lethalityLabel} ${effLeth})`;
     entries.push({
       label: shiftLabel,
       signed: formatSigned(damageCalc.shiftBonus),
-      isGift: capBonus > 0 && damageCalc.shiftBonus > baseShiftCap
+      isGift: lethBonus > 0 && damageCalc.shiftBonus > baseLeth
     });
   }
   for (const mod of Array.isArray(damageModsApplied) ? damageModsApplied : []) {
@@ -1896,9 +2086,10 @@ export async function rollAttackCardDamageInPlace(attackMessage) {
       damageFormula,
       damageCalc,
       hasTarget: Boolean(workingCard.hasTarget),
-      maxShiftBonus: workingCard.maxShiftBonus ?? RULES.maxShiftDamageBonus,
-      shiftCapBonus: workingCard.shiftCapBonus ?? 0,
-      baseShiftCap: workingCard.baseShiftCap ?? RULES.maxShiftDamageBonus,
+      shifts,
+      effectiveLethality: workingCard.effectiveLethality ?? workingCard.maxShiftBonus ?? RULES.defaultLethality,
+      baseLethality: workingCard.baseLethality ?? workingCard.baseShiftCap ?? RULES.defaultLethality,
+      lethalityBonus: workingCard.lethalityBonus ?? workingCard.shiftCapBonus ?? 0,
       critBonusFormula: workingCard.critBonusFormula,
       damageModsApplied: workingCard.damageModsApplied ?? []
     });
@@ -2106,9 +2297,10 @@ export async function assignTargetToAttackCard(
       damageFormula: card.damageFormula || card.weaponDamageFormula || "1d6",
       damageCalc,
       hasTarget: true,
-      maxShiftBonus,
-      shiftCapBonus: card.shiftCapBonus ?? 0,
-      baseShiftCap: card.baseShiftCap ?? RULES.maxShiftDamageBonus,
+      shifts: hitInfo.shifts,
+      effectiveLethality: card.effectiveLethality ?? maxShiftBonus,
+      baseLethality: card.baseLethality ?? card.baseShiftCap ?? RULES.defaultLethality,
+      lethalityBonus: card.lethalityBonus ?? card.shiftCapBonus ?? 0,
       critBonusFormula: card.critBonusFormula,
       damageModsApplied: card.damageModsApplied ?? []
     });
