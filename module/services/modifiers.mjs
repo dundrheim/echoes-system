@@ -457,8 +457,8 @@ export function resolveActorExtraAttackCapability(items = []) {
     return {
       hasCapability: false,
       tier: null,
-      sceneCap: 0,
-      perTurnCap: 1,
+      sceneCap: null,
+      perTurnCap: null,
       hitPenalty: RULES.extraAttackHitPenalty,
       sourceLabel: "",
       sourceCount: 0
@@ -468,8 +468,8 @@ export function resolveActorExtraAttackCapability(items = []) {
   return {
     hasCapability: true,
     tier: bestTier,
-    sceneCap: RULES.extraAttackUsesPerScene[bestTier],
-    perTurnCap: 1,
+    sceneCap: null,
+    perTurnCap: null,
     hitPenalty: RULES.extraAttackHitPenalty,
     sourceLabel,
     sourceCount
@@ -477,10 +477,9 @@ export function resolveActorExtraAttackCapability(items = []) {
 }
 
 /**
- * Etapa 1 — Avalia elegibilidade de realizar um Ataque Adicional neste momento.
+ * Avalia elegibilidade de realizar um Ataque Adicional neste momento (v2.0.2 / D2).
  * - Bloqueia em Reações, AoO, Duelos e Ataques em Área.
- * - Bloqueia se já usou ataque adicional neste turno (máx. 1/turno, sem recursão).
- * - Bloqueia se usos da cena esgotaram (Menor 1/cena, Maior 2/cena; Extrema ilimitado na cena, 1/turno).
+ * - Não impõe limite de quantidade por turno ou por cena na ficha (controle livre na mesa, mantendo -2 no acerto).
  * - Permite exceção explícita do GM apenas para monstros/NPCs (`isMonsterGmOverride`).
  */
 export function evaluateExtraAttackAvailability({
@@ -518,33 +517,10 @@ export function evaluateExtraAttackAvailability({
     };
   }
 
-  const spent = Math.max(0, Math.trunc(Number(state?.extraAttackSceneUsesSpent ?? state?.sceneUsesSpent ?? 0)));
-  const usedThisTurn = Boolean(state?.extraAttackUsedThisTurn ?? state?.usedThisTurn ?? false);
-  const sceneCap = capability.sceneCap;
-  const usesRemainingInScene = sceneCap === null ? null : Math.max(0, sceneCap - spent);
-
-  if (usedThisTurn) {
-    return {
-      available: false,
-      hitPenalty: RULES.extraAttackHitPenalty,
-      usesRemainingInScene,
-      reason: "usedThisTurn"
-    };
-  }
-
-  if (sceneCap !== null && spent >= sceneCap) {
-    return {
-      available: false,
-      hitPenalty: RULES.extraAttackHitPenalty,
-      usesRemainingInScene: 0,
-      reason: "sceneUsesExhausted"
-    };
-  }
-
   return {
     available: true,
     hitPenalty: RULES.extraAttackHitPenalty,
-    usesRemainingInScene,
+    usesRemainingInScene: null,
     reason: null
   };
 }

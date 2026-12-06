@@ -157,11 +157,11 @@ test.describe("Echoes v1.0 Ajustes (Etapas 1, 3, 4, 6, 7 + Capturas UX-1) no Fou
       await expect(pcSheet.locator('[data-testid="pc-panel-stats"]')).toBeVisible();
       await pcSheet.screenshot({ path: path.join(SHOT_DIR, "ux1-pc-stats.png") });
 
-      // === ETAPA 6: Dom sem Ativação/Alcance/Duração visíveis (dados legados preservados!) + Etapa 1 Status Bar ===
+      // === ETAPA 6: Dom sem Ativação/Alcance/Duração visíveis (dados legados preservados!) + D2 Ataque Adicional sem limite ===
       await pcSheet.locator('[data-testid="pc-tab-gifts"]').click();
       await expect(pcSheet.locator('[data-testid="pc-panel-gifts"]')).toBeVisible();
-      await expect(pcSheet.locator('[data-testid="extra-attack-status-bar"]')).toBeVisible();
-      await expect(pcSheet.locator('[data-testid="extra-attack-availability-badge"]')).toContainText("1/1 na cena");
+      await expect(pcSheet.locator('[data-testid="extra-attack-availability-badge"]')).toBeVisible();
+      await expect(pcSheet.locator('[data-testid="pc-panel-gifts"]')).not.toContainText("1/1 na cena");
 
       await pcSheet.locator(`[data-testid="gift-expand-${setupData.giftId}"]`).click();
       await expect(pcSheet.locator('[data-embedded-field="system.activation"]')).toHaveCount(0);
@@ -224,31 +224,14 @@ test.describe("Echoes v1.0 Ajustes (Etapas 1, 3, 4, 6, 7 + Capturas UX-1) no Fou
           extraAttack: true
         });
 
-        // Tentativa de 3º ataque (2º Ataque Adicional no mesmo turno) -> BLOQUEADA!
-        const atk3Blocked = await rollWeaponAttack(attacker, weapon, {
-          targetActor: t2,
-          targetRange: "medium",
-          extraAttack: true
-        });
-
-        // Resetar apenas turno (sem Nova Cena) -> ainda BLOQUEADO pois Menor é 1/cena!
-        await game.echoes.resetActorExtraAttackTurn(attacker);
-        const atk4SceneBlocked = await rollWeaponAttack(attacker, weapon, {
-          targetActor: t2,
-          targetRange: "medium",
-          extraAttack: true
-        });
-
-        // Nova Cena -> libera novamente!
-        await game.echoes.resetActorExtraAttackSceneUses(attacker);
-        const atk5AfterScene = await rollWeaponAttack(attacker, weapon, {
+        // 3º ataque (2º Ataque Adicional consecutivo — D2: sem limite de quantidade na ficha!)
+        const atk3Allowed = await rollWeaponAttack(attacker, weapon, {
           targetActor: t2,
           targetRange: "medium",
           extraAttack: true
         });
 
         // Tentativa em contexto AoO -> BLOQUEADA!
-        await game.echoes.resetActorExtraAttackSceneUses(attacker);
         const atkAooBlocked = await rollWeaponAttack(attacker, weapon, {
           targetActor: t1,
           targetRange: "immediate",
@@ -263,9 +246,7 @@ test.describe("Echoes v1.0 Ajustes (Etapas 1, 3, 4, 6, 7 + Capturas UX-1) no Fou
           atk2Formula: atk2?.attackRoll?.formula ?? "",
           atk2ExtraApplied: Boolean(atk2?.extraAttackApplied),
           atk2MsgId: atk2?.message?.id ?? null,
-          atk3WasBlocked: atk3Blocked === null,
-          atk4WasBlocked: atk4SceneBlocked === null,
-          atk5Succeeded: Boolean(atk5AfterScene?.extraAttackApplied),
+          atk3Succeeded: Boolean(atk3Allowed?.extraAttackApplied),
           atkAooWasBlocked: atkAooBlocked === null
         };
       }, { pcId: pc.id, weaponId: setupData.weaponId, npc1Id: npc1.id, npc2Id: npc2.id });
@@ -274,9 +255,7 @@ test.describe("Echoes v1.0 Ajustes (Etapas 1, 3, 4, 6, 7 + Capturas UX-1) no Fou
       expect(combatChecks.atk1SurpriseBonusOnDamage).toBe(0); // ZERO no dano!
       expect(combatChecks.atk2Formula).toContain("- 2"); // Ataque Adicional -2 no acerto!
       expect(combatChecks.atk2ExtraApplied).toBe(true);
-      expect(combatChecks.atk3WasBlocked).toBe(true);
-      expect(combatChecks.atk4WasBlocked).toBe(true);
-      expect(combatChecks.atk5Succeeded).toBe(true);
+      expect(combatChecks.atk3Succeeded).toBe(true);
       expect(combatChecks.atkAooWasBlocked).toBe(true);
 
       // Captura UX-1 Chat Card (ataque unificado)

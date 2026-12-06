@@ -20,6 +20,11 @@
               {{pill.label}} <strong>{{pill.signed}}</strong>
             </span>
           {{/each}}
+          {{#if extraAttackSummary.hasCapability}}
+            <span class="echoes-badge" title="{{extraAttackSummary.sourceLabel}}" data-testid="extra-attack-availability-badge">
+              {{localize "ECHOES.V1.extraAttackOption"}}
+            </span>
+          {{/if}}
         </div>
       </div>
       {{#if giftModifiersSummary.suppressedPills.length}}
@@ -31,37 +36,6 @@
           {{/each}}
         </p>
       {{/if}}
-    </div>
-  {{/if}}
-
-  {{#if extraAttackSummary.hasCapability}}
-    <div class="echoes-card echoes-gifts-summary-bar" data-testid="extra-attack-status-bar">
-      <div class="echoes-gifts-summary-row">
-        <span class="echoes-label-caps">{{localize "ECHOES.V1.extraAttackLabel"}} ({{extraAttackSummary.tierLabel}})</span>
-        <span class="echoes-badge {{#if extraAttackSummary.available}}is-good{{else}}echoes-badge-danger{{/if}}" data-testid="extra-attack-availability-badge">
-          {{#if extraAttackSummary.available}}
-            {{#if extraAttackSummary.unlimitedScene}}
-              {{localize "ECHOES.V1.extraAttackPerTurnHint"}}
-            {{else}}
-              {{localize "ECHOES.V1.extraAttackSceneRemaining" remaining=extraAttackSummary.usesRemaining cap=extraAttackSummary.sceneCap}}
-            {{/if}}
-          {{else}}
-            {{extraAttackSummary.reasonLabel}}
-          {{/if}}
-        </span>
-        {{#if isEditable}}
-          {{#if extraAttackSummary.usedThisTurn}}
-            <button type="button" class="echoes-btn echoes-btn-ghost echoes-btn-xs" data-action="resetExtraAttackTurn" data-testid="extra-attack-reset-turn">
-              <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
-              <span>{{localize "ECHOES.V1.extraAttackResetTurnBtn"}}</span>
-            </button>
-          {{/if}}
-          <button type="button" class="echoes-btn echoes-btn-secondary echoes-btn-xs" data-action="resetExtraAttackScene" data-testid="extra-attack-reset-scene">
-            <i class="fa-solid fa-clapperboard" aria-hidden="true"></i>
-            <span>{{localize "ECHOES.V1.extraAttackResetSceneBtn"}}</span>
-          </button>
-        {{/if}}
-      </div>
     </div>
   {{/if}}
 
@@ -104,6 +78,7 @@
               >
                 <i class="fa-solid {{#if gift.expanded}}fa-chevron-up{{else}}fa-chevron-down{{/if}}" aria-hidden="true"></i>
               </button>
+              <span class="echoes-action-divider" aria-hidden="true"></span>
               <button
                 type="button"
                 class="echoes-icon-btn"
@@ -123,6 +98,7 @@
               >
                 <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
               </button>
+              <span class="echoes-action-divider" aria-hidden="true"></span>
               <button
                 type="button"
                 class="echoes-icon-btn echoes-icon-danger"

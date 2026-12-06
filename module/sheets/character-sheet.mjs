@@ -75,6 +75,9 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
   /** @type {string|null} Slot de consequência recém-marcado para receber foco pós-render */
   #focusConsequenceSlot = null;
 
+  /** @type {Map<string, number>} Preserva scrollTop das 4 abas durante re-renders de actor.update */
+  #savedTabScroll = new Map();
+
   /** @override */
   static DEFAULT_OPTIONS = {
     classes: ["echoes-sheet", "echoes-character-sheet"],
@@ -209,6 +212,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     context.isEditable = this.isEditable;
     context.isGM = isGM;
     context.isLimited = isLimited;
+    context.showPcCombatMetrics = !isLimited;
 
     const preparedTabs = this._prepareTabs("primary");
     if (isLimited) {
@@ -364,6 +368,8 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       SKILL_IDS.map((id) => {
         const meta = ECHOES_CONFIG.skills[id];
         const value = Number(system.skills[id]) || 0;
+        const attrVal = Number(system.attributes[meta.defaultAttribute]) || 0;
+        const totalBonus = attrVal + value;
         const extraordinary = isExtraordinaryStat("skill", value);
         return {
           id,
@@ -371,6 +377,8 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
           defaultAttribute: meta.defaultAttribute,
           defaultAttributeLabel: game.i18n.localize(`ECHOES.Attributes.${meta.defaultAttribute}.short`),
           value,
+          totalBonus,
+          totalBonusSigned: totalBonus >= 0 ? `+${totalBonus}` : `${totalBonus}`,
           min: RULES.skillMin,
           conventionalMax: RULES.skillMax,
           inputMax: isGM ? null : Math.max(RULES.skillMax, value),
@@ -395,6 +403,9 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
           preview,
           firearmSizeLabel: preview.firearmSize
             ? game.i18n.localize(`ECHOES.FirearmSizes.${preview.firearmSize}`)
+            : null,
+          firearmSizeShortLabel: preview.firearmSize
+            ? game.i18n.localize(`ECHOES.FirearmSizesShort.${preview.firearmSize}`)
             : null,
           attributeShort: game.i18n.localize(`ECHOES.Attributes.${weapon.system.attributeId}.short`),
           skillLabel: game.i18n.localize(`ECHOES.Skills.${weapon.system.skillId}`)
@@ -516,31 +527,30 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       label: sup.giftName ? `${sup.label} (${sup.giftName})` : sup.label,
       signed: sup.value > 0 ? `+${sup.value}` : `${sup.value}`
     }));
-    context.giftModifiersSummary = {
-      hasAny: activeBonusPills.length > 0 || suppressedPills.length > 0,
-      activeBonusPills,
-      suppressedPills
-    };
-
-    // Etapa 1: Estado explícito de Ataque Adicional (por cena e por turno, separado de troca de round)
+    // D2 (v2.0.2): Ataque Adicional sem limite de usos na ficha
     const eaCap = resolveActorExtraAttackCapability(allItems);
     const eaEval = evaluateExtraAttackAvailability({
       capability: eaCap,
       state: system.combatResources ?? {},
       context: "mainAttack"
     });
-    const eaSpent = Math.max(0, Math.trunc(Number(system.combatResources?.extraAttackSceneUsesSpent ?? 0)));
     context.extraAttackSummary = {
       hasCapability: eaCap.hasCapability,
       available: eaEval.available,
       tierLabel: eaCap.tier ? game.i18n.localize(`ECHOES.V1.extraAttackTiers.${eaCap.tier}`) : "",
       sourceLabel: eaCap.sourceLabel,
-      unlimitedScene: eaCap.sceneCap === null,
-      sceneCap: eaCap.sceneCap,
-      usesSpent: eaSpent,
-      usesRemaining: eaEval.usesRemainingInScene,
-      usedThisTurn: Boolean(system.combatResources?.extraAttackUsedThisTurn),
+      unlimitedScene: true,
+      sceneCap: null,
+      usesSpent: 0,
+      usesRemaining: null,
+      usedThisTurn: false,
       reasonLabel: eaEval.reason ? game.i18n.localize(`ECHOES.V1.extraAttackReasons.${eaEval.reason}`) : ""
+    };
+
+    context.giftModifiersSummary = {
+      hasAny: activeBonusPills.length > 0 || suppressedPills.length > 0 || eaCap.hasCapability,
+      activeBonusPills,
+      suppressedPills
     };
 
     context.orphanManifestations = manifestationItems
@@ -609,8 +619,26 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
   }
 
   /** @override */
+  async _preRender(context, options) {
+    await super._preRender(context, options);
+    if (this.element) {
+      for (const panel of this.element.querySelectorAll(".echoes-tab-panel[data-tab]")) {
+        this.#savedTabScroll.set(panel.dataset.tab, panel.scrollTop);
+      }
+    }
+  }
+
+  /** @override */
   async _onRender(context, options) {
     await super._onRender(context, options);
+
+    // Restaura scrollTop da aba após re-render parcial/completo (evita salto ao topo em stepStat)
+    for (const panel of this.element.querySelectorAll(".echoes-tab-panel[data-tab]")) {
+      const saved = this.#savedTabScroll.get(panel.dataset.tab);
+      if (typeof saved === "number" && saved > 0) {
+        panel.scrollTop = saved;
+      }
+    }
 
     // Foco acessível no campo de descrição da consequência recém-marcada
     if (this.#focusConsequenceSlot) {

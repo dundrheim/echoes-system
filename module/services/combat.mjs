@@ -1038,11 +1038,7 @@ export async function rollWeaponAttack(
   if (recklessRes.applied) {
     actorPostRollUpdate["system.guard.high"] = false;
   }
-  if (extraAttackApplied && !allowMonsterOverride) {
-    const curSpent = Math.max(0, Math.trunc(Number(actor.system?.combatResources?.extraAttackSceneUsesSpent ?? 0)));
-    actorPostRollUpdate["system.combatResources.extraAttackUsedThisTurn"] = true;
-    actorPostRollUpdate["system.combatResources.extraAttackSceneUsesSpent"] = curSpent + 1;
-  }
+  // v2.0.2 (D2): Ataque Adicional não consome nem bloqueia usos por turno/cena na ficha.
   if (Object.keys(actorPostRollUpdate).length > 0 && (game.user.isGM || actor.isOwner)) {
     await actor.update(actorPostRollUpdate);
   }

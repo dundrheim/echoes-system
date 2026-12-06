@@ -482,12 +482,7 @@ export async function openAttackDialog(
   });
   const showExtraAttackOption = Boolean(extraAttackCap.hasCapability || isNpcMonsterGm);
   const extraAttackStatusLabel = extraAttackEval.available
-    ? (extraAttackCap.sceneCap === null
-        ? game.i18n.localize("ECHOES.V1.extraAttackPerTurnHint")
-        : game.i18n.format("ECHOES.V1.extraAttackSceneRemaining", {
-            remaining: extraAttackEval.usesRemainingInScene,
-            cap: extraAttackCap.sceneCap
-          }))
+    ? ""
     : (extraAttackEval.reason
         ? game.i18n.localize(`ECHOES.V1.extraAttackReasons.${extraAttackEval.reason}`)
         : "");

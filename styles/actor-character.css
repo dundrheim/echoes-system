@@ -1,5 +1,5 @@
 /* ==========================================================================
-   ECHOES — Ficha do Personagem Jogador (ActorSheetV2)
+   ECHOES — Ficha do Personagem Jogador (Tactical Intelligence · ActorSheetV2)
    Cabeçalho permanente + Exatamente 4 Abas com scroll interno.
    ========================================================================== */
 
@@ -20,12 +20,12 @@
 /* Cabeçalho permanente */
 .echoes-character-sheet .echoes-char-header {
   flex: 0 0 auto;
-  background: linear-gradient(180deg, #14161b 0%, #0e1015 100%);
-  border-bottom: 2px solid var(--e-red);
-  padding: 10px 14px;
+  background: #0d1015;
+  border-bottom: 1px solid var(--e-line-strong);
+  padding: 12px 16px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .echoes-character-sheet .echoes-header-top {
@@ -35,18 +35,23 @@
 }
 
 .echoes-character-sheet .echoes-portrait {
-  width: 84px;
-  height: 84px;
+  width: 64px;
+  height: 64px;
   object-fit: cover;
-  border-radius: var(--e-radius-lg);
-  border: 2px solid var(--e-red);
+  border-radius: var(--e-radius);
+  border: 1px solid var(--e-line-strong);
   background: var(--e-surface-raised);
   cursor: pointer;
   flex-shrink: 0;
+  transition: border-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.echoes-character-sheet .echoes-portrait:hover {
+  border-color: var(--e-red-bright);
 }
 
 .echoes-character-sheet .echoes-identity-block {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -55,71 +60,91 @@
 
 .echoes-character-sheet .echoes-identity-row {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
 
 .echoes-character-sheet .echoes-name-wrap {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
-/* Determinação (PD) */
+/* Determinação (PD) — pips quadrados instrumentais 11×11px sem glow */
 .echoes-character-sheet .echoes-determination {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 5px 10px;
+  padding: 4px 8px;
   border-radius: var(--e-radius);
   background: var(--e-surface-raised);
-  border: 1px solid var(--e-line-strong);
+  border: 1px solid var(--e-line);
   flex-shrink: 0;
 }
 
 .echoes-character-sheet .echoes-pd-pips {
-  display: flex;
-  gap: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 .echoes-character-sheet .echoes-pd-pip {
-  width: 14px;
-  height: 14px;
-  min-width: 14px;
-  min-height: 14px;
-  flex: 0 0 14px;
+  width: 11px;
+  height: 11px;
+  min-width: 11px;
+  min-height: 11px;
+  flex: 0 0 11px;
   box-sizing: border-box;
-  border-radius: 50%;
-  border: 2px solid var(--e-red-bright);
+  border-radius: 1px;
+  border: 1.5px solid var(--e-line-strong);
   background: transparent;
   padding: 0;
   margin: 0;
   line-height: 1;
   cursor: pointer;
+  transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms cubic-bezier(0.22, 1, 0.36, 1), transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.echoes-character-sheet .echoes-pd-pip:hover:not(:disabled) {
+  border-color: var(--e-red-bright);
+  transform: scale(1.08);
 }
 
 .echoes-character-sheet .echoes-pd-pip.is-filled {
   background: var(--e-red-bright);
-  box-shadow: 0 0 6px rgba(224, 56, 73, 0.55);
+  border-color: var(--e-red-bright);
+  box-shadow: none;
 }
 
 .echoes-character-sheet .echoes-pd-count {
   font-family: var(--e-font-mono);
-  font-size: 0.78rem;
-  color: var(--e-muted);
+  font-size: 12px;
+  color: var(--e-secondary);
+}
+
+.echoes-pd-panel-btn {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
 }
 
 .echoes-character-sheet .echoes-meta-strip {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  font-size: 0.78rem;
-  color: var(--e-muted);
+  align-items: center;
+  gap: 4px 12px;
+  font-size: 12px;
+  color: var(--e-secondary);
 }
 
 .echoes-character-sheet .echoes-meta-pill strong {
-  color: var(--e-text);
-  font-weight: 600;
+  color: var(--e-muted);
+  font-weight: 400;
 }
 
 .echoes-character-sheet .echoes-economy-row {
@@ -130,24 +155,20 @@
   gap: 8px;
 }
 
-.echoes-character-sheet .echoes-economy-group {
+.echoes-character-sheet .echoes-economy-group,
+.echoes-character-sheet .echoes-header-roll-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
 }
 
-.echoes-character-sheet .echoes-header-roll-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
 .echoes-character-sheet .echoes-initiative-box {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 3px 8px;
+  height: 28px;
+  padding: 0 4px 0 8px;
   border-radius: var(--e-radius);
   background: var(--e-surface-raised);
   border: 1px solid var(--e-line);
@@ -155,12 +176,24 @@
 
 .echoes-character-sheet .echoes-init-value {
   font-family: var(--e-font-mono);
-  font-weight: 700;
-  font-size: 0.92rem;
-  color: var(--e-red-bright);
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--e-text);
 }
 
-/* Métricas de Defesas e Limiares */
+.echoes-character-sheet .echoes-initiative-box .echoes-btn {
+  height: 22px;
+  padding: 0 8px;
+}
+
+/* Faixa unificada de Prontidão no PC (Defesas & LR à esquerda + Vitalidade à direita) */
+.echoes-character-sheet .echoes-pc-combat-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.16fr) minmax(0, 1.34fr);
+  gap: 8px;
+  align-items: stretch;
+}
+
 .echoes-character-sheet .echoes-header-metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -170,185 +203,619 @@
 .echoes-character-sheet .echoes-metric-card {
   background: var(--e-surface-raised);
   border: 1px solid var(--e-line);
-  border-left: 3px solid var(--e-red);
+  border-top: 2px solid var(--e-line-strong);
   border-radius: var(--e-radius);
   padding: 6px 10px;
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
   gap: 2px;
+  min-width: 0;
+}
+
+.echoes-character-sheet .echoes-metric-card.is-lr {
+  border-top-color: var(--e-red);
+}
+
+.echoes-character-sheet .echoes-metric-val-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
 }
 
 .echoes-character-sheet .echoes-metric-value {
   font-family: var(--e-font-mono);
-  font-size: 1.25rem;
-  font-weight: 700;
+  font-size: 20px;
+  font-weight: 600;
   line-height: 1.1;
+  color: var(--e-text);
 }
 
 .echoes-character-sheet .echoes-metric-sub {
-  font-size: 0.72rem;
+  font-family: var(--e-font-mono);
+  font-size: 11px;
   color: var(--e-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.echoes-character-sheet .echoes-threshold-triple {
+.echoes-character-sheet .echoes-lr-display {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
   gap: 6px;
-  margin-top: 3px;
+}
+
+.echoes-character-sheet .echoes-lr-main {
   font-family: var(--e-font-mono);
-  font-size: 0.92rem;
-  font-weight: 700;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--e-text);
 }
 
-.echoes-character-sheet .echoes-threshold-triple em {
-  font-style: normal;
+/* Ajuste #1: apenas o valor do Golpe Debilitante em destaque vermelho (sem "2×" ou "Debil.") */
+.echoes-character-sheet .echoes-lr-debilitating {
+  font-family: var(--e-font-mono);
+  font-size: 13px;
+  font-weight: 600;
   color: var(--e-red-bright);
-  margin-right: 2px;
+  padding: 2px 7px;
+  border-radius: var(--e-radius);
+  background: var(--e-red-soft);
+  border: 1px solid rgba(227, 57, 74, 0.36);
+  white-space: nowrap;
 }
 
-/* Barra de Consequências (3 slots compartilhados) */
-.echoes-consequences-bar {
+/* ==========================================================================
+   Barra Unificada de Resistência (Compartilhada entre PC e NPC via consequences.hbs)
+   Mantida sem escopo exclusivo de .echoes-character-sheet para preservação da ficha NPC.
+   ========================================================================== */
+
+.echoes-v1-resistance-bar {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-}
-
-.echoes-consequences-title {
-  display: flex;
-  align-items: center;
   gap: 8px;
 }
 
-.echoes-consequence-slots {
+.echoes-migration-pending-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--e-radius);
+  background: var(--e-warning-soft);
+  border: 1px solid var(--e-warning);
+  color: #f2d7ae;
+  font-size: 12px;
+}
+
+.echoes-v1-resistance-top {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   gap: 8px;
   align-items: stretch;
 }
 
-.echoes-slot {
+.echoes-hp-box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: var(--e-radius);
+  background: var(--e-surface-raised);
+  border: 1px solid var(--e-line);
+  min-width: 0;
+}
+
+.echoes-hp-head {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.echoes-hp-head > .echoes-label-caps {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.echoes-hp-count {
+  font-family: var(--e-font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--e-text);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Ajuste #2: controles ancorados à direita com botão Restaurar à esquerda de [-] [+] (0px de deslocamento) */
+.echoes-hp-controls {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.echoes-sheet .echoes-hp-recover-icon {
+  width: 24px;
+  height: 24px;
+  color: var(--e-secondary);
+}
+
+.echoes-sheet .echoes-hp-recover-icon:hover:not(:disabled) {
+  border-color: var(--e-good);
+  color: var(--e-good);
+  background: var(--e-good-soft);
+}
+
+/* PV em células táticas segmentadas 24×16px (preserva data-action="setHp" e data-testid="hp-heart-*") */
+.echoes-hp-hearts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.echoes-hp-heart {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 16px;
+  min-width: 24px;
+  min-height: 16px;
+  padding: 0;
+  margin: 0;
+  border-radius: 1px;
+  border: 1px solid var(--e-line-strong);
+  background: var(--e-bg);
+  cursor: pointer;
+  transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.echoes-hp-heart i {
+  display: none;
+}
+
+.echoes-hp-heart.is-filled {
+  background: var(--e-red-bright);
+  border-color: var(--e-red-bright);
+}
+
+.echoes-hp-heart.is-empty {
+  background: var(--e-bg);
+  border-color: var(--e-line-strong);
+  opacity: 0.55;
+}
+
+.echoes-hp-heart:not(:disabled):hover {
+  border-color: var(--e-red-bright);
+  opacity: 1;
+}
+
+.echoes-hp-compact-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.echoes-hp-bar-track {
+  flex: 1 1 auto;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--e-bg);
+  border: 1px solid var(--e-line);
+  overflow: hidden;
+}
+
+.echoes-hp-bar-fill {
+  height: 100%;
+  background: var(--e-red-bright);
+  transition: width 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.echoes-hp-current-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--e-muted);
+}
+
+.echoes-sheet .echoes-hp-base-input {
+  width: 52px;
+  height: 24px;
+  text-align: center;
+  font-family: var(--e-font-mono);
+  font-weight: 600;
+  padding: 2px 4px;
+}
+
+.echoes-hp-base-pill {
+  font-size: 10.5px;
+}
+
+/* Guarda Alta / Guarda Aberta */
+.echoes-guard-box {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: var(--e-radius);
+  background: var(--e-surface-raised);
+  border: 1px solid var(--e-line);
+  min-width: 118px;
+}
+
+.echoes-guard-toggle {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: var(--e-radius);
+  border: 1px solid var(--e-line-strong);
+  font-family: var(--e-font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.echoes-guard-toggle.is-high {
+  background: var(--e-good-soft);
+  border-color: var(--e-good);
+  color: var(--e-good);
+}
+
+.echoes-guard-toggle.is-open {
+  background: var(--e-red-soft);
+  border-color: var(--e-red-bright);
+  color: #f6ced3;
+}
+
+/* Status Downed + Botão Death Save + Mini-Tracker Visual (Ajuste #4) */
+.echoes-ds-action-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 4px;
+  min-width: 108px;
+}
+
+.echoes-sheet .echoes-death-save-trigger,
+.echoes-death-save-trigger {
+  height: auto;
+  min-height: 34px;
+  padding: 6px 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.echoes-ds-trigger-main {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.1;
+}
+
+.echoes-ds-heart-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+/* Rastreador visual Zero-JS (pips 10×5px) abaixo do botão Death Save — sem mutar .echoes-ds-pip */
+.echoes-ds-mini-tracker {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 6px;
+  border-radius: var(--e-radius);
+  background: var(--e-bg);
+  border: 1px solid var(--e-line);
+}
+
+.echoes-ds-mini-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.echoes-ds-mini-label {
+  font-family: var(--e-font-mono);
+  font-size: 9.5px;
+  color: var(--e-muted);
+}
+
+.echoes-ds-bars {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.echoes-ds-bar {
+  display: inline-block;
+  width: 10px;
+  height: 5px;
+  border-radius: 1px;
+  border: 1px solid var(--e-line-strong);
+  background: transparent;
+}
+
+.echoes-ds-bars.is-suc[data-filled="1"] > .echoes-ds-bar:nth-child(-n+1),
+.echoes-ds-bars.is-suc[data-filled="2"] > .echoes-ds-bar:nth-child(-n+2),
+.echoes-ds-bars.is-suc[data-filled="3"] > .echoes-ds-bar:nth-child(-n+3) {
+  background: var(--e-good);
+  border-color: var(--e-good);
+}
+
+.echoes-ds-bars.is-fail[data-filled="1"] > .echoes-ds-bar:nth-child(-n+1),
+.echoes-ds-bars.is-fail[data-filled="2"] > .echoes-ds-bar:nth-child(-n+2),
+.echoes-ds-bars.is-fail[data-filled="3"] > .echoes-ds-bar:nth-child(-n+3) {
+  background: var(--e-red-bright);
+  border-color: var(--e-red-bright);
+}
+
+/* Sequelas Ativas */
+.echoes-sequelas-section {
   background: var(--e-surface-raised);
   border: 1px solid var(--e-line);
   border-radius: var(--e-radius);
-  padding: 5px 8px;
+  padding: 6px 10px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 6px;
 }
 
-.echoes-slot.is-occupied {
-  border-color: var(--e-red-bright);
-  background: var(--e-red-soft);
-}
-
-.echoes-slot-head {
+.echoes-sequelas-head {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  font-size: 0.7rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  gap: 8px;
+}
+
+.echoes-sequelas-head-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.echoes-sequelas-empty {
+  margin: 0;
+  font-size: 12px;
   color: var(--e-muted);
+}
+
+.echoes-sequelas-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.echoes-sequela-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.echoes-sheet .echoes-sequela-select {
+  height: 26px;
+  padding: 0 6px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.echoes-sheet .echoes-sequela-kind-select {
+  width: 82px;
+}
+
+.echoes-sheet .echoes-sequela-attr-select {
+  width: 112px;
+}
+
+.echoes-sheet .echoes-slot-desc-input {
+  flex: 1 1 auto;
+  min-width: 120px;
+  height: 26px;
+  font-size: 12px;
 }
 
 .echoes-slot-penalty {
   font-family: var(--e-font-mono);
+  font-size: 12px;
+  font-weight: 600;
   color: var(--e-warning);
+  padding: 0 4px;
+  flex-shrink: 0;
 }
 
-.echoes-slot-body {
-  font-size: 0.78rem;
-  display: flex;
+.echoes-slot-clear-btn {
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 18px;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: var(--e-radius);
+  border: 1px solid var(--e-line);
+  background: var(--e-surface-raised);
+  color: var(--e-secondary);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.echoes-slot-free {
-  color: var(--e-muted);
-  font-style: italic;
+.echoes-slot-clear-btn:hover {
+  background: var(--e-red);
+  border-color: var(--e-red);
+  color: #ffffff;
 }
 
-.echoes-slot-kind {
-  font-size: 0.68rem;
-  padding: 1px 5px;
-  border-radius: 3px;
-  background: var(--e-bg);
-  color: var(--e-red-bright);
-  text-transform: uppercase;
+.echoes-slot-recover-btn:hover {
+  background: var(--e-good-soft);
+  border-color: var(--e-good);
+  color: var(--e-good);
 }
 
-/* Barra de Exatamente 4 Abas (ou apenas Bio em permissão LIMITED) */
+/* Pendências de Ferimento Permanente */
+.echoes-critical-pending-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--e-radius);
+  background: var(--e-red-soft);
+  border: 1px solid var(--e-red-bright);
+  font-size: 12px;
+  color: var(--e-text);
+}
+
+.echoes-critical-pending-bar .echoes-label-caps {
+  color: var(--e-text);
+  font-weight: 600;
+}
+
+.echoes-critical-pending-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.echoes-critical-pending-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ==========================================================================
+   Navegação — Exatamente 4 Abas Horizontais (ApplicationV2)
+   ========================================================================== */
+
 .echoes-character-sheet .echoes-tabs {
   flex: 0 0 auto;
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  background: var(--e-bg);
+  border-bottom: 1px solid var(--e-line);
   margin: 0;
   padding: 0;
-  background: #101217;
-  border-top: 0;
-  border-bottom: 1px solid var(--e-line);
 }
 
 .echoes-character-sheet .echoes-tab-link {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  padding: 9px 10px;
-  color: var(--e-muted);
-  text-decoration: none;
-  text-shadow: none;
-  font-size: 0.82rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  gap: 6px;
+  height: 36px;
+  padding: 0 8px;
+  background: transparent;
+  border: 0;
   border-bottom: 2px solid transparent;
+  color: var(--e-muted);
+  font-family: var(--e-font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
-  transition: background 120ms ease, color 120ms ease;
+  transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.echoes-character-sheet .echoes-tab-link i {
+  font-size: 13px;
 }
 
 .echoes-character-sheet .echoes-tab-link:hover {
   color: var(--e-text);
   background: var(--e-surface);
-  text-shadow: none;
 }
 
 .echoes-character-sheet .echoes-tab-link.active {
-  color: #ffffff;
+  color: var(--e-text);
   background: var(--e-surface);
   border-bottom-color: var(--e-red-bright);
-  text-shadow: none;
 }
 
-/* Conteúdo rolável da aba ativa */
+/* Corpo rolável da aba ativa */
 .echoes-character-sheet .echoes-tab-panel {
   display: none;
   flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
-  padding: 14px;
-  contain: layout style;
+  padding: 12px 16px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--e-line-strong) transparent;
 }
 
 .echoes-character-sheet .echoes-tab-panel.active {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-/* Aba 1 — Bio */
+/* ==========================================================================
+   Aba 1 — Bio
+   ========================================================================== */
+
 .echoes-bio-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 8px;
 }
 
-/* Aba 2 — Atributos e Skills */
+.echoes-bio-grid .echoes-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ==========================================================================
+   Aba 2 — Atributos e Skills (Radar no Topo + Barras 0–5 + Total)
+   ========================================================================== */
+
+.echoes-panel-code {
+  font-family: var(--e-font-mono);
+  font-size: 11px;
+  color: var(--e-muted);
+}
+
 .echoes-creation-bar {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-bottom: 12px;
   padding: 8px 12px;
   background: var(--e-surface);
   border: 1px solid var(--e-line);
@@ -367,45 +834,208 @@
   gap: 10px;
 }
 
-.echoes-creation-alerts {
-  list-style: none;
-  margin: 0;
-  padding: 6px 10px;
-  border-radius: var(--e-radius);
-  font-size: 0.78rem;
+.echoes-level-strip,
+.echoes-budget-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.echoes-budget-delta {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--e-muted);
+  margin-left: 2px;
+}
+
+.echoes-budget-delta.is-over {
+  color: #f8cfd4;
+}
+
+.echoes-stats-layout {
+  display: grid;
+  grid-template-columns: minmax(270px, 0.92fr) minmax(320px, 1.28fr);
+  gap: 8px;
+  align-items: start;
+}
+
+.echoes-stats-left-col {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 8px;
+  min-width: 0;
 }
 
-.echoes-creation-alerts.is-error {
-  background: var(--e-red-soft);
-  border: 1px solid var(--e-red-bright);
-  color: #ffd5da;
+/* Radar Pentagonal Calibrado (Topo da coluna esquerda) */
+.echoes-radar-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-.echoes-creation-alerts.is-warning {
-  background: rgba(216, 161, 95, 0.14);
-  border: 1px solid var(--e-warning);
-  color: #f3d7b0;
+.echoes-radar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--e-line);
 }
 
-.echoes-creation-ok {
+.echoes-radar-title {
   margin: 0;
-  padding: 5px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--e-text);
+}
+
+.echoes-radar-scale-badge {
+  font-family: var(--e-font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  padding: 2px 6px;
   border-radius: var(--e-radius);
-  background: rgba(105, 182, 154, 0.14);
-  border: 1px solid var(--e-good);
-  color: var(--e-good);
-  font-size: 0.78rem;
+  background: var(--e-warning-soft);
+  border: 1px solid var(--e-warning);
+  color: var(--e-warning);
+}
+
+.echoes-radar-wrap {
+  width: 100%;
+  max-width: 230px;
+  margin: 0 auto;
+  padding: 6px;
+  border-radius: var(--e-radius);
+  background: var(--e-bg);
+  border: 1px solid var(--e-line);
+}
+
+.echoes-radar-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+.echoes-radar-ring {
+  fill: none;
+  stroke: var(--e-line);
+  stroke-width: 1;
+}
+
+.echoes-radar-ring.is-outer {
+  stroke: var(--e-line-strong);
+}
+
+.echoes-radar-conventional-ring {
+  fill: none;
+  stroke: var(--e-warning);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  opacity: 0.75;
+}
+
+.echoes-radar-spoke {
+  stroke: var(--e-line);
+  stroke-width: 1;
+}
+
+.echoes-radar-center-dot {
+  fill: var(--e-line-strong);
+}
+
+.echoes-radar-scale-label {
+  font-family: var(--e-font-mono);
+  font-size: 9px;
+  fill: var(--e-muted);
+}
+
+.echoes-radar-polygon {
+  fill: var(--e-red-soft);
+  stroke: var(--e-red-bright);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+.echoes-radar-axis-group {
+  cursor: default;
+}
+
+.echoes-radar-axis-label {
+  font-family: var(--e-font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  fill: var(--e-secondary);
+}
+
+.echoes-radar-axis-group:hover .echoes-radar-axis-label {
+  fill: var(--e-text);
+}
+
+.echoes-radar-axis-group.is-extraordinary .echoes-radar-axis-label {
+  fill: var(--e-warning);
+}
+
+.echoes-radar-hit {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.echoes-radar-point {
+  fill: var(--e-red-bright);
+  stroke: var(--e-bg);
+  stroke-width: 1.5;
+  transition: r 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.echoes-radar-vertex:hover .echoes-radar-point {
+  r: 5.5;
+}
+
+.echoes-radar-vertex.is-extraordinary .echoes-radar-point {
+  fill: var(--e-warning);
+}
+
+/* Listas de Atributos e Skills */
+.echoes-attributes-list,
+.echoes-skills-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.echoes-attr-card,
+.echoes-skill-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: var(--e-radius);
+  background: var(--e-surface-raised);
+  border: 1px solid var(--e-line);
+  transition: border-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.echoes-attr-card:hover,
+.echoes-skill-row:hover {
+  border-color: var(--e-line-strong);
+}
+
+.echoes-attr-card.is-extraordinary,
+.echoes-skill-row.is-extraordinary {
+  border-color: var(--e-warning);
 }
 
 .echoes-attr-trigger {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  gap: 1px;
   text-align: left;
   background: transparent;
   border: 0;
@@ -418,315 +1048,178 @@
   color: var(--e-red-bright);
 }
 
-.echoes-budget-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.echoes-pill {
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--e-surface-raised);
-  border: 1px solid var(--e-line-strong);
-  font-size: 0.78rem;
-}
-
-.echoes-pill.is-good {
-  border-color: var(--e-good);
-  color: var(--e-good);
-}
-
-.echoes-pill.is-over {
-  border-color: var(--e-red-bright);
-  background: var(--e-red-soft);
-  color: #ffd5da;
-}
-
-.echoes-budget-delta {
-  font-style: normal;
-  font-size: 0.72rem;
-  color: var(--e-muted);
-  margin-left: 3px;
-}
-
-.echoes-budget-delta.is-over {
-  color: var(--e-red-bright);
-  font-weight: 700;
-}
-
-.echoes-level-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.echoes-stats-layout {
-  display: grid;
-  grid-template-columns: minmax(250px, 0.95fr) minmax(320px, 1.25fr);
-  gap: 12px;
-  align-items: start;
-}
-
-.echoes-stats-left-col {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-
-/* Radar Chart Pentagonal — Perfil de Capacidades (MI13 / Echoes) */
-.echoes-radar-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  background: var(--e-surface);
-}
-
-.echoes-radar-head {
+.echoes-attr-title-line {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.echoes-radar-title {
-  margin: 0;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--e-muted);
-}
-
-.echoes-radar-scale-badge {
-  font-family: var(--e-font-mono);
-  font-size: 0.66rem;
-  font-weight: 700;
-  color: var(--e-warning);
-  padding: 1px 6px;
-  border-radius: 999px;
-  border: 1px solid rgba(216, 161, 95, 0.45);
-  background: rgba(216, 161, 95, 0.12);
-}
-
-.echoes-radar-wrap {
-  width: 100%;
-  max-width: 320px;
-  margin: 0 auto;
-  padding: 6px;
-  border-radius: var(--e-radius);
-  background: var(--e-bg);
-  border: 1px solid var(--e-line);
-}
-
-.echoes-radar-svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-  user-select: none;
-}
-
-.echoes-radar-ring {
-  fill: none;
-  stroke: var(--e-line);
-  stroke-width: 1;
-}
-
-.echoes-radar-ring.is-outer {
-  stroke: var(--e-line-strong);
-  stroke-width: 1.25;
-}
-
-.echoes-radar-conventional-ring {
-  fill: none;
-  stroke: rgba(216, 161, 95, 0.55);
-  stroke-width: 1;
-  stroke-dasharray: 3 3;
-}
-
-.echoes-radar-spoke {
-  stroke: rgba(165, 160, 168, 0.24);
-  stroke-width: 1;
-}
-
-.echoes-radar-center-dot {
-  fill: var(--e-line-strong);
-}
-
-.echoes-radar-scale-label {
-  fill: var(--e-muted);
-  font-family: var(--e-font-mono);
-  font-size: 9px;
-  font-weight: 600;
-  opacity: 0.85;
-}
-
-.echoes-radar-polygon {
-  fill: rgba(181, 31, 48, 0.34);
-  stroke: var(--e-red-bright);
-  stroke-width: 2;
-  stroke-linejoin: round;
-  transition: fill 150ms ease, stroke 150ms ease;
-}
-
-.echoes-radar-axis-group {
-  cursor: default;
-}
-
-.echoes-radar-axis-label {
-  fill: var(--e-text);
-  font-family: var(--e-font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  transition: fill 120ms ease;
-}
-
-.echoes-radar-axis-group:hover .echoes-radar-axis-label {
-  fill: var(--e-red-bright);
-}
-
-.echoes-radar-axis-group.is-extraordinary .echoes-radar-axis-label {
-  fill: var(--e-warning);
-}
-
-.echoes-radar-vertex {
-  cursor: pointer;
-}
-
-.echoes-radar-hit {
-  fill: transparent;
-}
-
-.echoes-radar-point {
-  fill: var(--e-red-bright);
-  stroke: var(--e-bg);
-  stroke-width: 1.75;
-  transition: r 120ms ease, fill 120ms ease;
-}
-
-.echoes-radar-vertex:hover .echoes-radar-point {
-  fill: #ffffff;
-  stroke: var(--e-red-bright);
-}
-
-.echoes-radar-vertex.is-extraordinary .echoes-radar-point {
-  fill: var(--e-warning);
-  stroke: var(--e-bg);
-}
-
-.echoes-attributes-list,
-.echoes-skills-list {
-  display: flex;
-  flex-direction: column;
   gap: 6px;
-}
-
-.echoes-attr-card,
-.echoes-skill-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 7px 9px;
-  border-radius: var(--e-radius);
-  background: var(--e-surface-raised);
-  border: 1px solid var(--e-line);
-}
-
-.echoes-attr-info {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
 }
 
 .echoes-attr-name {
-  font-size: 0.88rem;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--e-text);
 }
 
 .echoes-attr-desc {
-  font-size: 0.72rem;
+  font-size: 11px;
   color: var(--e-muted);
+  line-height: 1.3;
+}
+
+.echoes-extraordinary-badge {
+  font-family: var(--e-font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  padding: 1px 5px;
+  border-radius: var(--e-radius);
+  background: var(--e-warning-soft);
+  border: 1px solid var(--e-warning);
+  color: var(--e-warning);
 }
 
 .echoes-skill-name-wrap {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-wrap: wrap;
 }
 
 .echoes-skill-name {
-  font-size: 0.84rem;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--e-text);
 }
 
 .echoes-skill-attr-tag {
   font-family: var(--e-font-mono);
-  font-size: 0.68rem;
-  color: var(--e-red-bright);
-  background: var(--e-bg);
+  font-size: 10.5px;
   padding: 1px 5px;
-  border-radius: 3px;
+  border-radius: var(--e-radius);
+  background: var(--e-bg);
+  border: 1px solid var(--e-line);
+  color: var(--e-muted);
 }
 
-.echoes-stepper {
+.echoes-skill-controls {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
-.echoes-step-btn {
-  width: 24px;
-  height: 24px;
-  border-radius: var(--e-radius);
-  border: 1px solid var(--e-line-strong);
-  background: var(--e-surface);
-  color: var(--e-text);
-  font-weight: 700;
-  cursor: pointer;
+/* Barra tática de 5 segmentos Zero-JS (preenche min(var(--v), 5) segmentos em carmesim) */
+.echoes-skill-meter {
+  --fill-pct: calc(min(max(var(--v, 0), 0), 5) * 20%);
+  display: inline-block;
+  width: 34px;
+  height: 5px;
+  flex-shrink: 0;
+  background:
+    linear-gradient(
+      90deg,
+      var(--e-red-bright) 0%,
+      var(--e-red-bright) var(--fill-pct),
+      rgba(226, 232, 240, 0.14) var(--fill-pct),
+      rgba(226, 232, 240, 0.14) 100%
+    );
+  -webkit-mask-image: repeating-linear-gradient(
+    90deg,
+    #000 0px,
+    #000 5px,
+    transparent 5px,
+    transparent 7px
+  );
+  mask-image: repeating-linear-gradient(
+    90deg,
+    #000 0px,
+    #000 5px,
+    transparent 5px,
+    transparent 7px
+  );
 }
 
-.echoes-step-btn:hover {
-  border-color: var(--e-red-bright);
-  background: var(--e-red-dark);
-}
-
-.echoes-num-input {
-  width: 44px !important;
-  text-align: center;
+.echoes-skill-total {
   font-family: var(--e-font-mono);
-  font-weight: 700;
-  padding: 3px 4px !important;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--e-secondary);
+  min-width: 24px;
+  text-align: right;
 }
 
-/* Aba 3 — Dons */
+/* ==========================================================================
+   Aba 3 — Dons & Aba 4 — Inventário
+   ========================================================================== */
+
+.echoes-action-divider {
+  display: inline-block;
+  width: 1px;
+  height: 18px;
+  background: var(--e-line-strong);
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+
 .echoes-tab-toolbar {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 12px;
+}
+
+.echoes-tab-toolbar .echoes-section-title {
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .echoes-gifts-stack,
 .echoes-inventory-stack {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
+}
+
+.echoes-gifts-summary-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+}
+
+.echoes-gifts-summary-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.echoes-gifts-summary-row .echoes-tags-row {
+  margin-top: 0;
+}
+
+.echoes-suppressed-strip {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--e-muted);
 }
 
 .echoes-gift-card {
-  border-left: 3px solid var(--e-red);
+  border-left: 2px solid var(--e-red-bright);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .echoes-gift-card.is-inactive {
-  opacity: 0.65;
+  opacity: 0.58;
   border-left-color: var(--e-line-strong);
 }
 
@@ -737,655 +1230,118 @@
 }
 
 .echoes-gift-summary {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .echoes-gift-name {
-  font-size: 0.96rem;
-}
-
-.echoes-gift-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.echoes-gift-details {
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--e-line);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.echoes-manifestations-block {
-  padding-top: 8px;
-  border-top: 1px dashed var(--e-line-strong);
-}
-
-.echoes-orphan-box {
-  margin-top: 12px;
-  border-color: var(--e-warning);
-}
-
-/* Responsividade baseada na largura da própria janela da ficha (~720px) */
-@container echoes-char (max-width: 820px) {
-  .echoes-char-header {
-    padding: 8px 10px;
-    gap: 7px;
-  }
-
-  .echoes-portrait {
-    width: 68px;
-    height: 68px;
-  }
-
-  .echoes-header-metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .echoes-consequence-slots {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .echoes-bio-grid,
-  .echoes-stats-layout {
-    grid-template-columns: 1fr;
-  }
-}
-
-
-/* ==========================================================================
-   ECHOES v0.3.0 — Limiar Crítico, Consequências com Texto, GM Extraordinário, Tags & Dimensões
-   ========================================================================== */
-.echoes-character-sheet .echoes-threshold-quad {
-  display: flex;
-  justify-content: space-between;
-  gap: 4px;
-  margin-top: 3px;
-  font-family: var(--e-font-mono);
-  font-size: 0.88rem;
-  font-weight: 700;
-}
-
-.echoes-character-sheet .echoes-threshold-quad em {
-  font-style: normal;
-  color: var(--e-red-bright);
-  margin-right: 1px;
-}
-
-.echoes-character-sheet .echoes-threshold-critical {
-  color: var(--e-red-bright);
-  padding: 0 4px;
-  border-radius: var(--e-radius);
-  background: rgba(181, 31, 48, 0.18);
-  border: 1px solid rgba(224, 56, 73, 0.45);
-}
-
-/* Echoes v2.0 — Limiar de Resistência (LR) único + Golpe Debilitante (2×LR) */
-.echoes-character-sheet .echoes-lr-display {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 2px;
-}
-
-.echoes-character-sheet .echoes-lr-main {
-  font-family: var(--e-font-mono);
-  font-size: 1.45rem;
-  font-weight: 800;
-  line-height: 1.05;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--e-text);
 }
 
-.echoes-character-sheet .echoes-lr-debilitating {
-  font-family: var(--e-font-mono);
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--e-red-bright);
-  padding: 1px 5px;
-  border-radius: var(--e-radius);
-  background: rgba(181, 31, 48, 0.16);
-  border: 1px solid rgba(224, 56, 73, 0.42);
-  white-space: nowrap;
-}
-
-.echoes-character-sheet .echoes-lr-debilitating em {
-  font-style: normal;
-  opacity: 0.85;
-  margin-right: 2px;
-}
-
-/* Consequências com bolinha interativa + input individual */
-.echoes-slot-toggle-group {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.echoes-consequence-dot {
-  width: 14px;
-  height: 14px;
-  min-width: 14px;
-  min-height: 14px;
-  flex: 0 0 14px;
-  box-sizing: border-box;
-  border-radius: 50%;
-  border: 2px solid var(--e-red-bright);
-  background: transparent;
-  padding: 0;
-  margin: 0;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.echoes-consequence-dot.is-occupied {
-  background: var(--e-red-bright);
-  box-shadow: 0 0 6px rgba(224, 56, 73, 0.65);
-}
-
-.echoes-slot-desc-row {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-top: 3px;
-}
-
-.echoes-sheet .echoes-slot-desc-input {
-  width: 100%;
-  min-height: 24px;
-  height: 24px;
-  padding: 2px 6px;
-  font-size: 0.74rem;
-}
-
-.echoes-sheet .echoes-slot-desc-input:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-  background: rgba(0, 0, 0, 0.28);
-  border-style: dashed;
-}
-
-.echoes-slot-clear-btn {
-  width: 22px;
-  height: 22px;
-  min-width: 22px;
-  min-height: 22px;
-  flex: 0 0 22px;
-  padding: 0;
-  border-radius: var(--e-radius);
-  border: 1px solid var(--e-line-strong);
-  background: var(--e-surface);
-  color: var(--e-muted);
-  cursor: pointer;
+.echoes-gift-badges {
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.7rem;
-}
-
-.echoes-slot-clear-btn:hover {
-  color: var(--e-red-bright);
-  border-color: var(--e-red-bright);
-}
-
-/* Badge discreta para valores Extraordinários definidos pelo GM */
-.echoes-attr-title-line {
-  display: flex;
-  align-items: center;
-  gap: 6px;
   flex-wrap: wrap;
-}
-
-.echoes-extraordinary-badge {
-  display: inline-flex;
   align-items: center;
-  padding: 1px 5px;
-  border-radius: 3px;
-  font-family: var(--e-font-mono);
-  font-size: 0.62rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  color: #ffffff;
-  background: var(--e-red);
-  border: 1px solid var(--e-red-bright);
+  gap: 5px;
 }
 
-.echoes-attr-card.is-extraordinary,
-.echoes-skill-row.is-extraordinary {
-  border-color: rgba(224, 56, 73, 0.55);
+.echoes-gift-details {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--e-line);
 }
 
-/* Manifestações na aba Dons: Tags de Efeito vs Chips de Dimensões */
+.echoes-manifestations-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--e-line);
+}
+
+.echoes-manifestations-block .echoes-subsection-head h3 {
+  font-size: 12px;
+  color: var(--e-secondary);
+}
+
 .echoes-manifestation-card {
   align-items: flex-start;
 }
 
-.echoes-man-title-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.echoes-tags-row,
-.echoes-dimensions-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 5px;
-  align-items: center;
-}
-
-.echoes-effect-tag-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 7px;
-  border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 600;
-  background: rgba(181, 31, 48, 0.22);
-  border: 1px solid var(--e-red);
-  color: var(--e-text);
-  max-width: 100%;
-  word-break: break-word;
-}
-
-.echoes-effect-tag-chip.is-manual {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: var(--e-line-strong);
-}
-
-.echoes-effect-tag-chip.is-disabled {
-  opacity: 0.5;
-  text-decoration: line-through;
-}
-
-.echoes-chip-remove {
-  background: transparent;
-  border: 0;
-  color: var(--e-muted);
-  padding: 0 2px;
-  min-width: 0;
-  min-height: 0;
-  line-height: 1;
-  cursor: pointer;
-  font-size: 0.85rem;
-}
-
-.echoes-chip-remove:hover {
-  color: var(--e-red-bright);
-}
-
-.echoes-chip-add-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  min-height: 22px;
-  border-radius: 999px;
-  border: 1px dashed var(--e-red-bright);
-  background: transparent;
-  color: var(--e-red-bright);
-  font-size: 0.72rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.echoes-chip-add-btn:hover {
-  background: var(--e-red);
-  color: #ffffff;
-}
-
-.echoes-dimension-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 2px 6px;
-  border-radius: var(--e-radius);
-  font-size: 0.7rem;
-  background: var(--e-surface-raised);
-  border: 1px solid var(--e-line);
-  color: var(--e-muted);
-}
-
-.echoes-dimension-chip em {
-  font-style: normal;
-  color: var(--e-text);
-  font-weight: 600;
-}
-
-/* ==========================================================================
-   ECHOES — Fase D: Consequências, Recuperação, Determinação (PD) e Death Saves
-   ========================================================================== */
-.echoes-badge.is-good {
-  background: rgba(105, 182, 154, 0.18);
-  border: 1px solid var(--e-good);
-  color: var(--e-good);
-}
-
-.echoes-btn-xs {
-  padding: 2px 7px;
-  min-height: 22px;
-  font-size: 0.7rem;
-}
-
-.echoes-recover-all-btn {
-  margin-left: auto;
-}
-
-.echoes-slot-recover-btn:hover {
-  color: var(--e-good);
-  border-color: var(--e-good);
-}
-
-.echoes-pd-panel-btn {
-  width: 24px;
-  height: 24px;
-  min-width: 24px;
-  min-height: 24px;
-  padding: 0;
-  font-size: 0.72rem;
-}
-
-.echoes-sheet .echoes-death-save-trigger,
-.echoes-death-save-trigger {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  height: auto;
-  min-width: 112px;
-  min-height: 36px;
-  padding: 6px 11px;
-  box-sizing: border-box;
-  overflow: hidden;
-  line-height: 1.2;
-}
-
-.echoes-ds-trigger-main {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  max-width: 100%;
-  line-height: 1;
-}
-
-.echoes-ds-heart-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  width: 1em;
-  height: 1em;
-  font-size: 0.92rem;
-  line-height: 1;
-  margin: 0;
-  padding: 0;
-  vertical-align: middle;
-}
-
-.echoes-ds-mini-count {
-  font-family: var(--e-font-mono);
-  font-size: 0.68rem;
-  line-height: 1;
-  opacity: 0.9;
-}
-
-/* ==========================================================================
-   ECHOES v1.0 — Núcleo PV Unificados, Guarda Alta, Sequelas e Migração
-   ========================================================================== */
-.echoes-v1-resistance-bar {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.echoes-migration-pending-banner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 10px;
-  border-radius: var(--e-radius);
-  background: rgba(216, 161, 95, 0.16);
-  border: 1px solid var(--e-warning);
-  color: #f5dfb8;
-  font-size: 0.76rem;
-}
-
-.echoes-v1-resistance-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: stretch;
-  gap: 8px;
-}
-
-.echoes-hp-box {
-  flex: 1 1 240px;
-  min-width: 0;
-  background: var(--e-surface-raised);
-  border: 1px solid var(--e-line);
-  border-radius: var(--e-radius);
-  padding: 6px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.echoes-hp-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.echoes-hp-count {
-  font-family: var(--e-font-mono);
-  font-size: 0.9rem;
-  color: var(--e-text);
-}
-
-.echoes-hp-controls {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.echoes-hp-hearts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.echoes-hp-heart {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border-radius: 6px;
-  border: 1px solid var(--e-line-strong);
-  background: var(--e-bg);
-  color: var(--e-muted);
-  cursor: pointer;
-  line-height: 1;
-  transition: transform 120ms ease, border-color 120ms ease, color 120ms ease, background 120ms ease;
-}
-
-.echoes-hp-heart i {
-  font-size: 0.88rem;
-  line-height: 1;
-}
-
-.echoes-hp-heart.is-filled {
-  border-color: var(--e-red-bright);
-  background: var(--e-red-soft);
-  color: var(--e-red-bright);
-}
-
-.echoes-hp-heart.is-empty {
-  opacity: 0.45;
-}
-
-.echoes-hp-heart:not(:disabled):hover {
-  transform: scale(1.06);
-  border-color: var(--e-red-bright);
-}
-
-.echoes-guard-box {
-  flex: 0 0 auto;
-  min-width: 148px;
-  background: var(--e-surface-raised);
-  border: 1px solid var(--e-line);
-  border-radius: var(--e-radius);
-  padding: 6px 10px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 5px;
-}
-
-.echoes-guard-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 28px;
-  padding: 4px 10px;
-  border-radius: var(--e-radius);
-  border: 1px solid var(--e-line-strong);
-  font-size: 0.78rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  cursor: pointer;
-}
-
-.echoes-guard-toggle.is-high {
-  background: rgba(105, 182, 154, 0.14);
+.echoes-man-activation-badge.is-passive {
+  background: var(--e-good-soft);
   border-color: var(--e-good);
   color: var(--e-good);
 }
 
-.echoes-guard-toggle.is-open {
-  background: var(--e-red-soft);
-  border-color: var(--e-red-bright);
-  color: #ffd5da;
-}
-
-.echoes-ds-action-wrap {
-  flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 4px;
-}
-
-.echoes-sequelas-section {
-  background: var(--e-surface-raised);
-  border: 1px solid var(--e-line);
-  border-radius: var(--e-radius);
-  padding: 6px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.echoes-sequelas-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.echoes-sequela-cap-note {
-  font-style: normal;
-  font-weight: 500;
-  text-transform: none;
-  letter-spacing: 0;
+.echoes-man-activation-badge.is-reactive {
+  background: var(--e-warning-soft);
+  border-color: var(--e-warning);
   color: var(--e-warning);
 }
 
-.echoes-sequelas-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.echoes-sequela-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.echoes-sequela-row .echoes-slot-desc-input {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.echoes-sequelas-empty {
-  margin: 0;
-  font-size: 0.76rem;
-  color: var(--e-muted);
-  font-style: italic;
-}
-
-.echoes-critical-pending-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 8px;
-  border-radius: var(--e-radius);
+.echoes-man-activation-badge.is-active {
   background: var(--e-red-soft);
-  border: 1px solid var(--e-red-bright);
-  font-size: 0.75rem;
+  border-color: rgba(227, 57, 74, 0.4);
+  color: #f6ced3;
 }
 
-.echoes-critical-pending-list {
+.echoes-orphan-box {
+  border-left: 2px solid var(--e-warning);
+}
+
+/* Inventário — Dropzone de Compêndios */
+.echoes-inventory-dropzone {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
   align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--e-radius-lg);
+  border: 1px dashed var(--e-line-strong);
+  background: var(--e-surface);
+  transition: border-color 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.echoes-critical-pending-chip {
+.echoes-inventory-dropzone.is-dragover {
+  border-color: var(--e-red-bright);
+  background: var(--e-red-soft);
+}
+
+.echoes-dropzone-text {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 2px 6px;
-  border-radius: var(--e-radius);
-  background: var(--e-bg);
-  border: 1px solid var(--e-line-strong);
-  font-size: 0.72rem;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--e-secondary);
 }
 
-/* Painel & Diálogo de Death Save e Consequências */
+.echoes-dropzone-text i {
+  color: var(--e-red-bright);
+}
+
+.echoes-dropzone-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Compatibilidade API-only: Painel Death Save legado (templates/dialogs/death-save-panel.hbs) */
 .echoes-ds-header-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 8px;
 }
 
 .echoes-ds-counters {
@@ -1395,229 +1351,34 @@
   margin-bottom: 8px;
 }
 
-.echoes-ds-track {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 6px 8px;
-  border-radius: var(--e-radius);
-  background: var(--e-bg);
-  border: 1px solid var(--e-line);
-}
-
-.echoes-ds-pips {
-  display: flex;
-  gap: 6px;
-}
-
-.echoes-ds-pip {
-  display: inline-block;
-  width: 14px;
-  height: 14px;
-  flex: 0 0 14px;
-  border-radius: 50%;
-  border: 2px solid var(--e-line-strong);
-  background: transparent;
-}
-
-.echoes-ds-pip.is-success.is-filled {
-  background: var(--e-good);
-  border-color: var(--e-good);
-}
-
-.echoes-ds-pip.is-failure.is-filled {
-  background: var(--e-red-bright);
-  border-color: var(--e-red-bright);
-}
-
-.echoes-ds-preview-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.echoes-ds-die-big {
-  width: 48px;
-  height: 48px;
-  flex: 0 0 48px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--e-font-mono);
-  font-size: 1.35rem;
-  font-weight: 800;
-  background: var(--e-bg);
-  border: 2px solid var(--e-red-bright);
-  color: var(--e-text);
-}
-
-.echoes-ds-die-big.is-success,
-.echoes-ds-die-big.is-critSuccess {
-  border-color: var(--e-good);
-  color: var(--e-good);
-}
-
-.echoes-ds-die-big.is-failure,
-.echoes-ds-die-big.is-critFailure {
-  border-color: var(--e-red-bright);
-  color: var(--e-red-bright);
-}
-
-.echoes-pd-mitigate-box {
-  border-color: var(--e-red);
-  background: var(--e-red-soft);
-}
-
 /* ==========================================================================
-   ECHOES — Fase E: Resumo de Efeitos Ativos dos Dons & Ativação de Manifestações
+   Responsividade por Container Query (min-width 680px sem overflow)
    ========================================================================== */
-.echoes-gifts-summary-bar {
-  margin-bottom: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  border-left: 3px solid var(--e-red);
+
+@container echoes-char (max-width: 840px) {
+  .echoes-character-sheet .echoes-pc-combat-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
-.echoes-gifts-summary-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+@container echoes-char (max-width: 720px) {
+  .echoes-character-sheet .echoes-tab-link {
+    font-size: 11px;
+    padding: 0 6px;
+  }
+
+  .echoes-stats-layout,
+  .echoes-bio-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
-.echoes-suppressed-strip {
-  margin: 0;
-  font-size: 0.74rem;
-  color: var(--e-warning);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
+@container echoes-char (max-width: 560px) {
+  .echoes-character-sheet .echoes-header-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 
-.echoes-man-activation-badge.is-passive {
-  border-color: var(--e-good);
-  color: var(--e-good);
-}
-
-.echoes-man-activation-badge.is-reactive {
-  border-color: var(--e-warning);
-  color: var(--e-warning);
-}
-
-.echoes-man-activation-badge.is-active {
-  border-color: var(--e-red-bright);
-  color: var(--e-red-bright);
-}
-
-/* ==========================================================================
-   ECHOES — Fase H1: Dropzone de Compêndios no Inventário
-   ========================================================================== */
-.echoes-inventory-dropzone {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 12px;
-  border-radius: var(--e-radius);
-  border: 1px dashed var(--e-line-strong);
-  background: var(--e-surface-raised);
-  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
-}
-
-.echoes-inventory-dropzone.is-dragover {
-  border-color: var(--e-red-bright);
-  background: var(--e-red-soft);
-  box-shadow: 0 0 0 2px rgba(224, 56, 73, 0.25);
-}
-
-.echoes-dropzone-text {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.78rem;
-  color: var(--e-muted);
-}
-
-.echoes-dropzone-text i {
-  color: var(--e-red-bright);
-}
-
-.echoes-dropzone-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-/* Etapa 3: Seletores compactos de Origem e Atributo Afetado nas Sequelas */
-.echoes-sheet .echoes-sequela-select {
-  height: 24px;
-  padding: 1px 6px;
-  font-size: 0.72rem;
-  border-radius: var(--e-radius);
-  border: 1px solid var(--e-line-strong);
-  background: var(--e-surface-raised);
-  color: var(--e-text);
-  flex: 0 0 auto;
-}
-
-.echoes-sheet .echoes-sequela-kind-select {
-  width: 74px;
-}
-
-.echoes-sheet .echoes-sequela-attr-select {
-  width: 132px;
-}
-
-/* PV Base editável livremente pelo GM e barra compacta para PV altos */
-.echoes-hp-base-inline,
-.echoes-hp-current-inline {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.7rem;
-  color: var(--e-muted);
-}
-
-.echoes-sheet .echoes-hp-base-input {
-  width: 48px;
-  height: 22px;
-  padding: 1px 4px;
-  font-family: var(--e-font-mono);
-  font-size: 0.76rem;
-  font-weight: 700;
-  text-align: center;
-  border-radius: var(--e-radius);
-  border: 1px solid var(--e-line-strong);
-  background: var(--e-bg);
-  color: var(--e-text);
-}
-
-.echoes-hp-base-pill {
-  font-family: var(--e-font-mono);
-  font-size: 0.68rem;
-}
-
-.echoes-hp-compact-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.echoes-hp-bar-track {
-  flex: 1 1 auto;
-  height: 10px;
-  border-radius: 999px;
-  background: var(--e-bg);
-  border: 1px solid var(--e-line-strong);
-  overflow: hidden;
-}
-
-.echoes-hp-bar-fill {
-  height: 100%;
-  background: linear-gradient(90deg, var(--e-red), var(--e-red-bright));
-  transition: width 160ms ease;
+  .echoes-v1-resistance-top {
+    grid-template-columns: 1fr;
+  }
 }

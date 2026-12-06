@@ -40,7 +40,7 @@ describe("Etapa 1 — 32º Efeito: Ataque Adicional (extraAttack)", () => {
     }
   });
 
-  it("resolve capacidade por intensidade (Menor 1/cena, Maior 2/cena, Extrema 1/turno) e NÃO empilha 2 Dons", () => {
+  it("resolve capacidade por intensidade sem empilhar Dons e sem limitar usos por cena/turno na ficha (D2)", () => {
     const giftA = { id: "gA", type: "gift", name: "Velocidade", system: { active: true } };
     const giftB = { id: "gB", type: "gift", name: "Fúria", system: { active: true } };
     const manMinor = {
@@ -64,45 +64,39 @@ describe("Etapa 1 — 32º Efeito: Ataque Adicional (extraAttack)", () => {
       }
     };
 
-    // 1 Dom Menor -> 1/cena, máx. 1/turno
+    // 1 Dom Menor -> disponível sem teto de cena/turno na ficha, mantendo -2 no acerto
     const capMinor = resolveActorExtraAttackCapability([giftA, manMinor]);
-    expect(capMinor).toMatchObject({ hasCapability: true, tier: "minor", sceneCap: 1, perTurnCap: 1, hitPenalty: -2 });
+    expect(capMinor).toMatchObject({ hasCapability: true, tier: "minor", sceneCap: null, perTurnCap: null, hitPenalty: -2 });
 
-    // 2 Dons diferentes (Menor + Maior) -> prevalece Maior (2/cena, NUNCA 3/cena e NUNCA 2/turno!)
+    // 2 Dons diferentes (Menor + Maior) -> prevalece Maior (sem empilhar penalidade/capacidade)
     const capBoth = resolveActorExtraAttackCapability([giftA, giftB, manMinor, manMajor]);
-    expect(capBoth).toMatchObject({ hasCapability: true, tier: "major", sceneCap: 2, perTurnCap: 1, hitPenalty: -2, sourceCount: 2 });
+    expect(capBoth).toMatchObject({ hasCapability: true, tier: "major", sceneCap: null, perTurnCap: null, hitPenalty: -2, sourceCount: 2 });
 
     // Dom pai inativo -> sem capacidade
     const inactiveGift = { ...giftA, system: { active: false } };
     expect(resolveActorExtraAttackCapability([inactiveGift, manMinor]).hasCapability).toBe(false);
   });
 
-  it("impõe máx. 1/turno, limites por cena, bloqueio em AoO/Reação/Duelo/Área e exceção GM apenas para monstros", () => {
-    const capMinor = { hasCapability: true, tier: "minor", sceneCap: 1, perTurnCap: 1, hitPenalty: -2 };
-    const capMajor = { hasCapability: true, tier: "major", sceneCap: 2, perTurnCap: 1, hitPenalty: -2 };
-    const capExtreme = { hasCapability: true, tier: "extreme", sceneCap: null, perTurnCap: 1, hitPenalty: -2 };
+  it("permite múltiplos ataques extras sem limite de cena/turno mantendo -2, bloqueio em AoO/Reação/Duelo/Área e exceção GM", () => {
+    const capMinor = { hasCapability: true, tier: "minor", sceneCap: null, perTurnCap: null, hitPenalty: -2 };
+    const capMajor = { hasCapability: true, tier: "major", sceneCap: null, perTurnCap: null, hitPenalty: -2 };
+    const capExtreme = { hasCapability: true, tier: "extreme", sceneCap: null, perTurnCap: null, hitPenalty: -2 };
 
-    // Menor: 1º uso na cena liberado (-2), 2º no mesmo turno bloqueado, turno seguinte mas mesma cena bloqueado!
+    // Sem limite por cena ou por turno (mesmo com estado legado preenchido)
     expect(evaluateExtraAttackAvailability({ capability: capMinor, state: { extraAttackUsedThisTurn: false, extraAttackSceneUsesSpent: 0 } }))
-      .toMatchObject({ available: true, hitPenalty: -2, usesRemainingInScene: 1 });
+      .toMatchObject({ available: true, hitPenalty: -2, usesRemainingInScene: null, reason: null });
     expect(evaluateExtraAttackAvailability({ capability: capMinor, state: { extraAttackUsedThisTurn: true, extraAttackSceneUsesSpent: 1 } }))
-      .toMatchObject({ available: false, reason: "usedThisTurn" });
-    expect(evaluateExtraAttackAvailability({ capability: capMinor, state: { extraAttackUsedThisTurn: false, extraAttackSceneUsesSpent: 1 } }))
-      .toMatchObject({ available: false, reason: "sceneUsesExhausted" });
-
-    // Maior: 2 usos na cena (1 por turno); após 2 usos, bloqueado até Nova Cena
-    expect(evaluateExtraAttackAvailability({ capability: capMajor, state: { extraAttackUsedThisTurn: false, extraAttackSceneUsesSpent: 1 } }))
-      .toMatchObject({ available: true, usesRemainingInScene: 1 });
-    expect(evaluateExtraAttackAvailability({ capability: capMajor, state: { extraAttackUsedThisTurn: false, extraAttackSceneUsesSpent: 2 } }))
-      .toMatchObject({ available: false, reason: "sceneUsesExhausted" });
-
-    // Extrema: 1/turno ilimitado na cena (mesmo com 10 usos gastos, disponível em novo turno; bloqueado no mesmo turno!)
-    expect(evaluateExtraAttackAvailability({ capability: capExtreme, state: { extraAttackUsedThisTurn: false, extraAttackSceneUsesSpent: 10 } }))
-      .toMatchObject({ available: true, usesRemainingInScene: null });
+      .toMatchObject({ available: true, hitPenalty: -2, usesRemainingInScene: null, reason: null });
+    expect(evaluateExtraAttackAvailability({ capability: capMajor, state: { extraAttackUsedThisTurn: true, extraAttackSceneUsesSpent: 5 } }))
+      .toMatchObject({ available: true, hitPenalty: -2, usesRemainingInScene: null, reason: null });
     expect(evaluateExtraAttackAvailability({ capability: capExtreme, state: { extraAttackUsedThisTurn: true, extraAttackSceneUsesSpent: 10 } }))
-      .toMatchObject({ available: false, reason: "usedThisTurn" });
+      .toMatchObject({ available: true, hitPenalty: -2, usesRemainingInScene: null, reason: null });
 
-    // Bloqueio absoluto em AoO, Reação, Duelo e Ataque em Área (mesmo com Extrema!)
+    // Sem capacidade -> continua bloqueado (exceto override GM)
+    expect(evaluateExtraAttackAvailability({ capability: { hasCapability: false }, state: {} }))
+      .toMatchObject({ available: false, reason: "noCapability" });
+
+    // Bloqueio absoluto em AoO, Reação, Duelo e Ataque em Área
     for (const ctx of ["aoo", "reaction", "duel", "areaAttack"]) {
       expect(evaluateExtraAttackAvailability({ capability: capExtreme, state: {}, context: ctx }))
         .toMatchObject({ available: false, reason: "blockedContext" });

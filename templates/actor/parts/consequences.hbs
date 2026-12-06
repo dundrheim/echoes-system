@@ -20,11 +20,80 @@
     </div>
   {{/if}}
 
-  <div class="echoes-v1-resistance-top">
+  <div class="{{#if showPcCombatMetrics}}echoes-pc-combat-grid{{/if}}">
+    {{#if showPcCombatMetrics}}
+      <div class="echoes-header-metrics">
+        <div
+          class="echoes-metric-card"
+          data-testid="pc-defense-physical"
+          title="{{localize 'ECHOES.Header.defensePhysicalBreakdown' base=derived.defenses.physical.base gift=derived.defenses.physical.manifestation}}"
+        >
+          <span class="echoes-label-caps">{{localize "ECHOES.Header.physicalDefense"}}</span>
+          <div class="echoes-metric-val-row">
+            <span class="echoes-metric-value" data-testid="pc-defense-physical-value">{{derived.defenses.physical.total}}</span>
+            {{#if derived.defenses.physical.manifestation}}
+              <span class="echoes-metric-sub">+{{derived.defenses.physical.manifestation}} {{localize "ECHOES.Header.giftShort"}}</span>
+            {{/if}}
+          </div>
+        </div>
+
+        <div
+          class="echoes-metric-card"
+          data-testid="pc-defense-mental"
+          title="{{localize 'ECHOES.Header.defenseMentalBreakdown' base=derived.defenses.mental.base gift=derived.defenses.mental.manifestation}}"
+        >
+          <span class="echoes-label-caps">{{localize "ECHOES.Header.mentalDefense"}}</span>
+          <div class="echoes-metric-val-row">
+            <span class="echoes-metric-value" data-testid="pc-defense-mental-value">{{derived.defenses.mental.total}}</span>
+            {{#if derived.defenses.mental.manifestation}}
+              <span class="echoes-metric-sub">+{{derived.defenses.mental.manifestation}} {{localize "ECHOES.Header.giftShort"}}</span>
+            {{/if}}
+          </div>
+        </div>
+
+        <div class="echoes-metric-card echoes-thresholds-card is-lr" data-testid="pc-thresholds-physical">
+          <span class="echoes-label-caps">{{localize "ECHOES.V2.physicalLrLabel"}}</span>
+          <div class="echoes-lr-display">
+            <span class="echoes-lr-main" data-testid="pc-lr-physical-value" title="{{localize 'ECHOES.V2.lrPhysicalTooltip' rf=derived.rf}}">{{derived.thresholds.physical.lr}}</span>
+            <span class="echoes-lr-debilitating" data-testid="pc-debilitating-physical-value" title="{{localize 'ECHOES.V2.debilitatingTooltip'}}">{{derived.thresholds.physical.debilitating}}</span>
+          </div>
+          {{#if derived.thresholds.physical.armor}}
+            <span class="echoes-metric-sub">
+              +{{derived.thresholds.physical.armor}} {{localize "ECHOES.Header.armorShort"}}
+              {{#if derived.thresholds.physical.manifestation}} · +{{derived.thresholds.physical.manifestation}} {{localize "ECHOES.Header.giftShort"}}{{/if}}
+            </span>
+          {{else if derived.thresholds.physical.manifestation}}
+            <span class="echoes-metric-sub">
+              +{{derived.thresholds.physical.manifestation}} {{localize "ECHOES.Header.giftShort"}}
+            </span>
+          {{/if}}
+        </div>
+
+        <div class="echoes-metric-card echoes-thresholds-card is-lr" data-testid="pc-thresholds-mental">
+          <span class="echoes-label-caps">{{localize "ECHOES.V2.mentalLrLabel"}}</span>
+          <div class="echoes-lr-display">
+            <span class="echoes-lr-main" data-testid="pc-lr-mental-value" title="{{localize 'ECHOES.V2.lrMentalTooltip' rm=derived.rm}}">{{derived.thresholds.mental.lr}}</span>
+            <span class="echoes-lr-debilitating" data-testid="pc-debilitating-mental-value" title="{{localize 'ECHOES.V2.debilitatingTooltip'}}">{{derived.thresholds.mental.debilitating}}</span>
+          </div>
+          {{#if derived.thresholds.mental.armor}}
+            <span class="echoes-metric-sub">
+              +{{derived.thresholds.mental.armor}} {{localize "ECHOES.Header.armorShort"}}
+              {{#if derived.thresholds.mental.manifestation}} · +{{derived.thresholds.mental.manifestation}} {{localize "ECHOES.Header.giftShort"}}{{/if}}
+            </span>
+          {{else if derived.thresholds.mental.manifestation}}
+            <span class="echoes-metric-sub">
+              +{{derived.thresholds.mental.manifestation}} {{localize "ECHOES.Header.giftShort"}}
+            </span>
+          {{/if}}
+        </div>
+      </div>
+    {{/if}}
+
+    <div class="echoes-v1-resistance-top">
     <!-- Reserva única de PV (Físico + Mental) -->
     <div class="echoes-hp-box" data-testid="hp-box">
       <div class="echoes-hp-head">
-        <span class="echoes-label-caps">{{localize "ECHOES.V1.hpLabel"}}</span>
+        <span class="echoes-label-caps" title="{{localize 'ECHOES.V1.hpLabel'}}">{{localize "ECHOES.V1.hpShortLabel"}}</span>
         <strong
           class="echoes-hp-count"
           data-testid="hp-count"
@@ -38,20 +107,21 @@
         {{/if}}
         {{#if isEditable}}
           <div class="echoes-hp-controls">
-            <button type="button" class="echoes-step-btn" data-action="stepHp" data-delta="-1" data-testid="hp-dec" title="{{hpSummary.stepTooltip}}" aria-label="{{localize 'ECHOES.Common.decrease'}}">−</button>
-            <button type="button" class="echoes-step-btn" data-action="stepHp" data-delta="1" data-testid="hp-inc" title="{{hpSummary.stepTooltip}}" aria-label="{{localize 'ECHOES.Common.increase'}}">+</button>
             {{#if hpSummary.canRecover}}
               <button
                 type="button"
-                class="echoes-btn echoes-btn-ghost echoes-btn-xs"
+                class="echoes-icon-btn echoes-hp-recover-icon"
                 data-action="recoverAllHp"
                 data-testid="hp-recover-all"
                 title="{{localize 'ECHOES.V1.recoverHpTooltip'}}"
+                aria-label="{{localize 'ECHOES.V1.recoverHpBtn'}}"
               >
                 <i class="fa-solid fa-kit-medical" aria-hidden="true"></i>
-                <span>{{localize "ECHOES.V1.recoverHpBtn"}}</span>
+                <span class="sr-only">{{localize "ECHOES.V1.recoverHpBtn"}}</span>
               </button>
             {{/if}}
+            <button type="button" class="echoes-step-btn" data-action="stepHp" data-delta="-1" data-testid="hp-dec" title="{{hpSummary.stepTooltip}}" aria-label="{{localize 'ECHOES.Common.decrease'}}">−</button>
+            <button type="button" class="echoes-step-btn" data-action="stepHp" data-delta="1" data-testid="hp-inc" title="{{hpSummary.stepTooltip}}" aria-label="{{localize 'ECHOES.Common.increase'}}">+</button>
           </div>
         {{/if}}
       </div>
@@ -139,19 +209,47 @@
           <i class="fa-solid fa-heart-pulse echoes-ds-heart-icon" aria-hidden="true" data-testid="death-save-heart-icon"></i>
           <span>{{localize "ECHOES.Header.deathSave"}}</span>
         </span>
-        {{#if hasDeathSaveMarks}}
-          <span class="echoes-ds-mini-count">{{system.deathSaves.successes}}S/{{system.deathSaves.failures}}F</span>
-        {{/if}}
       </button>
+
+      {{#if hasDeathSaveMarks}}
+        <div
+          class="echoes-ds-mini-tracker"
+          data-testid="ds-mini-tracker"
+          title="{{localize 'ECHOES.PhaseD.successes'}}: {{system.deathSaves.successes}}/3 · {{localize 'ECHOES.PhaseD.failures'}}: {{system.deathSaves.failures}}/3"
+        >
+          <div class="echoes-ds-mini-row">
+            <span class="echoes-ds-mini-label">{{localize "ECHOES.PhaseD.successesShort"}}</span>
+            <span class="echoes-ds-bars is-suc" data-filled="{{system.deathSaves.successes}}">
+              <i class="echoes-ds-bar" aria-hidden="true"></i>
+              <i class="echoes-ds-bar" aria-hidden="true"></i>
+              <i class="echoes-ds-bar" aria-hidden="true"></i>
+            </span>
+          </div>
+          <div class="echoes-ds-mini-row">
+            <span class="echoes-ds-mini-label">{{localize "ECHOES.PhaseD.failuresShort"}}</span>
+            <span class="echoes-ds-bars is-fail" data-filled="{{system.deathSaves.failures}}">
+              <i class="echoes-ds-bar" aria-hidden="true"></i>
+              <i class="echoes-ds-bar" aria-hidden="true"></i>
+              <i class="echoes-ds-bar" aria-hidden="true"></i>
+            </span>
+          </div>
+        </div>
+      {{/if}}
+    </div>
     </div>
   </div>
 
   <!-- Sequelas Descritivas Contextuais (causadas por Severa; teto -2 não cumulativo) -->
   <div class="echoes-sequelas-section" data-testid="sequelas-section">
     <div class="echoes-sequelas-head">
-      <span class="echoes-label-caps" title="{{localize 'ECHOES.V1.sequelaCapHint'}}">
-        {{localize "ECHOES.V1.sequelasTitle"}} ({{sequelaList.length}})
-      </span>
+      <div class="echoes-sequelas-head-left">
+        <span class="echoes-label-caps" title="{{localize 'ECHOES.V1.sequelaCapHint'}}">
+          {{localize "ECHOES.V1.sequelasTitle"}} ({{sequelaList.length}})
+        </span>
+        {{#unless sequelaList.length}}
+          <span class="echoes-sequelas-empty">{{localize "ECHOES.V1.noSequelas"}}</span>
+        {{/unless}}
+      </div>
       {{#if isEditable}}
         <button
           type="button"
@@ -232,8 +330,6 @@
           </li>
         {{/each}}
       </ul>
-    {{else}}
-      <p class="echoes-sequelas-empty">{{localize "ECHOES.V1.noSequelas"}}</p>
     {{/if}}
   </div>
 

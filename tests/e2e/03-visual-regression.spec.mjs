@@ -59,11 +59,11 @@ test.describe("Echoes v14 — Verificações Visuais e Screenshots de Referênci
         };
       });
 
-      expect(themeTokens.bg.toLowerCase()).toBe("#0b0c0f");
-      expect(themeTokens.surface.toLowerCase()).toBe("#14161b");
-      expect(themeTokens.red.toLowerCase()).toBe("#b51f30");
-      expect(themeTokens.redBright.toLowerCase()).toBe("#e03849");
-      expect(themeTokens.text.toLowerCase()).toBe("#f0edf0");
+      expect(themeTokens.bg.toLowerCase()).toBe("#090b0e");
+      expect(themeTokens.surface.toLowerCase()).toBe("#101318");
+      expect(themeTokens.red.toLowerCase()).toBe("#c82333");
+      expect(themeTokens.redBright.toLowerCase()).toBe("#e3394a");
+      expect(themeTokens.text.toLowerCase()).toBe("#e8edf3");
 
       // Verifica localização pt-BR ativa (nenhuma chave ECHOES.* crua visível)
       const pcSheetText = await pcSheet.innerText();

@@ -117,6 +117,10 @@
       "short": "Arma Curta (−1 Engajado)",
       "long": "Arma Longa (−2 Engajado)"
     },
+    "FirearmSizesShort": {
+      "short": "Arma Curta",
+      "long": "Arma Longa"
+    },
     "Attributes": {
       "physical": {
         "label": "Físico",
@@ -707,6 +711,8 @@
     },
     "PhaseD": {
       "applyConsequenceBtn": "Aplicar Consequência",
+      "successesShort": "Suc.",
+      "failuresShort": "Fal.",
       "applyConsequenceTooltip": "Abrir prévia e aplicar esta consequência no alvo",
       "alreadyAppliedShort": "Consequência Aplicada",
       "alreadyApplied": "A consequência deste ataque já foi aplicada.",
@@ -1050,6 +1056,7 @@
     },
     "V1": {
       "hpLabel": "Pontos de Vida (PV)",
+      "hpShortLabel": "PV",
       "hpShort": "PV",
       "hpBaseLabel": "PV Base",
       "hpBaseGmTooltip": "PV Base editável livremente pelo GM (sem limite máximo arbitrário; aumentar o máximo não cura automaticamente).",

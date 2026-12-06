@@ -22,7 +22,7 @@
     <div class="echoes-card">
       <div class="echoes-subsection-head">
         <h2 class="echoes-section-title">{{localize "ECHOES.Inventory.weapons"}}</h2>
-        <button type="button" class="echoes-btn echoes-btn-primary echoes-btn-compact" data-action="createItem" data-type="weapon" data-testid="pc-add-weapon">
+        <button type="button" class="echoes-btn echoes-btn-secondary echoes-btn-compact" data-action="createItem" data-type="weapon" data-testid="pc-add-weapon">
           <i class="fa-solid fa-plus" aria-hidden="true"></i>
           <span>{{localize "ECHOES.Inventory.addWeapon"}}</span>
         </button>
@@ -34,13 +34,15 @@
             <li class="echoes-item-row draggable" draggable="true" data-item-id="{{weapon.id}}">
               <img class="echoes-item-icon" src="{{weapon.img}}" alt="{{weapon.name}}" />
               <div class="echoes-item-main">
-                <strong>{{weapon.name}}</strong>
+                <div class="echoes-man-title-row">
+                  <strong>{{weapon.name}}</strong>
+                  <span class="echoes-badge">{{weapon.attributeShort}} + {{weapon.skillLabel}} ({{echoesSigned weapon.preview.attackBonus}})</span>
+                  <span class="echoes-badge">{{localize "ECHOES.V2.lethalityLabel"}} {{weapon.preview.effectiveLethality}}</span>
+                </div>
                 <span class="echoes-item-meta">
-                  {{weapon.attributeShort}} + {{weapon.skillLabel}} ({{echoesSigned weapon.preview.attackBonus}}) ·
-                  {{weapon.preview.damagePreview}} |
-                  {{localize "ECHOES.V2.lethalityLabel"}} {{weapon.preview.effectiveLethality}} |
+                  {{weapon.preview.damagePreview}} ·
                   {{localize (concat "ECHOES.Ranges." weapon.system.range)}}
-                  {{#if weapon.firearmSizeLabel}} · {{weapon.firearmSizeLabel}}{{/if}}
+                  {{#if weapon.firearmSizeShortLabel}} · {{weapon.firearmSizeShortLabel}}{{/if}}
                 </span>
               </div>
               <div class="echoes-row-actions">
@@ -63,6 +65,7 @@
                 >
                   <i class="fa-solid fa-burst" aria-hidden="true"></i>
                 </button>
+                <span class="echoes-action-divider" aria-hidden="true"></span>
                 <button
                   type="button"
                   class="echoes-icon-btn {{#if weapon.system.equipped}}is-active{{/if}}"
@@ -94,7 +97,7 @@
     <div class="echoes-card">
       <div class="echoes-subsection-head">
         <h2 class="echoes-section-title">{{localize "ECHOES.Inventory.armors"}}</h2>
-        <button type="button" class="echoes-btn echoes-btn-primary echoes-btn-compact" data-action="createItem" data-type="armor" data-testid="pc-add-armor">
+        <button type="button" class="echoes-btn echoes-btn-secondary echoes-btn-compact" data-action="createItem" data-type="armor" data-testid="pc-add-armor">
           <i class="fa-solid fa-plus" aria-hidden="true"></i>
           <span>{{localize "ECHOES.Inventory.addArmor"}}</span>
         </button>
@@ -106,11 +109,13 @@
             <li class="echoes-item-row draggable" draggable="true" data-item-id="{{armor.id}}">
               <img class="echoes-item-icon" src="{{armor.img}}" alt="{{armor.name}}" />
               <div class="echoes-item-main">
-                <strong>{{armor.name}}</strong>
-                <span class="echoes-item-meta">
-                  {{localize "ECHOES.Items.physicalThresholdShort"}} +{{armor.system.physicalThresholdBonus}}
-                  {{#if armor.system.mentalThresholdBonus}} · {{localize "ECHOES.Items.mentalThresholdShort"}} +{{armor.system.mentalThresholdBonus}}{{/if}}
-                </span>
+                <div class="echoes-man-title-row">
+                  <strong>{{armor.name}}</strong>
+                  <span class="echoes-badge {{#if armor.system.equipped}}is-good{{/if}}">
+                    {{localize "ECHOES.Items.physicalThresholdShort"}} +{{armor.system.physicalThresholdBonus}}
+                    {{#if armor.system.mentalThresholdBonus}} · {{localize "ECHOES.Items.mentalThresholdShort"}} +{{armor.system.mentalThresholdBonus}}{{/if}}
+                  </span>
+                </div>
               </div>
               <div class="echoes-row-actions">
                 <button
@@ -144,7 +149,7 @@
     <div class="echoes-card">
       <div class="echoes-subsection-head">
         <h2 class="echoes-section-title">{{localize "ECHOES.Inventory.gear"}}</h2>
-        <button type="button" class="echoes-btn echoes-btn-primary echoes-btn-compact" data-action="createItem" data-type="gear" data-testid="pc-add-gear">
+        <button type="button" class="echoes-btn echoes-btn-secondary echoes-btn-compact" data-action="createItem" data-type="gear" data-testid="pc-add-gear">
           <i class="fa-solid fa-plus" aria-hidden="true"></i>
           <span>{{localize "ECHOES.Inventory.addGear"}}</span>
         </button>
