@@ -2,6 +2,11 @@
 
 Todas as alterações notáveis no sistema **Echoes** para Foundry VTT serão documentadas neste arquivo.
 
+## [2.0.2] — Hotfix: Controle Manual de Downed pelo GM (Foundry VTT v14)
+
+### Corrigido e Adicionado
+- **Alternância manual de `Downed` diretamente na ficha (somente GM):** o GM agora pode clicar no indicador de `Downed` nas fichas PC e NPC (`templates/actor/parts/consequences.hbs`) para ativar ou desativar o estado `system.downed` imediatamente via `toggleActorDowned` (`module/services/death-saves.mjs`), atualizando o indicador visual sem alterar automaticamente PV ou Death Saves. Jogadores não-GM mantêm visualização somente leitura.
+
 ## [2.0.1] — Modelo C de PV, Calculadora de PM e Fixes de UX/Chat (Foundry VTT v14)
 
 ### Adicionado e Alterado — Revisão 2.0.1

@@ -12,7 +12,7 @@ import {
   openResolveCriticalInjuryDialog
 } from "../services/consequences.mjs";
 import { openLegacyHpMigrationWizard } from "../services/migrations.mjs";
-import { rollDeathSaveToChat } from "../services/death-saves.mjs";
+import { rollDeathSaveToChat, toggleActorDowned } from "../services/death-saves.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
@@ -56,6 +56,7 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       recoverConsequence: EchoesNpcSheet.#onRecoverConsequence,
       recoverAllConsequences: EchoesNpcSheet.#onRecoverAllConsequences,
       openDeathSave: EchoesNpcSheet.#onOpenDeathSave,
+      toggleDowned: EchoesNpcSheet.#onToggleDowned,
       resolveCriticalInjury: EchoesNpcSheet.#onResolveCriticalInjury,
       addBonusCheck: EchoesNpcSheet.#onAddBonusCheck,
       removeBonusCheck: EchoesNpcSheet.#onRemoveBonusCheck,
@@ -549,6 +550,11 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   static async #onOpenDeathSave() {
     if (this.document.limited) return;
     await rollDeathSaveToChat(this.document);
+  }
+
+  static async #onToggleDowned() {
+    if (!game.user.isGM || this.document.limited) return;
+    await toggleActorDowned(this.document);
   }
 
   static async #onResolveCriticalInjury(event, target) {

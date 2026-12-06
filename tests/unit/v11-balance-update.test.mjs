@@ -52,7 +52,7 @@ const ROOT = path.resolve(import.meta.dirname, "..", "..");
 
 describe("Echoes v1.1.0 — 12.1 Escala de Atributos 0–5, Progressão 1–10 e Radar Chart", () => {
   it("expande escala convencional para 0–5, permite GM 6+ e valida tabela de níveis 1–10", () => {
-    expect(SYSTEM_VERSION).toBe("2.0.1");
+    expect(SYSTEM_VERSION).toBe("2.0.2");
     expect(RULES.attributeMax).toBe(5);
     expect(RULES.creationAttributeBudget).toBe(12);
     expect(RULES.creationMaxAttribute).toBe(4);

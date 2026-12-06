@@ -123,9 +123,33 @@
           {{localize "ECHOES.PhaseD.stabilizedBadge"}}
         </span>
       {{else if system.downed.active}}
-        <span class="echoes-badge echoes-badge-danger" data-testid="status-downed-badge">
-          {{localize "ECHOES.Header.downed"}}{{#unless system.downed.lethal}} ({{localize "ECHOES.PhaseD.nonLethal"}}){{/unless}}
-        </span>
+        {{#if isGM}}
+          <button
+            type="button"
+            class="echoes-badge echoes-badge-danger echoes-downed-toggle is-active"
+            data-action="toggleDowned"
+            data-testid="status-downed-badge"
+            aria-pressed="true"
+            title="{{localize 'ECHOES.PhaseD.toggleDownedClearTooltip'}}"
+          >
+            {{localize "ECHOES.Header.downed"}}{{#unless system.downed.lethal}} ({{localize "ECHOES.PhaseD.nonLethal"}}){{/unless}}
+          </button>
+        {{else}}
+          <span class="echoes-badge echoes-badge-danger" data-testid="status-downed-badge">
+            {{localize "ECHOES.Header.downed"}}{{#unless system.downed.lethal}} ({{localize "ECHOES.PhaseD.nonLethal"}}){{/unless}}
+          </span>
+        {{/if}}
+      {{else if isGM}}
+        <button
+          type="button"
+          class="echoes-badge echoes-downed-toggle"
+          data-action="toggleDowned"
+          data-testid="toggle-downed-btn"
+          aria-pressed="false"
+          title="{{localize 'ECHOES.PhaseD.toggleDownedMarkTooltip'}}"
+        >
+          {{localize "ECHOES.Header.downed"}}
+        </button>
       {{/if}}
 
       <button

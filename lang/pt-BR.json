@@ -767,6 +767,8 @@
       "medicineBtn": "Medicina (Dif. 14)",
       "clearDownedBtn": "Remover Downed / Resetar Saves",
       "markDownedLethalBtn": "Marcar Downed",
+      "toggleDownedClearTooltip": "Clique para desativar o estado Downed (GM).",
+      "toggleDownedMarkTooltip": "Clique para ativar o estado Downed (GM).",
       "patient": "Paciente",
       "medicineTitle": "Medicina — Estabilizar",
       "medicineSubtitle": "ESTABILIZAÇÃO (MEDICINA)",

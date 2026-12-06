@@ -866,16 +866,35 @@ export async function openDeathSavePanel(actor) {
     return openMedicineStabilizeDialog(actor);
   }
   if (action === "toggleDowned" && game.user.isGM) {
+    const update = buildToggleDownedUpdate(downed);
     if (downed.active) {
-      await actor.update({
-        "system.downed": { active: false, lethal: false, reason: "" },
-        "system.deathSaves": { successes: 0, failures: 0, stabilized: false, dead: false }
-      });
-    } else {
-      await actor.update({
-        "system.downed": { active: true, lethal: true, reason: "manual" }
-      });
+      update["system.deathSaves"] = { successes: 0, failures: 0, stabilized: false, dead: false };
     }
+    await actor.update(update);
   }
   return null;
+}
+
+/**
+ * Monta o update de alternância manual do estado Downed sem alterar PV nem Death Saves.
+ */
+export function buildToggleDownedUpdate(downed = {}) {
+  if (downed?.active) {
+    return {
+      "system.downed": { active: false, lethal: false, reason: "", cause: "", eventId: "" }
+    };
+  }
+  return {
+    "system.downed": { active: true, lethal: true, reason: "manual", cause: "manual", eventId: "" }
+  };
+}
+
+/**
+ * Alterna manualmente o estado Downed de um ator (restrito ao GM), sem modificar PV ou Death Saves.
+ */
+export async function toggleActorDowned(actor) {
+  if (!actor || !game.user?.isGM) return null;
+  const update = buildToggleDownedUpdate(actor.system?.downed);
+  await actor.update(update);
+  return update["system.downed"];
 }

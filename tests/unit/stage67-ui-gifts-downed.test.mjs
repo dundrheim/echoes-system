@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
+import { buildToggleDownedUpdate, toggleActorDowned } from "../../module/services/death-saves.mjs";
 
 const ROOT = process.cwd();
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), "utf-8");
@@ -56,5 +57,57 @@ describe("Etapas 6 e 7 — Dom x Manifestação, Dimensões e Downed sem '(letal
 
     // Estado interno preservado intacto!
     expect(commonFields).toContain("lethal: new fields.BooleanField");
+  });
+
+  it("Hotfix v2.0.2: alternância manual de Downed é restrita ao GM e não altera PV nem Death Saves", async () => {
+    const activate = buildToggleDownedUpdate({ active: false });
+    expect(Object.keys(activate)).toEqual(["system.downed"]);
+    expect(activate["system.downed"]).toEqual({
+      active: true,
+      lethal: true,
+      reason: "manual",
+      cause: "manual",
+      eventId: ""
+    });
+
+    const deactivate = buildToggleDownedUpdate({ active: true, lethal: true, reason: "manual" });
+    expect(Object.keys(deactivate)).toEqual(["system.downed"]);
+    expect(deactivate["system.downed"]).toEqual({
+      active: false,
+      lethal: false,
+      reason: "",
+      cause: "",
+      eventId: ""
+    });
+
+    const updates = [];
+    const mockActor = {
+      system: { downed: { active: false } },
+      async update(payload) {
+        updates.push(payload);
+        this.system.downed = payload["system.downed"];
+      }
+    };
+
+    const prevGame = globalThis.game;
+    try {
+      globalThis.game = { user: { isGM: false } };
+      expect(await toggleActorDowned(mockActor)).toBeNull();
+      expect(updates).toHaveLength(0);
+
+      globalThis.game = { user: { isGM: true } };
+      const first = await toggleActorDowned(mockActor);
+      expect(first.active).toBe(true);
+      const second = await toggleActorDowned(mockActor);
+      expect(second.active).toBe(false);
+      expect(updates).toHaveLength(2);
+      expect(updates.every((u) => !("system.hp" in u) && !("system.deathSaves" in u))).toBe(true);
+    } finally {
+      globalThis.game = prevGame;
+    }
+
+    const consTpl = read("templates/actor/parts/consequences.hbs");
+    expect(consTpl).toContain('data-action="toggleDowned"');
+    expect(consTpl).toContain('data-testid="toggle-downed-btn"');
   });
 });

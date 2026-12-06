@@ -24,7 +24,7 @@ import {
   openResolveCriticalInjuryDialog
 } from "../services/consequences.mjs";
 import { openLegacyHpMigrationWizard } from "../services/migrations.mjs";
-import { rollDeathSaveToChat } from "../services/death-saves.mjs";
+import { rollDeathSaveToChat, toggleActorDowned } from "../services/death-saves.mjs";
 import { openDeterminationDialog } from "../services/determination.mjs";
 import {
   classifyManifestationActivation,
@@ -116,6 +116,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       recoverConsequence: EchoesCharacterSheet.#onRecoverConsequence,
       recoverAllConsequences: EchoesCharacterSheet.#onRecoverAllConsequences,
       openDeathSave: EchoesCharacterSheet.#onOpenDeathSave,
+      toggleDowned: EchoesCharacterSheet.#onToggleDowned,
       resolveCriticalInjury: EchoesCharacterSheet.#onResolveCriticalInjury,
       toggleGiftExpand: EchoesCharacterSheet.#onToggleGiftExpand,
       openEffectPicker: EchoesCharacterSheet.#onOpenEffectPicker,
@@ -1253,6 +1254,11 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
   static async #onOpenDeathSave() {
     if (this.document.limited) return;
     await rollDeathSaveToChat(this.document);
+  }
+
+  static async #onToggleDowned() {
+    if (!game.user.isGM || this.document.limited) return;
+    await toggleActorDowned(this.document);
   }
 
   static async #onResolveCriticalInjury(event, target) {

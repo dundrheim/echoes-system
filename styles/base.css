@@ -254,6 +254,30 @@
   color: #ffffff;
 }
 
+.echoes-sheet button.echoes-downed-toggle {
+  width: auto;
+  min-height: 0;
+  height: auto;
+  margin: 0;
+  line-height: 1.25;
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+}
+
+.echoes-sheet button.echoes-downed-toggle:not(.is-active) {
+  color: var(--e-text-muted);
+  border-style: dashed;
+}
+
+.echoes-sheet button.echoes-downed-toggle:hover {
+  border-color: var(--e-red-bright);
+  color: #ffffff;
+}
+
+.echoes-sheet button.echoes-downed-toggle:not(.is-active):hover {
+  background: var(--e-red-soft);
+}
+
 .echoes-sheet .echoes-subsection-head {
   display: flex;
   align-items: center;
