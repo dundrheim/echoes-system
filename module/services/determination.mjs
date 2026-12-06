@@ -1,5 +1,6 @@
-import { RULES } from "../constants.mjs";
+import { RULES, SYSTEM_ID } from "../constants.mjs";
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
+import { authorizeQuerySender } from "./query-auth.mjs";
 import {
   evaluateCheckResult,
   evaluateNatural2d6Faces,
@@ -96,8 +97,287 @@ async function postDeterminationLog(actor, { cost = 0, added = 0, reason = "", d
   );
 }
 
+const checkPdRerollLocks = new Set();
+export const CHECK_PD_REROLL_QUERY_KEY = `${SYSTEM_ID}.rerollCheckPd`;
+
+/**
+ * Constrói o estado completo `checkCard` para um card de teste 2d6 rerrolado com 1 PD,
+ * garantindo compatibilidade integral com `Rerrolar (GM)` in-place (total, sucesso, shifts, 6,6/1,1 e bloqueio de novo PD).
+ */
+export function buildPdRerolledCheckCardState({
+  actorName = "",
+  actorImg = "",
+  checkTitle = "",
+  subtitle = "",
+  formula = "2d6",
+  faces = [],
+  critBonusFaces = [],
+  natEval = { isNaturalCrit: false, isNaturalFumble: false, bonusFormula: null },
+  critBonusTotal = 0,
+  total = 0,
+  previousTotal = "—",
+  previousRollLabel = "Rolagem anterior",
+  critLabel = "Crítico natural",
+  evaluation = { hasDifficulty: false, difficulty: null, success: null, shifts: 0 },
+  difficultyLabel = ""
+} = {}) {
+  const baseBreakdown = [
+    {
+      label: previousRollLabel,
+      signed: String(previousTotal ?? "—")
+    }
+  ];
+  const breakdown = [...baseBreakdown];
+  if (natEval.isNaturalCrit && critBonusTotal > 0 && natEval.bonusFormula) {
+    breakdown.push({
+      label: `${critLabel} (+${natEval.bonusFormula})`,
+      value: critBonusTotal,
+      signed: formatSigned(critBonusTotal),
+      isGift: true,
+      isCritBonus: true
+    });
+  }
+
+  return {
+    actorName,
+    actorImg,
+    checkTitle,
+    subtitle,
+    formula,
+    faces: Array.isArray(faces) ? [...faces] : [],
+    critBonusFaces: Array.isArray(critBonusFaces) ? [...critBonusFaces] : [],
+    isNaturalCrit: Boolean(natEval.isNaturalCrit),
+    isNaturalFumble: Boolean(natEval.isNaturalFumble),
+    critBonusFormula: natEval.bonusFormula ?? null,
+    critBonusTotal: Number(critBonusTotal) || 0,
+    total: Number(total) || 0,
+    baseBreakdown,
+    breakdown,
+    suppressedModifiers: [],
+    hasDifficulty: Boolean(evaluation.hasDifficulty),
+    difficulty: evaluation.difficulty ?? null,
+    difficultyLabel,
+    success: evaluation.success ?? null,
+    shifts: Number(evaluation.shifts) || 0,
+    canRerollWithPd: false,
+    hasGmReroll: false,
+    isPdReroll: true
+  };
+}
+
+async function resolveCheckActorFromFlags(flags) {
+  if (!flags) return null;
+  let actor = null;
+  if (flags.actorUuid) {
+    try {
+      const doc = await fromUuid(flags.actorUuid);
+      actor = doc?.actor ?? doc ?? null;
+    } catch {
+      actor = null;
+    }
+  }
+  if (!actor && flags.actorId) {
+    actor = game.actors?.get(flags.actorId) ?? null;
+  }
+  return actor;
+}
+
+/**
+ * Executa autoritativamente (com trava anti-concorrência) o gasto de 1 PD, marcação de `pdRerolled`
+ * na mensagem original e publicação do card rerrolado com `checkCard` completo.
+ */
+async function executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm = false } = {}) {
+  if (!chatMessage) return null;
+  const lockKey = chatMessage.id;
+  if (checkPdRerollLocks.has(lockKey)) return null;
+
+  checkPdRerollLocks.add(lockKey);
+  try {
+    const flags = chatMessage.flags?.echoes;
+    if (!flags || flags.cardType !== "check") return null;
+
+    if (flags.pdRerolled) {
+      if (!skipConfirm) {
+        ui.notifications?.info?.(game.i18n.localize("ECHOES.PhaseD.alreadyRerolledPd"));
+      }
+      return null;
+    }
+
+    const actor = await resolveCheckActorFromFlags(flags);
+    if (!actor || actor.type !== "character") return null;
+
+    if (!game.user.isGM && !actor.isOwner) {
+      if (!skipConfirm) {
+        ui.notifications?.warn?.(game.i18n.localize("ECHOES.PhaseD.cannotSpendOtherPd"));
+      }
+      return null;
+    }
+
+    const checkSpend = spendDeterminationPoints(actor.system?.determination?.value ?? 0, 1);
+    if (!checkSpend.allowed) {
+      if (!skipConfirm) {
+        ui.notifications?.warn?.(game.i18n.localize("ECHOES.PhaseD.insufficientPd"));
+      }
+      return null;
+    }
+
+    const originalFormula = chatMessage.rolls?.[0]?.formula || flags.checkCard?.formula || "2d6";
+    if (!skipConfirm) {
+      const confirmed = await foundry.applications.api.DialogV2.confirm({
+        window: { title: game.i18n.localize("ECHOES.PhaseD.rerollCheckTitle") },
+        content: `<p>${game.i18n.format("ECHOES.PhaseD.rerollCheckConfirm", {
+          name: foundry.utils.escapeHTML(actor.name),
+          formula: foundry.utils.escapeHTML(originalFormula),
+          nextPd: checkSpend.next
+        })}</p>`,
+        rejectClose: false
+      });
+      if (!confirmed) return null;
+
+      // Revalidação atômica após retorno do diálogo de confirmação
+      const freshFlags = chatMessage.flags?.echoes;
+      if (!freshFlags || freshFlags.pdRerolled) return null;
+      const freshSpend = spendDeterminationPoints(actor.system?.determination?.value ?? 0, 1);
+      if (!freshSpend.allowed) {
+        ui.notifications?.warn?.(game.i18n.localize("ECHOES.PhaseD.insufficientPd"));
+        return null;
+      }
+    }
+
+    const finalSpend = spendDeterminationPoints(actor.system?.determination?.value ?? 0, 1);
+    if (!finalSpend.allowed) return null;
+
+    // Marca primeiro a mensagem original para impedir segunda intervenção de PD, depois debita 1 PD
+    await chatMessage.setFlag("echoes", "pdRerolled", true);
+    await actor.update({ "system.determination.value": finalSpend.next });
+
+    const roll = new foundry.dice.Roll(originalFormula);
+    await roll.evaluate();
+    const faces = [];
+    for (const die of roll.dice ?? []) {
+      for (const r of die.results ?? []) {
+        if (r.active !== false) faces.push(r.result);
+      }
+    }
+
+    const natEval = evaluateNatural2d6Faces(faces, { bonusDice: getConfiguredNaturalCritBonusDice() });
+    let critBonusRoll = null;
+    let critBonusFaces = [];
+    let critBonusTotal = 0;
+    if (natEval.isNaturalCrit && natEval.bonusFormula) {
+      critBonusRoll = new foundry.dice.Roll(natEval.bonusFormula);
+      await critBonusRoll.evaluate();
+      for (const die of critBonusRoll.dice ?? []) {
+        for (const r of die.results ?? []) {
+          if (r.active !== false) critBonusFaces.push(r.result);
+        }
+      }
+      critBonusTotal = Number(critBonusRoll.total) || 0;
+    }
+
+    const finalTotal = roll.total + critBonusTotal;
+    const evaluation = evaluateCheckResult(finalTotal, flags.difficulty ?? null, {
+      isNaturalFumble: natEval.isNaturalFumble
+    });
+    const diffMeta = getDifficultyMeta(evaluation.difficulty);
+
+    const rerolledCheckCard = buildPdRerolledCheckCardState({
+      actorName: actor.name,
+      actorImg: actor.img,
+      checkTitle: game.i18n.localize("ECHOES.PhaseD.rerollCardTitle"),
+      subtitle: `${game.i18n.localize("ECHOES.Header.determination")} (−1 PD · ${finalSpend.next}/${actor.system.determination.max})`,
+      formula: originalFormula,
+      faces,
+      critBonusFaces,
+      natEval,
+      critBonusTotal,
+      total: finalTotal,
+      previousTotal: flags.total ?? "—",
+      previousRollLabel: game.i18n.localize("ECHOES.PhaseD.previousRollLabel"),
+      critLabel: game.i18n.localize("ECHOES.V1.naturalCritLabel"),
+      evaluation,
+      difficultyLabel: game.i18n.localize(diffMeta.labelKey)
+    });
+
+    const content = await foundry.applications.handlebars.renderTemplate(
+      "systems/echoes/templates/chat/roll-card.hbs",
+      rerolledCheckCard
+    );
+
+    const message = await createEchoesChatMessage(
+      {
+        speaker: foundry.documents.ChatMessage.getSpeaker({ actor }),
+        rolls: critBonusRoll ? [roll, critBonusRoll] : [roll],
+        content,
+        flags: {
+          echoes: {
+            cardType: "check",
+            actorId: actor.id,
+            actorUuid: actor.uuid,
+            difficulty: evaluation.difficulty,
+            baseTotal: roll.total,
+            critBonusTotal,
+            total: finalTotal,
+            naturalFaces: natEval.naturalFaces,
+            isNaturalCrit: natEval.isNaturalCrit,
+            isNaturalFumble: natEval.isNaturalFumble,
+            critBonusFormula: natEval.bonusFormula,
+            success: evaluation.success,
+            shifts: evaluation.shifts,
+            pdRerolled: true,
+            sourceMessageId: chatMessage.id,
+            checkCard: rerolledCheckCard
+          }
+        }
+      },
+      getCurrentMessageMode()
+    );
+
+    return { roll, evaluation, message, nextPd: finalSpend.next };
+  } finally {
+    checkPdRerollLocks.delete(lockKey);
+  }
+}
+
+/**
+ * Registra query ponto-a-ponto Foundry v14 (CONFIG.queries) para rerrolagem de teste 2d6 com 1 PD
+ * quando o dono do personagem não é o autor da ChatMessage original (ex.: teste rolado pelo GM).
+ */
+export function registerCheckPdRerollQuery() {
+  if (!CONFIG?.queries) return;
+  CONFIG.queries[CHECK_PD_REROLL_QUERY_KEY] = async (payload = {}, queryOptions = {}) => {
+    if (!game.user?.isGM) return { ok: false, reason: "gmOnly" };
+    const { messageId } = payload ?? {};
+    const chatMessage = messageId ? game.messages?.get(messageId) : null;
+    if (!chatMessage) return { ok: false, reason: "missingMessage" };
+
+    const flags = chatMessage.flags?.echoes;
+    if (!flags || flags.cardType !== "check") return { ok: false, reason: "invalidCardType" };
+
+    const actor = await resolveCheckActorFromFlags(flags);
+    if (!actor || actor.type !== "character") return { ok: false, reason: "missingActor" };
+
+    const auth = await authorizeQuerySender({
+      payload,
+      queryOptions,
+      canExecute: (user) => Boolean(user.isGM || actor.testUserPermission?.(user, "OWNER"))
+    });
+    if (!auth.ok) return { ok: false, reason: auth.reason };
+
+    const res = await executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm: true });
+    if (!res) {
+      return {
+        ok: false,
+        reason: chatMessage.flags?.echoes?.pdRerolled ? "alreadyRerolled" : "rejected"
+      };
+    }
+    return { ok: true, nextPd: res.nextPd, messageId: res.message?.id ?? null };
+  };
+}
+
 /**
  * Rerrola um card de teste 2d6 gastando 1 PD (máx. 1 intervenção de PD por teste; somente dono ou GM).
+ * Se o jogador for dono do ator mas não autor da mensagem original, delega autoritativamente ao GM ativo.
  */
 export async function rerollCheckWithDetermination(chatMessage) {
   if (!chatMessage) return null;
@@ -105,150 +385,60 @@ export async function rerollCheckWithDetermination(chatMessage) {
   if (!flags || flags.cardType !== "check") return null;
 
   if (flags.pdRerolled) {
-    ui.notifications.info(game.i18n.localize("ECHOES.PhaseD.alreadyRerolledPd"));
+    ui.notifications?.info?.(game.i18n.localize("ECHOES.PhaseD.alreadyRerolledPd"));
     return null;
   }
 
-  let actor = null;
-  if (flags.actorUuid) {
-    try {
-      const doc = await fromUuid(flags.actorUuid);
-      actor = doc?.actor ?? doc;
-    } catch {
-      actor = null;
-    }
-  }
-  if (!actor) {
-    actor = game.actors.get(flags.actorId);
-  }
+  const actor = await resolveCheckActorFromFlags(flags);
   if (!actor || actor.type !== "character") return null;
 
   if (!game.user.isGM && !actor.isOwner) {
-    ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.cannotSpendOtherPd"));
+    ui.notifications?.warn?.(game.i18n.localize("ECHOES.PhaseD.cannotSpendOtherPd"));
     return null;
   }
 
-  const checkSpend = spendDeterminationPoints(actor.system.determination.value, 1);
+  const checkSpend = spendDeterminationPoints(actor.system?.determination?.value ?? 0, 1);
   if (!checkSpend.allowed) {
-    ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.insufficientPd"));
+    ui.notifications?.warn?.(game.i18n.localize("ECHOES.PhaseD.insufficientPd"));
     return null;
   }
 
-  const originalFormula = chatMessage.rolls?.[0]?.formula || "2d6";
-  const confirmed = await foundry.applications.api.DialogV2.confirm({
-    window: { title: game.i18n.localize("ECHOES.PhaseD.rerollCheckTitle") },
-    content: `<p>${game.i18n.format("ECHOES.PhaseD.rerollCheckConfirm", {
-      name: foundry.utils.escapeHTML(actor.name),
-      formula: foundry.utils.escapeHTML(originalFormula),
-      nextPd: checkSpend.next
-    })}</p>`,
-    rejectClose: false
-  });
-  if (!confirmed) return null;
+  // Se o jogador é dono do personagem mas não pode gravar `pdRerolled` no card original, delega ao GM ativo
+  if (!game.user.isGM && !chatMessage.isAuthor) {
+    const lockKey = chatMessage.id;
+    if (checkPdRerollLocks.has(lockKey)) return null;
 
-  await actor.update({ "system.determination.value": checkSpend.next });
-  if (game.user.isGM || chatMessage.isAuthor) {
-    await chatMessage.setFlag("echoes", "pdRerolled", true);
-  }
+    const activeGM = game.users?.activeGM;
+    if (!activeGM) {
+      ui.notifications?.warn?.(game.i18n.localize("ECHOES.PhaseD.cannotSpendOtherPd"));
+      return null;
+    }
 
-  const roll = new foundry.dice.Roll(originalFormula);
-  await roll.evaluate();
-  const faces = [];
-  for (const die of roll.dice ?? []) {
-    for (const r of die.results ?? []) {
-      if (r.active !== false) faces.push(r.result);
+    const originalFormula = chatMessage.rolls?.[0]?.formula || flags.checkCard?.formula || "2d6";
+    checkPdRerollLocks.add(lockKey);
+    try {
+      const confirmed = await foundry.applications.api.DialogV2.confirm({
+        window: { title: game.i18n.localize("ECHOES.PhaseD.rerollCheckTitle") },
+        content: `<p>${game.i18n.format("ECHOES.PhaseD.rerollCheckConfirm", {
+          name: foundry.utils.escapeHTML(actor.name),
+          formula: foundry.utils.escapeHTML(originalFormula),
+          nextPd: checkSpend.next
+        })}</p>`,
+        rejectClose: false
+      });
+      if (!confirmed) return null;
+
+      const qRes = await activeGM.query(CHECK_PD_REROLL_QUERY_KEY, {
+        messageId: chatMessage.id,
+        userId: game.user.id
+      });
+      return qRes?.ok ? { ok: true, nextPd: qRes.nextPd, message: chatMessage } : null;
+    } finally {
+      checkPdRerollLocks.delete(lockKey);
     }
   }
 
-  const natEval = evaluateNatural2d6Faces(faces, { bonusDice: getConfiguredNaturalCritBonusDice() });
-  let critBonusRoll = null;
-  let critBonusFaces = [];
-  let critBonusTotal = 0;
-  if (natEval.isNaturalCrit && natEval.bonusFormula) {
-    critBonusRoll = new foundry.dice.Roll(natEval.bonusFormula);
-    await critBonusRoll.evaluate();
-    for (const die of critBonusRoll.dice ?? []) {
-      for (const r of die.results ?? []) {
-        if (r.active !== false) critBonusFaces.push(r.result);
-      }
-    }
-    critBonusTotal = Number(critBonusRoll.total) || 0;
-  }
-
-  const finalTotal = roll.total + critBonusTotal;
-  const evaluation = evaluateCheckResult(finalTotal, flags.difficulty ?? null, {
-    isNaturalFumble: natEval.isNaturalFumble
-  });
-  const diffMeta = getDifficultyMeta(evaluation.difficulty);
-
-  const breakdown = [
-    {
-      label: game.i18n.localize("ECHOES.PhaseD.previousRollLabel"),
-      signed: String(flags.total ?? "—")
-    }
-  ];
-  if (natEval.isNaturalCrit && critBonusTotal > 0) {
-    breakdown.push({
-      label: `${game.i18n.localize("ECHOES.V1.naturalCritLabel")} (+${natEval.bonusFormula})`,
-      signed: formatSigned(critBonusTotal),
-      isGift: true
-    });
-  }
-
-  const content = await foundry.applications.handlebars.renderTemplate(
-    "systems/echoes/templates/chat/roll-card.hbs",
-    {
-      actorName: actor.name,
-      actorImg: actor.img,
-      checkTitle: game.i18n.localize("ECHOES.PhaseD.rerollCardTitle"),
-      subtitle: `${game.i18n.localize("ECHOES.Header.determination")} (−1 PD · ${checkSpend.next}/${actor.system.determination.max})`,
-      formula: originalFormula,
-      faces,
-      critBonusFaces,
-      isNaturalCrit: natEval.isNaturalCrit,
-      isNaturalFumble: natEval.isNaturalFumble,
-      critBonusFormula: natEval.bonusFormula,
-      critBonusTotal,
-      total: finalTotal,
-      breakdown,
-      suppressedModifiers: [],
-      hasDifficulty: evaluation.hasDifficulty,
-      difficulty: evaluation.difficulty,
-      difficultyLabel: game.i18n.localize(diffMeta.labelKey),
-      success: evaluation.success,
-      shifts: evaluation.shifts,
-      isPdReroll: true
-    }
-  );
-
-  const message = await createEchoesChatMessage(
-    {
-      speaker: foundry.documents.ChatMessage.getSpeaker({ actor }),
-      rolls: critBonusRoll ? [roll, critBonusRoll] : [roll],
-      content,
-      flags: {
-        echoes: {
-          cardType: "check",
-          actorId: actor.id,
-          actorUuid: actor.uuid,
-          difficulty: evaluation.difficulty,
-          baseTotal: roll.total,
-          critBonusTotal,
-          total: finalTotal,
-          naturalFaces: natEval.naturalFaces,
-          isNaturalCrit: natEval.isNaturalCrit,
-          isNaturalFumble: natEval.isNaturalFumble,
-          success: evaluation.success,
-          shifts: evaluation.shifts,
-          pdRerolled: true,
-          sourceMessageId: chatMessage.id
-        }
-      }
-    },
-    getCurrentMessageMode()
-  );
-
-  return { roll, evaluation, message, nextPd: checkSpend.next };
+  return executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm: false });
 }
 
 /**

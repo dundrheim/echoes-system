@@ -83,45 +83,7 @@ export class EchoesActor extends foundry.documents.Actor {
       }
     }
 
-    // Clamping não-curativo de PV se PV máximo diminuir (elevar máximo NUNCA cura!)
-    if (this.type === "character") {
-      const attrsChanged = Boolean(
-        changed?.system?.attributes
-        && ("physical" in changed.system.attributes || "spirit" in changed.system.attributes)
-      );
-      const gmBonusChanged = Boolean(
-        (changed?.system && "pvGmBonus" in changed.system)
-        || (changed?.system?.hp && "modifier" in changed.system.hp)
-      );
-      if (attrsChanged || gmBonusChanged) {
-        const nextPhys = Math.max(0, Math.trunc(Number(changed.system?.attributes?.physical ?? this._source.system.attributes?.physical ?? 0)));
-        const nextSpir = Math.max(0, Math.trunc(Number(changed.system?.attributes?.spirit ?? this._source.system.attributes?.spirit ?? 0)));
-        const nextGmBonus = Math.trunc(Number(changed.system?.pvGmBonus ?? this._source.system?.pvGmBonus ?? 0))
-          + Math.trunc(Number(changed.system?.hp?.modifier ?? this._source.system?.hp?.modifier ?? 0));
-        const giftBonus = Number(this.system?.derived?.hp?.giftBonus) || 0;
-        const nextMax = calculateMaxPV({
-          fisico: nextPhys,
-          espirito: nextSpir,
-          bonusDons: giftBonus,
-          gmBonus: nextGmBonus
-        }).max;
-        const curVal = Math.max(0, Math.trunc(Number(changed.system?.hp?.value ?? this._source.system?.hp?.value ?? nextMax)));
-        if (curVal > nextMax) {
-          changed.system.hp = changed.system.hp ?? {};
-          changed.system.hp.value = nextMax;
-        }
-      }
-    } else if (changed?.system?.hp && ("base" in changed.system.hp || "modifier" in changed.system.hp)) {
-      const nextBase = Math.max(0, Math.trunc(Number(changed.system.hp.base ?? this._source.system.hp?.base ?? RULES.npcHpBaseDefault)));
-      const nextMod = Math.trunc(Number(changed.system.hp.modifier ?? this._source.system.hp?.modifier ?? 0));
-      const giftBonus = Number(this.system?.derived?.hp?.giftBonus) || 0;
-      const nextMax = Math.max(RULES.hpMinMax, nextBase + nextMod + giftBonus);
-      const curVal = Math.max(0, Math.trunc(Number(changed.system.hp.value ?? this._source.system.hp?.value ?? nextMax)));
-      if (curVal > nextMax) {
-        changed.system.hp.value = nextMax;
-      }
-    }
-
+    // 1. Valida/sanitiza Atributos e Skills ANTES do cálculo/clamp de PV (evita perda colateral em edições rejeitadas)
     if (this.type === "character" && changed?.system) {
       const isGM = Boolean(user?.isGM);
       const creationMode = Boolean(this.system?.characterCreation?.creationMode);
@@ -172,6 +134,48 @@ export class EchoesActor extends foundry.documents.Actor {
             changed.system.skills[id] = res.sanitizedValue;
           }
         }
+      }
+    }
+
+    // 2. Clamping não-curativo de PV SOMENTE com valores efetivamente aceitos (elevar máximo NUNCA cura!)
+    if (this.type === "character") {
+      const prevPhys = Math.max(0, Math.trunc(Number(this._source.system.attributes?.physical ?? 0)));
+      const prevSpir = Math.max(0, Math.trunc(Number(this._source.system.attributes?.spirit ?? 0)));
+      const nextPhys = changed?.system?.attributes && "physical" in changed.system.attributes
+        ? Math.max(0, Math.trunc(Number(changed.system.attributes.physical ?? prevPhys)))
+        : prevPhys;
+      const nextSpir = changed?.system?.attributes && "spirit" in changed.system.attributes
+        ? Math.max(0, Math.trunc(Number(changed.system.attributes.spirit ?? prevSpir)))
+        : prevSpir;
+      const attrsEffectivelyChanged = nextPhys !== prevPhys || nextSpir !== prevSpir;
+      const gmBonusChanged = Boolean(
+        (changed?.system && "pvGmBonus" in changed.system)
+        || (changed?.system?.hp && "modifier" in changed.system.hp)
+      );
+      if (attrsEffectivelyChanged || gmBonusChanged) {
+        const nextGmBonus = Math.trunc(Number(changed.system?.pvGmBonus ?? this._source.system?.pvGmBonus ?? 0))
+          + Math.trunc(Number(changed.system?.hp?.modifier ?? this._source.system?.hp?.modifier ?? 0));
+        const giftBonus = Number(this.system?.derived?.hp?.giftBonus) || 0;
+        const nextMax = calculateMaxPV({
+          fisico: nextPhys,
+          espirito: nextSpir,
+          bonusDons: giftBonus,
+          gmBonus: nextGmBonus
+        }).max;
+        const curVal = Math.max(0, Math.trunc(Number(changed.system?.hp?.value ?? this._source.system?.hp?.value ?? nextMax)));
+        if (curVal > nextMax) {
+          changed.system.hp = changed.system.hp ?? {};
+          changed.system.hp.value = nextMax;
+        }
+      }
+    } else if (changed?.system?.hp && ("base" in changed.system.hp || "modifier" in changed.system.hp)) {
+      const nextBase = Math.max(0, Math.trunc(Number(changed.system.hp.base ?? this._source.system.hp?.base ?? RULES.npcHpBaseDefault)));
+      const nextMod = Math.trunc(Number(changed.system.hp.modifier ?? this._source.system.hp?.modifier ?? 0));
+      const giftBonus = Number(this.system?.derived?.hp?.giftBonus) || 0;
+      const nextMax = Math.max(RULES.hpMinMax, nextBase + nextMod + giftBonus);
+      const curVal = Math.max(0, Math.trunc(Number(changed.system.hp.value ?? this._source.system.hp?.value ?? nextMax)));
+      if (curVal > nextMax) {
+        changed.system.hp.value = nextMax;
       }
     }
   }

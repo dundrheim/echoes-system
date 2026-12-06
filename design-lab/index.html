@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Echoes Design Lab — Fase 2 · Tactical Intelligence</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="lab.css" />
+  <link rel="stylesheet" href="themes.css" />
+</head>
+<body>
+  <div class="lab-shell">
+    <!-- Barra Superior do Workbench -->
+    <header class="lab-topbar">
+      <div class="lab-brand">
+        <span class="lab-brand-mark" aria-hidden="true"></span>
+        <div>
+          <h1 class="lab-brand-title">Echoes Design Lab · Fase 2</h1>
+          <p class="lab-brand-sub">Direção aprovada: Tactical Intelligence · Radar no Topo · Densidade Padrão · Ambiente isolado</p>
+        </div>
+      </div>
+
+      <div class="lab-mode-tabs" role="tablist" aria-label="Modo de visualização do Design Lab">
+        <button type="button" class="lab-seg-btn is-active" data-lab-view="single" role="tab" aria-selected="true">
+          Visualização Única
+        </button>
+        <button type="button" class="lab-seg-btn" data-lab-view="compare" role="tab" aria-selected="false">
+          Comparar (Atual vs Tactical)
+        </button>
+        <button type="button" class="lab-seg-btn" data-lab-view="gallery" role="tab" aria-selected="false">
+          Componentes &amp; Estados
+        </button>
+      </div>
+
+      <div class="lab-topbar-actions">
+        <button type="button" class="lab-toggle-btn" id="inspectorToggleBtn" aria-pressed="false" title="Ative para destacar e copiar o ID de qualquer componente">
+          <span class="lab-icon-slot" data-icon="crosshair"></span>
+          <span>Inspetor de Componentes</span>
+        </button>
+        <button type="button" class="lab-ghost-btn" id="resetScenarioBtn" title="Restaurar todos os dados fictícios">
+          <span class="lab-icon-slot" data-icon="rotate"></span>
+          <span>Resetar Dados</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Navegador de Superfícies (Fase 2 — Todas as Interfaces do Echoes) -->
+    <nav class="lab-surface-bar" id="surfaceBar" aria-label="Interfaces prototipadas na Fase 2">
+      <!-- Populado via JS -->
+    </nav>
+
+    <!-- Barra de Controles de Prototipagem -->
+    <section class="lab-controls" aria-label="Controles de aparência, cenário, layout e janela simulada">
+      <div class="lab-control-group">
+        <span class="lab-control-label">Direção Artística</span>
+        <div class="lab-theme-pills" id="themeSelector" role="radiogroup" aria-label="Direção Artística">
+          <button type="button" class="lab-pill-btn is-active" data-theme-choice="tactical">Tactical Intelligence ★</button>
+          <button type="button" class="lab-pill-btn" data-theme-choice="current">Atual v2.0.1</button>
+          <button type="button" class="lab-pill-btn" data-theme-choice="archive">Classified Archive</button>
+          <button type="button" class="lab-pill-btn" data-theme-choice="modern">Modern Operations</button>
+        </div>
+      </div>
+
+      <div class="lab-control-group" id="scenarioControlGroup">
+        <label class="lab-control-label" for="scenarioSelect">Cenário PC</label>
+        <select id="scenarioSelect" class="lab-select">
+          <option value="standard">Operação Padrão (Nível 3)</option>
+          <option value="critical">Sob Fogo / Crítico (Downed)</option>
+          <option value="creation">Modo Criação (Nível 1 · Alertas)</option>
+          <option value="extraordinary">Extraordinário GM (Escala 0–7)</option>
+        </select>
+      </div>
+
+      <div class="lab-control-group" id="layoutControlGroup">
+        <label class="lab-control-label" for="layoutSelect">Layout PC</label>
+        <select id="layoutSelect" class="lab-select">
+          <option value="radar-top" selected>Radar no Topo ★</option>
+          <option value="default">Atributos no Topo</option>
+          <option value="compact-header">Cabeçalho Ultra-Compacto</option>
+        </select>
+      </div>
+
+      <div class="lab-control-group">
+        <label class="lab-control-label" for="densitySelect">Densidade</label>
+        <select id="densitySelect" class="lab-select">
+          <option value="compact">Compacta (Mesa)</option>
+          <option value="default" selected>Padrão ★</option>
+          <option value="comfortable">Confortável</option>
+        </select>
+      </div>
+
+      <div class="lab-control-group">
+        <span class="lab-control-label">Cor de Destaque</span>
+        <div class="lab-accent-bar" id="accentBar">
+          <label class="lab-color-picker-wrap" title="Escolher cor de destaque personalizada">
+            <input type="color" id="customAccentInput" value="#c82333" aria-label="Cor de destaque personalizada" />
+            <span class="lab-accent-hex" id="accentHexLabel">#c82333</span>
+          </label>
+          <button type="button" class="lab-mini-btn" id="resetAccentBtn" title="Voltar à cor padrão da direção">Padrão</button>
+        </div>
+      </div>
+
+      <div class="lab-control-group lab-control-window">
+        <span class="lab-control-label">Janela Simulada</span>
+        <div class="lab-window-controls">
+          <select id="windowPresetSelect" class="lab-select lab-select-compact" aria-label="Dimensão predefinida">
+            <option value="min">680×560 (Mín.)</option>
+            <option value="compact">780×680</option>
+            <option value="standard" selected>960×780 (Padrão)</option>
+            <option value="wide">1140×820 (Ampla)</option>
+            <option value="custom">Personalizada</option>
+          </select>
+          <label class="lab-range-wrap" title="Largura da janela simulada (px)">
+            <span>L</span>
+            <input type="range" id="winWidthRange" min="280" max="1280" step="10" value="960" />
+            <output id="winWidthOut">960px</output>
+          </label>
+          <label class="lab-range-wrap" title="Altura da janela simulada (px)">
+            <span>A</span>
+            <input type="range" id="winHeightRange" min="520" max="920" step="10" value="780" />
+            <output id="winHeightOut">780px</output>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- Faixa Contextual + Barra do Inspetor -->
+    <div class="lab-meta-strip">
+      <div class="lab-direction-summary" id="directionSummary"></div>
+      <div class="lab-inspector-bar" id="inspectorBar" hidden>
+        <span class="lab-inspector-badge" id="inspectorSelectedId">Passe o mouse e clique em um componente</span>
+        <span class="lab-inspector-desc" id="inspectorSelectedDesc">O Modo Inspetor permite identificar qualquer bloco de qualquer tela pelo ID para solicitar ajustes precisos.</span>
+        <button type="button" class="lab-mini-btn is-accent" id="copyComponentRefBtn" disabled>Copiar referência</button>
+      </div>
+    </div>
+
+    <!-- Palco Principal -->
+    <main class="lab-stage" id="labStage"></main>
+
+    <!-- Tooltip flutuante do Inspetor -->
+    <div class="lab-inspector-tooltip" id="inspectorTooltip" hidden></div>
+
+    <!-- Toast demonstrativo -->
+    <div class="lab-toast" id="labToast" role="status" aria-live="polite" hidden></div>
+  </div>
+
+  <script defer src="mock-data.js"></script>
+  <script defer src="phase2-views.js"></script>
+  <script defer src="app.js"></script>
+</body>
+</html>

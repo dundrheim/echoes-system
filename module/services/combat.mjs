@@ -22,6 +22,7 @@ import {
 } from "./rolls.mjs";
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
 import { spendDeterminationPoints } from "./determination.mjs";
+import { authorizeQuerySender } from "./query-auth.mjs";
 
 /**
  * Serviços puros de combate Echoes v0.3.0 (Foundry VTT v14):
@@ -1474,7 +1475,121 @@ export async function rollWeaponAttack(
 }
 
 /**
- * Rola dano manual de uma arma (v0.3.0: sem Atributo no dano).
+ * Calcula dano manual v2.0 de uma arma usando Letalidade individual + Ampliar Letalidade
+ * (mesma regra de `rollWeaponAttack`, sem restaurar o teto global legado +5).
+ */
+export function computeManualWeaponDamage({
+  actor,
+  weapon,
+  weaponRollTotal = 0,
+  shifts = 0,
+  situationalDamageBonus = 0
+} = {}) {
+  const sys = weapon?.system ?? {};
+  const preview = computeWeaponPreview(actor, weapon);
+  const items = Array.from(actor?.items ?? []);
+  const baseLethality = resolveWeaponBaseLethality(weapon);
+  const lethalityInfo = resolveEffectiveLethality(items, {
+    baseLethality,
+    damageType: sys.damageType || "physical",
+    weaponCategory: sys.category || "firearm",
+    skillId: sys.skillId ?? null,
+    giftId: sys.giftId ?? null
+  });
+  const effectiveLethality = lethalityInfo.effectiveLethality;
+  const damageCalc = calculateDamage({
+    weaponRollTotal,
+    flatDamageBonus: preview.damageFlat,
+    shifts,
+    lethality: effectiveLethality,
+    surprise: false,
+    situationalDamageBonus
+  });
+  return {
+    preview,
+    baseLethality,
+    lethalityBonus: lethalityInfo.bonus,
+    effectiveLethality,
+    lethalityModsApplied: lethalityInfo.applied,
+    damageCalc
+  };
+}
+
+/**
+ * Resolve a Letalidade efetiva de um card de ataque distinguindo explicitamente
+ * cards v2.0 (Letalidade individual) de cards históricos pré-v2.0 (cap legado).
+ */
+export function resolveAttackCardEffectiveLethality({
+  card = null,
+  rulesVersion = null,
+  attackerActor = null
+} = {}) {
+  const hasV2LethalityField =
+    (card?.effectiveLethality !== undefined && card?.effectiveLethality !== null)
+    || (card?.baseLethality !== undefined && card?.baseLethality !== null);
+  const isV2Card = hasV2LethalityField || String(rulesVersion || "") === "2.0";
+
+  if (!isV2Card) {
+    const historicalCap = Math.max(
+      0,
+      Math.trunc(Number(card?.maxShiftBonus ?? getConfiguredMaxShiftBonus()) || 0)
+    );
+    return {
+      effectiveLethality: historicalCap,
+      baseLethality: historicalCap,
+      lethalityBonus: 0,
+      isHistoricalCap: true
+    };
+  }
+
+  if (card?.effectiveLethality !== undefined && card?.effectiveLethality !== null) {
+    const effectiveLethality = Math.max(0, Math.trunc(Number(card.effectiveLethality) || 0));
+    const baseLethality = card.baseLethality !== undefined && card.baseLethality !== null
+      ? Math.max(0, Math.trunc(Number(card.baseLethality) || 0))
+      : effectiveLethality;
+    const lethalityBonus = Math.max(0, Math.trunc(Number(card.lethalityBonus ?? (effectiveLethality - baseLethality)) || 0));
+    return {
+      effectiveLethality,
+      baseLethality,
+      lethalityBonus,
+      isHistoricalCap: false
+    };
+  }
+
+  const embeddedWeapon = attackerActor && card?.weaponId
+    ? attackerActor.items?.get?.(card.weaponId)
+      ?? Array.from(attackerActor.items ?? []).find((i) => i?.id === card.weaponId)
+    : null;
+  if (embeddedWeapon) {
+    const baseLethality = resolveWeaponBaseLethality(embeddedWeapon);
+    const lethInfo = resolveEffectiveLethality(Array.from(attackerActor.items ?? []), {
+      baseLethality,
+      damageType: card.damageType || embeddedWeapon.system?.damageType || "physical",
+      weaponCategory: card.weaponCategory || embeddedWeapon.system?.category || "firearm",
+      skillId: embeddedWeapon.system?.skillId ?? null,
+      giftId: embeddedWeapon.system?.giftId ?? null
+    });
+    return {
+      effectiveLethality: lethInfo.effectiveLethality,
+      baseLethality,
+      lethalityBonus: lethInfo.bonus,
+      isHistoricalCap: false
+    };
+  }
+
+  const fallbackBase = card?.baseLethality !== undefined && card?.baseLethality !== null
+    ? Math.max(0, Math.trunc(Number(card.baseLethality) || 0))
+    : RULES.defaultLethality;
+  return {
+    effectiveLethality: fallbackBase,
+    baseLethality: fallbackBase,
+    lethalityBonus: 0,
+    isHistoricalCap: false
+  };
+}
+
+/**
+ * Rola dano manual de uma arma (v2.0: Letalidade individual + Ampliar Letalidade, sem Atributo no dano).
  */
 export async function rollWeaponDamageManual(
   actor,
@@ -1490,22 +1605,19 @@ export async function rollWeaponDamageManual(
   if (!actor || !weapon) return null;
 
   const sys = weapon.system;
-  const preview = computeWeaponPreview(actor, weapon);
-  const maxShiftBonus = getConfiguredMaxShiftBonus();
-
   const diceFormula = (sys.damageFormula || "1d6").trim();
   const damageRoll = new foundry.dice.Roll(diceFormula);
   await damageRoll.evaluate();
   const damageFaces = extractDieFaces(damageRoll);
 
-  const damageCalc = calculateDamage({
+  const manual = computeManualWeaponDamage({
+    actor,
+    weapon,
     weaponRollTotal: damageRoll.total,
-    flatDamageBonus: preview.damageFlat,
     shifts,
-    maxShiftDamageBonus: maxShiftBonus,
-    surprise,
     situationalDamageBonus
   });
+  const { damageCalc, baseLethality, lethalityBonus, effectiveLethality } = manual;
 
   const damageBreakdown = [
     {
@@ -1520,9 +1632,16 @@ export async function rollWeaponDamageManual(
     });
   }
   if (damageCalc.shiftBonus > 0) {
+    const lethalityLabel = game.i18n.localize("ECHOES.V2.lethalityLabel");
+    const ampLabel = game.i18n.localize("ECHOES.Effects.Items.amplifyLethality.label");
+    const realShifts = Math.max(0, Math.trunc(Number(shifts) || 0));
+    const shiftLabel = lethalityBonus > 0
+      ? `${game.i18n.localize("ECHOES.Rolls.shifts")} (${realShifts} reais · ${lethalityLabel} ${effectiveLethality} · ${ampLabel} +${lethalityBonus})`
+      : `${game.i18n.localize("ECHOES.Rolls.shifts")} (${realShifts} reais · ${lethalityLabel} ${effectiveLethality})`;
     damageBreakdown.push({
-      label: `${game.i18n.localize("ECHOES.Rolls.shifts")} (máx. +${maxShiftBonus})`,
-      signed: formatSigned(damageCalc.shiftBonus)
+      label: shiftLabel,
+      signed: formatSigned(damageCalc.shiftBonus),
+      isGift: lethalityBonus > 0 && damageCalc.shiftBonus > baseLethality
     });
   }
   if (damageCalc.surpriseBonus > 0) {
@@ -1550,7 +1669,8 @@ export async function rollWeaponDamageManual(
       damageTypeLabel: game.i18n.localize(`ECHOES.DamageTypes.${sys.damageType}`),
       damageFaces,
       damageCalc,
-      damageBreakdown
+      damageBreakdown,
+      effectiveLethality
     }
   );
 
@@ -1562,17 +1682,23 @@ export async function rollWeaponDamageManual(
       flags: {
         echoes: {
           cardType: "damageManual",
+          rulesVersion: "2.0",
           actorId: actor.id,
           weaponId: weapon.id,
           damageTotal: damageCalc.total,
-          damageType: sys.damageType
+          damageType: sys.damageType,
+          shifts: damageCalc.shifts,
+          shiftDamageBonus: damageCalc.shiftBonus,
+          baseLethality,
+          lethalityBonus,
+          effectiveLethality
         }
       }
     },
     activeMessageMode
   );
 
-  return { damageRoll, damageCalc, message };
+  return { damageRoll, damageCalc, baseLethality, lethalityBonus, effectiveLethality, message };
 }
 
 /* ============================================================================
@@ -2120,11 +2246,16 @@ export async function rollAttackCardDamageInPlace(attackMessage) {
     }
 
     const shifts = workingCard.hasTarget ? (Number(workingCard.hitInfo?.shifts) || 0) : 0;
+    const lethalityMeta = resolveAttackCardEffectiveLethality({
+      card: workingCard,
+      rulesVersion: flags.rulesVersion,
+      attackerActor: actor
+    });
     const damageCalc = calculateDamage({
       weaponRollTotal: damageRoll.total,
       flatDamageBonus: workingCard.weaponFlatDamageBonus ?? 0,
       shifts,
-      maxShiftDamageBonus: workingCard.maxShiftBonus ?? RULES.maxShiftDamageBonus,
+      lethality: lethalityMeta.effectiveLethality,
       surprise: false, // Etapa 4: Surpresa nunca soma no dano
       manifestationDamageBonus: workingCard.damageModsTotal ?? 0,
       situationalDamageBonus: workingCard.situationalDamageBonus ?? 0,
@@ -2294,7 +2425,13 @@ export async function assignTargetToAttackCard(
 
   const damageType = card.damageType || "physical";
   const weaponCategory = card.weaponCategory || "firearm";
-  const maxShiftBonus = card.maxShiftBonus ?? getConfiguredMaxShiftBonus();
+  const lethalityMeta = resolveAttackCardEffectiveLethality({
+    card,
+    rulesVersion: flags.rulesVersion,
+    attackerActor: attacker
+  });
+  const effectiveLethality = lethalityMeta.effectiveLethality;
+  const maxShiftBonus = effectiveLethality;
 
   const targetDefenseInfo = resolveTargetDefense(targetActor, {
     damageType,
@@ -2308,12 +2445,16 @@ export async function assignTargetToAttackCard(
   const hitInfo = calculateHit({
     attackTotal: card.attackTotal,
     targetDefense: targetDefenseInfo?.total ?? null,
-    maxShiftDamageBonus: maxShiftBonus,
+    lethality: effectiveLethality,
     isNaturalFumble: Boolean(card.isNaturalFumble)
   });
 
   const targetGuardOpenOnMiss = Boolean(
-    hitInfo.hasTarget && hitInfo.hit === false && targetActor.system?.guard?.high === false && !targetActor.system?.guard?.ignoreGuard
+    hitInfo.hasTarget && evaluateMissGuardRestoration({
+      hit: hitInfo.hit !== false,
+      targetGuardHigh: targetActor.system?.guard?.high !== false,
+      ignoreGuard: Boolean(targetActor.system?.guard?.ignoreGuard)
+    }).podeRestaurarGuarda
   );
 
   let damageCalc = card.damageCalc ?? null;
@@ -2331,12 +2472,12 @@ export async function assignTargetToAttackCard(
       nextRolls = [attackMessage.rolls[0]];
     }
   } else if (damageState === "damageRolled" && damageCalc) {
-    // Recalcula dano preservando exatamente os dados já rolados, agora incluindo Shifts do alvo!
+    // Recalcula dano preservando exatamente os dados já rolados, agora incluindo Shifts limitados pela Letalidade efetiva!
     damageCalc = calculateDamage({
       weaponRollTotal: damageCalc.weaponRollTotal,
       flatDamageBonus: card.weaponFlatDamageBonus ?? damageCalc.flatDamageBonus ?? 0,
       shifts: hitInfo.shifts,
-      maxShiftDamageBonus: maxShiftBonus,
+      lethality: effectiveLethality,
       surprise: false,
       manifestationDamageBonus: card.damageModsTotal ?? damageCalc.manifestationDamageBonus ?? 0,
       situationalDamageBonus: card.situationalDamageBonus ?? damageCalc.situationalDamageBonus ?? 0,
@@ -2347,9 +2488,9 @@ export async function assignTargetToAttackCard(
       damageCalc,
       hasTarget: true,
       shifts: hitInfo.shifts,
-      effectiveLethality: card.effectiveLethality ?? maxShiftBonus,
-      baseLethality: card.baseLethality ?? card.baseShiftCap ?? RULES.defaultLethality,
-      lethalityBonus: card.lethalityBonus ?? card.shiftCapBonus ?? 0,
+      effectiveLethality,
+      baseLethality: lethalityMeta.baseLethality,
+      lethalityBonus: lethalityMeta.lethalityBonus,
       critBonusFormula: card.critBonusFormula,
       damageModsApplied: card.damageModsApplied ?? []
     });
@@ -2389,6 +2530,12 @@ export async function assignTargetToAttackCard(
   card.targetDefenseInfo = targetDefenseInfo;
   card.targetThresholdsInfo = targetThresholdsInfo;
   card.targetStateSnapshot = targetStateSnapshot;
+  card.maxShiftBonus = effectiveLethality;
+  if (!lethalityMeta.isHistoricalCap) {
+    card.effectiveLethality = effectiveLethality;
+    card.baseLethality = lethalityMeta.baseLethality;
+    card.lethalityBonus = lethalityMeta.lethalityBonus;
+  }
   card.hitInfo = hitInfo;
   card.naturalCritMissed = Boolean(card.isNaturalCrit && hitInfo.hit === false);
   card.targetGuardOpenOnMiss = targetGuardOpenOnMiss;
@@ -2710,9 +2857,9 @@ export function computeAttackPdRerollCardState({
  */
 export function registerAttackPdRerollQuery() {
   if (!CONFIG?.queries) return;
-  CONFIG.queries[ATTACK_PD_REROLL_QUERY_KEY] = async (payload = {}) => {
+  CONFIG.queries[ATTACK_PD_REROLL_QUERY_KEY] = async (payload = {}, queryOptions = {}) => {
     if (!game.user?.isGM) return { ok: false, reason: "gmOnly" };
-    const { messageId, userId } = payload;
+    const { messageId } = payload ?? {};
     const chatMessage = messageId ? game.messages?.get(messageId) : null;
     if (!chatMessage) return { ok: false, reason: "missingMessage" };
 
@@ -2727,11 +2874,12 @@ export function registerAttackPdRerollQuery() {
     }
     if (!attacker) return { ok: false, reason: "missingAttacker" };
 
-    const requester = userId ? game.users?.get(userId) : null;
-    const authorized = Boolean(
-      !requester || requester.isGM || attacker.testUserPermission?.(requester, "OWNER")
-    );
-    if (!authorized) return { ok: false, reason: "noPermission" };
+    const auth = await authorizeQuerySender({
+      payload,
+      queryOptions,
+      canExecute: (user) => Boolean(user.isGM || attacker.testUserPermission?.(user, "OWNER"))
+    });
+    if (!auth.ok) return { ok: false, reason: auth.reason };
 
     const res = await rerollMissedAttackWithDetermination(chatMessage);
     return { ok: Boolean(res?.rerolled) };

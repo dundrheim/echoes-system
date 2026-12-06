@@ -1,60 +1,45 @@
-# AGENTS.md — Diretrizes de Engenharia para Echoes (Foundry VTT v14)
+# AGENTS.md — Diretrizes Permanentes de Engenharia do Echoes (`v2.0.1` · Foundry VTT v14)
 
-## Fonte de Verdade
-- O documento de requisitos, regras, interface, modelos e fases A–H é [`Echoes_Foundry_v13_Antigravity_SPEC.md`](./Echoes_Foundry_v13_Antigravity_SPEC.md) na raiz do repositório, **com plataforma técnica migrada para Foundry VTT v14 (14.371)** após a conclusão da Fase C.
-- Em caso de conflito entre um parâmetro experimental de protótipo e uma decisão confirmada de design (seção 23 da SPEC), priorizar a decisão confirmada e registrar qualquer divergência em `module/constants.mjs` ou `TODO: DESIGN`.
+## 1. Contexto e Fonte de Verdade
+- **Mapa arquitetural:** consultar [`EGM.md`](./EGM.md) na raiz e apenas os `EGM.md` dos subdiretórios afetados antes de alterar qualquer subsistema. Carregar somente o contexto estritamente necessário à tarefa.
+- **Especificações vigentes:** o comportamento implementado em `v2.0.1` (`SCHEMA_VERSION = 5`, `RULES_SCHEMA_VERSION = 201`) tem como referência técnica a hierarquia `EGM.md`, `module/constants.mjs`, `CHANGELOG.md` e `docs/`. [`Echoes_Foundry_v13_Antigravity_SPEC.md`](./Echoes_Foundry_v13_Antigravity_SPEC.md) é referência histórica de fundação (pré-v2.0).
+- **Divergências:** ao identificar contradição entre documentação, especificação e código-fonte, reportar explicitamente antes de assumir qual lado prevalece.
 
-## Alvo Técnico Obrigatório: Foundry VTT v14 (14.371)
-- **Foundry VTT v14.** Não usar APIs removidas/obsoletas de v12 ou v13 (`CONFIG.Dice.rollModes`, `core.rollMode`, `ChatMessage.applyRollMode`, `ChatMessage.user`, `MeasuredTemplate` legado, `keepId: true` sobre documentos existentes).
-- **Sistema nativo (`id: "echoes"`):** nunca transformar em módulo de outro sistema, macro ou protótipo HTML isolado.
-- **Manifest:** `system.json` na raiz usando `compatibility: { minimum: "14", verified: "14" }`, `documentTypes` (sem `template.json` legado), `esmodules`, `styles`, `languages`, `socket: true` e `initiative`.
-- **DataModels:** estender `foundry.abstract.TypeDataModel` com `foundry.data.fields` e registrar em `CONFIG.Actor.dataModels` e `CONFIG.Item.dataModels` no hook `init`. Não usar `ObjectField` indiscriminadamente.
-- **Document classes:** `EchoesActor extends foundry.documents.Actor` e `EchoesItem extends foundry.documents.Item` registradas em `CONFIG.Actor.documentClass` e `CONFIG.Item.documentClass`.
-- **Rolagens e Chat v14:** usar `foundry.dice.Roll`, `CONFIG.ChatMessage.modes`, `game.settings.get("core", "messageMode")`, `ChatMessage#applyMode(mode)` e `author: game.user.id` (centralizados em `module/services/chat.mjs`).
-- **Sheets e Apps:** usar `foundry.applications.api.HandlebarsApplicationMixin` sobre `foundry.applications.sheets.ActorSheetV2`, `foundry.applications.sheets.ItemSheetV2` e `foundry.applications.api.ApplicationV2`, com `async _onRender(context, options)` e `foundry.applications.apps.FilePicker.implementation`.
-- **Active Effects V2 e Template Regions:** compatível com Active Effects V2; não usar `MeasuredTemplate` legado (usar Template Regions / Scene Regions quando recursos espaciais forem necessários).
-- **Registro de sheets:** usar `foundry.applications.apps.DocumentSheetConfig.registerSheet` (e `unregisterSheet` para desregistrar folhas core padrão quando apropriado).
-- **Templates:** usar `PARTS` declarativo + `foundry.applications.handlebars.loadTemplates` para parciais. Não usar `loadTemplates` global legado.
-- **DOM e Eventos:** usar DOM nativo (`HTMLElement`, `querySelector`) e `DEFAULT_OPTIONS.actions` com `data-action`. Nunca usar jQuery, `ActorSheet` V1, `FormApplication` ou `data.data`.
-- **Persistência:** sempre persistir via `document.update(...)`, `submitOnChange: true`, `createEmbeddedDocuments`, `updateEmbeddedDocuments`, `deleteEmbeddedDocuments` ou flags. Nunca mutar `actor.system` esperando salvamento automático.
-- **Derivados:** calcular em `prepareDerivedData()` sem sobrescrever `_source` / valores-fonte.
+## 2. Alvo Técnico Obrigatório: Foundry VTT v14 (`14.371`)
+- **Sistema nativo (`id: "echoes"`):** nunca converter em módulo de outro sistema, macro isolada ou protótipo HTML.
+- **APIs v14 estritas:** proibido usar APIs removidas/obsoletas de v12/v13 (`template.json`, `ActorSheet`/`ItemSheet` V1, `FormApplication`, `data.data`, jQuery, `CONFIG.Dice.rollModes`, `core.rollMode`, `ChatMessage.applyRollMode`, `ChatMessage.user`, `MeasuredTemplate`, `loadTemplates`/`renderTemplate` globais, `new Roll()` global, `keepId: true` sobre documentos existentes).
+- **Schemas e Documentos:** `system.json` com `compatibility: { minimum: "14", verified: "14.371" }` e `documentTypes`; `TypeDataModel` com `foundry.data.fields` (sem `ObjectField` indiscriminado) em `CONFIG.{Actor,Item}.dataModels`; `EchoesActor`/`EchoesItem` em `CONFIG.{Actor,Item}.documentClass`.
+- **Rolagens e Chat:** centralizar em `module/services/chat.mjs` com `foundry.dice.Roll`, `CONFIG.ChatMessage.modes`, `game.settings.get("core", "messageMode")`, `ChatMessage#applyMode(mode)` e `author: game.user.id`.
+- **Sheets, Apps e DOM:** `HandlebarsApplicationMixin` sobre `ActorSheetV2`, `ItemSheetV2`, `ApplicationV2` e `DialogV2`, com `PARTS`, `foundry.applications.handlebars.loadTemplates`, `DocumentSheetConfig.registerSheet`, `async _onRender(context, options)`, `FilePicker.implementation`, DOM nativo e `DEFAULT_OPTIONS.actions` (`data-action`). Compatível com Active Effects V2 e Template/Scene Regions.
+- **Persistência e Derivados:** persistir apenas via `document.update(...)`, `submitOnChange: true`, CRUD de embutidos ou flags; calcular derivados em `prepareDerivedData()` sem mutar `_source`.
 
-## IDs Canônicos (Independentes de Tradução)
-- **Actor types:** `character`, `npc`.
-- **Item types:** `weapon`, `armor`, `gear`, `gift`, `manifestation`.
-- **Atributos (0..3):** `physical`, `reflexes`, `intellect`, `presence`, `spirit`.
-- **Skills (0..5):** `athletics`, `unarmed`, `melee`, `ranged`, `stealth`, `perception`, `investigation`, `technology`, `medicine`, `knowledge`, `influence`, `deception`, `channeling`, `survival`, `piloting`.
-- **Tipos de dano:** `physical`, `mental`.
-- **Consequências (3 slots compartilhados):** `light`, `moderate`, `severe`.
-- **Distâncias abstratas:** `immediate`, `short`, `medium`, `long`, `veryLong`.
-- **Categorias NPC:** `extra`, `relevant`, `boss`.
-- **Posturas de duelo:** `aggressive`, `defensive`, `technical`; **Apostas:** `0`, `1`, `2`.
+## 3. Implementação e Classificação de Tarefas
+- **Princípios de código:** aplicar a skill instalada `ponytail` (menor mudança completa que resolve a tarefa). Preferir soluções pequenas, completas e nativas do Foundry; reutilizar serviços, componentes e funções existentes; centralizar fórmulas e regras puras em `module/services/` e parâmetros em `module/constants.mjs`; evitar abstrações especulativas, código duplicado e refatorações não solicitadas.
+- **Classificação de tarefas:**
+  - **Mudanças simples** (correções pontuais, ajustes locais, copy/CSS): implementação direta com testes pertinentes.
+  - **Mudanças intermediárias** (nova interação, ajuste entre módulos, fluxo multiplayer/UI): especificação curta e revisão EGM (subagentes EGM conforme o risco) antes da implementação.
+  - **Mudanças estruturais** (alteração de schema/migração, regra mecânica, arquitetura de subsistema): ciclo completo de especificação, revisão, resolução de pendências e aprovação humana explícita antes de codar.
 
-## Invariantes de Regras e Interface
-- **Tema:** preto (`#0b0c0f`), grafite (`#14161b` / `#1c1f26`) e vermelho-sangue (`#b51f30` / `#e03849`), estética MI13/C.O.P.S. Todo CSS deve usar prefixo `.echoes-...`.
-- **Idioma:** toda a interface em Português do Brasil via `lang/pt-BR.json`.
-- **Ficha PC:** **exatamente 4 abas principais**, nesta ordem: `Bio`, `Atributos e Skills`, `Dons`, `Inventário`. Nunca criar uma 5ª aba principal (como "Combate" ou "Consequências").
-- **Cabeçalho permanente PC:** Retrato, Nome, Classe/Divisão, Pontos de Determinação (PD 0..3), Estado da Rodada (Ação/Movimento/Reação), Iniciativa, Defesa Física e Mental, 6 Limiares (Físicos L/M/S e Mentais L/M/S), 3 Slots compartilhados de Consequência e estado Downed / Death Save.
-- **Sem HP e sem Stress:** jamais introduzir barras de vida ou stress.
-- **Ficha NPC:** compacta e separada (~660×690px), sem exigir 5 atributos e 15 skills; usa bônus prontos, Defesas, 6 limiares editáveis, categoria (`extra`/`relevant`/`boss`) e resistência do figurante (`light`/`moderate`/`severe`).
-- **Dons múltiplos:** sem limite de quantidade nem custo universal por Dom adicional. Cada Dom (`gift`) exibe e persiste todos os campos: Nome, Origem, Conceito, Domínio, Ativação, Alcance, Duração, Limitações, Preço, Grau (1..5), PM (`3 × Grau`, gastos, livres) e lista de Manifestações.
-- **Manifestações:** itens embutidos irmãos no mesmo `Actor`, vinculados ao Dom por `system.giftId`.
-- **Sem botões inertes silenciosos:** todo botão deve executar sua ação real ou estar explicitamente desabilitado/rotulado indicando a fase em que será implementado.
-- **Segurança:** nunca usar `eval()` ou `Function()`. Efeitos de Manifestações usam `effectType` em whitelist.
+## 4. Segurança, Integridade e Regras Mecânicas
+- **Autorização fail-closed:** toda `CONFIG.queries` deve validar o remetente via `authorizeQuerySender` (`module/services/query-auth.mjs`) usando identidade confiável de `queryOptions`, nunca confiando apenas no payload. Manter travas GM-only no documento (`EchoesActor._preUpdate`) e privacidade de NPCs (`LIMITED`/stats secretos) e de escolhas secretas em Duelos.
+- **Consistência de estado:** impedir operações duplicadas (locks em memória, idempotência por evento/flag) e proibir `eval()`, `Function()` e `Math.random()` em `module/`. Efeitos de Manifestações usam apenas a whitelist declarativa (`EFFECT_INSTANCE_TYPES`).
+- **Dados e compatibilidade:** preservar dados existentes de mundos/personagens (migrações idempotentes e não destrutivas) e manter compatibilidade total com tokens sintéticos (`!token.actorLink`).
+- **Estabilidade de regras:** não modificar regras mecânicas sem aprovação explícita.
 
-## Arquitetura e Fases
-- Regras de domínio devem viver em funções puras dentro de `module/services/` (testáveis fora do Foundry) e constantes experimentais em `module/constants.mjs`.
-- Seguir estritamente a ordem incremental das fases:
-  - **Fase A:** Esqueleto executável (manifest, DataModels, Documents, ActorSheetV2/ItemSheetV2, 4 abas PC, NPC compacto, CSS tema, validação e checklist).
-  - **Fase B:** Rolagens 2d6, dificuldades, criador 7/18, cards de teste no chat.
-  - **Fase C:** Fluxo completo NPC + Inventário, ataques, dano, armaduras e alcance.
-  - **Fase D:** Consequências, agravamento em cadeia, Downed, Determinação (PD), Death Saves e Medicina.
-  - **Fase E:** Sistema completo de Dons e Manifestações (cálculo de PM, efeitos quantitativos automáticos, permissões narrativas).
-  - **Fase F:** Combat Tracker, economia de ações, reações, ataques de oportunidade, engajamento e flanco.
-  - **Fase G:** Engine e ApplicationV2 dedicada de Duelos (escolhas secretas, GM autoridade, Jokenpô, Tensão, Momentum, Golpe Decisivo).
-  - **Fase H:** Estabilização, compêndios iniciais, migração de schema e pacote ZIP Alpha `0.1.0`.
+## 5. IDs Canônicos e Invariantes do Sistema (`v2.0.1`)
+- **IDs independentes de tradução:** `Actor` (`character`, `npc`); `Item` (`weapon`, `armor`, `gear`, `gift`, `manifestation`); Atributos (`physical`, `reflexes`, `intellect`, `presence`, `spirit`); 15 Skills (`athletics`, `unarmed`, `melee`, `ranged`, `stealth`, `perception`, `investigation`, `technology`, `medicine`, `knowledge`, `influence`, `deception`, `channeling`, `survival`, `piloting`); Dano (`physical`, `mental`); Distâncias (`immediate`, `short`, `medium`, `long`, `veryLong`); NPC (`extra`, `relevant`, `boss`); Duelo (`aggressive`, `defensive`, `technical`; apostas `0`, `1`, `2`). *(Os antigos slots `light`/`moderate`/`severe` existem apenas para compatibilidade/migração.)*
+- **Regras estruturais vigentes:** Atributos e Skills convencionais `0..5` (sem clamp no schema para valores extraordinários do GM; criação Nível 1 = `12/18`); PV unificados Modelo C com clamping estritamente não-curativo (sem barra de Stress); Defesa `9 + REF/ESP` sem armadura; `LR` único (`9 + RF/RM + armadura + Dons`) e Golpe Debilitante `2×LR`; Guarda Alta/Aberta e Sequelas; dano sem Atributo/Surpresa e Shifts limitados por Letalidade individual; Dons múltiplos (`PM = 3 × Grau`, 7 campos na UI do Dom) com Manifestações irmãs vinculadas por `system.giftId` (33 efeitos + `custom`, 6 dimensões); Duelos `0..10` Momentum.
 
-## Verificação Obrigatória ao Final de Cada Fase
-1. Executar todos os testes automatizados disponíveis no ambiente.
-2. Reportar honestamente `PASS / FAIL / PENDENTE` — nunca declarar "testado no Foundry" sem execução real em instância Foundry v13.
-3. Listar arquivos criados/alterados e eventuais limitações/pendências antes de avançar de fase.
+## 6. Interface e Identidade Visual
+- **Identidade MI13/C.O.P.S.:** paleta preto (`#0b0c0f`), grafite (`#14161b` / `#1c1f26`) e vermelho-sangue (`#b51f30` / `#e03849`), 100% em `pt-BR` (`lang/pt-BR.json`) e CSS estritamente prefixado com `.echoes-...`.
+- **Estrutura de fichas:** PC com **exatamente 4 abas principais** na ordem `Bio`, `Atributos e Skills`, `Dons`, `Inventário` (nunca criar 5ª aba; `LIMITED` restrito à `Bio`) e cabeçalho permanente (Retrato, Nome, Classe/Divisão, PD `0..3`, A/M/R, Iniciativa, Defesas F/M, `LR`/`2×LR`, PV/Guarda/Sequelas e Downed/Death Save). NPC em ficha compacta separada, sem exigir 5 atributos ou 15 skills.
+- **Design e usabilidade:** priorizar densidade de informação, legibilidade e usabilidade; sem botões inertes silenciosos. Acionar a skill instalada `unslop` em tarefas relevantes de design/polimento visual (respeitando a paleta e os tokens do Echoes).
+
+## 7. Testes e Documentação
+- **Testes proporcionais ao risco:** executar o recorte adequado da pipeline (`npm run validate`, `npm run test:unit`, `npm run test:e2e:check`, `npm run test:e2e` com trava `FOUNDRY_WORLD`, ou `npm run test:all`). Adicionar teste de regressão para todo bug corrigido.
+- **Honestidade na verificação:** reportar sempre `PASS / FAIL / PENDENTE` com base em execução real; nunca declarar testes ou compatibilidade no Foundry v14 como aprovados sem executá-los.
+- **Manutenção documental:** atualizar apenas os `EGM.md` afetados quando a arquitetura/contratos mudarem (não executar `/egm-bootstrap` completo a cada implementação). Atualizar especificações (`CHANGELOG.md` / `docs/`) quando regras aprovadas mudarem.
+
+## 8. Limites Operacionais
+- **Swarm:** não acionar o plugin Swarm automaticamente (usar apenas mediante solicitação explícita).
+- **Git e Releases:** não executar `git commit`, `git push`, tags ou empacotamento/publicação de release sem autorização explícita.

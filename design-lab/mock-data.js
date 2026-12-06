@@ -1,0 +1,639 @@
+/* ==========================================================================
+   ECHOES DESIGN LAB — Dados Fictícios Representativos (Echoes v2.0.1 · Fase 2)
+   Apenas demonstrativo visual; sem regras mecânicas de produção.
+   ========================================================================== */
+
+window.ECHOES_LAB_DATA = (function () {
+  const ATTRIBUTES = [
+    { id: "physical", label: "Físico", short: "FÍS", description: "Força, resistência, vigor e limiares físicos." },
+    { id: "reflexes", label: "Reflexos", short: "REF", description: "Agilidade, coordenação, Defesa Física e iniciativa." },
+    { id: "intellect", label: "Intelecto", short: "INT", description: "Raciocínio, análise, tecnologia, medicina e saber." },
+    { id: "presence", label: "Presença", short: "PRE", description: "Autoridade, persuasão, enganação e postura social." },
+    { id: "spirit", label: "Espírito", short: "ESP", description: "Força de vontade, canalização, Defesa Mental e limiares mentais." }
+  ];
+
+  // Ordem alfabética oficial em pt-BR
+  const SKILLS = [
+    { id: "melee", label: "Armas Brancas", attr: "physical", attrShort: "FÍS" },
+    { id: "athletics", label: "Atletismo", attr: "physical", attrShort: "FÍS" },
+    { id: "channeling", label: "Canalização", attr: "spirit", attrShort: "ESP" },
+    { id: "unarmed", label: "Combate Desarmado", attr: "physical", attrShort: "FÍS" },
+    { id: "knowledge", label: "Conhecimento", attr: "intellect", attrShort: "INT" },
+    { id: "stealth", label: "Furtividade", attr: "reflexes", attrShort: "REF" },
+    { id: "influence", label: "Influência", attr: "presence", attrShort: "PRE" },
+    { id: "investigation", label: "Investigação", attr: "intellect", attrShort: "INT" },
+    { id: "medicine", label: "Medicina", attr: "intellect", attrShort: "INT" },
+    { id: "perception", label: "Percepção", attr: "reflexes", attrShort: "REF" },
+    { id: "piloting", label: "Pilotagem", attr: "reflexes", attrShort: "REF" },
+    { id: "ranged", label: "Pontaria", attr: "reflexes", attrShort: "REF" },
+    { id: "survival", label: "Sobrevivência", attr: "physical", attrShort: "FÍS" },
+    { id: "deception", label: "Subterfúgio", attr: "presence", attrShort: "PRE" },
+    { id: "technology", label: "Tecnologia", attr: "intellect", attrShort: "INT" }
+  ];
+
+  const LEVEL_BUDGETS = {
+    1: { attr: 12, skill: 18, maxCreationAttr: 4, allowSkillFive: false, maxSkillsAtFour: 1 },
+    2: { attr: 12, skill: 20, allowSkillFive: true },
+    3: { attr: 13, skill: 22, allowSkillFive: true },
+    4: { attr: 13, skill: 24, allowSkillFive: true },
+    5: { attr: 14, skill: 26, allowSkillFive: true },
+    6: { attr: 15, skill: 28, allowSkillFive: true },
+    7: { attr: 15, skill: 30, allowSkillFive: true },
+    8: { attr: 16, skill: 32, allowSkillFive: true },
+    9: { attr: 17, skill: 34, allowSkillFive: true },
+    10: { attr: 18, skill: 36, allowSkillFive: true }
+  };
+
+  const SURFACES = [
+    { id: "pc", label: "Ficha PC (4 Abas)", code: "ACTOR-PC", defaultW: 960, defaultH: 780 },
+    { id: "npc", label: "Ficha NPC", code: "ACTOR-NPC", defaultW: 680, defaultH: 760 },
+    { id: "manifestation", label: "Manifestação", code: "ITEM-MAN", defaultW: 720, defaultH: 780 },
+    { id: "chat", label: "Chat & Combate", code: "CHAT-LOG", defaultW: 320, defaultH: 780 },
+    { id: "duel", label: "Arena de Duelos", code: "DUEL-10M", defaultW: 960, defaultH: 760 },
+    { id: "tactical", label: "Painel Tático", code: "TAC-OPS", defaultW: 860, defaultH: 760 },
+    { id: "dialogs", label: "Diálogos Auxiliares", code: "DIALOG-V2", defaultW: 640, defaultH: 720 }
+  ];
+
+  const THEMES = {
+    tactical: {
+      id: "tactical",
+      name: "Tactical Intelligence (Aprovada)",
+      shortName: "Tactical Intelligence",
+      tag: "Aprovada · Radar no Topo · Densidade Padrão",
+      defaultAccent: "#c82333",
+      summary: "Console operacional em Ink-Graphite, IBM Plex Sans + Mono, cantoneiras técnicas, PV segmentado e acento carmesim cirúrgico."
+    },
+    current: {
+      id: "current",
+      name: "Atual (v2.0.1)",
+      shortName: "Atual v2.0.1",
+      tag: "Baseline de produção",
+      defaultAccent: "#b51f30",
+      summary: "Reprodução fiel da interface atual do Echoes v2.0.1 para comparação direta."
+    },
+    archive: {
+      id: "archive",
+      name: "Classified Archive",
+      shortName: "Classified Archive",
+      tag: "Referência Fase 1",
+      defaultAccent: "#a81d2c",
+      summary: "Dossiê confidencial britânico em carvão quente com Newsreader + Plex."
+    },
+    modern: {
+      id: "modern",
+      name: "Modern Operations",
+      shortName: "Modern Operations",
+      tag: "Referência Fase 1",
+      defaultAccent: "#be2032",
+      summary: "Terminal contemporâneo em grafite neutro com Plus Jakarta Sans + JetBrains Mono."
+    }
+  };
+
+  const ACCENT_PRESETS = [
+    { id: "tactical", label: "Vermelho Tático", hex: "#c82333", bright: "#e64050" },
+    { id: "mi13", label: "Sangue MI13", hex: "#b51f30", bright: "#e03849" },
+    { id: "archive", label: "Carmim Lacrado", hex: "#9e1c2b", bright: "#c93848" },
+    { id: "amber", label: "Âmbar Alerta", hex: "#b87424", bright: "#d99843" },
+    { id: "steel", label: "Aço Frio", hex: "#2d6a8a", bright: "#4b92b8" }
+  ];
+
+  const WINDOW_PRESETS = [
+    { id: "min", label: "Mínima (680×560)", width: 680, height: 560 },
+    { id: "compact", label: "Compacta (780×680)", width: 780, height: 680 },
+    { id: "standard", label: "Padrão (960×780)", width: 960, height: 780 },
+    { id: "wide", label: "Ampla (1140×820)", width: 1140, height: 820 }
+  ];
+
+  const COMPONENTS = {
+    "CMP-WIN-01": { name: "Moldura da Janela (ApplicationV2)", zone: "Janela", notes: "Barra de título simulada do Foundry v14 com código operacional e controles de janela." },
+    "CMP-HDR-01": { name: "Bloco de Identidade & Retrato", zone: "Cabeçalho PC", notes: "Retrato clicável, tag MI13/C.O.P.S., nome editável e metadados (Afiliação, Divisão, Patente)." },
+    "CMP-HDR-02": { name: "Pontos de Determinação (PD)", zone: "Cabeçalho PC", notes: "3 pips clicáveis (0–3), contador tabular e atalho de painel de Determinação." },
+    "CMP-HDR-03": { name: "Economia da Rodada & Ações Rápidas", zone: "Cabeçalho PC", notes: "Toggles Ação/Movimento/Reação + atalhos Rolagem Rápida, Tática, Duelo e Iniciativa." },
+    "CMP-HDR-04": { name: "Métricas de Combate (Defesas & LR)", zone: "Cabeçalho PC", notes: "Defesa Física/Mental e Limiar de Resistência (LR + Golpe Debilitante 2×LR)." },
+    "CMP-RES-01": { name: "Reserva de Pontos de Vida (PV)", zone: "Resistência", notes: "PV unificados Modelo C com células táticas (≤10) ou barra compacta (>10), −/+ e recuperar." },
+    "CMP-RES-02": { name: "Guarda Alta / Guarda Aberta", zone: "Resistência", notes: "Alternador tático da Guarda com contraste semântico imediato." },
+    "CMP-RES-03": { name: "Status Downed & Death Save", zone: "Resistência", notes: "Indicador Downed/Estabilizado/Morto e gatilho de rolagem 1d20 com contador 0S/0F." },
+    "CMP-RES-04": { name: "Faixa de Sequelas Ativas", zone: "Resistência", notes: "Lista de sequelas (−2 não cumulativo) com origem, atributo, descrição, recuperar e excluir." },
+    "CMP-NAV-01": { name: "Barra de 4 Abas Principais", zone: "Navegação PC", notes: "Exatamente 4 abas (Bio, Atributos e Skills, Dons, Inventário); LIMITED restringe à Bio." },
+    "CMP-STS-01": { name: "Barra de Nível, Criação e Orçamentos", zone: "Atributos e Skills", notes: "Stepper de Nível (1–10), Modo Criação, orçamentos de Atributos/Skills e alertas." },
+    "CMP-STS-02": { name: "Painel dos 5 Atributos", zone: "Atributos e Skills", notes: "Físico, Reflexos, Intelecto, Presença e Espírito com stepper e gatilho de teste 2d6." },
+    "CMP-STS-03": { name: "Radar Pentagonal (Topo)", zone: "Atributos e Skills", notes: "Radar SVG no topo da coluna esquerda (escala 0–5 ou expandida com anel tracejado)." },
+    "CMP-STS-04": { name: "Lista das 15 Skills", zone: "Atributos e Skills", notes: "15 Skills ordenadas em pt-BR com barras de nível 0–5, bônus total, stepper e rolagem." },
+    "CMP-BIO-01": { name: "Identificação Operacional (Bio)", zone: "Aba Bio", notes: "Codinome, idade, afiliação, divisão, patente, origem, ocupação e nota de retrato." },
+    "CMP-BIO-02": { name: "Perfil Comportamental & Cicatrizes", zone: "Aba Bio", notes: "Aparência, personalidade e campo dedicado de Cicatrizes Permanentes." },
+    "CMP-BIO-03": { name: "Histórico e Notas de Campo", zone: "Aba Bio", notes: "Narrativa longa e anotações de investigação de sessão." },
+    "CMP-GFT-01": { name: "Resumo de Efeitos Ativos & Ataque Adicional", zone: "Aba Dons", notes: "Pills consolidadas de bônus ativos, efeitos suprimidos e controle de Ataque Adicional (1/cena)." },
+    "CMP-GFT-02": { name: "Cartão de Dom (7 Campos + PM)", zone: "Aba Dons", notes: "Dom expansível com orçamento 3×Grau PM, separação de ações (estado/navegação/destrutivo) e 7 campos." },
+    "CMP-GFT-03": { name: "Lista de Manifestações Irmãs", zone: "Aba Dons", notes: "Manifestações vinculadas com custo PM, modo de ativação, tags de efeito, chips de dimensões e botão Usar/Atacar." },
+    "CMP-INV-01": { name: "Dropzone de Compêndios", zone: "Aba Inventário", notes: "Área de arraste + atalhos diretos para Arsenal, Armaduras e Equipamentos." },
+    "CMP-INV-02": { name: "Lista de Armas (Hierarquia de Combate)", zone: "Aba Inventário", notes: "CTA primário reservado ao botão Atacar; botão + Adicionar Arma rebaixado para secundário." },
+    "CMP-INV-03": { name: "Armaduras & Equipamentos", zone: "Aba Inventário", notes: "Armaduras com bônus de LR Físico/Mental e equipamentos com stepper de quantidade." },
+    "CMP-NPC-01": { name: "Cabeçalho Compacto de NPC", zone: "Ficha NPC", notes: "Retrato, nome, tipo de criatura e categoria (Figurante / Relevante / Chefe)." },
+    "CMP-NPC-02": { name: "Defesas, Iniciativa & Economia NPC", zone: "Ficha NPC", notes: "Bloco tático de combate sem exigir 5 atributos ou 15 skills." },
+    "CMP-NPC-03": { name: "Limiar de Resistência (LR / 2×LR) NPC", zone: "Ficha NPC", notes: "Inputs de LR Físico/Mental com caixa 2×LR de alto contraste e toggle Resiliência Sobrenatural." },
+    "CMP-NPC-04": { name: "Ataques, Testes Notáveis & Habilidades", zone: "Ficha NPC", notes: "Ataques roláveis, lista editável de bonusChecks e notas públicas/GM." },
+    "CMP-MAN-01": { name: "Configuração Base da Manifestação", zone: "Editor Manifestação", notes: "Dom Pai, custo PM, status Ativo, ativação, usos por cena e descrição." },
+    "CMP-MAN-02": { name: "Instâncias de Efeitos (33 Tipos)", zone: "Editor Manifestação", notes: "Cards de efeito com badge de automação integrado à paleta Tactical e campos contextuais." },
+    "CMP-MAN-03": { name: "6 Dimensões & Calculadora de PM", zone: "Editor Manifestação", notes: "Alcance, Área, Duração, Ativação, Controle, Versatilidade + calculadora consultiva com botão Aplicar PM." },
+    "CMP-CHT-01": { name: "Card de Ataque e Dano (Split Button)", zone: "Chat & Combate", notes: "Card completo em 276px com alvo, LR/Debil., 2d6, Shifts/Letalidade, dano e split button + engrenagem." },
+    "CMP-CHT-02": { name: "Card de Teste 2d6 & Crítico", zone: "Chat & Combate", notes: "Rolagem 2d6 com destaque de crítico natural (6,6), breakdown tabular e reroll com 1 PD." },
+    "CMP-CHT-03": { name: "Card de Death Save 1d20 in-place", zone: "Chat & Combate", notes: "Fluxo Pendente → Registrar ou Rerrolar (2 PD) diretamente no chat." },
+    "CMP-DUE-01": { name: "Barra de Comando do Duelo (GM)", zone: "Arena de Duelos", notes: "Ações de visibilidade/chat separadas visualmente da ação destrutiva Novo Duelo." },
+    "CMP-DUE-02": { name: "Painel de Duelista (10 Momentum + Tensão)", zone: "Arena de Duelos", notes: "Trilha calibrada de 10 Momentum com marcos +1 (3) e +2 (5), Tensão 0/6 e escolhas secretas." },
+    "CMP-DUE-03": { name: "Histórico Narrativo das Trocas", zone: "Arena de Duelos", notes: "Registro estruturado de vencedor, placar, posturas, apostas e resumo narrativo." },
+    "CMP-TAC-01": { name: "Lista de Combatentes & Economia A/M/R", zone: "Painel Tático", notes: "Turno ativo, badges de Flanco, toggles A/M/R e ações Corrida / Recuo." },
+    "CMP-TAC-02": { name: "Engajamentos, AoO & Faixas Abstratas", zone: "Painel Tático", notes: "Controles explícitos de engajamento A⇄B, Ataque de Oportunidade e distâncias abstratas." },
+    "CMP-DLG-01": { name: "Diálogo de Rolagem de Teste 2d6", zone: "Diálogos", notes: "Seleção de Atributo/Skill/Dificuldade, Manifestações, Sequela e prévia única de fórmula." },
+    "CMP-DLG-02": { name: "Diálogo de Ataque Contextual", zone: "Diálogos", notes: "Hierarquia separando Risco Alto (Inconsequente) de flags situacionais + prévia Ataque/Dano." },
+    "CMP-DLG-03": { name: "Biblioteca de 33 Efeitos (Picker)", zone: "Diálogos", notes: "Busca instantânea, filtros por categoria, seleção múltipla e badges de automação coerentes." }
+  };
+
+  function createScenarios() {
+    const baseBio = {
+      alias: "Espectro-04",
+      age: "31",
+      origin: "Londres, Reino Unido",
+      occupation: "Investigadora de Fenômenos Cronais",
+      portraitNotes: "Sobretudo grafite, cicatriz discreta no pulso direito, crachá MI13.",
+      appearance: "Postura contida, olhar atento e expressão analítica mesmo sob pressão. Carrega caderno de campo codificado e coldre axilar discreto.",
+      personality: "Metódica, cética diante de soluções fáceis e protetora com civis expostos a anomalias. Prefere informação precisa antes de puxar o gatilho.",
+      permanentScars: "Marca fria de ressonância temporal no antebraço esquerdo (Incidente de Whitechapel, 2024).",
+      history: "Recrutada pela Seção IV da MI13 após conter sozinha um eco residual em uma estação desativada do metrô londrino. Atua em operações conjuntas com a C.O.P.S. desde o ano passado.",
+      notes: "Contatos ativos: Dra. Elaine Brooks (Necrotério Forense) · Informante 'Corvo' (Docas de Greenwich)."
+    };
+
+    const baseGifts = [
+      {
+        id: "gift-1",
+        name: "Reflexos Cronais",
+        origin: "innate",
+        originLabel: "Inato",
+        degree: 2,
+        active: true,
+        expanded: true,
+        concept: "Distorção temporal curta ao redor do próprio sistema nervoso.",
+        domain: "Tempo e percepção cinética em frações de segundo.",
+        limitations: "Exige linha de visão limpa; não altera objetos de grande massa.",
+        price: "Enxaqueca fria e leve zumbido auditivo após uso prolongado em cena.",
+        manifestations: [
+          {
+            id: "man-1",
+            name: "Disparo Duplo",
+            pmCost: 3,
+            active: true,
+            activation: "passive",
+            activationLabel: "Passiva",
+            activationCat: "passive",
+            usesRemaining: 0,
+            usesPerScene: 0,
+            isSupernaturalAttack: false,
+            description: "Encadeia um segundo disparo em fração de segundo durante a mesma ação de ataque.",
+            effects: [
+              { id: "e1", label: "Ataque Adicional · −2 no acerto", status: "automated" }
+            ],
+            dimensions: [
+              { key: "Alcance", val: "Pessoal" },
+              { key: "Duração", val: "Instantânea" }
+            ]
+          },
+          {
+            id: "man-2",
+            name: "Leitura de Trajetória",
+            pmCost: 2,
+            active: true,
+            activation: "reactive",
+            activationLabel: "Reação",
+            activationCat: "reactive",
+            usesRemaining: 2,
+            usesPerScene: 2,
+            isSupernaturalAttack: false,
+            description: "Antecipa o ângulo de impacto ou golpe mental iminente (+1 Defesa Mental e +1 LR Mental).",
+            effects: [
+              { id: "e2", label: "Ampliar Defesa · Menor (+1)", status: "automated" },
+              { id: "e3", label: "Fortalecer Limiares · Menor (+1)", status: "automated" }
+            ],
+            dimensions: [
+              { key: "Ativação", val: "Reação" },
+              { key: "Duração", val: "Rodada" }
+            ]
+          }
+        ]
+      },
+      {
+        id: "gift-2",
+        name: "Selo de Contenção Etérea",
+        origin: "relic",
+        originLabel: "Relíquia",
+        degree: 1,
+        active: true,
+        expanded: false,
+        concept: "Anel de prata industrial gravado com matrizes de isolamento da Seção IV.",
+        domain: "Disrupção de entidades incorpóreas e disparos de pulso etéreo.",
+        limitations: "Precisa tocar o anel com a mão livre para canalizar.",
+        price: "Temperatura local cai abruptamente; vidros próximos embaçam.",
+        manifestations: [
+          {
+            id: "man-3",
+            name: "Pulso de Ruptura",
+            pmCost: 3,
+            active: true,
+            activation: "action",
+            activationLabel: "Ação Principal",
+            activationCat: "active",
+            usesRemaining: 0,
+            usesPerScene: 0,
+            isSupernaturalAttack: true,
+            description: "Disparo focado de energia de contenção (2d6+1 Mental, Letalidade 5, Curta).",
+            effects: [
+              { id: "e4", label: "Ataque Sobrenatural · Mental", status: "automated" },
+              { id: "e5", label: "Anular Proteção Anômala", status: "partial" }
+            ],
+            dimensions: [
+              { key: "Alcance", val: "Curta" },
+              { key: "Área", val: "Alvo Único" }
+            ]
+          }
+        ]
+      }
+    ];
+
+    const baseInventory = {
+      weapons: [
+        { id: "w1", name: "Pistola Tática 9mm", attrShort: "REF", skillLabel: "Pontaria", attackBonus: 5, damage: "2d6 + 1", lethality: 5, range: "Média", sizeNote: "Arma Curta", equipped: true },
+        { id: "w2", name: "Faca de Campo MI13", attrShort: "FÍS", skillLabel: "Armas Brancas", attackBonus: 5, damage: "2d6", lethality: 4, range: "Imediata", sizeNote: "", equipped: true },
+        { id: "w3", name: "Carabina Compacta C.O.P.S.", attrShort: "REF", skillLabel: "Pontaria", attackBonus: 5, damage: "3d6", lethality: 6, range: "Longa", sizeNote: "Arma Longa", equipped: false }
+      ],
+      armors: [
+        { id: "a1", name: "Colete Balístico Subdérmico MI13", physLr: 2, mentLr: 0, coverage: "Balístico · Impacto", equipped: true },
+        { id: "a2", name: "Sobretudo de Malha Isolante", physLr: 1, mentLr: 1, coverage: "Sobrenatural · Mental", equipped: false }
+      ],
+      gears: [
+        { id: "g1", name: "Kit Forense de Campo", qty: 1, category: "Investigação", note: "Luminol, espectroscópio portátil", equipped: true },
+        { id: "g2", name: "Rádio Criptografado C.O.P.S.", qty: 1, category: "Comunicação", note: "Canal seguro MI13", equipped: true },
+        { id: "g3", name: "Ampola de Estabilização", qty: 2, category: "Médico", note: "Uso em campo (Medicina)", equipped: false }
+      ]
+    };
+
+    return {
+      standard: {
+        id: "standard",
+        label: "Operação Padrão (Nível 3)",
+        description: "Agente em serviço ativo: Guarda Alta, PV cheios, bônus de armadura/Dom em LR e Defesa.",
+        actor: {
+          name: "Helena Vance",
+          dossierCode: "MI13-0419-HV",
+          affiliation: "MI13",
+          division: "Seção IV — Ocultismo",
+          rank: "Agente de Campo Sênior",
+          level: 3,
+          creationMode: false,
+          limitedPreview: false,
+          pd: 2,
+          pdMax: 3,
+          resources: { mainActionUsed: false, movementUsed: false, reactionUsed: false },
+          attributes: { physical: 3, reflexes: 3, intellect: 2, presence: 2, spirit: 3 },
+          skills: {
+            melee: 2, athletics: 2, channeling: 2, unarmed: 1, knowledge: 2,
+            stealth: 2, influence: 1, investigation: 3, medicine: 0, perception: 3,
+            piloting: 0, ranged: 2, survival: 1, deception: 1, technology: 0
+          },
+          bonuses: {
+            defPhysGift: 0, defMentGift: 1, lrPhysArmor: 2, lrPhysGift: 0,
+            lrMentArmor: 0, lrMentGift: 1, initBonusExtra: 1, hpGiftBonus: 0, hpGmBonus: 0
+          },
+          hpValue: 6,
+          guardHigh: true,
+          downed: false,
+          deathSaves: { successes: 0, failures: 0, stabilized: false, dead: false },
+          sequelas: [],
+          pendingInjuries: [],
+          bio: structuredClone(baseBio),
+          extraAttack: { tierLabel: "Menor · 1/cena", remaining: 1, cap: 1 },
+          gifts: structuredClone(baseGifts),
+          inventory: structuredClone(baseInventory)
+        }
+      },
+      critical: {
+        id: "critical",
+        label: "Sob Fogo / Crítico (Downed)",
+        description: "Estado extremo de combate: 0 PV, Guarda Aberta, Downed com 1S/2F, 2 Sequelas ativas e ferimento pendente.",
+        actor: {
+          name: "Arthur Pendelton",
+          dossierCode: "COPS-0882-AP",
+          affiliation: "C.O.P.S.",
+          division: "Resposta Tática",
+          rank: "Inspetor Especial",
+          level: 4,
+          creationMode: false,
+          limitedPreview: false,
+          pd: 1,
+          pdMax: 3,
+          resources: { mainActionUsed: true, movementUsed: false, reactionUsed: true },
+          attributes: { physical: 3, reflexes: 2, intellect: 3, presence: 2, spirit: 3 },
+          skills: {
+            melee: 3, athletics: 2, channeling: 0, unarmed: 2, knowledge: 2,
+            stealth: 1, influence: 2, investigation: 3, medicine: 2, perception: 2,
+            piloting: 1, ranged: 2, survival: 1, deception: 0, technology: 1
+          },
+          bonuses: {
+            defPhysGift: 0, defMentGift: 0, lrPhysArmor: 2, lrPhysGift: 0,
+            lrMentArmor: 0, lrMentGift: 0, initBonusExtra: 0, hpGiftBonus: 0, hpGmBonus: 0
+          },
+          hpValue: 0,
+          guardHigh: false,
+          downed: true,
+          deathSaves: { successes: 1, failures: 2, stabilized: false, dead: false },
+          sequelas: [
+            { id: "seq-1", kind: "physical", affectedAttribute: "reflexes", description: "Luxação aguda no ombro esquerdo" },
+            { id: "seq-2", kind: "mental", affectedAttribute: "intellect", description: "Vertigem cronal persistente" }
+          ],
+          pendingInjuries: [{ id: "inj-1", source: "Lâmina Etérea", damage: 22 }],
+          bio: { ...structuredClone(baseBio), alias: "Bastião-02", age: "39", occupation: "Inspetor de Resposta Tática" },
+          extraAttack: { tierLabel: "Menor · 1/cena", remaining: 0, cap: 1 },
+          gifts: structuredClone(baseGifts),
+          inventory: structuredClone(baseInventory)
+        }
+      },
+      creation: {
+        id: "creation",
+        label: "Modo Criação (Nível 1 · Alertas)",
+        description: "Criação inicial ativa exibindo saldo livre de Atributos, orçamento de Skills excedido (+1) e aviso de regra.",
+        actor: {
+          name: "Clara Neves",
+          dossierCode: "MI13-1104-CN",
+          affiliation: "MI13",
+          division: "Análise Forense",
+          rank: "Recruta Probatória",
+          level: 1,
+          creationMode: true,
+          limitedPreview: false,
+          pd: 3,
+          pdMax: 3,
+          resources: { mainActionUsed: false, movementUsed: false, reactionUsed: false },
+          attributes: { physical: 2, reflexes: 2, intellect: 3, presence: 1, spirit: 2 },
+          skills: {
+            melee: 0, athletics: 1, channeling: 1, unarmed: 0, knowledge: 4,
+            stealth: 1, influence: 1, investigation: 4, medicine: 2, perception: 2,
+            piloting: 0, ranged: 1, survival: 0, deception: 0, technology: 2
+          },
+          bonuses: {
+            defPhysGift: 0, defMentGift: 0, lrPhysArmor: 0, lrPhysGift: 0,
+            lrMentArmor: 0, lrMentGift: 0, initBonusExtra: 0, hpGiftBonus: 0, hpGmBonus: 0
+          },
+          hpValue: 5,
+          guardHigh: true,
+          downed: false,
+          deathSaves: { successes: 0, failures: 0, stabilized: false, dead: false },
+          sequelas: [],
+          pendingInjuries: [],
+          bio: { ...structuredClone(baseBio), alias: "Arquivo-11", age: "24", occupation: "Perita Forense" },
+          extraAttack: { tierLabel: "Menor · 1/cena", remaining: 1, cap: 1 },
+          gifts: [structuredClone(baseGifts[0])],
+          inventory: structuredClone(baseInventory)
+        }
+      },
+      extraordinary: {
+        id: "extraordinary",
+        label: "Extraordinário GM (Escala 0–7)",
+        description: "Valores acima do teto convencional (Físico 7, Reflexos 6), Radar expandido com anel tracejado e PV compacto (>10).",
+        actor: {
+          name: "Viktor Cross",
+          dossierCode: "MI13-0007-VC",
+          affiliation: "MI13",
+          division: "Diretoria de Contenção",
+          rank: "Operativo Classe-A",
+          level: 8,
+          creationMode: false,
+          limitedPreview: false,
+          pd: 3,
+          pdMax: 3,
+          resources: { mainActionUsed: false, movementUsed: true, reactionUsed: false },
+          attributes: { physical: 7, reflexes: 6, intellect: 3, presence: 2, spirit: 4 },
+          skills: {
+            melee: 5, athletics: 4, channeling: 3, unarmed: 4, knowledge: 2,
+            stealth: 2, influence: 1, investigation: 2, medicine: 0, perception: 3,
+            piloting: 1, ranged: 3, survival: 2, deception: 0, technology: 0
+          },
+          bonuses: {
+            defPhysGift: 2, defMentGift: 1, lrPhysArmor: 3, lrPhysGift: 1,
+            lrMentArmor: 0, lrMentGift: 1, initBonusExtra: 2, hpGiftBonus: 2, hpGmBonus: 4
+          },
+          hpValue: 11,
+          guardHigh: true,
+          downed: false,
+          deathSaves: { successes: 0, failures: 0, stabilized: false, dead: false },
+          sequelas: [{ id: "seq-ex-1", kind: "mental", affectedAttribute: "presence", description: "Ressonância anômala em olhos e voz" }],
+          pendingInjuries: [],
+          bio: { ...structuredClone(baseBio), alias: "Diretor-Zero", age: "46", occupation: "Diretor de Contenção" },
+          extraAttack: { tierLabel: "Maior · 2/cena", remaining: 2, cap: 2 },
+          gifts: structuredClone(baseGifts),
+          inventory: structuredClone(baseInventory)
+        }
+      }
+    };
+  }
+
+  function createPhase2State() {
+    return {
+      npc: {
+        name: "Sentinela do Eco",
+        code: "HOSTIL-09",
+        creatureType: "Construto Anômalo",
+        category: "relevant", // extra | relevant | boss
+        limitedPreview: false,
+        initiativeBonus: 3,
+        defPhys: 12,
+        defMent: 11,
+        resources: { mainActionUsed: false, movementUsed: false, reactionUsed: true },
+        supernaturalResilience: true,
+        lrPhys: 11,
+        lrMent: 10,
+        hpValue: 4,
+        hpMax: 6,
+        guardHigh: true,
+        downed: false,
+        sequelas: [
+          { id: "nseq-1", kind: "physical", affectedAttribute: "reflexes", description: "Fissura no núcleo dorsal" }
+        ],
+        permanentScars: "Placa torácica trincada por disparo de ruptura.",
+        attacks: [
+          { id: "natk-1", name: "Lâmina de Ressonância", bonus: 5, damage: "2d6 + 2", lethality: 6, range: "Imediata", type: "Físico" },
+          { id: "natk-2", name: "Pulso Dissonante", bonus: 4, damage: "2d6 + 1", lethality: 4, range: "Curta", type: "Mental" }
+        ],
+        bonusChecks: [
+          { id: "nbc-1", label: "Percepção Térmica", bonus: 5 },
+          { id: "nbc-2", label: "Resistir Contenção", bonus: 4 }
+        ],
+        specialAbilities: "Imune a gases e toxinas convencionais. Em 0 PV, emite pulso de eco em alcance Imediato antes de colapsar.",
+        gifts: [{ id: "ng-1", name: "Blindagem Faseada", degree: 2 }],
+        publicDescription: "Silhueta metálica revestida de tecido carbonizado, emitindo zumbido constante de baixa frequência.",
+        gmNotes: "Vulnerável a dano Mental com selos da Seção IV. Se perder Guarda Alta, recua para o corredor leste."
+      },
+      manifestation: {
+        name: "Disparo Duplo",
+        parentGift: "Reflexos Cronais (Grau 2 · 6 PM)",
+        pmCost: 3,
+        active: true,
+        activation: "passive",
+        usesPerScene: 0,
+        usesRemaining: 0,
+        description: "Encadeia um segundo disparo em fração de segundo durante a mesma Ação Principal de ataque.",
+        effects: [
+          {
+            id: "me-1",
+            type: "extraAttack",
+            label: "Ataque Adicional",
+            status: "automated",
+            statusLabel: "Auto",
+            enabled: true,
+            description: "Permite 1 ataque extra opcional com −2 no acerto durante uma Ação Principal usada para atacar.",
+            intensity: "minor",
+            scope: "Armas de fogo curtas",
+            notes: "Já inclui ativação passiva."
+          },
+          {
+            id: "me-2",
+            type: "amplifyLethality",
+            label: "Ampliar Letalidade",
+            status: "automated",
+            statusLabel: "Auto",
+            enabled: true,
+            description: "Eleva o teto de Shifts de dano da arma em +1/+2/+3 conforme intensidade.",
+            intensity: "minor",
+            scope: "Somente no disparo encadeado",
+            notes: ""
+          }
+        ],
+        dimensions: {
+          range: "personal",
+          area: "single",
+          duration: "instant",
+          activation: "passive",
+          control: "Ajuste fino de recuo",
+          versatility: "Uso exclusivo com armas curtas"
+        },
+        pmCalc: {
+          controlTier: "standard",
+          versatilityTier: "single",
+          limitationTier: "moderate"
+        },
+        limitations: "Somente armas de fogo curtas com munição restante no carregador.",
+        price: "Zumbido agudo nos ouvidos até o fim da rodada."
+      },
+      chat: {
+        attackApplied: false,
+        deathSaveRegistered: false,
+        pdRerolled: false
+      },
+      duel: {
+        mode: "active", // active | setup
+        round: 3,
+        showToAll: true,
+        publishChat: true,
+        showPopup: true,
+        duelistA: {
+          name: "Helena Vance",
+          competency: "REF (3) + Pontaria (2)",
+          baseInit: 11,
+          priority: true,
+          momentum: 5,
+          tension: 2,
+          stance: "technical",
+          bid: 1,
+          locked: false
+        },
+        duelistB: {
+          name: "Sentinela do Eco",
+          competency: "Bônus de Combate NPC (+5)",
+          baseInit: 9,
+          priority: false,
+          momentum: 3,
+          tension: 3,
+          stance: "aggressive",
+          bid: 2,
+          locked: true
+        },
+        history: [
+          {
+            round: 2,
+            winner: "Helena Vance",
+            gain: 2,
+            margin: 3,
+            scoreA: 15,
+            scoreB: 12,
+            momAfter: "5–3",
+            tensAfter: "2–3",
+            narrative: "Helena leu a investida frontal do Sentinela, desviou no último instante e ganhou vantagem decisiva de terreno (+2 Momentum).",
+            metaA: "Técnica / Determinado (+1T / +2) [Vantagem +1]",
+            metaB: "Agressiva / Temerário (+2T / +4)"
+          },
+          {
+            round: 1,
+            winner: "Sentinela do Eco",
+            gain: 3,
+            margin: 4,
+            scoreA: 10,
+            scoreB: 14,
+            momAfter: "3–3",
+            tensAfter: "1–1",
+            narrative: "O construto pressionou o corredor estreito com um arco contínuo da lâmina de ressonância, forçando recuo tático.",
+            metaA: "Defensiva / Prudente (+0)",
+            metaB: "Agressiva / Determinado (+1T / +2) [Postura +2]"
+          }
+        ]
+      },
+      tactical: {
+        round: 2,
+        turn: 1,
+        combatants: [
+          { id: "c1", name: "Helena Vance", team: "Agente", init: 13, move: "1 / 2", active: true, flankBonus: 0, engagedWith: ["Sentinela do Eco"], res: { mainActionUsed: false, movementUsed: false, reactionUsed: false } },
+          { id: "c2", name: "Arthur Pendelton", team: "Agente", init: 11, move: "1 / 2", active: false, flankBonus: 0, engagedWith: ["Sentinela do Eco"], res: { mainActionUsed: true, movementUsed: false, reactionUsed: false } },
+          { id: "c3", name: "Sentinela do Eco", team: "Hostil", init: 9, move: "1 / 2", active: false, flankBonus: 2, engagedWith: ["Helena Vance", "Arthur Pendelton"], res: { mainActionUsed: false, movementUsed: true, reactionUsed: true } }
+        ],
+        engagements: [
+          { id: "eng-1", a: "Helena Vance", b: "Sentinela do Eco", flank: 2 },
+          { id: "eng-2", a: "Arthur Pendelton", b: "Sentinela do Eco", flank: 2 }
+        ],
+        ranges: [
+          { a: "Clara Neves", b: "Sentinela do Eco", band: "Média" }
+        ]
+      },
+      dialogs: {
+        activeDialog: "attack", // roll | attack | picker
+        roll: { attr: "reflexes", skill: "perception", diff: "12", situational: 1, includeMan: true, applySeq: true },
+        attack: { target: "Sentinela do Eco", range: "short", flank: "0", reckless: false, extraAttack: true, engaged: false, surprise: false, armorApplicable: true, sitAtk: 0, sitDmg: 0 },
+        picker: {
+          query: "",
+          category: "all",
+          selected: ["extraAttack", "amplifyLethality"]
+        }
+      }
+    };
+  }
+
+  const EFFECT_CATALOG_SAMPLE = [
+    { id: "amplifyDefense", cat: "amp", catLabel: "Amplificação & Resistência", label: "Ampliar Defesa", status: "automated", statusLabel: "Auto", desc: "Aumenta Defesa Física ou Mental (+1 / +2 / +3)." },
+    { id: "strengthenThresholds", cat: "amp", catLabel: "Amplificação & Resistência", label: "Fortalecer Limiares", status: "automated", statusLabel: "Auto", desc: "Soma bônus permanente ao LR Físico ou Mental." },
+    { id: "increaseMaxHp", cat: "amp", catLabel: "Amplificação & Resistência", label: "Ampliar Pontos de Vida", status: "automated", statusLabel: "Auto", desc: "Eleva o PV máximo (+1 / +2 / +3) sem cura automática." },
+    { id: "extraAttack", cat: "off", catLabel: "Ofensiva & Combate", label: "Ataque Adicional", status: "automated", statusLabel: "Auto", desc: "Permite 1 ataque extra opcional com −2 no acerto." },
+    { id: "amplifyLethality", cat: "off", catLabel: "Ofensiva & Combate", label: "Ampliar Letalidade", status: "automated", statusLabel: "Auto", desc: "Eleva o teto de Shifts de dano da arma (+1 / +2 / +3)." },
+    { id: "supernaturalAttack", cat: "off", catLabel: "Ofensiva & Combate", label: "Ataque Sobrenatural", status: "automated", statusLabel: "Auto", desc: "Cria um ataque próprio com fórmula, Letalidade e alcance." },
+    { id: "bypassArmor", cat: "off", catLabel: "Ofensiva & Combate", label: "Anular Proteção", status: "partial", statusLabel: "Parcial", desc: "Ignora bônus de armadura no LR sob condição específica." },
+    { id: "applyCondition", cat: "ctrl", catLabel: "Controle & Utilidade", label: "Impor Condição", status: "partial", statusLabel: "Parcial", desc: "Aplica condição narrativa ou penalidade contextual ao alvo." },
+    { id: "phaseShift", cat: "ctrl", catLabel: "Controle & Utilidade", label: "Deslocamento Anômalo", status: "manual", statusLabel: "Narrativo", desc: "Permissão narrativa para atravessar barreiras ou teleportar curto." }
+  ];
+
+  return {
+    ATTRIBUTES,
+    SKILLS,
+    LEVEL_BUDGETS,
+    SURFACES,
+    THEMES,
+    ACCENT_PRESETS,
+    WINDOW_PRESETS,
+    COMPONENTS,
+    EFFECT_CATALOG_SAMPLE,
+    createScenarios,
+    createPhase2State
+  };
+})();

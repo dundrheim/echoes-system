@@ -9,6 +9,7 @@ import {
   validateCompetencyChange
 } from "./duel-engine.mjs";
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
+import { authorizeQuerySender } from "./query-auth.mjs";
 import { resolveLiveActorSync, resolveLiveDisplayName } from "./rename-sync.mjs";
 import { evaluateNatural2d6Faces, getConfiguredNaturalCritBonusDice } from "./rolls.mjs";
 
@@ -37,6 +38,30 @@ const gmSecretChoices = new Map();
 
 /** @type {Set<string>} Trava anti-duplicação de resolução de rodada no GM */
 const gmResolvingLocks = new Set();
+
+/** @type {Map<string, Promise<void>>} Fila serializada por duelo para evitar corridas check-then-write no GM */
+const gmDuelQueues = new Map();
+
+/** @type {Map<string, number>} Última stateVersion de reset/ajuste GM por duelo (invalida submissões anteriores) */
+const gmResetVersionByDuel = new Map();
+
+/**
+ * Serializa mutações autoritativas do mesmo duelo no cliente GM.
+ * Falhas em uma tarefa nunca envenenam a fila de tarefas subsequentes.
+ */
+function enqueueDuelMutation(duelId, task) {
+  const key = String(duelId || "__active__");
+  const prev = gmDuelQueues.get(key) ?? Promise.resolve();
+  const run = prev.catch(() => {}).then(() => task());
+  const tail = run.catch(() => {});
+  gmDuelQueues.set(key, tail);
+  tail.finally(() => {
+    if (gmDuelQueues.get(key) === tail) {
+      gmDuelQueues.delete(key);
+    }
+  });
+  return run;
+}
 
 /** @type {Set<string>} Idempotência de cards de Troca publicados no chat (duelId:rN) */
 const gmPostedExchangeIds = new Set();
@@ -74,6 +99,9 @@ function maybeOpenArenaForBroadcast(state, { forceOnToggle = false } = {}) {
 }
 
 export function checkBroadcastDuelOnReady() {
+  if (game.user?.isGM) {
+    void recoverLostDuelSecretsIfNeeded();
+  }
   const state = getActiveDuelState();
   if (state?.showToAll && state.status !== "cancelled") {
     maybeOpenArenaForBroadcast(state, { forceOnToggle: false });
@@ -153,19 +181,19 @@ export function registerDuelSettingsAndQueries() {
   });
 
   // Ponto-a-ponto v14: jogador envia escolha secreta diretamente para o GM ativo (sem broadcast!)
-  CONFIG.queries[DUEL_QUERY_SUBMIT] = async (queryData) => {
+  CONFIG.queries[DUEL_QUERY_SUBMIT] = async (queryData, queryOptions = {}) => {
     if (!game.user?.isGM) {
       return { ok: false, reason: "notGM" };
     }
-    return handleAuthoritativeChoiceSubmission(queryData);
+    return handleAuthoritativeChoiceSubmission(queryData, queryOptions);
   };
 
   // Ponto-a-ponto v14: jogador altera estilo de ataque (Atributo + Skill) antes de travar a Troca
-  CONFIG.queries[DUEL_QUERY_CHANGE_STYLE] = async (queryData) => {
+  CONFIG.queries[DUEL_QUERY_CHANGE_STYLE] = async (queryData, queryOptions = {}) => {
     if (!game.user?.isGM) {
       return { ok: false, reason: "notGM" };
     }
-    return handleAuthoritativeStyleChange(queryData);
+    return handleAuthoritativeStyleChange(queryData, queryOptions);
   };
 }
 
@@ -308,6 +336,7 @@ export async function startDuelSession({
   gmSecretChoices.clear();
   gmResolvingLocks.clear();
   gmPostedExchangeIds.clear();
+  gmResetVersionByDuel.set(session.id, session.stateVersion);
   await saveActiveDuelState(session);
 
   await postDuelSummaryChat(session, {
@@ -341,7 +370,7 @@ export async function submitDuelSecretChoice({ side, stance, bid }) {
   };
 
   if (game.user.isGM) {
-    return handleAuthoritativeChoiceSubmission(payload);
+    return handleAuthoritativeChoiceSubmission(payload, { user: game.user });
   }
 
   const activeGM = game.users.activeGM;
@@ -372,7 +401,7 @@ export async function submitDuelAttackStyleChange({ side, attributeId, skillId }
   };
 
   if (game.user.isGM) {
-    return handleAuthoritativeStyleChange(payload);
+    return handleAuthoritativeStyleChange(payload, { user: game.user });
   }
 
   const activeGM = game.users.activeGM;
@@ -384,105 +413,203 @@ export async function submitDuelAttackStyleChange({ side, attributeId, skillId }
   return activeGM.query(DUEL_QUERY_CHANGE_STYLE, payload);
 }
 
-async function handleAuthoritativeStyleChange(payload) {
+/**
+ * Recuperação segura após recarregamento do cliente GM (F5):
+ * detecta travas marcadas em `activeDuelState` sem escolha secreta correspondente em memória
+ * e reabre APENAS as travas afetadas, preservando qualquer escolha ainda em memória e o sigilo.
+ */
+export async function recoverLostDuelSecretsIfNeeded() {
+  if (!game.user?.isGM) return { recovered: false, unlockedSides: [] };
+  const initial = getActiveDuelState();
+  if (!initial || initial.status !== "waiting") {
+    return { recovered: false, unlockedSides: [] };
+  }
+
+  return enqueueDuelMutation(initial.id, async () => {
+    const state = getActiveDuelState();
+    if (!state || state.status !== "waiting") {
+      return { recovered: false, unlockedSides: [] };
+    }
+
+    const key = getSecretBucketKey(state.id, state.round);
+    const bucket = gmSecretChoices.get(key) ?? {};
+    const unlockedSides = [];
+    if (state.lockedA && !bucket.A) unlockedSides.push("A");
+    if (state.lockedB && !bucket.B) unlockedSides.push("B");
+
+    if (unlockedSides.length === 0) {
+      return { recovered: false, unlockedSides: [] };
+    }
+
+    const nextState = {
+      ...state,
+      lockedA: Boolean(state.lockedA && bucket.A),
+      lockedB: Boolean(state.lockedB && bucket.B),
+      stateVersion: state.stateVersion + 1
+    };
+    gmResetVersionByDuel.set(state.id, nextState.stateVersion);
+    await saveActiveDuelState(nextState);
+    ui.notifications?.warn?.(game.i18n.localize("ECHOES.PhaseG.errors.recoveredLostLocks"));
+    return { recovered: true, unlockedSides, state: nextState };
+  });
+}
+
+function buildEffectivePayloadForQueuedMutation(state, payload, wasFreshOnArrival) {
+  if (!wasFreshOnArrival || !state || !payload) return payload;
+  if (state.status !== "waiting" || state.id !== payload.duelId || Number(payload.round) !== state.round) {
+    return payload;
+  }
+  const resetFloor = gmResetVersionByDuel.get(state.id) ?? 0;
+  if (payload.stateVersion !== undefined && Number(payload.stateVersion) < resetFloor) {
+    return payload;
+  }
+  return { ...payload, stateVersion: state.stateVersion };
+}
+
+export async function handleAuthoritativeStyleChange(payload = {}, queryOptions = {}) {
   if (!game.user?.isGM) return { ok: false, reason: "notGM" };
 
-  const state = getActiveDuelState();
-  const check = validateCompetencyChange(state, payload);
-  if (!check.valid) {
-    return { ok: false, reason: check.reason };
-  }
-
-  const sender = game.users.get(payload.senderUserId);
-  const authorized = await canUserControlDuelSide(sender, state, payload.side);
-  if (!authorized) {
-    return { ok: false, reason: "unauthorized" };
-  }
-
-  const actor = await resolveActor(
-    payload.side === "A" ? state.actorAUuid : state.actorBUuid,
-    payload.side === "A" ? state.actorAId : state.actorBId
+  const preQueueState = getActiveDuelState();
+  const duelKey = payload?.duelId || preQueueState?.id || "__active__";
+  const wasFreshOnArrival = Boolean(
+    preQueueState
+    && preQueueState.status === "waiting"
+    && (!payload?.duelId || payload.duelId === preQueueState.id)
+    && Number(payload?.round) === preQueueState.round
+    && (payload?.stateVersion === undefined || Number(payload.stateVersion) === preQueueState.stateVersion)
   );
-  if (!actor) return { ok: false, reason: "noActiveDuel" };
 
-  const comp = computeDuelCompetencyBonus(actor, {
-    attributeId: payload.attributeId,
-    skillId: payload.skillId
+  return enqueueDuelMutation(duelKey, async () => {
+    const state = getActiveDuelState();
+    const effectivePayload = buildEffectivePayloadForQueuedMutation(state, payload, wasFreshOnArrival);
+    const check = validateCompetencyChange(state, effectivePayload);
+    if (!check.valid) {
+      return { ok: false, reason: check.reason };
+    }
+
+    const auth = await authorizeQuerySender({
+      payload,
+      queryOptions,
+      canExecute: (user) => canUserControlDuelSide(user, state, payload.side)
+    });
+    if (!auth.ok) {
+      return { ok: false, reason: auth.reason === "noPermission" ? "unauthorized" : auth.reason };
+    }
+
+    const actor = await resolveActor(
+      payload.side === "A" ? state.actorAUuid : state.actorBUuid,
+      payload.side === "A" ? state.actorAId : state.actorBId
+    );
+    if (!actor) return { ok: false, reason: "noActiveDuel" };
+
+    const comp = computeDuelCompetencyBonus(actor, {
+      attributeId: payload.attributeId,
+      skillId: payload.skillId
+    });
+    const nextCompetency = {
+      attributeId: payload.attributeId,
+      skillId: payload.skillId,
+      ...comp
+    };
+
+    const nextState = {
+      ...state,
+      ...(payload.side === "A" ? { competencyA: nextCompetency } : { competencyB: nextCompetency }),
+      stateVersion: state.stateVersion + 1
+    };
+    await saveActiveDuelState(nextState);
+    return { ok: true, competency: nextCompetency };
   });
-  const nextCompetency = {
-    attributeId: payload.attributeId,
-    skillId: payload.skillId,
-    ...comp
-  };
-
-  const nextState = {
-    ...state,
-    ...(payload.side === "A" ? { competencyA: nextCompetency } : { competencyB: nextCompetency }),
-    stateVersion: state.stateVersion + 1
-  };
-  await saveActiveDuelState(nextState);
-  return { ok: true, competency: nextCompetency };
 }
 
 /**
  * Processamento autoritativo EXCLUSIVO no cliente GM:
- * valida permissão, versão, guarda escolha em memória privada, atualiza `lockedA/lockedB`
+ * serializa mutações por duelo, relê o estado vigente dentro da seção crítica, valida identidade
+ * confiável + permissão + versão, guarda escolha em memória privada, trata perda de segredo após F5
  * e resolve automaticamente quando ambos travarem.
  */
-async function handleAuthoritativeChoiceSubmission(payload) {
+export async function handleAuthoritativeChoiceSubmission(payload = {}, queryOptions = {}) {
   if (!game.user?.isGM) return { ok: false, reason: "notGM" };
 
-  const state = getActiveDuelState();
-  const check = validateChoiceSubmission(state, payload);
-  if (!check.valid) {
-    return { ok: false, reason: check.reason };
-  }
+  const preQueueState = getActiveDuelState();
+  const duelKey = payload?.duelId || preQueueState?.id || "__active__";
+  const wasFreshOnArrival = Boolean(
+    preQueueState
+    && preQueueState.status === "waiting"
+    && (!payload?.duelId || payload.duelId === preQueueState.id)
+    && Number(payload?.round) === preQueueState.round
+    && (payload?.stateVersion === undefined || Number(payload.stateVersion) === preQueueState.stateVersion)
+  );
 
-  const sender = game.users.get(payload.senderUserId);
-  const authorized = await canUserControlDuelSide(sender, state, payload.side);
-  if (!authorized) {
-    return { ok: false, reason: "unauthorized" };
-  }
-
-  const key = getSecretBucketKey(state.id, state.round);
-  if (!gmSecretChoices.has(key)) {
-    gmSecretChoices.set(key, {});
-  }
-  const bucket = gmSecretChoices.get(key);
-  bucket[payload.side] = {
-    stance: payload.stance,
-    bid: Math.trunc(Number(payload.bid)),
-    userId: payload.senderUserId
-  };
-
-  const nextLockedA = payload.side === "A" ? true : Boolean(state.lockedA);
-  const nextLockedB = payload.side === "B" ? true : Boolean(state.lockedB);
-
-  // Atualiza SOMENTE flags booleanas `lockedA` / `lockedB` (NUNCA stance/bid!)
-  const lockedState = {
-    ...state,
-    lockedA: nextLockedA,
-    lockedB: nextLockedB,
-    stateVersion: state.stateVersion + 1
-  };
-  await saveActiveDuelState(lockedState);
-
-  // Se ambos travaram, resolve simultaneamente com trava anti-corrida!
-  if (nextLockedA && nextLockedB && bucket.A && bucket.B) {
-    if (gmResolvingLocks.has(key)) {
-      return { ok: true, resolved: false };
+  return enqueueDuelMutation(duelKey, async () => {
+    const state = getActiveDuelState();
+    const effectivePayload = buildEffectivePayloadForQueuedMutation(state, payload, wasFreshOnArrival);
+    const check = validateChoiceSubmission(state, effectivePayload);
+    if (!check.valid) {
+      return { ok: false, reason: check.reason };
     }
-    gmResolvingLocks.add(key);
-    try {
-      await resolveCurrentDuelRoundAuthoritative(lockedState, bucket.A, bucket.B);
-      gmSecretChoices.delete(key);
-    } finally {
-      gmResolvingLocks.delete(key);
-    }
-    return { ok: true, resolved: true };
-  }
 
-  return { ok: true, resolved: false };
+    const auth = await authorizeQuerySender({
+      payload,
+      queryOptions,
+      canExecute: (user) => canUserControlDuelSide(user, state, payload.side)
+    });
+    if (!auth.ok) {
+      return { ok: false, reason: auth.reason === "noPermission" ? "unauthorized" : auth.reason };
+    }
+
+    const key = getSecretBucketKey(state.id, state.round);
+    if (!gmSecretChoices.has(key)) {
+      gmSecretChoices.set(key, {});
+    }
+    const bucket = gmSecretChoices.get(key);
+    bucket[payload.side] = {
+      stance: payload.stance,
+      bid: Math.trunc(Number(payload.bid)),
+      userId: auth.user.id
+    };
+
+    const otherSide = payload.side === "A" ? "B" : "A";
+    const otherWasLocked = otherSide === "A" ? Boolean(state.lockedA) : Boolean(state.lockedB);
+    const otherSecretLost = otherWasLocked && !bucket[otherSide];
+
+    const nextLockedA = payload.side === "A" ? true : Boolean(state.lockedA && bucket.A);
+    const nextLockedB = payload.side === "B" ? true : Boolean(state.lockedB && bucket.B);
+
+    // Atualiza SOMENTE flags booleanas `lockedA` / `lockedB` (NUNCA stance/bid!)
+    const lockedState = {
+      ...state,
+      lockedA: nextLockedA,
+      lockedB: nextLockedB,
+      stateVersion: state.stateVersion + 1
+    };
+    if (otherSecretLost) {
+      gmResetVersionByDuel.set(state.id, lockedState.stateVersion);
+    }
+    await saveActiveDuelState(lockedState);
+
+    if (otherSecretLost) {
+      ui.notifications?.warn?.(game.i18n.localize("ECHOES.PhaseG.errors.recoveredLostLocks"));
+      return { ok: true, resolved: false, recoveredLostLocks: [otherSide] };
+    }
+
+    // Se ambos travaram com escolhas íntegras, resolve simultaneamente com trava anti-corrida!
+    if (nextLockedA && nextLockedB && bucket.A && bucket.B) {
+      if (gmResolvingLocks.has(key)) {
+        return { ok: true, resolved: false };
+      }
+      gmResolvingLocks.add(key);
+      try {
+        await resolveCurrentDuelRoundAuthoritative(lockedState, bucket.A, bucket.B);
+        gmSecretChoices.delete(key);
+      } finally {
+        gmResolvingLocks.delete(key);
+      }
+      return { ok: true, resolved: true };
+    }
+
+    return { ok: true, resolved: false };
+  });
 }
 
 async function resolveCurrentDuelRoundAuthoritative(state, choiceA, choiceB) {
@@ -661,73 +788,93 @@ export async function executeDecisiveStrike({ lethal = false } = {}) {
  */
 export async function gmAdjustDuelState(patch = {}) {
   if (!game.user?.isGM) return null;
-  const state = getActiveDuelState();
-  if (!state) return null;
-  const mMax = Number(state.momentumMax) || RULES.duelMomentumMax;
-  const tLim = Number(state.tensionLimit) || RULES.duelTensionDefault;
-  const next = {
-    ...state,
-    ...patch,
-    momentumA: Math.max(0, Math.min(mMax, Math.trunc(Number(patch.momentumA ?? state.momentumA) || 0))),
-    momentumB: Math.max(0, Math.min(mMax, Math.trunc(Number(patch.momentumB ?? state.momentumB) || 0))),
-    tensionA: Math.max(0, Math.min(tLim, Math.trunc(Number(patch.tensionA ?? state.tensionA) || 0))),
-    tensionB: Math.max(0, Math.min(tLim, Math.trunc(Number(patch.tensionB ?? state.tensionB) || 0))),
-    stateVersion: state.stateVersion + 1
-  };
-  return saveActiveDuelState(next);
+  const initial = getActiveDuelState();
+  if (!initial) return null;
+  return enqueueDuelMutation(initial.id, async () => {
+    const state = getActiveDuelState();
+    if (!state) return null;
+    const mMax = Number(state.momentumMax) || RULES.duelMomentumMax;
+    const tLim = Number(state.tensionLimit) || RULES.duelTensionDefault;
+    const next = {
+      ...state,
+      ...patch,
+      momentumA: Math.max(0, Math.min(mMax, Math.trunc(Number(patch.momentumA ?? state.momentumA) || 0))),
+      momentumB: Math.max(0, Math.min(mMax, Math.trunc(Number(patch.momentumB ?? state.momentumB) || 0))),
+      tensionA: Math.max(0, Math.min(tLim, Math.trunc(Number(patch.tensionA ?? state.tensionA) || 0))),
+      tensionB: Math.max(0, Math.min(tLim, Math.trunc(Number(patch.tensionB ?? state.tensionB) || 0))),
+      stateVersion: state.stateVersion + 1
+    };
+    gmResetVersionByDuel.set(state.id, next.stateVersion);
+    return saveActiveDuelState(next);
+  });
 }
 
 export async function gmSetDuelOptions({ showToAll, publishExchangeCards } = {}) {
   if (!game.user?.isGM) return null;
-  const state = getActiveDuelState();
-  if (!state) return null;
-  const next = {
-    ...state,
-    showToAll: showToAll !== undefined ? Boolean(showToAll) : Boolean(state.showToAll),
-    publishExchangeCards:
-      publishExchangeCards !== undefined ? Boolean(publishExchangeCards) : state.publishExchangeCards !== false,
-    stateVersion: state.stateVersion + 1
-  };
-  return saveActiveDuelState(next);
+  const initial = getActiveDuelState();
+  if (!initial) return null;
+  return enqueueDuelMutation(initial.id, async () => {
+    const state = getActiveDuelState();
+    if (!state) return null;
+    const next = {
+      ...state,
+      showToAll: showToAll !== undefined ? Boolean(showToAll) : Boolean(state.showToAll),
+      publishExchangeCards:
+        publishExchangeCards !== undefined ? Boolean(publishExchangeCards) : state.publishExchangeCards !== false,
+      stateVersion: state.stateVersion + 1
+    };
+    return saveActiveDuelState(next);
+  });
 }
 
 export async function gmResetRoundLocks() {
   if (!game.user?.isGM) return null;
-  const state = getActiveDuelState();
-  if (!state) return null;
-  gmSecretChoices.delete(getSecretBucketKey(state.id, state.round));
-  return saveActiveDuelState({
-    ...state,
-    lockedA: false,
-    lockedB: false,
-    stateVersion: state.stateVersion + 1
+  const initial = getActiveDuelState();
+  if (!initial) return null;
+  return enqueueDuelMutation(initial.id, async () => {
+    const state = getActiveDuelState();
+    if (!state) return null;
+    gmSecretChoices.delete(getSecretBucketKey(state.id, state.round));
+    const next = {
+      ...state,
+      lockedA: false,
+      lockedB: false,
+      stateVersion: state.stateVersion + 1
+    };
+    gmResetVersionByDuel.set(state.id, next.stateVersion);
+    return saveActiveDuelState(next);
   });
 }
 
 export async function gmCancelOrCloseDuel({ clear = false } = {}) {
   if (!game.user?.isGM) return null;
-  const state = getActiveDuelState();
-  gmSecretChoices.clear();
-  gmResolvingLocks.clear();
-  if (clear || !state) {
-    return saveActiveDuelState(null);
-  }
-  const cancelled = {
-    ...state,
-    status: "cancelled",
-    lockedA: false,
-    lockedB: false,
-    stateVersion: state.stateVersion + 1
-  };
-  await saveActiveDuelState(cancelled);
-  await postDuelSummaryChat(cancelled, {
-    eventType: "cancelled",
-    headline: game.i18n.format("ECHOES.PhaseG.chatCancelled", {
-      a: state.actorAName,
-      b: state.actorBName
-    })
+  const initial = getActiveDuelState();
+  return enqueueDuelMutation(initial?.id || "__active__", async () => {
+    const state = getActiveDuelState();
+    gmSecretChoices.clear();
+    gmResolvingLocks.clear();
+    if (clear || !state) {
+      if (state?.id) gmResetVersionByDuel.delete(state.id);
+      return saveActiveDuelState(null);
+    }
+    const cancelled = {
+      ...state,
+      status: "cancelled",
+      lockedA: false,
+      lockedB: false,
+      stateVersion: state.stateVersion + 1
+    };
+    gmResetVersionByDuel.set(state.id, cancelled.stateVersion);
+    await saveActiveDuelState(cancelled);
+    await postDuelSummaryChat(cancelled, {
+      eventType: "cancelled",
+      headline: game.i18n.format("ECHOES.PhaseG.chatCancelled", {
+        a: state.actorAName,
+        b: state.actorBName
+      })
+    });
+    return cancelled;
   });
-  return cancelled;
 }
 
 export async function exportDuelHistoryToChat() {

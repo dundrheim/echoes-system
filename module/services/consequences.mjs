@@ -1,5 +1,6 @@
 import { CONSEQUENCE_SLOTS, CONSEQUENCE_DEGREES, DAMAGE_TIERS, RULES, SEQUELA_AFFECTED_ATTRIBUTES } from "../constants.mjs";
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
+import { authorizeQuerySender } from "./query-auth.mjs";
 import { bindDialogRenameHooks, resolveLiveDisplayName } from "./rename-sync.mjs";
 import { openLegacyHpMigrationWizard } from "./migrations.mjs";
 import {
@@ -1176,9 +1177,9 @@ export const GUARD_RESTORE_QUERY_KEY = "echoes.applyAttackGuardRestore";
  */
 export function registerGuardRestoreQuery() {
   if (!CONFIG?.queries) return;
-  CONFIG.queries[GUARD_RESTORE_QUERY_KEY] = async (payload = {}) => {
+  CONFIG.queries[GUARD_RESTORE_QUERY_KEY] = async (payload = {}, queryOptions = {}) => {
     if (!game.user?.isGM) return { ok: false, reason: "gmOnly" };
-    const { messageId, targetActorUuid, targetTokenUuid, userId } = payload;
+    const { messageId, targetActorUuid, targetTokenUuid } = payload ?? {};
     const attackMessage = messageId ? game.messages?.get(messageId) : null;
     if (!attackMessage) return { ok: false, reason: "missingMessage" };
 
@@ -1199,14 +1200,16 @@ export function registerGuardRestoreQuery() {
     }
     if (!targetActor) return { ok: false, reason: "missingTarget" };
 
-    const requester = userId ? game.users?.get(userId) : null;
-    const authorized = Boolean(
-      !requester
-      || requester.isGM
-      || targetActor.testUserPermission?.(requester, "OWNER")
-      || attackMessage.author?.id === requester.id
-    );
-    if (!authorized) return { ok: false, reason: "noPermission" };
+    const auth = await authorizeQuerySender({
+      payload,
+      queryOptions,
+      canExecute: (user) => Boolean(
+        user.isGM
+        || targetActor.testUserPermission?.(user, "OWNER")
+        || (attackMessage.author?.id ?? attackMessage.author) === user.id
+      )
+    });
+    if (!auth.ok) return { ok: false, reason: auth.reason };
 
     const flags = attackMessage.flags?.echoes ?? {};
     const res = await applyAttackConsequenceDirect({

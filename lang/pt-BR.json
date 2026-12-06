@@ -1015,6 +1015,9 @@
         "invalidAttribute": "Atributo inválido.",
         "invalidSkill": "Skill inválida.",
         "unauthorized": "Você não tem permissão para enviar escolha por este duelista.",
+        "missingTrustedSender": "Identidade confiável do remetente ausente na solicitação.",
+        "senderMismatch": "Identidade declarada diverge do remetente autenticado.",
+        "recoveredLostLocks": "O cliente do Mestre foi recarregado e perdeu escolhas secretas em memória. As travas afetadas foram reabertas com segurança para novo envio.",
         "onlyWinnerOrGM": "Somente o vencedor do Duelo ou o Mestre pode executar o Golpe Decisivo.",
         "submitFailed": "Não foi possível registrar a escolha secreta."
       }

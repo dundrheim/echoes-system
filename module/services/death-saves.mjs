@@ -4,6 +4,7 @@ import { serializeRollsForChatUpdate } from "./combat.mjs";
 import { buildCheckFormula, evaluateCheckResult, formatSigned } from "./rolls.mjs";
 import { bindDialogRenameHooks, resolveLiveDisplayName } from "./rename-sync.mjs";
 import { spendDeterminationPoints } from "./determination.mjs";
+import { authorizeQuerySender } from "./query-auth.mjs";
 
 /**
  * Serviços puros e adapters Foundry VTT v14 de Death Saves (1d20 puro) e Medicina (Dif. 13) — Fase D.
@@ -539,18 +540,21 @@ export async function rerollDeathSaveCardWithPd(message) {
  */
 export function registerDeathSaveCardQuery() {
   if (!CONFIG?.queries) return;
-  CONFIG.queries[DEATH_SAVE_CARD_QUERY_KEY] = async (payload = {}) => {
+  CONFIG.queries[DEATH_SAVE_CARD_QUERY_KEY] = async (payload = {}, queryOptions = {}) => {
     if (!game.user?.isGM) return { ok: false, reason: "gmOnly" };
-    const { action, messageId, userId } = payload;
+    const { action, messageId } = payload ?? {};
     const message = messageId ? game.messages?.get(messageId) : null;
     if (!message) return { ok: false, reason: "missingMessage" };
 
     const actor = await resolveDeathSaveActor(message.flags?.echoes);
     if (!actor) return { ok: false, reason: "missingActor" };
 
-    const requester = userId ? game.users?.get(userId) : null;
-    const authorized = Boolean(!requester || requester.isGM || actor.testUserPermission?.(requester, "OWNER"));
-    if (!authorized) return { ok: false, reason: "noPermission" };
+    const auth = await authorizeQuerySender({
+      payload,
+      queryOptions,
+      canExecute: (user) => Boolean(user.isGM || actor.testUserPermission?.(user, "OWNER"))
+    });
+    if (!auth.ok) return { ok: false, reason: auth.reason };
 
     if (action === "register") {
       return (await registerDeathSaveCardResult(message)) ?? { ok: false };

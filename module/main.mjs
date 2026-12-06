@@ -84,6 +84,7 @@ import {
 } from "./services/death-saves.mjs";
 import {
   openDeterminationDialog,
+  registerCheckPdRerollQuery,
   rerollCheckWithDetermination,
   restoreDeterminationNewSession
 } from "./services/determination.mjs";
@@ -265,6 +266,7 @@ Hooks.once("init", async () => {
   registerGuardRestoreQuery();
   registerDeathSaveCardQuery();
   registerAttackPdRerollQuery();
+  registerCheckPdRerollQuery();
 
   // Registro dos hooks Echoes v1.0 (G3): Menu Rerrolar (GM) no Chat + Drag-to-Hotbar de Armas
   registerChatRerollHook();

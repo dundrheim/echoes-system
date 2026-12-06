@@ -615,6 +615,9 @@ export async function gmRerollChatMessage(
       checkCard.success = evaluation.success;
       checkCard.shifts = evaluation.shifts;
       checkCard.hasGmReroll = true;
+      if (flags.pdRerolled) {
+        checkCard.canRerollWithPd = false;
+      }
 
       updatedContent = await foundry.applications.handlebars.renderTemplate(
         "systems/echoes/templates/chat/roll-card.hbs",
