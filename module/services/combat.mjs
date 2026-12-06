@@ -21,6 +21,7 @@ import {
   getConfiguredRecklessAttackBonus
 } from "./rolls.mjs";
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
+import { spendDeterminationPoints } from "./determination.mjs";
 
 /**
  * Serviços puros de combate Echoes v0.3.0 (Foundry VTT v14):
@@ -1389,6 +1390,7 @@ export async function rollWeaponAttack(
     resolvedSummary,
     canApplyConsequence,
     targetGuardOpenOnMiss,
+    pdUsed: false,
     appliedResult: null,
     gmRerollCount: 0,
     gmRerollLastAt: null
@@ -1440,6 +1442,7 @@ export async function rollWeaponAttack(
           predictedTier: consequencePreview?.tier ?? (targetGuardOpenOnMiss ? "miss" : null),
           predictedSeverity: consequencePreview?.severity ?? (targetGuardOpenOnMiss ? "miss" : null),
           targetGuardOpenOnMiss,
+          pdUsed: false,
           isCritical: Boolean(consequencePreview?.isRupture || consequencePreview?.isCritical),
           attackCard: attackCardState,
           untargetedAttackSnapshot
@@ -1807,6 +1810,7 @@ export async function renderAttackCardContent(cardState) {
 
   const damageState = cardState.damageState || (cardState.hasDamage ? "damageRolled" : "notRolled");
   const isApplied = damageState === "applied";
+  const pdUsed = Boolean(cardState.pdUsed || cardState.pdRerolled);
   const canRollDamage = Boolean(
     !isApplied
     && damageState === "notRolled"
@@ -1822,6 +1826,13 @@ export async function renderAttackCardContent(cardState) {
       || targetGuardOpenOnMiss
     )
   );
+  const showRerollAttackPd = Boolean(
+    !isApplied
+    && !pdUsed
+    && !cardState.hasDamage
+    && cardState.hitInfo?.hit === false
+  );
+  const showMissActionsFooter = Boolean(targetGuardOpenOnMiss || showRerollAttackPd);
 
   const damageStateLabel = game.i18n.localize(`ECHOES.V1.cardState.${damageState}`);
   const appliedSummaryText = isApplied && cardState.appliedResult
@@ -1833,6 +1844,7 @@ export async function renderAttackCardContent(cardState) {
     {
       ...cardState,
       targetGuardOpenOnMiss,
+      pdUsed,
       resolvedSummary: resolved,
       damageState,
       damageStateLabel,
@@ -1840,6 +1852,8 @@ export async function renderAttackCardContent(cardState) {
       canRollDamage,
       canAssignTargetLate,
       showApplyAction,
+      showRerollAttackPd,
+      showMissActionsFooter,
       appliedSummaryText,
       hasGmReroll: Number(cardState.gmRerollCount || 0) > 0,
       gmRerollCount: Number(cardState.gmRerollCount || 0)
@@ -2506,4 +2520,474 @@ export async function openLateTargetPickerDialog(attackMessage) {
     targetToken: entry.token,
     armorApplicable: picked.armorApplicable
   });
+}
+
+/* ============================================================================
+ * Hotfix — Rerrolar Ataque Errado com Determinação (1 PD) no Mesmo Card
+ * ============================================================================ */
+
+const attackPdRerollLocks = new Set();
+export const ATTACK_PD_REROLL_QUERY_KEY = "echoes.rerollAttackPd";
+
+/**
+ * Avalia puramente se um card de ataque errado pode exibir/executar "Rerrolar (1 PD)":
+ * - Ataque errou (`hitInfo.hit === false` ou falha crítica sem alvo)
+ * - Ainda não houve intervenção de PD neste ataque (`!pdUsed`)
+ * - Nenhum efeito do card foi aplicado (`!consequenceApplied && damageState !== "applied"`)
+ * - Usuário tem permissão (`canAct`) e o ator atacante possui >= 1 PD disponível
+ *   (NPCs sem PD retornam `pdAvailable = 0` e ficam bloqueados, salvo se o GM conceder PD).
+ */
+export function evaluateAttackPdRerollEligibility({
+  attackerActor = null,
+  hitInfo = null,
+  pdUsed = false,
+  damageState = "notRolled",
+  consequenceApplied = false,
+  isNaturalFumble = false,
+  canAct = true
+} = {}) {
+  const isMissed = Boolean(hitInfo?.hit === false || (!hitInfo?.hasTarget && isNaturalFumble));
+  if (!isMissed) {
+    return { eligible: false, reason: "notMissed", pdAvailable: 0 };
+  }
+  if (pdUsed) {
+    return { eligible: false, reason: "alreadyUsed", pdAvailable: 0 };
+  }
+  if (consequenceApplied || damageState === "applied") {
+    return { eligible: false, reason: "alreadyApplied", pdAvailable: 0 };
+  }
+  if (!canAct) {
+    return { eligible: false, reason: "noPermission", pdAvailable: 0 };
+  }
+  const pdAvailable = Math.max(0, Math.trunc(Number(attackerActor?.system?.determination?.value ?? 0)));
+  const spendCheck = spendDeterminationPoints(pdAvailable, 1);
+  if (!spendCheck.allowed) {
+    return { eligible: false, reason: "insufficientPD", pdAvailable };
+  }
+  return { eligible: true, reason: null, pdAvailable };
+}
+
+/**
+ * Recalcula puramente o estado completo de um card de ataque após gastar 1 PD para rerrolar.
+ * Preserva todo o contexto original (arma, modificadores, Letalidade, alvo) e marca `pdUsed = true`.
+ * - Erro → Acerto: recalcula Shifts reais, bonusShifts (limitado pela Letalidade), crítico natural 6,6,
+ *   dano, LR/Golpe Debilitante/Guarda Alta e botões de aplicação.
+ * - Erro → Erro: atualiza faces/total/falha crítica 1,1, bloqueia nova rerrolagem por PD e preserva
+ *   Restaurar Guarda Alta quando o alvo está com Guarda Aberta.
+ */
+export function computeAttackPdRerollCardState({
+  card,
+  newAttackTotal,
+  newAttackFaces = [],
+  targetActor = null,
+  damageRollTotal = null,
+  damageFaces = [],
+  critDamageTotal = 0,
+  critDamageFaces = [],
+  damageBreakdown = null,
+  bonusDice = 1
+} = {}) {
+  const nextCard = structuredClone(card);
+  const natEval = evaluateNatural2d6Faces(newAttackFaces, { bonusDice });
+
+  const targetDefenseInfo = targetActor
+    ? resolveTargetDefense(targetActor, {
+        damageType: nextCard.damageType || "physical",
+        defenseOverride: nextCard.defenseOverride ?? null
+      })
+    : nextCard.targetDefenseInfo ?? null;
+  const targetThresholdsInfo = targetActor
+    ? resolveTargetThresholds(targetActor, {
+        damageType: nextCard.damageType || "physical",
+        weaponCategory: nextCard.weaponCategory || "firearm",
+        armorApplicable: nextCard.armorApplicable !== false
+      })
+    : nextCard.targetThresholdsInfo ?? null;
+
+  const effectiveLethality = nextCard.effectiveLethality ?? nextCard.maxShiftBonus ?? RULES.defaultLethality;
+  const hitInfo = calculateHit({
+    attackTotal: newAttackTotal,
+    targetDefense: targetDefenseInfo?.total ?? null,
+    lethality: effectiveLethality,
+    isNaturalFumble: natEval.isNaturalFumble
+  });
+
+  const targetGuardOpenOnMiss = Boolean(
+    targetActor
+    && hitInfo.hasTarget
+    && evaluateMissGuardRestoration({
+      hit: hitInfo.hit !== false,
+      targetGuardHigh: targetActor.system?.guard?.high !== false,
+      ignoreGuard: Boolean(targetActor.system?.guard?.ignoreGuard)
+    }).podeRestaurarGuarda
+  );
+
+  nextCard.attackFaces = Array.isArray(newAttackFaces) ? [...newAttackFaces] : [];
+  nextCard.attackTotal = Number(newAttackTotal) || 0;
+  nextCard.hitInfo = hitInfo;
+  nextCard.targetDefenseInfo = targetDefenseInfo;
+  nextCard.targetThresholdsInfo = targetThresholdsInfo;
+  nextCard.isNaturalCrit = natEval.isNaturalCrit;
+  nextCard.isNaturalFumble = natEval.isNaturalFumble;
+  nextCard.naturalCritMissed = Boolean(natEval.isNaturalCrit && hitInfo.hasTarget && hitInfo.hit === false);
+  nextCard.critBonusFormula = natEval.bonusFormula;
+  nextCard.targetGuardOpenOnMiss = targetGuardOpenOnMiss;
+  nextCard.pdUsed = true;
+  nextCard.pdRerolled = true;
+
+  if (targetActor) {
+    nextCard.targetStateSnapshot = buildTargetStateSnapshot(targetActor, {
+      damageType: nextCard.damageType || "physical",
+      weaponCategory: nextCard.weaponCategory || "firearm",
+      armorApplicable: nextCard.armorApplicable !== false
+    });
+  }
+
+  let damageCalc = null;
+  let consequencePreview = null;
+  let damageState = "notRolled";
+
+  if (hitInfo.hit === true && damageRollTotal !== null && damageRollTotal !== undefined) {
+    damageCalc = calculateDamage({
+      weaponRollTotal: damageRollTotal,
+      flatDamageBonus: nextCard.weaponFlatDamageBonus ?? 0,
+      shifts: hitInfo.shifts,
+      lethality: effectiveLethality,
+      surprise: false,
+      manifestationDamageBonus: nextCard.damageModsTotal ?? 0,
+      situationalDamageBonus: nextCard.situationalDamageBonus ?? 0,
+      critBonusTotal: Number(critDamageTotal) || 0
+    });
+    damageState = "damageRolled";
+    if (targetActor) {
+      consequencePreview = evaluateTargetConsequencePreview(targetActor, damageCalc.total, {
+        damageType: nextCard.damageType || "physical",
+        weaponCategory: nextCard.weaponCategory || "firearm",
+        armorApplicable: nextCard.armorApplicable !== false
+      });
+    }
+  }
+
+  const resolvedSummary = formatResolvedDamageSummary({
+    damageTotal: damageCalc?.total ?? null,
+    hasTarget: Boolean(nextCard.hasTarget),
+    hit: hitInfo.hit,
+    consequencePreview,
+    targetGuardOpenOnMiss
+  });
+
+  nextCard.damageState = damageState;
+  nextCard.hasDamage = Boolean(damageCalc);
+  nextCard.damageFaces = damageCalc ? [...damageFaces] : [];
+  nextCard.critDamageFaces = damageCalc ? [...critDamageFaces] : [];
+  nextCard.critDamageTotal = damageCalc ? (Number(critDamageTotal) || 0) : 0;
+  nextCard.damageCalc = damageCalc;
+  nextCard.damageBreakdown = damageCalc ? (Array.isArray(damageBreakdown) ? damageBreakdown : []) : [];
+  nextCard.consequencePreview = consequencePreview;
+  nextCard.resolvedSummary = resolvedSummary;
+  nextCard.isUntargetedDeferred = Boolean(!nextCard.hasTarget && !damageCalc);
+  nextCard.canRollDeferredDamage = Boolean(
+    !damageCalc && !natEval.isNaturalFumble && (!nextCard.hasTarget || hitInfo.hit === true)
+  );
+  nextCard.canApplyConsequence = Boolean(
+    nextCard.hasTarget && ((damageCalc && resolvedSummary.showApplyButton) || targetGuardOpenOnMiss)
+  );
+
+  return {
+    card: nextCard,
+    natEval,
+    hitInfo,
+    damageCalc,
+    consequencePreview,
+    resolvedSummary,
+    targetGuardOpenOnMiss
+  };
+}
+
+/**
+ * Registra query ponto-a-ponto Foundry v14 (CONFIG.queries) para que o dono do ator atacante
+ * possa executar "Rerrolar (1 PD)" mesmo quando a mensagem exige gravação autoritativa pelo GM.
+ */
+export function registerAttackPdRerollQuery() {
+  if (!CONFIG?.queries) return;
+  CONFIG.queries[ATTACK_PD_REROLL_QUERY_KEY] = async (payload = {}) => {
+    if (!game.user?.isGM) return { ok: false, reason: "gmOnly" };
+    const { messageId, userId } = payload;
+    const chatMessage = messageId ? game.messages?.get(messageId) : null;
+    if (!chatMessage) return { ok: false, reason: "missingMessage" };
+
+    const flags = chatMessage.flags?.[SYSTEM_ID] ?? {};
+    let attacker = null;
+    if (flags.actorUuid) {
+      const doc = await fromUuid(flags.actorUuid).catch(() => null);
+      attacker = doc?.actor ?? doc ?? null;
+    }
+    if (!attacker && flags.actorId) {
+      attacker = game.actors?.get(flags.actorId) ?? null;
+    }
+    if (!attacker) return { ok: false, reason: "missingAttacker" };
+
+    const requester = userId ? game.users?.get(userId) : null;
+    const authorized = Boolean(
+      !requester || requester.isGM || attacker.testUserPermission?.(requester, "OWNER")
+    );
+    if (!authorized) return { ok: false, reason: "noPermission" };
+
+    const res = await rerollMissedAttackWithDetermination(chatMessage);
+    return { ok: Boolean(res?.rerolled) };
+  };
+}
+
+/**
+ * Gasta 1 PD do ator atacante para rerrolar um ataque errado no MESMO ChatMessage (in-place):
+ * - Revalida !pdUsed, !applied, >= 1 PD e permissão com trava contra duplo clique.
+ * - Consome 1 PD via `spendDeterminationPoints` (determination.mjs).
+ * - Se acertar com alvo, rola automaticamente o dano (e +1d6 crítico se 6,6) e recalcula LR/Guarda/PV.
+ * - Atualiza o MESMO ChatMessage sem criar card duplicado.
+ */
+export async function rerollMissedAttackWithDetermination(chatMessage) {
+  if (!chatMessage) return null;
+  const flags = chatMessage.flags?.[SYSTEM_ID];
+  if (!flags || flags.cardType !== "attack" || !flags.attackCard) return null;
+
+  const lockKey = chatMessage.id;
+  if (attackPdRerollLocks.has(lockKey)) return null;
+
+  let attacker = null;
+  if (flags.actorUuid) {
+    try {
+      const doc = await fromUuid(flags.actorUuid);
+      attacker = doc?.actor ?? doc ?? null;
+    } catch {
+      attacker = null;
+    }
+  }
+  if (!attacker && flags.actorId) {
+    attacker = game.actors?.get(flags.actorId) ?? null;
+  }
+  if (!attacker) return null;
+
+  const canAct = Boolean(game.user?.isGM || attacker.isOwner);
+  const elig = evaluateAttackPdRerollEligibility({
+    attackerActor: attacker,
+    hitInfo: flags.attackCard.hitInfo ?? { hasTarget: Boolean(flags.attackCard.hasTarget), hit: flags.hit },
+    pdUsed: Boolean(flags.pdUsed || flags.pdRerolled || flags.attackCard.pdUsed),
+    damageState: flags.attackCard.damageState || flags.damageState || "notRolled",
+    consequenceApplied: Boolean(flags.consequenceApplied),
+    isNaturalFumble: Boolean(flags.isNaturalFumble || flags.attackCard.isNaturalFumble),
+    canAct
+  });
+
+  if (!elig.eligible) {
+    if (elig.reason === "alreadyUsed") {
+      ui.notifications.info(game.i18n.localize("ECHOES.PhaseD.alreadyRerolledPd"));
+    } else if (elig.reason === "insufficientPD") {
+      ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.insufficientPd"));
+    } else if (elig.reason === "noPermission") {
+      ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.cannotSpendOtherPd"));
+    } else if (elig.reason === "alreadyApplied") {
+      ui.notifications.info(game.i18n.localize("ECHOES.PhaseD.alreadyApplied"));
+    }
+    return null;
+  }
+
+  // Se o jogador é dono do atacante mas não pode editar o ChatMessage (ex.: criado pelo GM), delega via CONFIG.queries
+  if (!game.user.isGM && !chatMessage.isAuthor) {
+    const activeGM = game.users?.activeGM;
+    if (!activeGM) {
+      ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.cannotSpendOtherPd"));
+      return null;
+    }
+    attackPdRerollLocks.add(lockKey);
+    try {
+      const qRes = await activeGM.query(ATTACK_PD_REROLL_QUERY_KEY, {
+        messageId: chatMessage.id,
+        userId: game.user.id
+      });
+      return qRes?.ok ? { rerolled: true, message: chatMessage } : null;
+    } finally {
+      attackPdRerollLocks.delete(lockKey);
+    }
+  }
+
+  attackPdRerollLocks.add(lockKey);
+  try {
+    // Revalidação atômica após adquirir lock
+    const freshFlags = chatMessage.flags?.[SYSTEM_ID] ?? {};
+    const freshCard = freshFlags.attackCard;
+    if (
+      !freshCard
+      || freshFlags.pdUsed
+      || freshFlags.pdRerolled
+      || freshCard.pdUsed
+      || freshFlags.consequenceApplied
+      || freshCard.damageState === "applied"
+    ) {
+      return null;
+    }
+
+    const spend = spendDeterminationPoints(attacker.system?.determination?.value ?? 0, 1);
+    if (!spend.allowed) {
+      ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.insufficientPd"));
+      return null;
+    }
+
+    // Consome 1 PD do ator atacante
+    await attacker.update({ "system.determination.value": spend.next });
+
+    // Refaz a rolagem 2d6 + modificadores preservando a fórmula original do card
+    const attackFormula = freshCard.attackFormula || chatMessage.rolls?.[0]?.formula || "2d6";
+    const newAttackRoll = new foundry.dice.Roll(attackFormula);
+    await newAttackRoll.evaluate();
+    const newAttackFaces = extractDieFaces(newAttackRoll);
+    const bonusDice = getConfiguredNaturalCritBonusDice();
+    const natEval = evaluateNatural2d6Faces(newAttackFaces, { bonusDice });
+
+    // Resolve alvo original (priorizando token sintético se houver)
+    let targetActor = null;
+    if (freshCard.hasTarget) {
+      if (freshCard.targetTokenUuid) {
+        try {
+          const tokenDoc = await fromUuid(freshCard.targetTokenUuid);
+          targetActor = tokenDoc?.actor ?? null;
+        } catch {
+          targetActor = null;
+        }
+      }
+      if (!targetActor && freshCard.targetActorUuid) {
+        try {
+          const doc = await fromUuid(freshCard.targetActorUuid);
+          targetActor = doc?.actor ?? doc ?? null;
+        } catch {
+          targetActor = null;
+        }
+      }
+      if (!targetActor && freshCard.targetActorId) {
+        targetActor = game.actors?.get(freshCard.targetActorId) ?? null;
+      }
+    }
+
+    const targetDefenseInfo = targetActor
+      ? resolveTargetDefense(targetActor, {
+          damageType: freshCard.damageType || "physical",
+          defenseOverride: freshCard.defenseOverride ?? null
+        })
+      : freshCard.targetDefenseInfo ?? null;
+    const effectiveLethality = freshCard.effectiveLethality ?? freshCard.maxShiftBonus ?? RULES.defaultLethality;
+    const previewHit = calculateHit({
+      attackTotal: newAttackRoll.total,
+      targetDefense: targetDefenseInfo?.total ?? null,
+      lethality: effectiveLethality,
+      isNaturalFumble: natEval.isNaturalFumble
+    });
+
+    // Se o novo resultado ACERTAR com alvo, rola o dano (+ dado crítico se 6,6)
+    const nextRolls = [newAttackRoll];
+    let damageRoll = null;
+    let damageFaces = [];
+    let critDamageRoll = null;
+    let critDamageFaces = [];
+    let critDamageTotal = 0;
+    let damageBreakdown = [];
+
+    if (previewHit.hit === true && freshCard.hasTarget) {
+      const damageFormula = (freshCard.weaponDamageFormula || freshCard.damageFormula || "1d6").trim();
+      damageRoll = new foundry.dice.Roll(damageFormula);
+      await damageRoll.evaluate();
+      damageFaces = extractDieFaces(damageRoll);
+      nextRolls.push(damageRoll);
+
+      if (natEval.isNaturalCrit && natEval.bonusFormula) {
+        critDamageRoll = new foundry.dice.Roll(natEval.bonusFormula);
+        await critDamageRoll.evaluate();
+        critDamageFaces = extractDieFaces(critDamageRoll);
+        critDamageTotal = Number(critDamageRoll.total) || 0;
+        nextRolls.push(critDamageRoll);
+      }
+
+      const tempDamageCalc = calculateDamage({
+        weaponRollTotal: damageRoll.total,
+        flatDamageBonus: freshCard.weaponFlatDamageBonus ?? 0,
+        shifts: previewHit.shifts,
+        lethality: effectiveLethality,
+        surprise: false,
+        manifestationDamageBonus: freshCard.damageModsTotal ?? 0,
+        situationalDamageBonus: freshCard.situationalDamageBonus ?? 0,
+        critBonusTotal: critDamageTotal
+      });
+      damageBreakdown = buildDamageBreakdownEntries({
+        damageFormula,
+        damageCalc: tempDamageCalc,
+        hasTarget: true,
+        shifts: previewHit.shifts,
+        effectiveLethality,
+        baseLethality: freshCard.baseLethality ?? freshCard.baseShiftCap ?? RULES.defaultLethality,
+        lethalityBonus: freshCard.lethalityBonus ?? freshCard.shiftCapBonus ?? 0,
+        critBonusFormula: natEval.bonusFormula,
+        damageModsApplied: freshCard.damageModsApplied ?? []
+      });
+    }
+
+    const computed = computeAttackPdRerollCardState({
+      card: freshCard,
+      newAttackTotal: newAttackRoll.total,
+      newAttackFaces,
+      targetActor,
+      damageRollTotal: damageRoll ? damageRoll.total : null,
+      damageFaces,
+      critDamageTotal,
+      critDamageFaces,
+      damageBreakdown,
+      bonusDice
+    });
+
+    const updatedContent = await renderAttackCardContent(computed.card);
+    const nextFlags = foundry.utils.deepClone(freshFlags);
+    nextFlags.pdUsed = true;
+    nextFlags.pdRerolled = true;
+    nextFlags.hit = computed.hitInfo.hit;
+    nextFlags.shifts = computed.hitInfo.shifts;
+    nextFlags.naturalFaces = computed.natEval.naturalFaces;
+    nextFlags.isNaturalCrit = computed.natEval.isNaturalCrit;
+    nextFlags.isNaturalFumble = computed.natEval.isNaturalFumble;
+    nextFlags.critBonusFormula = computed.natEval.bonusFormula;
+    nextFlags.critDamageTotal = critDamageTotal;
+    nextFlags.damageTotal = computed.damageCalc?.total ?? null;
+    nextFlags.damageState = computed.card.damageState;
+    nextFlags.predictedTier = computed.consequencePreview?.tier ?? (computed.targetGuardOpenOnMiss ? "miss" : null);
+    nextFlags.predictedSeverity = computed.consequencePreview?.severity ?? (computed.targetGuardOpenOnMiss ? "miss" : null);
+    nextFlags.targetGuardOpenOnMiss = computed.targetGuardOpenOnMiss;
+    nextFlags.isCritical = Boolean(computed.consequencePreview?.isRupture || computed.consequencePreview?.isCritical);
+    nextFlags.attackCard = computed.card;
+
+    if (nextFlags.untargetedAttackSnapshot) {
+      nextFlags.untargetedAttackSnapshot = {
+        ...nextFlags.untargetedAttackSnapshot,
+        state: "ATTACK_ROLLED_UNTARGETED",
+        attackTotal: newAttackRoll.total,
+        naturalFaces: computed.natEval.naturalFaces,
+        isNaturalCrit: computed.natEval.isNaturalCrit,
+        isNaturalFumble: computed.natEval.isNaturalFumble,
+        critBonusFormula: computed.natEval.bonusFormula,
+        damageMessageId: null
+      };
+    }
+
+    await chatMessage.update({
+      content: updatedContent,
+      rolls: serializeRollsForChatUpdate(nextRolls),
+      "flags.echoes": nextFlags
+    });
+
+    return {
+      rerolled: true,
+      pdSpent: 1,
+      pdRemaining: spend.next,
+      hitInfo: computed.hitInfo,
+      damageCalc: computed.damageCalc,
+      message: chatMessage
+    };
+  } finally {
+    attackPdRerollLocks.delete(lockKey);
+  }
 }

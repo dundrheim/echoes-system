@@ -49,10 +49,14 @@ import {
 import {
   assignTargetToAttackCard,
   classifyDamageTier,
+  computeAttackPdRerollCardState,
   detectTargetStateDrift,
+  evaluateAttackPdRerollEligibility,
   evaluateMissGuardRestoration,
   formatResolvedDamageSummary,
   openLateTargetPickerDialog,
+  registerAttackPdRerollQuery,
+  rerollMissedAttackWithDetermination,
   resolveDamageImpact,
   resolveRecklessAttackChoice,
   rollAttackCardDamageInPlace,
@@ -260,6 +264,7 @@ Hooks.once("init", async () => {
   registerDuelBroadcastOpenHandler(() => openDuelArena());
   registerGuardRestoreQuery();
   registerDeathSaveCardQuery();
+  registerAttackPdRerollQuery();
 
   // Registro dos hooks Echoes v1.0 (G3): Menu Rerrolar (GM) no Chat + Drag-to-Hotbar de Armas
   registerChatRerollHook();
@@ -316,6 +321,9 @@ Hooks.once("init", async () => {
     openGmRerollHistoryDialog,
     rollAttackCardDamageInPlace,
     rollDeferredUntargetedDamage,
+    rerollMissedAttackWithDetermination,
+    evaluateAttackPdRerollEligibility,
+    computeAttackPdRerollCardState,
     assignTargetToAttackCard,
     openLateTargetPickerDialog,
     createAndAssignWeaponMacro,
@@ -537,6 +545,60 @@ Hooks.on("renderChatMessageHTML", (message, html) => {
           console.error("Echoes | Erro ao rerrolar com PD:", err);
           ui.notifications.error(err.message);
           rerollBtn.disabled = false;
+        }
+      });
+    }
+  }
+
+  // 2b. Botão "Rerrolar (1 PD)" em cards de ataque errado (mesmo ChatMessage in-place)
+  const rerollAttackPdBtn = html.querySelector('[data-action="rerollAttackWithPD"]');
+  if (rerollAttackPdBtn) {
+    let attackerActor = null;
+    if (flags.actorUuid && typeof fromUuidSync === "function") {
+      try {
+        const doc = fromUuidSync(flags.actorUuid);
+        attackerActor = doc?.actor ?? doc ?? null;
+      } catch {
+        attackerActor = null;
+      }
+    }
+    if (!attackerActor && flags.actorId) {
+      attackerActor = game.actors?.get(flags.actorId) ?? null;
+    }
+
+    const canAct = Boolean(game.user?.isGM || attackerActor?.isOwner);
+    const elig = evaluateAttackPdRerollEligibility({
+      attackerActor,
+      hitInfo: flags.attackCard?.hitInfo ?? { hasTarget: Boolean(flags.attackCard?.hasTarget), hit: flags.hit },
+      pdUsed: Boolean(flags.pdUsed || flags.pdRerolled || flags.attackCard?.pdUsed),
+      damageState: flags.attackCard?.damageState || flags.damageState || "notRolled",
+      consequenceApplied: Boolean(flags.consequenceApplied),
+      isNaturalFumble: Boolean(flags.isNaturalFumble || flags.attackCard?.isNaturalFumble),
+      canAct
+    });
+
+    if (!elig.eligible) {
+      const footer = rerollAttackPdBtn.closest(".echoes-chat-footer");
+      rerollAttackPdBtn.remove();
+      if (footer && !footer.querySelector("button, .echoes-chat-applied-banner, .echoes-chat-resolved-summary, .echoes-chat-muted-result")) {
+        footer.remove();
+      }
+    } else {
+      rerollAttackPdBtn.addEventListener("click", async (event) => {
+        event.preventDefault();
+        if (rerollAttackPdBtn.disabled) return;
+        rerollAttackPdBtn.disabled = true;
+        try {
+          const res = await rerollMissedAttackWithDetermination(message);
+          if (!res && !message.getFlag("echoes", "pdUsed") && !message.getFlag("echoes", "consequenceApplied")) {
+            rerollAttackPdBtn.disabled = false;
+          }
+        } catch (err) {
+          console.error("Echoes | Erro ao rerrolar ataque com PD:", err);
+          ui.notifications.error(err.message);
+          if (!message.getFlag("echoes", "pdUsed")) {
+            rerollAttackPdBtn.disabled = false;
+          }
         }
       });
     }

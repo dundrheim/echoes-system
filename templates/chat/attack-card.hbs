@@ -29,6 +29,11 @@
       {{#if surprise}}
         <span class="echoes-chat-tag is-alert" data-testid="chat-surprise-tag">{{localize "ECHOES.Combat.surprise"}} +4</span>
       {{/if}}
+      {{#if pdUsed}}
+        <span class="echoes-chat-tag echoes-pd-rerolled-tag" data-testid="chat-pd-rerolled-badge">
+          {{localize "ECHOES.V1.pdRerolledBadge"}}
+        </span>
+      {{/if}}
       {{#if hasGmReroll}}
         <span class="echoes-chat-tag echoes-gm-rerolled-tag" data-testid="chat-gm-rerolled-badge" title="{{localize 'ECHOES.V1.gmRerollInplaceTooltip'}}">
           {{localize "ECHOES.V1.gmRerollInplaceBadge"}}
@@ -251,37 +256,66 @@
         {{/if}}
       </div>
     </footer>
-  {{else if targetGuardOpenOnMiss}}
+  {{else if showMissActionsFooter}}
     <footer class="echoes-chat-footer" data-testid="chat-miss-guard-footer">
-      <div class="echoes-chat-resolved-summary is-neutral" data-testid="chat-resolved-damage-summary">
-        <strong>{{resolvedSummary.headline}}</strong>
-      </div>
-      {{#if isApplied}}
-        <div class="echoes-chat-applied-banner" data-testid="chat-damage-applied-banner">
-          <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
-          <span>{{localize "ECHOES.V1.cardState.applied"}}: <strong>{{appliedSummaryText}}</strong></span>
+      {{#if targetGuardOpenOnMiss}}
+        <div class="echoes-chat-resolved-summary is-neutral" data-testid="chat-resolved-damage-summary">
+          <strong>{{resolvedSummary.headline}}</strong>
         </div>
-        <button
-          type="button"
-          class="echoes-chat-apply-btn is-applied"
-          data-action="applyAttackConsequence"
-          data-testid="chat-apply-consequence"
-          disabled
-        >
-          <i class="fa-solid fa-check" aria-hidden="true"></i>
-          <span>{{localize "ECHOES.V1.cardState.applied"}}</span>
-        </button>
-      {{else if showApplyAction}}
-        <button
-          type="button"
-          class="echoes-chat-apply-btn is-active"
-          data-action="applyAttackConsequence"
-          data-testid="chat-apply-consequence"
-          title="{{localize 'ECHOES.V1.restoreGuardTooltip'}}"
-        >
-          <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
-          <span>{{localize "ECHOES.V1.restoreGuardBtn"}}</span>
-        </button>
+      {{/if}}
+      {{#if isNaturalFumble}}
+        {{#unless hasTarget}}
+          <span class="echoes-chat-muted-result" data-testid="chat-deferred-fumble-blocked">
+            {{localize "ECHOES.V1.deferredDamageFumbleBlocked"}}
+          </span>
+        {{/unless}}
+      {{/if}}
+      {{#if isApplied}}
+        {{#if targetGuardOpenOnMiss}}
+          <div class="echoes-chat-applied-banner" data-testid="chat-damage-applied-banner">
+            <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+            <span>{{localize "ECHOES.V1.cardState.applied"}}: <strong>{{appliedSummaryText}}</strong></span>
+          </div>
+          <button
+            type="button"
+            class="echoes-chat-apply-btn is-applied"
+            data-action="applyAttackConsequence"
+            data-testid="chat-apply-consequence"
+            disabled
+          >
+            <i class="fa-solid fa-check" aria-hidden="true"></i>
+            <span>{{localize "ECHOES.V1.cardState.applied"}}</span>
+          </button>
+        {{/if}}
+      {{else}}
+        <div class="echoes-chat-actions-row">
+          {{#if targetGuardOpenOnMiss}}
+            {{#if showApplyAction}}
+              <button
+                type="button"
+                class="echoes-chat-apply-btn is-active"
+                data-action="applyAttackConsequence"
+                data-testid="chat-apply-consequence"
+                title="{{localize 'ECHOES.V1.restoreGuardTooltip'}}"
+              >
+                <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+                <span>{{localize "ECHOES.V1.restoreGuardBtn"}}</span>
+              </button>
+            {{/if}}
+          {{/if}}
+          {{#if showRerollAttackPd}}
+            <button
+              type="button"
+              class="echoes-chat-apply-btn is-secondary"
+              data-action="rerollAttackWithPD"
+              data-testid="chat-reroll-attack-pd"
+              title="{{localize 'ECHOES.V1.rerollAttackPdTooltip'}}"
+            >
+              <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
+              <span>{{localize "ECHOES.V1.rerollAttackPdBtn"}}</span>
+            </button>
+          {{/if}}
+        </div>
       {{/if}}
     </footer>
   {{else if isNaturalFumble}}

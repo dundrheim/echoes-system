@@ -1227,7 +1227,10 @@
       "hpStepGmTooltip": "Clique esquerdo: PV atual | Clique direito (GM): ajustar PV máximo",
       "hpStepPlayerTooltip": "Ajustar PV atual",
       "hpModelCBreakdownTooltip": "PV: {value}/{max} (Base Modelo C: {base} · Dons: +{gift} · Ajuste GM: {gm})",
-      "restoreGuardTooltip": "Restaura a Guarda do alvo de Aberta para Alta neste mesmo card"
+      "restoreGuardTooltip": "Restaura a Guarda do alvo de Aberta para Alta neste mesmo card",
+      "rerollAttackPdBtn": "Rerrolar (1 PD)",
+      "rerollAttackPdTooltip": "Gasta 1 Ponto de Determinação para rerrolar este ataque neste mesmo card (máx. 1x por ataque)",
+      "pdRerolledBadge": "Rerrolado (1 PD)"
     },
     "PmCalculator": {
       "title": "Calculadora de PM Sugerido",
