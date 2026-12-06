@@ -813,12 +813,12 @@ export function shouldPromptPostDamageSequela(plan) {
 export function formatAppliedDamageSummary(plan, { sequelaRegistered = Boolean(plan?.createdSequela) } = {}) {
   const parts = [];
   if ((plan.effectiveTier === "debilitating" || plan.effectiveTier === "rupture") && plan.triggeredDowned) {
-    parts.push("Golpe Debilitante • Downed");
+    parts.push("Golpe Debilitante • Incapacitado");
   } else if (plan.pvLost > 0) {
     if (plan.isDebilitating) parts.push("Golpe Debilitante");
     parts.push(`−${plan.pvLost} PV (${plan.hpBefore} → ${plan.hpAfter}/${plan.hpMax})`);
     if (plan.guardRestored) parts.push("Guarda restaurada");
-    if (plan.triggeredDowned) parts.push("Downed");
+    if (plan.triggeredDowned) parts.push("Incapacitado");
   } else if (plan.guardOpened) {
     parts.push("Guarda aberta • −0 PV");
   } else if (plan.guardRestored) {

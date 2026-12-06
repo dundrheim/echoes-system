@@ -45,7 +45,7 @@ describe("Etapa 2 — Card Único de Ataque/Dano Resolvido e Detecção de Drift
       hit: true,
       consequencePreview: { isDebilitating: true, debilitatingThreshold: 24, pvLossPreview: 5 }
     });
-    expect(debilitating.headline).toBe("Dano: 24 • Golpe Debilitante (≥ 24) • Downed imediato");
+    expect(debilitating.headline).toBe("Dano: 24 • Golpe Debilitante (≥ 24) • Incapacitado imediato");
 
     const untargeted = formatResolvedDamageSummary({
       damageTotal: 12,

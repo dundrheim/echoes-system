@@ -69,7 +69,7 @@ describe("Melhorias incrementais — PV Base livre, Aplicação direta + Sequela
     expect(severeDowned.sequelas).toHaveLength(0);
     expect(shouldPromptPostDamageSequela(severeDowned)).toBe(true);
     expect(formatAppliedDamageSummary(severeDowned)).toContain("−2 PV (2 → 0/3)");
-    expect(formatAppliedDamageSummary(severeDowned)).toContain("Downed");
+    expect(formatAppliedDamageSummary(severeDowned)).toContain("Incapacitado");
     expect(formatAppliedDamageSummary(severeDowned, { sequelaRegistered: true })).toContain("Sequela registrada");
 
     // Maior sem cair (3 PV -> 2 PV): NÃO abre janela de Sequela
@@ -112,7 +112,7 @@ describe("Melhorias incrementais — PV Base livre, Aplicação direta + Sequela
     });
     expect(rupture.triggeredDowned).toBe(true);
     expect(shouldPromptPostDamageSequela(rupture)).toBe(true);
-    expect(formatAppliedDamageSummary(rupture)).toContain("Golpe Debilitante • Downed");
+    expect(formatAppliedDamageSummary(rupture)).toContain("Golpe Debilitante • Incapacitado");
 
     // Abrir Guarda: NÃO abre janela de Sequela
     const guardOpen = applyV1DamagePlan({

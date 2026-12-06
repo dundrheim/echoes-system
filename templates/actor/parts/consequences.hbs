@@ -112,49 +112,51 @@
       </button>
     </div>
 
-    <!-- Status Downed / Stabilized / Dead + Botão Death Save (ícone centralizado dentro da caixa) -->
+    <!-- Botão de Status (Ativo / Incapacitado / Morto) + Botão Death Save -->
     <div class="echoes-ds-action-wrap">
-      {{#if system.deathSaves.dead}}
-        <span class="echoes-badge echoes-badge-danger" data-testid="status-dead-badge">
-          {{localize "ECHOES.PhaseD.deadBadge"}}
-        </span>
-      {{else if system.deathSaves.stabilized}}
-        <span class="echoes-badge is-good" data-testid="status-stabilized-badge">
-          {{localize "ECHOES.PhaseD.stabilizedBadge"}}
-        </span>
-      {{else if system.downed.active}}
-        {{#if isGM}}
-          <button
-            type="button"
-            class="echoes-badge echoes-badge-danger echoes-downed-toggle is-active"
-            data-action="toggleDowned"
-            data-testid="status-downed-badge"
-            aria-pressed="true"
-            title="{{localize 'ECHOES.PhaseD.toggleDownedClearTooltip'}}"
+      {{#if isGM}}
+        <details class="echoes-status-menu" data-testid="actor-status-menu">
+          <summary
+            class="echoes-status-btn is-{{actorStatus.id}}"
+            data-testid="actor-status-btn"
+            data-status="{{actorStatus.id}}"
+            title="{{localize 'ECHOES.Status.gmMenuTooltip'}}"
           >
-            {{localize "ECHOES.Header.downed"}}{{#unless system.downed.lethal}} ({{localize "ECHOES.PhaseD.nonLethal"}}){{/unless}}
-          </button>
-        {{else}}
-          <span class="echoes-badge echoes-badge-danger" data-testid="status-downed-badge">
-            {{localize "ECHOES.Header.downed"}}{{#unless system.downed.lethal}} ({{localize "ECHOES.PhaseD.nonLethal"}}){{/unless}}
-          </span>
-        {{/if}}
-      {{else if isGM}}
-        <button
-          type="button"
-          class="echoes-badge echoes-downed-toggle"
-          data-action="toggleDowned"
-          data-testid="toggle-downed-btn"
-          aria-pressed="false"
-          title="{{localize 'ECHOES.PhaseD.toggleDownedMarkTooltip'}}"
+            <span class="echoes-status-dot" aria-hidden="true"></span>
+            <span>{{actorStatus.label}}</span>
+            <i class="fa-solid fa-caret-down echoes-status-caret" aria-hidden="true"></i>
+          </summary>
+          <div class="echoes-status-popover" role="menu" data-testid="actor-status-popover">
+            {{#each actorStatus.options as |opt|}}
+              <button
+                type="button"
+                role="menuitem"
+                class="echoes-status-option is-{{opt.id}} {{#if opt.selected}}is-selected{{/if}}"
+                data-action="setActorStatus"
+                data-status="{{opt.id}}"
+                data-testid="status-option-{{opt.id}}"
+              >
+                <span class="echoes-status-dot" aria-hidden="true"></span>
+                <span>{{opt.label}}</span>
+              </button>
+            {{/each}}
+          </div>
+        </details>
+      {{else}}
+        <span
+          class="echoes-status-btn is-{{actorStatus.id}} is-readonly"
+          data-testid="actor-status-badge"
+          data-status="{{actorStatus.id}}"
+          title="{{localize 'ECHOES.Status.readonlyTooltip'}}"
         >
-          {{localize "ECHOES.Header.downed"}}
-        </button>
+          <span class="echoes-status-dot" aria-hidden="true"></span>
+          <span>{{actorStatus.label}}</span>
+        </span>
       {{/if}}
 
       <button
         type="button"
-        class="echoes-btn {{#if system.downed.active}}echoes-btn-primary{{else}}echoes-btn-secondary{{/if}} echoes-death-save-trigger"
+        class="echoes-btn {{#if actorStatus.isIncapacitated}}echoes-btn-primary{{else}}echoes-btn-secondary{{/if}} echoes-death-save-trigger"
         data-action="openDeathSave"
         data-testid="open-death-save"
         title="{{localize 'ECHOES.PhaseD.openDeathSaveTooltip'}}"

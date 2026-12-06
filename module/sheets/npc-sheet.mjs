@@ -12,7 +12,12 @@ import {
   openResolveCriticalInjuryDialog
 } from "../services/consequences.mjs";
 import { openLegacyHpMigrationWizard } from "../services/migrations.mjs";
-import { rollDeathSaveToChat, toggleActorDowned } from "../services/death-saves.mjs";
+import {
+  buildActorStatusView,
+  rollDeathSaveToChat,
+  setActorStatus,
+  toggleActorDowned
+} from "../services/death-saves.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
@@ -56,6 +61,7 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       recoverConsequence: EchoesNpcSheet.#onRecoverConsequence,
       recoverAllConsequences: EchoesNpcSheet.#onRecoverAllConsequences,
       openDeathSave: EchoesNpcSheet.#onOpenDeathSave,
+      setActorStatus: EchoesNpcSheet.#onSetActorStatus,
       toggleDowned: EchoesNpcSheet.#onToggleDowned,
       resolveCriticalInjury: EchoesNpcSheet.#onResolveCriticalInjury,
       addBonusCheck: EchoesNpcSheet.#onAddBonusCheck,
@@ -203,8 +209,11 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     });
 
     context.hasOccupiedConsequence = context.sequelaList.length > 0 || context.consequenceSlots.some((s) => s.occupied);
+    context.actorStatus = buildActorStatusView(system);
     context.hasDeathSaveMarks = Boolean(
       system.downed?.active
+      || system.deathSaves?.dead
+      || system.deathSaves?.stabilized
       || (Number(system.deathSaves?.successes) || 0) > 0
       || (Number(system.deathSaves?.failures) || 0) > 0
     );
@@ -550,6 +559,15 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   static async #onOpenDeathSave() {
     if (this.document.limited) return;
     await rollDeathSaveToChat(this.document);
+  }
+
+  static async #onSetActorStatus(event, target) {
+    if (!game.user.isGM || this.document.limited) return;
+    const nextStatus = target.dataset.status;
+    if (!nextStatus) return;
+    const menu = target.closest("details");
+    if (menu) menu.open = false;
+    await setActorStatus(this.document, nextStatus);
   }
 
   static async #onToggleDowned() {

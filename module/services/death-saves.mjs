@@ -374,7 +374,13 @@ export async function registerDeathSaveCardResult(message) {
       return null;
     }
 
-    await actor.update({ "system.deathSaves": applied.next });
+    const actorUpdate = { "system.deathSaves": applied.next };
+    if (applied.next.dead) {
+      actorUpdate["system.downed.active"] = true;
+    } else if (applied.next.stabilized) {
+      actorUpdate["system.downed.active"] = true;
+    }
+    await actor.update(actorUpdate);
 
     const displayName = resolveLiveDisplayName({ actor, token: actor.token, fallback: flags.actorName || actor.name });
     const hasGmReroll = Array.isArray(flags.gmRerollHistory) && flags.gmRerollHistory.length > 0;
@@ -725,8 +731,11 @@ export async function openMedicineStabilizeDialog(patientActor) {
   await roll.evaluate();
 
   const evalRes = evaluateMedicineStabilize({ total: roll.total });
-  if (evalRes.stabilized && (game.user.isGM || patientActor.isOwner)) {
-    await patientActor.update({ "system.deathSaves.stabilized": true });
+  if (evalRes.stabilized && !patientActor.system?.deathSaves?.dead && (game.user.isGM || patientActor.isOwner)) {
+    await patientActor.update({
+      "system.deathSaves.stabilized": true,
+      "system.downed.active": true
+    });
   }
 
   const faces = [];
@@ -866,17 +875,107 @@ export async function openDeathSavePanel(actor) {
     return openMedicineStabilizeDialog(actor);
   }
   if (action === "toggleDowned" && game.user.isGM) {
-    const update = buildToggleDownedUpdate(downed);
-    if (downed.active) {
+    const nextStatus = resolveActorStatus(actor.system) === "active" ? "incapacitated" : "active";
+    const update = buildActorStatusUpdate(nextStatus, actor.system);
+    if (nextStatus === "active") {
       update["system.deathSaves"] = { successes: 0, failures: 0, stabilized: false, dead: false };
     }
-    await actor.update(update);
+    await actor.update(update, { echoesManualStatusChange: true });
   }
   return null;
 }
 
+export const ACTOR_STATUS_IDS = Object.freeze(["active", "incapacitated", "dead"]);
+
 /**
- * Monta o update de alternância manual do estado Downed sem alterar PV nem Death Saves.
+ * Fonte única de verdade para o status do personagem a partir do estado persistido
+ * (`deathSaves.dead`, `downed.active`, `deathSaves.stabilized`).
+ * Precedência: dead > incapacitated > active.
+ */
+export function resolveActorStatus(system = {}) {
+  if (system?.deathSaves?.dead) return "dead";
+  if (system?.downed?.active || system?.deathSaves?.stabilized) return "incapacitated";
+  return "active";
+}
+
+/**
+ * Monta o update atômico para alterar manualmente o status do ator para
+ * `active`, `incapacitated` ou `dead`, preservando compatibilidade com `system.downed`
+ * e sem alterar PV automaticamente.
+ */
+export function buildActorStatusUpdate(targetStatus, currentSystem = {}) {
+  if (!ACTOR_STATUS_IDS.includes(targetStatus)) {
+    throw new RangeError(`Status de personagem inválido: ${targetStatus}`);
+  }
+  const currentDowned = currentSystem?.downed ?? {};
+
+  if (targetStatus === "active") {
+    return {
+      "system.downed": { active: false, lethal: false, reason: "", cause: "", eventId: "" },
+      "system.deathSaves.dead": false,
+      "system.deathSaves.stabilized": false
+    };
+  }
+
+  if (targetStatus === "incapacitated") {
+    const wasActive = Boolean(currentDowned?.active);
+    return {
+      "system.downed": {
+        active: true,
+        lethal: wasActive ? Boolean(currentDowned.lethal) : true,
+        reason: (wasActive && currentDowned.reason) ? String(currentDowned.reason) : "manual",
+        cause: (wasActive && currentDowned.cause) ? String(currentDowned.cause) : "manual",
+        eventId: String(currentDowned.eventId ?? "")
+      },
+      "system.deathSaves.dead": false
+    };
+  }
+
+  return {
+    "system.downed": {
+      active: true,
+      lethal: true,
+      reason: String(currentDowned.reason || "dead"),
+      cause: String(currentDowned.cause || "dead"),
+      eventId: String(currentDowned.eventId ?? "")
+    },
+    "system.deathSaves.dead": true,
+    "system.deathSaves.stabilized": false
+  };
+}
+
+/**
+ * Constrói o view model de status para renderização nas fichas PC e NPC.
+ */
+export function buildActorStatusView(system = {}) {
+  const id = resolveActorStatus(system);
+  return {
+    id,
+    label: game.i18n.localize(`ECHOES.Status.${id}`),
+    isActive: id === "active",
+    isIncapacitated: id === "incapacitated",
+    isDead: id === "dead",
+    options: ACTOR_STATUS_IDS.map((optId) => ({
+      id: optId,
+      label: game.i18n.localize(`ECHOES.Status.${optId}`),
+      selected: optId === id
+    }))
+  };
+}
+
+/**
+ * Aplica alteração manual de status do personagem (restrita ao GM),
+ * sincronizada automaticamente via document.update.
+ */
+export async function setActorStatus(actor, nextStatus) {
+  if (!actor || !game.user?.isGM || !ACTOR_STATUS_IDS.includes(nextStatus)) return null;
+  const update = buildActorStatusUpdate(nextStatus, actor.system);
+  await actor.update(update, { echoesManualStatusChange: true });
+  return nextStatus;
+}
+
+/**
+ * Compatibilidade: alterna apenas `system.downed` sem alterar PV nem Death Saves.
  */
 export function buildToggleDownedUpdate(downed = {}) {
   if (downed?.active) {
@@ -889,12 +988,8 @@ export function buildToggleDownedUpdate(downed = {}) {
   };
 }
 
-/**
- * Alterna manualmente o estado Downed de um ator (restrito ao GM), sem modificar PV ou Death Saves.
- */
 export async function toggleActorDowned(actor) {
   if (!actor || !game.user?.isGM) return null;
-  const update = buildToggleDownedUpdate(actor.system?.downed);
-  await actor.update(update);
-  return update["system.downed"];
+  const nextStatus = resolveActorStatus(actor.system) === "active" ? "incapacitated" : "active";
+  return setActorStatus(actor, nextStatus);
 }

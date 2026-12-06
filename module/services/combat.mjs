@@ -1787,18 +1787,18 @@ export function formatResolvedDamageSummary({
       ? `Golpe Debilitante (≥ ${consequencePreview.debilitatingThreshold})`
       : "Golpe Debilitante";
     return {
-      headline: `Dano: ${dmg} • ${debLabel} • Downed imediato`,
+      headline: `Dano: ${dmg} • ${debLabel} • Incapacitado imediato`,
       tone: "critical",
       pvLoss,
       requiresSequelaPrompt: true,
       showApplyButton: true,
-      applyButtonLabel: "Aplicar Golpe Debilitante (Downed)",
+      applyButtonLabel: "Aplicar Golpe Debilitante (Incapacitado)",
       applyButtonIcon: "fa-solid fa-skull"
     };
   }
 
   if (isDebilitating && hasSupernaturalResilience) {
-    const downedSuffix = consequencePreview.triggersImmediateDowned ? " • Downed" : "";
+    const downedSuffix = consequencePreview.triggersImmediateDowned ? " • Incapacitado" : "";
     return {
       headline: `Dano: ${dmg} • Golpe Debilitante (Resiliência Sobrenatural) • −${pvLoss} PV • Sequela${downedSuffix}`,
       tone: "severe",
@@ -1824,7 +1824,7 @@ export function formatResolvedDamageSummary({
 
   if (pvLoss > 0) {
     const seqTag = triggersSequela ? " • Sequela" : "";
-    const downedTag = consequencePreview.triggersImmediateDowned ? " • Downed" : "";
+    const downedTag = consequencePreview.triggersImmediateDowned ? " • Incapacitado" : "";
     return {
       headline: `Dano: ${dmg} • −${pvLoss} PV${seqTag}${downedTag}`,
       tone: triggersSequela ? "severe" : "major",

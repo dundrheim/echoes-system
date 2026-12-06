@@ -24,7 +24,12 @@ import {
   openResolveCriticalInjuryDialog
 } from "../services/consequences.mjs";
 import { openLegacyHpMigrationWizard } from "../services/migrations.mjs";
-import { rollDeathSaveToChat, toggleActorDowned } from "../services/death-saves.mjs";
+import {
+  buildActorStatusView,
+  rollDeathSaveToChat,
+  setActorStatus,
+  toggleActorDowned
+} from "../services/death-saves.mjs";
 import { openDeterminationDialog } from "../services/determination.mjs";
 import {
   classifyManifestationActivation,
@@ -116,6 +121,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       recoverConsequence: EchoesCharacterSheet.#onRecoverConsequence,
       recoverAllConsequences: EchoesCharacterSheet.#onRecoverAllConsequences,
       openDeathSave: EchoesCharacterSheet.#onOpenDeathSave,
+      setActorStatus: EchoesCharacterSheet.#onSetActorStatus,
       toggleDowned: EchoesCharacterSheet.#onToggleDowned,
       resolveCriticalInjury: EchoesCharacterSheet.#onResolveCriticalInjury,
       toggleGiftExpand: EchoesCharacterSheet.#onToggleGiftExpand,
@@ -328,8 +334,11 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     });
 
     context.hasOccupiedConsequence = context.sequelaList.length > 0 || context.consequenceSlots.some((s) => s.occupied);
+    context.actorStatus = buildActorStatusView(system);
     context.hasDeathSaveMarks = Boolean(
       system.downed?.active
+      || system.deathSaves?.dead
+      || system.deathSaves?.stabilized
       || (Number(system.deathSaves?.successes) || 0) > 0
       || (Number(system.deathSaves?.failures) || 0) > 0
     );
@@ -1254,6 +1263,15 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
   static async #onOpenDeathSave() {
     if (this.document.limited) return;
     await rollDeathSaveToChat(this.document);
+  }
+
+  static async #onSetActorStatus(event, target) {
+    if (!game.user.isGM || this.document.limited) return;
+    const nextStatus = target.dataset.status;
+    if (!nextStatus) return;
+    const menu = target.closest("details");
+    if (menu) menu.open = false;
+    await setActorStatus(this.document, nextStatus);
   }
 
   static async #onToggleDowned() {

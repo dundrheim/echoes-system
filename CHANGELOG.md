@@ -2,6 +2,13 @@
 
 Todas as alterações notáveis no sistema **Echoes** para Foundry VTT serão documentadas neste arquivo.
 
+## [2.0.3] — Hotfix: Gerenciamento de Status do Personagem (Foundry VTT v14)
+
+### Corrigido e Adicionado
+- **Botão unificado de Status na ficha (`Ativo` / `Incapacitado` / `Morto`):** substituído o antigo indicador de `Downed` acima do botão `Death Save` (`templates/actor/parts/consequences.hbs`) por um botão de status com diferenciação visual intuitiva (verde `Ativo`, âmbar `Incapacitado`, vermelho `Morto`). O GM altera o status via menu compacto com sincronização imediata entre clientes; jogadores têm visualização somente leitura.
+- **Fonte única de verdade e automações (`resolveActorStatus`, `buildActorStatusUpdate`, `setActorStatus` em `module/services/death-saves.mjs` + `EchoesActor._preUpdate`):** atingir `0 PV` ou sofrer Golpe Debilitante marca `Incapacitado`; acumular 3 falhas em Death Saves marca `Morto`; estabilizar por Death Saves ou Medicina mantém `Incapacitado`; personagens em `Morto` não retornam automaticamente a `Incapacitado` ou `Ativo` ao receber dano, cura ou alterações de PV, preservando autoridade manual do GM sobre qualquer estado e compatibilidade total com `system.downed`.
+- **Substituição de referências visíveis de `Downed` por `Incapacitado`:** textos de interface, tooltips e resumos de dano em `pt-BR` atualizados de `Downed` para `Incapacitado` preservando chaves e dados internos existentes.
+
 ## [2.0.2] — Hotfix: Controle Manual de Downed pelo GM (Foundry VTT v14)
 
 ### Corrigido e Adicionado

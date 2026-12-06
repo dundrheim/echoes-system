@@ -254,28 +254,129 @@
   color: #ffffff;
 }
 
-.echoes-sheet button.echoes-downed-toggle {
-  width: auto;
-  min-height: 0;
-  height: auto;
-  margin: 0;
+/* Botão e menu compacto de Status do Personagem (Ativo / Incapacitado / Morto) */
+.echoes-sheet .echoes-status-menu {
+  position: relative;
+  display: inline-block;
+}
+
+.echoes-sheet .echoes-status-menu > summary {
+  list-style: none;
+}
+
+.echoes-sheet .echoes-status-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.echoes-sheet .echoes-status-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: var(--e-radius);
+  font-size: 0.74rem;
+  font-weight: 700;
   line-height: 1.25;
+  border: 1px solid var(--e-line-strong);
+  background: var(--e-surface-raised);
+  color: var(--e-text);
+  user-select: none;
+  white-space: nowrap;
   cursor: pointer;
   transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
 }
 
-.echoes-sheet button.echoes-downed-toggle:not(.is-active) {
-  color: var(--e-text-muted);
-  border-style: dashed;
+.echoes-sheet .echoes-status-btn.is-readonly {
+  cursor: default;
 }
 
-.echoes-sheet button.echoes-downed-toggle:hover {
+.echoes-sheet .echoes-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: currentColor;
+}
+
+.echoes-sheet .echoes-status-caret {
+  font-size: 0.68rem;
+  opacity: 0.75;
+}
+
+.echoes-sheet .echoes-status-btn.is-active {
+  background: rgba(105, 182, 154, 0.14);
+  border-color: var(--e-good);
+  color: var(--e-good);
+}
+
+.echoes-sheet .echoes-status-btn.is-incapacitated {
+  background: rgba(216, 161, 95, 0.16);
+  border-color: var(--e-warning);
+  color: var(--e-warning);
+}
+
+.echoes-sheet .echoes-status-btn.is-dead {
+  background: var(--e-red-dark);
   border-color: var(--e-red-bright);
   color: #ffffff;
 }
 
-.echoes-sheet button.echoes-downed-toggle:not(.is-active):hover {
-  background: var(--e-red-soft);
+.echoes-sheet .echoes-status-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 60;
+  min-width: 132px;
+  padding: 4px;
+  border-radius: var(--e-radius);
+  background: var(--e-surface);
+  border: 1px solid var(--e-line-strong);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.echoes-sheet .echoes-status-option {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 0;
+  height: auto;
+  margin: 0;
+  padding: 5px 8px;
+  border-radius: var(--e-radius);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--e-text);
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+}
+
+.echoes-sheet .echoes-status-option:hover {
+  background: var(--e-surface-hover);
+}
+
+.echoes-sheet .echoes-status-option.is-active .echoes-status-dot {
+  color: var(--e-good);
+}
+
+.echoes-sheet .echoes-status-option.is-incapacitated .echoes-status-dot {
+  color: var(--e-warning);
+}
+
+.echoes-sheet .echoes-status-option.is-dead .echoes-status-dot {
+  color: var(--e-red-bright);
+}
+
+.echoes-sheet .echoes-status-option.is-selected {
+  background: var(--e-surface-raised);
+  border-color: var(--e-line-strong);
 }
 
 .echoes-sheet .echoes-subsection-head {
