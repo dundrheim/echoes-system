@@ -103,7 +103,7 @@ describe("Echoes v2.0.1 — 7.1.1 Modelo C de PV Máximo", () => {
   });
 
   it("migração v2.0.1 inicializa pvGmBonus=0, faz clamp se pv.value > novoMax sem curar, e preserva NPCs", () => {
-    expect(SYSTEM_VERSION).toBe("2.0.5");
+    expect(SYSTEM_VERSION).toBe("2.1.0");
     expect(SCHEMA_VERSION).toBe(5);
 
     // PC da v2.0 com Fís 0 + Esp 0 (novoMax 4) e 5/5 PV -> clamp para 4, pvGmBonus = 0

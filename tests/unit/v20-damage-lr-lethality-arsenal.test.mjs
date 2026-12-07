@@ -356,7 +356,7 @@ describe("Echoes v2.0 — Arsenal v2.0 (15 armas) e Migrações Idempotentes", (
   });
 
   it("migra PCs v1.1 sem sobrescrever PV (3 PV preservado), NPCs (major -> lr), Manifestações e Armas custom/oficiais com idempotência", () => {
-    expect(SYSTEM_VERSION).toBe("2.0.5");
+    expect(SYSTEM_VERSION).toBe("2.1.0");
     expect(SCHEMA_VERSION).toBe(5);
 
     // 1. PC existente da v1.1 com 3 PV -> mantém 3 PV (não cura!), inicializa pvGmBonus=0 e atualiza schemaVersion para 5

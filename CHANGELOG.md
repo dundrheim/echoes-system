@@ -2,6 +2,20 @@
 
 Todas as alterações notáveis no sistema **Echoes** para Foundry VTT serão documentadas neste arquivo.
 
+## [2.1.0] — Melhorias de Dons, Manifestações e Armas (Foundry VTT v14)
+
+### Adicionado e Alterado
+- **Amplificar Teste aplicado a armas (`module/services/combat.mjs`, `module/ui/dialogs.mjs`, `templates/dialogs/attack.hbs`):** o diálogo de ataque exibe checkboxes individuais para Manifestações ativas e elegíveis com **Amplificar Teste** (nome e bônus), reutilizando `collectActiveManifestationModifiers` e `resolveStackedModifiers`, com deduplicação por `sourceId` para impedir aplicação dupla (automática + manual), atualização ao vivo da prévia e composição no card de chat.
+- **Bônus de Ataque individual por arma (`module/data/item-weapon.mjs`, `module/services/combat.mjs`, `templates/item/weapon.hbs`):** campo numérico inteiro **Bônus de Ataque** (padrão `0`, positivo ou negativo, fallback `0` para armas legadas) aplicado automaticamente na rolagem de acerto de PCs e na prévia/composição do ataque (preservando bônus pronto de NPCs, macros e rerrolagens, sem alterar dano, Letalidade ou Defesa).
+- **Intensidade personalizada em Manifestações (`module/services/effects-catalog.mjs`, `module/sheets/item-sheet.mjs`, `templates/item/manifestation.hbs`):** campo numérico editável exibido condicionalmente quando `Personalizada` está selecionada, sem teto artificial, com validação contra entradas inválidas, integração nos efeitos numéricos e aviso explícito na calculadora de PM quando não houver regra automática de custo (preservando definição manual do GM).
+- **Consolidação de Ativação e Duração (`module/constants.mjs`, `module/data/item-manifestation.mjs`, `module/services/gifts.mjs`):**
+  - **Ativação:** mantidas `action` (Ação Principal), `movement` (Movimento), `reaction` (Reação) e `passive` (Passiva); consolidadas via aliases compatíveis `free` → `passive`, `automatic` → `passive` e `special` → `action` (mesmo comportamento e custo PM).
+  - **Duração:** mantidas `instant`, `round`, `scene`, `sustained`, `permanent` e `custom`; consolidadas via aliases compatíveis `continuous` → `permanent`, `extended` → `permanent` e `instantaneous` → `instant` (mesmo custo PM).
+- **Expansão individual de Manifestações na ficha (`module/sheets/character-sheet.mjs`, `templates/actor/parts/character-gifts.hbs`, `styles/actor-character.css`):** botão discreto de expandir/recolher em cada Manifestação (recolhida por padrão, independente, preservada em re-renders via `#expandedManifestations`), exibindo descrição completa, efeitos, intensidade, alcance, área, ativação, duração, controle, versatilidade, limitações e preço sem alterar a densidade da aba Dons.
+
+### Corrigido
+- **Calculadora de PM reativa (`module/services/gifts.mjs`, `module/sheets/item-sheet.mjs`, `templates/item/manifestation.hbs`):** restaurada a atualização imediata do custo sugerido e do detalhamento em `input`/`change` via `#refreshPmCalculatorFromDom`, corrigido o travamento em `0 PM` quando parâmetros eram editados sem efeitos selecionados e eliminada a sobreposição silenciosa entre `system.activation` e `system.dimensions.activation`, preservando custos personalizados pelo GM.
+
 ## [Unreleased] — Revisão Visual Tactical Intelligence & Ataque Adicional Livre
 
 ### Adicionado e Alterado
