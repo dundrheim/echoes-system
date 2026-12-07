@@ -8,6 +8,12 @@ Todas as alterações notáveis no sistema **Echoes** para Foundry VTT serão do
 - **Design System Tactical Intelligence (Etapas 1–7):** fontes locais offline `IBM Plex Sans` e `IBM Plex Mono` em `assets/fonts/`, tokens refinados em `styles/variables.css`, cantoneiras técnicas `6px`, PV segmentado `24×16px` com `Recuperar PV` à esquerda de `−/+`, Radar no topo na aba `Atributos e Skills` com preservação de scroll em `stepStat`, LR exibindo apenas valor vermelho de Golpe Debilitante com tooltip, Inventário com `"Arma Curta"`/`"Arma Longa"` e CTA vermelho reservado para `Atacar`, ficha NPC compacta, folhas de Item (`DIM-06`), cards de chat com rastreador visual Zero-JS de Death Save, Arena de Duelos com topbar separada e barras calibradas `10 Momentum`, Painel Tático (`TURNO ATIVO`) e diálogos `DialogV2` unificados.
 - **Ataque Adicional sem limite de usos na ficha:** removidos os bloqueios de usos por cena e por turno de `extraAttack`, mantendo penalidade `-2` no acerto, custos de referência em PM e bloqueios de contexto (Reação, AoO, Duelo, Ataque em Área).
 
+## [2.0.5] — Hotfix: Compactação do Bloco de Status no Cabeçalho da Ficha (Foundry VTT v14)
+
+### Corrigido
+- **Restauração da altura compacta do cabeçalho (`templates/actor/parts/consequences.hbs`, `styles/actor-character.css`, `styles/base.css`, `styles/actor-npc.css`, `lang/pt-BR.json`):** removida a terceira linha reservada aos contadores de Death Saves (`.echoes-ds-mini-tracker`), mantendo exatamente duas linhas no bloco (`Status` + `Death Save`) com largura (`136px`) e altura idênticas nos estados `Ativo`, `Incapacitado` e `Morto`, sem aumentar a altura dos cards de Defesas, LR, PV ou Guarda.
+- **Contadores horizontais inline no botão Death Save quando `Incapacitado`:** no estado `Incapacitado`, o texto do botão `Death Save` é substituído pelos contadores horizontais de sucessos e falhas (`✓ X/3` e `✕ Y/3`), preservando o destaque vermelho primário, a ação de rolagem `1d20` e um tooltip descritivo identificando os contadores e a ação.
+
 ## [2.0.4] — Hotfix: Estabilização do Layout do Cabeçalho da Ficha (Foundry VTT v14)
 
 ### Corrigido

@@ -752,6 +752,7 @@
       "recoverAllTitle": "Recuperar Consequências",
       "recoverAllConfirm": "Recuperar as {count} consequência(s) ocupada(s) de {name}? Os textos serão arquivados.",
       "openDeathSaveTooltip": "Rolar Death Save (1d20) diretamente no chat",
+      "openDeathSaveCountersTooltip": "Death Save — Sucessos: {successes}/3 · Falhas: {failures}/3 — Clique para rolar 1d20 no chat",
       "deadBadge": "MORTO",
       "stabilizedBadge": "ESTABILIZADO",
       "consciousBadge": "CONSCIENTE",

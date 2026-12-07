@@ -211,9 +211,8 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 4px;
+  gap: 2px;
   min-width: 0;
-  min-height: 68px;
 }
 
 .echoes-character-sheet .echoes-metric-card.is-lr {
@@ -223,9 +222,9 @@
 .echoes-character-sheet .echoes-metric-head {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
-  min-height: 28px;
+  min-height: 25px;
 }
 
 .echoes-character-sheet .echoes-metric-val-row {
@@ -508,7 +507,7 @@
   color: #f6ced3;
 }
 
-/* Status do Personagem + Botão Death Save + Mini-Tracker Visual (Ajuste #4) */
+/* Status do Personagem + Botão Death Save (2 linhas fixas, sem 3ª linha de contadores) */
 .echoes-ds-action-wrap {
   display: flex;
   flex-direction: column;
@@ -526,9 +525,10 @@
 
 .echoes-sheet .echoes-death-save-trigger,
 .echoes-death-save-trigger {
-  height: auto;
+  width: 100%;
+  height: 34px;
   min-height: 34px;
-  padding: 6px 10px;
+  padding: 0 8px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -540,7 +540,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   font-size: 12px;
   line-height: 1.1;
 }
@@ -554,62 +554,40 @@
   flex-shrink: 0;
 }
 
-/* Rastreador visual Zero-JS (pips 10×5px) abaixo do botão Death Save — sem mutar .echoes-ds-pip */
-.echoes-ds-mini-tracker {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 4px 6px;
-  border-radius: var(--e-radius);
-  background: var(--e-bg);
-  border: 1px solid var(--e-line);
-}
-
-.echoes-ds-mini-tracker.is-hidden {
-  visibility: hidden;
-  pointer-events: none;
-}
-
-.echoes-ds-mini-row {
-  display: flex;
+/* Contadores horizontais de Death Saves dentro do próprio botão quando Incapacitado */
+.echoes-ds-inline-counters {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  gap: 4px;
 }
 
-.echoes-ds-mini-label {
-  font-family: var(--e-font-mono);
-  font-size: 9.5px;
-  color: var(--e-muted);
-}
-
-.echoes-ds-bars {
+.echoes-ds-inline-count {
   display: inline-flex;
   align-items: center;
   gap: 3px;
+  padding: 2px 5px;
+  border-radius: 2px;
+  background: rgba(11, 13, 18, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  font-family: var(--e-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: #ffffff;
 }
 
-.echoes-ds-bar {
-  display: inline-block;
-  width: 10px;
-  height: 5px;
-  border-radius: 1px;
-  border: 1px solid var(--e-line-strong);
-  background: transparent;
+.echoes-ds-inline-count i {
+  font-size: 9.5px;
+  line-height: 1;
 }
 
-.echoes-ds-bars.is-suc[data-filled="1"] > .echoes-ds-bar:nth-child(-n+1),
-.echoes-ds-bars.is-suc[data-filled="2"] > .echoes-ds-bar:nth-child(-n+2),
-.echoes-ds-bars.is-suc[data-filled="3"] > .echoes-ds-bar:nth-child(-n+3) {
-  background: var(--e-good);
-  border-color: var(--e-good);
+.echoes-ds-inline-count.is-suc i {
+  color: var(--e-good);
 }
 
-.echoes-ds-bars.is-fail[data-filled="1"] > .echoes-ds-bar:nth-child(-n+1),
-.echoes-ds-bars.is-fail[data-filled="2"] > .echoes-ds-bar:nth-child(-n+2),
-.echoes-ds-bars.is-fail[data-filled="3"] > .echoes-ds-bar:nth-child(-n+3) {
-  background: var(--e-red-bright);
-  border-color: var(--e-red-bright);
+.echoes-ds-inline-count.is-fail i {
+  color: #ff808e;
 }
 
 /* Sequelas Ativas */

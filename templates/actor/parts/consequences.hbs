@@ -237,37 +237,26 @@
         class="echoes-btn {{#if actorStatus.isIncapacitated}}echoes-btn-primary{{else}}echoes-btn-secondary{{/if}} echoes-death-save-trigger"
         data-action="openDeathSave"
         data-testid="open-death-save"
-        title="{{localize 'ECHOES.PhaseD.openDeathSaveTooltip'}}"
+        title="{{#if actorStatus.isIncapacitated}}{{localize 'ECHOES.PhaseD.openDeathSaveCountersTooltip' successes=system.deathSaves.successes failures=system.deathSaves.failures}}{{else}}{{localize 'ECHOES.PhaseD.openDeathSaveTooltip'}}{{/if}}"
       >
         <span class="echoes-ds-trigger-main">
           <i class="fa-solid fa-heart-pulse echoes-ds-heart-icon" aria-hidden="true" data-testid="death-save-heart-icon"></i>
-          <span>{{localize "ECHOES.Header.deathSave"}}</span>
+          {{#if actorStatus.isIncapacitated}}
+            <span class="echoes-ds-inline-counters" data-testid="ds-inline-counters">
+              <span class="echoes-ds-inline-count is-suc" data-testid="ds-inline-successes">
+                <i class="fa-solid fa-check" aria-hidden="true"></i>
+                <span>{{system.deathSaves.successes}}/3</span>
+              </span>
+              <span class="echoes-ds-inline-count is-fail" data-testid="ds-inline-failures">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                <span>{{system.deathSaves.failures}}/3</span>
+              </span>
+            </span>
+          {{else}}
+            <span>{{localize "ECHOES.Header.deathSave"}}</span>
+          {{/if}}
         </span>
       </button>
-
-      <div
-        class="echoes-ds-mini-tracker {{#unless hasDeathSaveMarks}}is-hidden{{/unless}}"
-        data-testid="ds-mini-tracker"
-        {{#unless hasDeathSaveMarks}}aria-hidden="true"{{/unless}}
-        title="{{localize 'ECHOES.PhaseD.successes'}}: {{system.deathSaves.successes}}/3 · {{localize 'ECHOES.PhaseD.failures'}}: {{system.deathSaves.failures}}/3"
-      >
-        <div class="echoes-ds-mini-row">
-          <span class="echoes-ds-mini-label">{{localize "ECHOES.PhaseD.successesShort"}}</span>
-          <span class="echoes-ds-bars is-suc" data-filled="{{system.deathSaves.successes}}">
-            <i class="echoes-ds-bar" aria-hidden="true"></i>
-            <i class="echoes-ds-bar" aria-hidden="true"></i>
-            <i class="echoes-ds-bar" aria-hidden="true"></i>
-          </span>
-        </div>
-        <div class="echoes-ds-mini-row">
-          <span class="echoes-ds-mini-label">{{localize "ECHOES.PhaseD.failuresShort"}}</span>
-          <span class="echoes-ds-bars is-fail" data-filled="{{system.deathSaves.failures}}">
-            <i class="echoes-ds-bar" aria-hidden="true"></i>
-            <i class="echoes-ds-bar" aria-hidden="true"></i>
-            <i class="echoes-ds-bar" aria-hidden="true"></i>
-          </span>
-        </div>
-      </div>
     </div>
     </div>
   </div>

@@ -164,12 +164,9 @@
   gap: 8px;
 }
 
-.echoes-npc-sheet .echoes-ds-mini-tracker {
-  min-width: 112px;
-}
-
-.echoes-npc-sheet .echoes-ds-mini-tracker.is-hidden {
-  display: none;
+.echoes-npc-sheet .echoes-death-save-trigger {
+  width: 136px;
+  min-width: 136px;
 }
 
 /* Ataques & Itens do NPC */
