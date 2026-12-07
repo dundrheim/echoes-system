@@ -28,7 +28,9 @@
           data-testid="pc-defense-physical"
           title="{{localize 'ECHOES.Header.defensePhysicalBreakdown' base=derived.defenses.physical.base gift=derived.defenses.physical.manifestation}}"
         >
-          <span class="echoes-label-caps">{{localize "ECHOES.Header.physicalDefense"}}</span>
+          <div class="echoes-metric-head">
+            <span class="echoes-label-caps">{{localize "ECHOES.Header.physicalDefense"}}</span>
+          </div>
           <div class="echoes-metric-val-row">
             <span class="echoes-metric-value" data-testid="pc-defense-physical-value">{{derived.defenses.physical.total}}</span>
             {{#if derived.defenses.physical.manifestation}}
@@ -42,7 +44,9 @@
           data-testid="pc-defense-mental"
           title="{{localize 'ECHOES.Header.defenseMentalBreakdown' base=derived.defenses.mental.base gift=derived.defenses.mental.manifestation}}"
         >
-          <span class="echoes-label-caps">{{localize "ECHOES.Header.mentalDefense"}}</span>
+          <div class="echoes-metric-head">
+            <span class="echoes-label-caps">{{localize "ECHOES.Header.mentalDefense"}}</span>
+          </div>
           <div class="echoes-metric-val-row">
             <span class="echoes-metric-value" data-testid="pc-defense-mental-value">{{derived.defenses.mental.total}}</span>
             {{#if derived.defenses.mental.manifestation}}
@@ -52,39 +56,43 @@
         </div>
 
         <div class="echoes-metric-card echoes-thresholds-card is-lr" data-testid="pc-thresholds-physical">
-          <span class="echoes-label-caps">{{localize "ECHOES.V2.physicalLrLabel"}}</span>
+          <div class="echoes-metric-head">
+            <span class="echoes-label-caps">{{localize "ECHOES.V2.physicalLrLabel"}}</span>
+            {{#if derived.thresholds.physical.armor}}
+              <span class="echoes-metric-sub" data-testid="pc-lr-physical-bonus">
+                +{{derived.thresholds.physical.armor}} {{localize "ECHOES.Header.armorShort"}}
+                {{#if derived.thresholds.physical.manifestation}} · +{{derived.thresholds.physical.manifestation}} {{localize "ECHOES.Header.giftShort"}}{{/if}}
+              </span>
+            {{else if derived.thresholds.physical.manifestation}}
+              <span class="echoes-metric-sub" data-testid="pc-lr-physical-bonus">
+                +{{derived.thresholds.physical.manifestation}} {{localize "ECHOES.Header.giftShort"}}
+              </span>
+            {{/if}}
+          </div>
           <div class="echoes-lr-display">
             <span class="echoes-lr-main" data-testid="pc-lr-physical-value" title="{{localize 'ECHOES.V2.lrPhysicalTooltip' rf=derived.rf}}">{{derived.thresholds.physical.lr}}</span>
             <span class="echoes-lr-debilitating" data-testid="pc-debilitating-physical-value" title="{{localize 'ECHOES.V2.debilitatingTooltip'}}">{{derived.thresholds.physical.debilitating}}</span>
           </div>
-          {{#if derived.thresholds.physical.armor}}
-            <span class="echoes-metric-sub">
-              +{{derived.thresholds.physical.armor}} {{localize "ECHOES.Header.armorShort"}}
-              {{#if derived.thresholds.physical.manifestation}} · +{{derived.thresholds.physical.manifestation}} {{localize "ECHOES.Header.giftShort"}}{{/if}}
-            </span>
-          {{else if derived.thresholds.physical.manifestation}}
-            <span class="echoes-metric-sub">
-              +{{derived.thresholds.physical.manifestation}} {{localize "ECHOES.Header.giftShort"}}
-            </span>
-          {{/if}}
         </div>
 
         <div class="echoes-metric-card echoes-thresholds-card is-lr" data-testid="pc-thresholds-mental">
-          <span class="echoes-label-caps">{{localize "ECHOES.V2.mentalLrLabel"}}</span>
+          <div class="echoes-metric-head">
+            <span class="echoes-label-caps">{{localize "ECHOES.V2.mentalLrLabel"}}</span>
+            {{#if derived.thresholds.mental.armor}}
+              <span class="echoes-metric-sub" data-testid="pc-lr-mental-bonus">
+                +{{derived.thresholds.mental.armor}} {{localize "ECHOES.Header.armorShort"}}
+                {{#if derived.thresholds.mental.manifestation}} · +{{derived.thresholds.mental.manifestation}} {{localize "ECHOES.Header.giftShort"}}{{/if}}
+              </span>
+            {{else if derived.thresholds.mental.manifestation}}
+              <span class="echoes-metric-sub" data-testid="pc-lr-mental-bonus">
+                +{{derived.thresholds.mental.manifestation}} {{localize "ECHOES.Header.giftShort"}}
+              </span>
+            {{/if}}
+          </div>
           <div class="echoes-lr-display">
             <span class="echoes-lr-main" data-testid="pc-lr-mental-value" title="{{localize 'ECHOES.V2.lrMentalTooltip' rm=derived.rm}}">{{derived.thresholds.mental.lr}}</span>
             <span class="echoes-lr-debilitating" data-testid="pc-debilitating-mental-value" title="{{localize 'ECHOES.V2.debilitatingTooltip'}}">{{derived.thresholds.mental.debilitating}}</span>
           </div>
-          {{#if derived.thresholds.mental.armor}}
-            <span class="echoes-metric-sub">
-              +{{derived.thresholds.mental.armor}} {{localize "ECHOES.Header.armorShort"}}
-              {{#if derived.thresholds.mental.manifestation}} · +{{derived.thresholds.mental.manifestation}} {{localize "ECHOES.Header.giftShort"}}{{/if}}
-            </span>
-          {{else if derived.thresholds.mental.manifestation}}
-            <span class="echoes-metric-sub">
-              +{{derived.thresholds.mental.manifestation}} {{localize "ECHOES.Header.giftShort"}}
-            </span>
-          {{/if}}
         </div>
       </div>
     {{/if}}
@@ -237,30 +245,29 @@
         </span>
       </button>
 
-      {{#if hasDeathSaveMarks}}
-        <div
-          class="echoes-ds-mini-tracker"
-          data-testid="ds-mini-tracker"
-          title="{{localize 'ECHOES.PhaseD.successes'}}: {{system.deathSaves.successes}}/3 · {{localize 'ECHOES.PhaseD.failures'}}: {{system.deathSaves.failures}}/3"
-        >
-          <div class="echoes-ds-mini-row">
-            <span class="echoes-ds-mini-label">{{localize "ECHOES.PhaseD.successesShort"}}</span>
-            <span class="echoes-ds-bars is-suc" data-filled="{{system.deathSaves.successes}}">
-              <i class="echoes-ds-bar" aria-hidden="true"></i>
-              <i class="echoes-ds-bar" aria-hidden="true"></i>
-              <i class="echoes-ds-bar" aria-hidden="true"></i>
-            </span>
-          </div>
-          <div class="echoes-ds-mini-row">
-            <span class="echoes-ds-mini-label">{{localize "ECHOES.PhaseD.failuresShort"}}</span>
-            <span class="echoes-ds-bars is-fail" data-filled="{{system.deathSaves.failures}}">
-              <i class="echoes-ds-bar" aria-hidden="true"></i>
-              <i class="echoes-ds-bar" aria-hidden="true"></i>
-              <i class="echoes-ds-bar" aria-hidden="true"></i>
-            </span>
-          </div>
+      <div
+        class="echoes-ds-mini-tracker {{#unless hasDeathSaveMarks}}is-hidden{{/unless}}"
+        data-testid="ds-mini-tracker"
+        {{#unless hasDeathSaveMarks}}aria-hidden="true"{{/unless}}
+        title="{{localize 'ECHOES.PhaseD.successes'}}: {{system.deathSaves.successes}}/3 · {{localize 'ECHOES.PhaseD.failures'}}: {{system.deathSaves.failures}}/3"
+      >
+        <div class="echoes-ds-mini-row">
+          <span class="echoes-ds-mini-label">{{localize "ECHOES.PhaseD.successesShort"}}</span>
+          <span class="echoes-ds-bars is-suc" data-filled="{{system.deathSaves.successes}}">
+            <i class="echoes-ds-bar" aria-hidden="true"></i>
+            <i class="echoes-ds-bar" aria-hidden="true"></i>
+            <i class="echoes-ds-bar" aria-hidden="true"></i>
+          </span>
         </div>
-      {{/if}}
+        <div class="echoes-ds-mini-row">
+          <span class="echoes-ds-mini-label">{{localize "ECHOES.PhaseD.failuresShort"}}</span>
+          <span class="echoes-ds-bars is-fail" data-filled="{{system.deathSaves.failures}}">
+            <i class="echoes-ds-bar" aria-hidden="true"></i>
+            <i class="echoes-ds-bar" aria-hidden="true"></i>
+            <i class="echoes-ds-bar" aria-hidden="true"></i>
+          </span>
+        </div>
+      </div>
     </div>
     </div>
   </div>

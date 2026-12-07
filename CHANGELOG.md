@@ -8,6 +8,12 @@ Todas as alterações notáveis no sistema **Echoes** para Foundry VTT serão do
 - **Design System Tactical Intelligence (Etapas 1–7):** fontes locais offline `IBM Plex Sans` e `IBM Plex Mono` em `assets/fonts/`, tokens refinados em `styles/variables.css`, cantoneiras técnicas `6px`, PV segmentado `24×16px` com `Recuperar PV` à esquerda de `−/+`, Radar no topo na aba `Atributos e Skills` com preservação de scroll em `stepStat`, LR exibindo apenas valor vermelho de Golpe Debilitante com tooltip, Inventário com `"Arma Curta"`/`"Arma Longa"` e CTA vermelho reservado para `Atacar`, ficha NPC compacta, folhas de Item (`DIM-06`), cards de chat com rastreador visual Zero-JS de Death Save, Arena de Duelos com topbar separada e barras calibradas `10 Momentum`, Painel Tático (`TURNO ATIVO`) e diálogos `DialogV2` unificados.
 - **Ataque Adicional sem limite de usos na ficha:** removidos os bloqueios de usos por cena e por turno de `extraAttack`, mantendo penalidade `-2` no acerto, custos de referência em PM e bloqueios de contexto (Reação, AoO, Duelo, Ataque em Área).
 
+## [2.0.4] — Hotfix: Estabilização do Layout do Cabeçalho da Ficha (Foundry VTT v14)
+
+### Corrigido
+- **Alinhamento horizontal de Defesas e LR (`templates/actor/parts/consequences.hbs`, `styles/actor-character.css`):** agrupados título e bônus de armadura/Dom dentro de `.echoes-metric-head` nos cards de `LR Físico` e `LR Mental`, mantendo todos os valores principais (`Defesa Física`, `Defesa Mental`, `LR Físico`, `LR Mental`) alinhados na mesma linha de base, preservando o indicador vermelho de Limiar Debilitante e eliminando variação de dimensões ao equipar ou desequipar armaduras.
+- **Estabilidade do bloco de Status (`templates/actor/parts/consequences.hbs`, `styles/actor-character.css`, `styles/base.css`, `styles/actor-npc.css`):** padronizada a largura do botão de Status (`136px`) para `Ativo`, `Incapacitado` e `Morto`, reservado o espaço do rastreador de Death Saves (`visibility: hidden` quando oculto) para manter constante a altura da faixa de defesas/vitalidade, e mantido o menu de seleção em sobreposição (`position: absolute`) com elevação visual sem deslocamento do layout.
+
 ## [2.0.3] — Hotfix: Gerenciamento de Status do Personagem (Foundry VTT v14)
 
 ### Corrigido e Adicionado

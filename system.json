@@ -2,7 +2,7 @@
   "id": "echoes",
   "title": "Echoes",
   "description": "Sistema original de investigação e ação sobrenatural MI13/C.O.P.S.",
-  "version": "2.0.3",
+  "version": "2.0.4",
   "compatibility": {
     "minimum": "14",
     "verified": "14.371"
@@ -88,5 +88,5 @@
   "initiative": "2d6 + @initiativeBonus",
   "url": "https://github.com/dundrheim/echoes-system",
   "manifest": "https://github.com/dundrheim/echoes-system/releases/latest/download/system.json",
-  "download": "https://github.com/dundrheim/echoes-system/releases/download/v2.0.3/echoes-v2.0.3.zip"
+  "download": "https://github.com/dundrheim/echoes-system/releases/download/v2.0.4/echoes-v2.0.4.zip"
 }

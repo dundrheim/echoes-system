@@ -1405,7 +1405,8 @@
 }
 
 .echoes-npc-sheet .echoes-status-btn {
-  width: auto;
+  width: 136px;
+  min-width: 136px;
 }
 
 .echoes-sheet .echoes-status-btn.is-readonly {
@@ -1453,6 +1454,7 @@
   border-radius: var(--e-radius);
   background: var(--e-surface);
   border: 1px solid var(--e-line-strong);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -1461,6 +1463,7 @@
 .echoes-sheet .echoes-status-option {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 7px;
   width: 100%;
   min-height: 0;

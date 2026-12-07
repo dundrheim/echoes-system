@@ -168,6 +168,10 @@
   min-width: 112px;
 }
 
+.echoes-npc-sheet .echoes-ds-mini-tracker.is-hidden {
+  display: none;
+}
+
 /* Ataques & Itens do NPC */
 .echoes-npc-attack-head {
   display: flex;

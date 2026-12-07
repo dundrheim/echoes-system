@@ -19,6 +19,8 @@
 
 /* Cabeçalho permanente */
 .echoes-character-sheet .echoes-char-header {
+  position: relative;
+  z-index: 5;
   flex: 0 0 auto;
   background: #0d1015;
   border-bottom: 1px solid var(--e-line-strong);
@@ -209,19 +211,29 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
+  min-height: 68px;
 }
 
 .echoes-character-sheet .echoes-metric-card.is-lr {
   border-top-color: var(--e-red);
 }
 
+.echoes-character-sheet .echoes-metric-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  min-height: 28px;
+}
+
 .echoes-character-sheet .echoes-metric-val-row {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 6px;
+  height: 24px;
 }
 
 .echoes-character-sheet .echoes-metric-value {
@@ -241,11 +253,17 @@
   text-overflow: ellipsis;
 }
 
+.echoes-character-sheet .echoes-metric-head .echoes-metric-sub {
+  font-size: 10px;
+  line-height: 1.15;
+}
+
 .echoes-character-sheet .echoes-lr-display {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 6px;
+  height: 24px;
 }
 
 .echoes-character-sheet .echoes-lr-main {
@@ -261,8 +279,9 @@
   font-family: var(--e-font-mono);
   font-size: 13px;
   font-weight: 600;
+  line-height: 1.1;
   color: var(--e-red-bright);
-  padding: 2px 7px;
+  padding: 2px 6px;
   border-radius: var(--e-radius);
   background: var(--e-red-soft);
   border: 1px solid rgba(227, 57, 74, 0.36);
@@ -489,14 +508,20 @@
   color: #f6ced3;
 }
 
-/* Status Downed + Botão Death Save + Mini-Tracker Visual (Ajuste #4) */
+/* Status do Personagem + Botão Death Save + Mini-Tracker Visual (Ajuste #4) */
 .echoes-ds-action-wrap {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  justify-content: center;
+  justify-content: space-between;
   gap: 4px;
-  min-width: 108px;
+  min-width: 136px;
+}
+
+.echoes-character-sheet .echoes-ds-action-wrap {
+  width: 136px;
+  min-width: 136px;
+  max-width: 136px;
 }
 
 .echoes-sheet .echoes-death-save-trigger,
@@ -538,6 +563,11 @@
   border-radius: var(--e-radius);
   background: var(--e-bg);
   border: 1px solid var(--e-line);
+}
+
+.echoes-ds-mini-tracker.is-hidden {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .echoes-ds-mini-row {
