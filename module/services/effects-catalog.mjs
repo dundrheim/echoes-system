@@ -580,9 +580,73 @@ export function effectIncludesActivationCost(effectType) {
 }
 
 /**
+ * Valida e normaliza um valor numérico inteiro para Intensidade Personalizada (sem teto artificial).
+ * Rejeita valores vazios, não numéricos, decimais ou não finitos.
+ */
+export function sanitizeCustomIntensityValue(rawValue, { fallback = 0 } = {}) {
+  const safeFallback = Number.isFinite(Number(fallback)) ? Math.trunc(Number(fallback)) : 0;
+  if (rawValue === null || rawValue === undefined || typeof rawValue === "boolean") {
+    return { valid: false, value: safeFallback };
+  }
+  if (typeof rawValue === "string") {
+    const trimmed = rawValue.trim();
+    if (!/^[+-]?\d+$/.test(trimmed)) {
+      return { valid: false, value: safeFallback };
+    }
+    const parsed = Number.parseInt(trimmed, 10);
+    if (!Number.isSafeInteger(parsed)) {
+      return { valid: false, value: safeFallback };
+    }
+    return { valid: true, value: parsed };
+  }
+  if (typeof rawValue === "number" && Number.isSafeInteger(rawValue)) {
+    return { valid: true, value: rawValue };
+  }
+  return { valid: false, value: safeFallback };
+}
+
+const NUMERIC_BONUS_PM_TIERS = new Set(["standardAmp", "increaseMaxHP"]);
+const CONVENTIONAL_BONUS_TO_INTENSITY = Object.freeze({
+  1: "minor",
+  2: "major",
+  3: "extreme"
+});
+
+/**
+ * Resolve o custo-base de PM e informa se existe regra automática de custo para a intensidade informada.
+ * Para intensidade `"custom"`, utiliza a regra existente apenas quando o valor coincide com uma faixa
+ * convencional (1/2/3 em efeitos numéricos); fora disso, não inventa fórmula e sinaliza `hasRule: false`.
+ */
+export function resolveEffectPmCost(effectType, intensity = "minor", { customValue = null } = {}) {
+  const normalized = normalizeEffectTypeId(effectType);
+  const tierId = EFFECT_PM_TIER_BY_ID[normalized] ?? "tacticalUtility";
+  const table = EFFECT_PM_TIERS[tierId] ?? EFFECT_PM_TIERS.tacticalUtility;
+
+  if (intensity === "minor" || intensity === "major" || intensity === "extreme") {
+    return { cost: table[intensity], hasRule: true, tierId };
+  }
+
+  if (intensity === "custom") {
+    if (NUMERIC_BONUS_PM_TIERS.has(tierId)) {
+      const parsed = sanitizeCustomIntensityValue(customValue);
+      if (parsed.valid && CONVENTIONAL_BONUS_TO_INTENSITY[parsed.value]) {
+        const mappedKey = CONVENTIONAL_BONUS_TO_INTENSITY[parsed.value];
+        return { cost: table[mappedKey], hasRule: true, tierId };
+      }
+    }
+    return { cost: 0, hasRule: false, tierId };
+  }
+
+  return { cost: table.minor, hasRule: true, tierId };
+}
+
+/**
  * Retorna o custo-base sugerido de PM para um efeito + intensidade (Echoes v2.0.1).
  */
-export function getEffectPmBaseCost(effectType, intensity = "minor") {
+export function getEffectPmBaseCost(effectType, intensity = "minor", { customValue = null } = {}) {
+  if (intensity === "custom" && customValue !== null && customValue !== undefined) {
+    return resolveEffectPmCost(effectType, intensity, { customValue }).cost;
+  }
   const normalized = normalizeEffectTypeId(effectType);
   const tierId = EFFECT_PM_TIER_BY_ID[normalized] ?? "tacticalUtility";
   const table = EFFECT_PM_TIERS[tierId] ?? EFFECT_PM_TIERS.tacticalUtility;
@@ -595,8 +659,9 @@ export function getEffectPmBaseCost(effectType, intensity = "minor") {
  * (Echoes v2.0.1 §2.3):
  * - Padrão numérico / geral: Menor (+1), Maior (+2), Extrema (+3)
  * - Ataque Adicional: Menor (1 uso/cena), Maior (2 usos/cena), Extrema (1 uso/turno)
+ * - Personalizada: exibe o valor numérico entre parênteses quando informado via `customValue`.
  */
-export function getIntensityLabel(intensity, effectIds = []) {
+export function getIntensityLabel(intensity, effectIds = [], { customValue = null } = {}) {
   const ids = Array.isArray(effectIds)
     ? effectIds.map((id) => normalizeEffectTypeId(id))
     : effectIds
@@ -604,12 +669,23 @@ export function getIntensityLabel(intensity, effectIds = []) {
       : [];
   const isExtraAttack = ids.length > 0 && ids.every((id) => id === "extraAttack");
 
+  const formatCustomLabel = () => {
+    if (customValue !== null && customValue !== undefined && customValue !== "") {
+      const parsed = sanitizeCustomIntensityValue(customValue);
+      if (parsed.valid) {
+        const signed = parsed.value > 0 ? `+${parsed.value}` : `${parsed.value}`;
+        return `Personalizada (${signed})`;
+      }
+    }
+    return "Personalizada";
+  };
+
   if (isExtraAttack) {
     switch (intensity) {
       case "minor": return "Menor (1 uso/cena)";
       case "major": return "Maior (2 usos/cena)";
       case "extreme": return "Extrema (1 uso/turno)";
-      case "custom": return "Personalizada";
+      case "custom": return formatCustomLabel();
       default: return String(intensity || "");
     }
   }
@@ -618,7 +694,7 @@ export function getIntensityLabel(intensity, effectIds = []) {
     case "minor": return "Menor (+1)";
     case "major": return "Maior (+2)";
     case "extreme": return "Extrema (+3)";
-    case "custom": return "Personalizada";
+    case "custom": return formatCustomLabel();
     default: return String(intensity || "");
   }
 }

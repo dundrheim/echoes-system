@@ -4,7 +4,7 @@
  */
 
 export const SYSTEM_ID = "echoes";
-export const SYSTEM_VERSION = "2.0.5";
+export const SYSTEM_VERSION = "2.1.0";
 export const SCHEMA_VERSION = 5;
 export const RULES_SCHEMA_VERSION = 201;
 
@@ -68,11 +68,21 @@ export const MANIFESTATION_DURATION_OPTIONS = Object.freeze([
   "round",
   "scene",
   "sustained",
-  "continuous",
   "permanent",
-  "extended",
   "custom"
 ]);
+export const LEGACY_MANIFESTATION_DURATION_ALIASES = Object.freeze({
+  continuous: "permanent",
+  extended: "permanent",
+  instantaneous: "instant"
+});
+
+export function normalizeManifestationDuration(value, { fallback = null } = {}) {
+  const key = String(value ?? "").trim();
+  if (!key) return fallback;
+  const normalized = LEGACY_MANIFESTATION_DURATION_ALIASES[key] ?? key;
+  return MANIFESTATION_DURATION_OPTIONS.includes(normalized) ? normalized : fallback;
+}
 
 export const NPC_CATEGORIES = Object.freeze(["extra", "relevant", "boss"]);
 export const WEAPON_CATEGORIES = Object.freeze([
@@ -108,11 +118,24 @@ export const MANIFESTATION_ACTIVATIONS = Object.freeze([
   "action",
   "movement",
   "reaction",
-  "free",
-  "passive",
-  "automatic",
-  "special"
+  "passive"
 ]);
+export const LEGACY_MANIFESTATION_ACTIVATION_ALIASES = Object.freeze({
+  free: "passive",
+  automatic: "passive",
+  special: "action"
+});
+export const ALL_MANIFESTATION_ACTIVATIONS = Object.freeze([
+  ...MANIFESTATION_ACTIVATIONS,
+  ...Object.keys(LEGACY_MANIFESTATION_ACTIVATION_ALIASES)
+]);
+
+export function normalizeManifestationActivation(value, { fallback = null } = {}) {
+  const key = String(value ?? "").trim();
+  if (!key) return fallback;
+  const normalized = LEGACY_MANIFESTATION_ACTIVATION_ALIASES[key] ?? key;
+  return MANIFESTATION_ACTIVATIONS.includes(normalized) ? normalized : fallback;
+}
 export const MANIFESTATION_CONTROL_TIERS = Object.freeze(["standard", "refined"]);
 export const MANIFESTATION_VERSATILITY_TIERS = Object.freeze(["single", "broad", "veryBroad"]);
 export const MANIFESTATION_LIMITATION_TIERS = Object.freeze(["none", "moderate", "severe"]);

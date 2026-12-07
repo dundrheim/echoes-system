@@ -3,7 +3,9 @@ import {
   SKILL_IDS,
   DAMAGE_TYPES,
   MANIFESTATION_INTENSITIES,
-  MANIFESTATION_ACTIVATIONS,
+  ALL_MANIFESTATION_ACTIVATIONS,
+  LEGACY_MANIFESTATION_ACTIVATION_ALIASES,
+  LEGACY_MANIFESTATION_DURATION_ALIASES,
   MANIFESTATION_AREAS,
   MANIFESTATION_CONTROL_TIERS,
   MANIFESTATION_VERSATILITY_TIERS,
@@ -92,7 +94,7 @@ export class ManifestationData extends foundry.abstract.TypeDataModel {
       pmCost: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 1, min: 0 }),
       activation: new fields.StringField({
         required: true,
-        choices: MANIFESTATION_ACTIVATIONS,
+        choices: ALL_MANIFESTATION_ACTIVATIONS,
         initial: "action"
       }),
       range: new fields.StringField({ required: false, blank: true, initial: "personal" }),
@@ -130,19 +132,32 @@ export class ManifestationData extends foundry.abstract.TypeDataModel {
   }
 
   /**
-   * Tolerância defensiva v2.0.1: aceita Manifestações legadas que contenham `dimensions.intensity`
-   * sem lançar erro de schema e sem sobrescrever `pmCost`.
+   * Tolerância defensiva v2.0.1+:
+   * - Aceita Manifestações legadas que contenham `dimensions.intensity` sem lançar erro de schema.
+   * - Normaliza em memória aliases consolidados de Ativação (`free`/`automatic` → `passive`, `special` → `action`)
+   *   e Duração (`continuous`/`extended` → `permanent`, `instantaneous` → `instant`) sem sobrescrever `pmCost`.
    * @override
    */
   static migrateData(source) {
-    if (source?.dimensions && typeof source.dimensions === "object" && "intensity" in source.dimensions) {
-      const legacyDimIntensity = source.dimensions.intensity;
-      if (legacyDimIntensity && (!source.intensity || source.intensity === "minor")) {
-        if (MANIFESTATION_INTENSITIES.includes(legacyDimIntensity)) {
-          source.intensity = legacyDimIntensity;
+    if (source?.activation && LEGACY_MANIFESTATION_ACTIVATION_ALIASES[source.activation]) {
+      source.activation = LEGACY_MANIFESTATION_ACTIVATION_ALIASES[source.activation];
+    }
+    if (source?.dimensions && typeof source.dimensions === "object") {
+      if ("intensity" in source.dimensions) {
+        const legacyDimIntensity = source.dimensions.intensity;
+        if (legacyDimIntensity && (!source.intensity || source.intensity === "minor")) {
+          if (MANIFESTATION_INTENSITIES.includes(legacyDimIntensity)) {
+            source.intensity = legacyDimIntensity;
+          }
         }
+        delete source.dimensions.intensity;
       }
-      delete source.dimensions.intensity;
+      if (source.dimensions.activation && LEGACY_MANIFESTATION_ACTIVATION_ALIASES[source.dimensions.activation]) {
+        source.dimensions.activation = LEGACY_MANIFESTATION_ACTIVATION_ALIASES[source.dimensions.activation];
+      }
+      if (source.dimensions.duration && LEGACY_MANIFESTATION_DURATION_ALIASES[source.dimensions.duration]) {
+        source.dimensions.duration = LEGACY_MANIFESTATION_DURATION_ALIASES[source.dimensions.duration];
+      }
     }
     return super.migrateData(source);
   }

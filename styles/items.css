@@ -124,6 +124,19 @@
   gap: 8px;
 }
 
+.echoes-dialog .echoes-attack-manifestations {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-left: 2px solid var(--e-red);
+}
+
+.echoes-dialog .echoes-attack-manifestations-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .echoes-item-sheet .echoes-panel-code {
   font-family: var(--e-font-mono);
   font-size: 11px;
@@ -248,6 +261,23 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
+}
+
+.echoes-pm-calc-custom-notice {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: var(--e-radius);
+  background: var(--e-warning-soft);
+  border: 1px solid var(--e-warning);
+  color: var(--e-warning);
+  font-size: 11.5px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.echoes-pm-calc-custom-notice[hidden] {
+  display: none;
 }
 
 .echoes-pm-calc-row {

@@ -39,7 +39,7 @@
       <span>{{localize "ECHOES.PhaseE.activationMode"}}</span>
       <select name="system.activation" data-testid="man-activation-select">
         {{#each activationOptions as |opt|}}
-          <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.activation)}}selected{{/if}}>{{opt.label}}</option>
+          <option value="{{opt.value}}" {{#if (echoesEq opt.value ../normalizedActivation)}}selected{{/if}}>{{opt.label}}</option>
         {{/each}}
       </select>
     </label>
@@ -159,6 +159,20 @@
                     {{/each}}
                   </select>
                 </label>
+
+                {{#if eff.isCustomIntensity}}
+                  <label class="echoes-field" data-custom-intensity-wrap="{{eff.id}}">
+                    <span>{{localize "ECHOES.Effects.Fields.customIntensityValue"}}</span>
+                    <input
+                      type="number"
+                      step="1"
+                      value="{{eff.customIntensityValue}}"
+                      data-effect-instance-id="{{eff.id}}"
+                      data-effect-field="config.bonus"
+                      data-testid="man-effect-custom-intensity-{{eff.type}}"
+                    />
+                  </label>
+                {{/if}}
               {{/if}}
 
               {{#if eff.showAttribute}}
@@ -417,7 +431,7 @@
         <select name="system.dimensions.duration" data-testid="dim-duration">
           <option value="">— {{localize "ECHOES.Dimensions.optionalNone"}} —</option>
           {{#each manifestationDurationOptions as |opt|}}
-            <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.dimensions.duration)}}selected{{/if}}>{{opt.label}}</option>
+            <option value="{{opt.value}}" {{#if (echoesEq opt.value ../normalizedDimDuration)}}selected{{/if}}>{{opt.label}}</option>
           {{/each}}
         </select>
       </label>
@@ -427,7 +441,7 @@
         <select name="system.dimensions.activation" data-testid="dim-activation">
           <option value="">— {{localize "ECHOES.Dimensions.optionalNone"}} —</option>
           {{#each activationOptions as |opt|}}
-            <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.dimensions.activation)}}selected{{/if}}>{{opt.label}}</option>
+            <option value="{{opt.value}}" {{#if (echoesEq opt.value ../normalizedDimActivation)}}selected{{/if}}>{{opt.label}}</option>
           {{/each}}
         </select>
       </label>
@@ -514,6 +528,15 @@
           </select>
         </label>
       </div>
+
+      <p
+        class="echoes-pm-calc-custom-notice"
+        data-testid="man-pm-custom-notice"
+        {{#unless pmCalc.hasCustomIntensityWithoutRule}}hidden{{/unless}}
+      >
+        <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+        <span>{{localize "ECHOES.PmCalculator.customIntensityNotice"}}</span>
+      </p>
 
       <ul class="echoes-pm-calc-breakdown" data-testid="man-pm-calc-breakdown">
         {{#each pmCalc.breakdown as |row|}}

@@ -5,17 +5,20 @@ import {
   MANIFESTATION_LIMITATION_TIERS,
   MANIFESTATION_VERSATILITY_TIERS,
   RULES,
-  SKILL_IDS
+  SKILL_IDS,
+  normalizeManifestationActivation,
+  normalizeManifestationDuration
 } from "../constants.mjs";
 import { calculateGiftPmSummary } from "../services/calculations.mjs";
-import { computeWeaponPreview } from "../services/combat.mjs";
+import { computeWeaponPreview, resolveWeaponAttackBonus } from "../services/combat.mjs";
 import { calculateSuggestedPMCost } from "../services/gifts.mjs";
 import { sortLocalizedEntries } from "../services/rename-sync.mjs";
 import {
   getEffectDefinition,
   getIntensityOptions,
   resolveEffectIntensityBonus,
-  resolveInstanceAutomationStatus
+  resolveInstanceAutomationStatus,
+  sanitizeCustomIntensityValue
 } from "../services/effects-catalog.mjs";
 import { openAttackDialog, openManualDamageDialog } from "../ui/dialogs.mjs";
 import { openEffectPickerDialog } from "../ui/effect-picker.mjs";
@@ -130,6 +133,7 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
     if (item.type === "weapon") {
       context.isOwned = Boolean(item.actor);
       context.weaponPreview = computeWeaponPreview(item.actor, item);
+      context.weaponAttackBonusValue = resolveWeaponAttackBonus(item);
     }
 
     if (item.type === "gift") {
@@ -145,12 +149,18 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
         ? item.actor.items.filter((i) => i.type === "gift").map((g) => ({ value: g.id, label: g.name }))
         : [];
 
+      context.normalizedActivation = normalizeManifestationActivation(system.activation, { fallback: "action" });
+      context.normalizedDimActivation = normalizeManifestationActivation(system.dimensions?.activation, { fallback: "" });
+      context.normalizedDimDuration = normalizeManifestationDuration(system.dimensions?.duration, { fallback: "" });
+
       const rawInstances = Array.isArray(system.effectInstances) ? system.effectInstances : [];
       context.effectInstancesView = rawInstances.map((inst) => {
         const def = getEffectDefinition(inst.type);
         const fields = new Set(def?.configFields ?? ["scope", "notes"]);
         const automationStatus = resolveInstanceAutomationStatus(inst);
         const cfg = inst.config ?? {};
+        const isCustomIntensity = cfg.intensity === "custom";
+        const parsedCustom = sanitizeCustomIntensityValue(cfg.bonus, { fallback: resolveEffectIntensityBonus(cfg) });
         const label = inst.type === "custom"
           ? (inst.customName || game.i18n.localize("ECHOES.Effects.customLabel"))
           : (def && game.i18n.has(def.labelKey) ? game.i18n.localize(def.labelKey) : (def?.label ?? inst.type));
@@ -171,6 +181,8 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
           automationTooltip: game.i18n.localize(`ECHOES.Effects.AutomationTooltip.${automationStatus}`),
           config: cfg,
           resolvedBonus: resolveEffectIntensityBonus(cfg),
+          isCustomIntensity,
+          customIntensityValue: parsedCustom.value,
           intensityOptions: getIntensityOptions(inst.type),
           showIntensity: fields.has("intensity"),
           showDefense: fields.has("defense"),
@@ -229,6 +241,127 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       const inputs = this.element.querySelectorAll("[data-effect-instance-id][data-effect-field]");
       for (const el of inputs) {
         el.addEventListener("change", this.#onEffectInstanceFieldChange.bind(this));
+        if (el.type === "number" || el.type === "text") {
+          el.addEventListener("input", () => this.#refreshPmCalculatorFromDom());
+        }
+      }
+
+      const pmControls = this.element.querySelectorAll(
+        'select[name="system.activation"], select[name^="system.dimensions."], select[name^="system.pmCalculator."]'
+      );
+      for (const el of pmControls) {
+        el.addEventListener("change", (ev) => this.#refreshPmCalculatorFromDom(ev.currentTarget?.name || null));
+        el.addEventListener("input", (ev) => this.#refreshPmCalculatorFromDom(ev.currentTarget?.name || null));
+      }
+    }
+  }
+
+  #buildDraftManifestationSystemFromDom(changedFieldName = null) {
+    const sys = this.document.system;
+    const root = this.element;
+    const draft = {
+      intensity: sys.intensity,
+      activation: sys.activation,
+      dimensions: { ...(sys.dimensions ?? {}) },
+      pmCalculator: { ...(sys.pmCalculator ?? {}) },
+      effectInstances: Array.isArray(sys.effectInstances)
+        ? foundry.utils.deepClone(sys.effectInstances)
+        : []
+    };
+
+    if (!root?.querySelector) return draft;
+
+    const readVal = (selector) => root.querySelector(selector)?.value;
+    const topActivation = readVal('select[name="system.activation"]');
+    const dimRange = readVal('select[name="system.dimensions.range"]');
+    const dimArea = readVal('select[name="system.dimensions.area"]');
+    const dimDuration = readVal('select[name="system.dimensions.duration"]');
+    const dimActivation = readVal('select[name="system.dimensions.activation"]');
+    const ctrlTier = readVal('select[name="system.pmCalculator.controlTier"]');
+    const versTier = readVal('select[name="system.pmCalculator.versatilityTier"]');
+    const limTier = readVal('select[name="system.pmCalculator.limitationTier"]');
+
+    if (topActivation !== undefined) {
+      draft.activation = normalizeManifestationActivation(topActivation, { fallback: "action" });
+    }
+    if (dimRange !== undefined) draft.dimensions.range = dimRange || null;
+    if (dimArea !== undefined) draft.dimensions.area = dimArea || null;
+    if (dimDuration !== undefined) draft.dimensions.duration = dimDuration || null;
+    if (dimActivation !== undefined) draft.dimensions.activation = dimActivation || null;
+    if (changedFieldName === "system.activation") {
+      draft.dimensions.activation = draft.activation;
+    } else if (changedFieldName === "system.dimensions.activation" && dimActivation) {
+      draft.activation = normalizeManifestationActivation(dimActivation, { fallback: "action" });
+    }
+    if (ctrlTier !== undefined) draft.pmCalculator.controlTier = ctrlTier || "standard";
+    if (versTier !== undefined) draft.pmCalculator.versatilityTier = versTier || "single";
+    if (limTier !== undefined) draft.pmCalculator.limitationTier = limTier || "none";
+
+    for (const inst of draft.effectInstances) {
+      const card = root.querySelector(`[data-instance-id="${inst.id}"]`);
+      if (!card) continue;
+      const enabledEl = card.querySelector('[data-effect-field="enabled"]');
+      if (enabledEl) inst.enabled = Boolean(enabledEl.checked);
+      const customNameEl = card.querySelector('[data-effect-field="customName"]');
+      if (customNameEl) inst.customName = customNameEl.value;
+      const intensityEl = card.querySelector('[data-effect-field="config.intensity"]');
+      if (intensityEl) {
+        inst.config = inst.config ?? {};
+        inst.config.intensity = intensityEl.value;
+      }
+      const bonusEl = card.querySelector('[data-effect-field="config.bonus"]');
+      if (bonusEl) {
+        const parsed = sanitizeCustomIntensityValue(bonusEl.value);
+        if (parsed.valid) {
+          inst.config = inst.config ?? {};
+          inst.config.bonus = parsed.value;
+        }
+      }
+    }
+
+    return draft;
+  }
+
+  #refreshPmCalculatorFromDom(changedFieldName = null) {
+    if (this.document.type !== "manifestation" || !this.element?.querySelector) return;
+    const draft = this.#buildDraftManifestationSystemFromDom(changedFieldName);
+    const calc = calculateSuggestedPMCost(draft);
+
+    const badgeEl = this.element.querySelector('[data-testid="man-pm-suggested-value"]');
+    if (badgeEl) {
+      badgeEl.textContent = game.i18n.format("ECHOES.PmCalculator.suggestedCost", { value: calc.sugerido });
+    }
+
+    const customNoticeEl = this.element.querySelector('[data-testid="man-pm-custom-notice"]');
+    if (customNoticeEl) {
+      customNoticeEl.hidden = !calc.hasCustomIntensityWithoutRule;
+    }
+
+    const listEl = this.element.querySelector('[data-testid="man-pm-calc-breakdown"]');
+    if (listEl) {
+      listEl.replaceChildren();
+      for (const row of calc.breakdown) {
+        const li = document.createElement("li");
+        li.className = "echoes-pm-calc-row";
+
+        const labelSpan = document.createElement("span");
+        labelSpan.className = "echoes-pm-calc-row-label";
+        labelSpan.textContent = row.label;
+        if (row.nota) {
+          labelSpan.append(" ");
+          const small = document.createElement("small");
+          small.className = "echoes-muted-note";
+          small.textContent = `(${row.nota})`;
+          labelSpan.append(small);
+        }
+
+        const valStrong = document.createElement("strong");
+        valStrong.className = "echoes-pm-calc-row-val";
+        const signed = row.valor > 0 ? `+${row.valor}` : `${row.valor}`;
+        valStrong.textContent = `${signed} PM`;
+
+        li.append(labelSpan, valStrong);
+        listEl.append(li);
       }
     }
   }
@@ -249,6 +382,15 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
     let value;
     if (el.type === "checkbox") {
       value = el.checked;
+    } else if (field === "config.bonus") {
+      const prevVal = Number.isFinite(Number(target.config?.bonus)) ? Math.trunc(Number(target.config.bonus)) : 0;
+      const parsed = sanitizeCustomIntensityValue(el.value, { fallback: prevVal });
+      if (!parsed.valid) {
+        ui.notifications.warn(game.i18n.localize("ECHOES.Effects.Fields.customIntensityInvalid"));
+        el.value = String(prevVal);
+        return;
+      }
+      value = parsed.value;
     } else if (el.type === "number") {
       const parsed = Number(el.value);
       value = Number.isFinite(parsed) ? Math.trunc(parsed) : 0;
@@ -261,12 +403,19 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
     } else if (field.startsWith("config.")) {
       const key = field.slice("config.".length);
       target.config = target.config ?? {};
+      const previousBonus = resolveEffectIntensityBonus(target.config);
       target.config[key] = value;
-      if (key === "intensity" && value !== "custom" && RULES.intensityBonuses[value] !== undefined) {
-        target.config.bonus = RULES.intensityBonuses[value];
+      if (key === "intensity") {
+        if (value !== "custom" && RULES.intensityBonuses[value] !== undefined) {
+          target.config.bonus = RULES.intensityBonuses[value];
+        } else if (value === "custom") {
+          const parsedExisting = sanitizeCustomIntensityValue(target.config.bonus, { fallback: previousBonus });
+          target.config.bonus = parsedExisting.value;
+        }
       }
     }
 
+    this.#refreshPmCalculatorFromDom();
     await this.document.update({ "system.effectInstances": current });
   }
 
@@ -299,8 +448,13 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       delete submitData.coverageChoice;
     }
 
+    if (this.document.type === "weapon" && "attackBonus" in sys) {
+      const parsedAtk = sys.attackBonus === "" || sys.attackBonus === null ? 0 : Number(sys.attackBonus);
+      sys.attackBonus = Number.isFinite(parsedAtk) ? Math.trunc(parsedAtk) : 0;
+    }
+
     // Normaliza campos opcionais nullable ("" -> null)
-    for (const nullableKey of ["attackBonus", "damageType", "firearmSize", "usesPerScene", "usesRemaining"]) {
+    for (const nullableKey of ["damageType", "firearmSize", "usesPerScene", "usesRemaining"]) {
       if (sys[nullableKey] === "") {
         sys[nullableKey] = null;
       }
@@ -311,6 +465,24 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
         if (sys.dimensions[dimKey] === "") {
           sys.dimensions[dimKey] = null;
         }
+      }
+      if (sys.dimensions.duration) {
+        sys.dimensions.duration = normalizeManifestationDuration(sys.dimensions.duration, { fallback: sys.dimensions.duration });
+      }
+      if (sys.dimensions.activation) {
+        sys.dimensions.activation = normalizeManifestationActivation(sys.dimensions.activation, { fallback: null });
+      }
+    }
+
+    if (this.document.type === "manifestation") {
+      if (sys.activation) {
+        sys.activation = normalizeManifestationActivation(sys.activation, { fallback: "action" });
+      }
+      const triggerName = event?.target?.name ?? "";
+      if (triggerName === "system.activation" && sys.dimensions && "activation" in sys.dimensions && sys.dimensions.activation) {
+        sys.dimensions.activation = sys.activation;
+      } else if (triggerName === "system.dimensions.activation" && sys.dimensions?.activation) {
+        sys.activation = sys.dimensions.activation;
       }
     }
 
@@ -352,7 +524,7 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
 
   static async #onApplySuggestedPm() {
     if (!this.isEditable || this.document.type !== "manifestation") return;
-    const calc = calculateSuggestedPMCost(this.document.system);
+    const calc = calculateSuggestedPMCost(this.#buildDraftManifestationSystemFromDom());
     await this.document.update({ "system.pmCost": calc.sugerido });
   }
 

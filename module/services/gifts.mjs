@@ -1,12 +1,16 @@
-import { RULES } from "../constants.mjs";
+import {
+  RULES,
+  normalizeManifestationActivation,
+  normalizeManifestationDuration
+} from "../constants.mjs";
 import { ECHOES_CONFIG } from "../config.mjs";
 import {
   effectIncludesActivationCost,
   getEffectDefinition,
-  getEffectPmBaseCost,
   getIntensityLabel,
   normalizeEffectTypeId,
   resolveEffectIntensityBonus,
+  resolveEffectPmCost,
   resolveInstanceAutomationStatus
 } from "./effects-catalog.mjs";
 import {
@@ -44,15 +48,16 @@ import { openAttackDialog } from "../ui/dialogs.mjs";
  * Classifica o modo de ativação efetivo de uma Manifestação (`passive` | `active` | `reactive`).
  */
 export function classifyManifestationActivation(manifestationSystem = {}) {
-  const raw = manifestationSystem?.dimensions?.activation || manifestationSystem?.activation || "action";
-  if (raw === "passive" || raw === "automatic" || raw === "free") {
+  const rawOriginal = manifestationSystem?.dimensions?.activation || manifestationSystem?.activation || "action";
+  const raw = normalizeManifestationActivation(rawOriginal, { fallback: "action" });
+  if (raw === "passive") {
     return {
       raw,
       category: "passive",
       consumesAction: false,
       consumesMovement: false,
       consumesReaction: false,
-      isAutomatic: raw === "automatic"
+      isAutomatic: rawOriginal === "automatic"
     };
   }
   if (raw === "reaction") {
@@ -97,22 +102,17 @@ const PM_CALC_AREA_MODS = Object.freeze({
 
 const PM_CALC_DURATION_MODS = Object.freeze({
   instant: { value: 0, label: "Instantânea" },
-  instantaneous: { value: 0, label: "Instantânea" },
   round: { value: 0, label: "1 Rodada" },
   scene: { value: 1, label: "Cena" },
   sustained: { value: 1, label: "Sustentada" },
-  continuous: { value: 2, label: "Contínua" },
-  permanent: { value: 2, label: "Permanente" },
-  extended: { value: 2, label: "Prolongada" }
+  permanent: { value: 2, label: "Permanente" }
 });
 
 const PM_CALC_ACTIVATION_MODS = Object.freeze({
   action: { value: 0, label: "Ação Principal" },
   movement: { value: 1, label: "Movimento" },
   reaction: { value: 1, label: "Reação" },
-  free: { value: 2, label: "Livre" },
-  passive: { value: 2, label: "Passiva" },
-  automatic: { value: 2, label: "Automática" }
+  passive: { value: 2, label: "Passiva" }
 });
 
 const PM_CALC_CONTROL_MODS = Object.freeze({
@@ -146,6 +146,7 @@ export function calculateSuggestedPMCost(manifestationData = {}) {
   const breakdown = [];
   let base = 0;
   let allIncludeActivation = instances.length > 0;
+  let hasCustomIntensityWithoutRule = false;
 
   if (instances.length === 0) {
     breakdown.push({
@@ -158,19 +159,30 @@ export function calculateSuggestedPMCost(manifestationData = {}) {
       const normalizedType = normalizeEffectTypeId(inst.type);
       const def = getEffectDefinition(normalizedType);
       const intensity = inst?.config?.intensity || sys.intensity || "minor";
-      const cost = getEffectPmBaseCost(normalizedType, intensity);
+      const customValue = intensity === "custom" ? inst?.config?.bonus : null;
+      const costInfo = resolveEffectPmCost(normalizedType, intensity, { customValue });
+      const cost = costInfo.cost;
       const effectLabel = normalizedType === "custom"
         ? (inst.customName || "Personalizado")
         : (def?.label ?? normalizedType);
-      const intLabel = getIntensityLabel(intensity, [normalizedType]);
+      const intLabel = getIntensityLabel(intensity, [normalizedType], { customValue });
       const includesAct = effectIncludesActivationCost(normalizedType);
       if (!includesAct) allIncludeActivation = false;
+
+      const notes = [];
+      if (!costInfo.hasRule) {
+        hasCustomIntensityWithoutRule = true;
+        notes.push("intensidade personalizada — sem regra automática de PM; defina manualmente");
+      }
+      if (includesAct) {
+        notes.push("já inclui passividade/frequência");
+      }
 
       base += cost;
       breakdown.push({
         label: `${effectLabel} — ${intLabel}`,
         valor: cost,
-        ...(includesAct ? { nota: "já inclui passividade/frequência" } : {})
+        ...(notes.length > 0 ? { nota: notes.join(" · ") } : {})
       });
     }
   }
@@ -193,15 +205,16 @@ export function calculateSuggestedPMCost(manifestationData = {}) {
     breakdown.push({ label: `Área: ${areaMod.label}`, valor: areaMod.value });
   }
 
-  // 3. Duração
-  const durMod = PM_CALC_DURATION_MODS[dims.duration];
+  // 3. Duração (normaliza aliases legados continuous/extended -> permanent, instantaneous -> instant)
+  const normalizedDuration = normalizeManifestationDuration(dims.duration);
+  const durMod = normalizedDuration ? PM_CALC_DURATION_MODS[normalizedDuration] : null;
   if (durMod && durMod.value !== 0) {
     dimensionsExtra += durMod.value;
     breakdown.push({ label: `Duração: ${durMod.label}`, valor: durMod.value });
   }
 
-  // 4. Ativação (com regra anti-dupla cobrança do Manual §7)
-  const rawAct = dims.activation || sys.activation || "action";
+  // 4. Ativação (com regra anti-dupla cobrança do Manual §7 e aliases legados free/automatic -> passive)
+  const rawAct = normalizeManifestationActivation(dims.activation || sys.activation || "action", { fallback: "action" });
   const actMod = PM_CALC_ACTIVATION_MODS[rawAct];
   let activationExtra = 0;
   if (actMod && actMod.value !== 0) {
@@ -244,7 +257,7 @@ export function calculateSuggestedPMCost(manifestationData = {}) {
   }
 
   const totalBruto = base + dimensionsExtra + limitationAdjustment;
-  const sugerido = instances.length > 0 ? Math.max(1, totalBruto) : 0;
+  const sugerido = instances.length > 0 ? Math.max(1, totalBruto) : Math.max(0, totalBruto);
   if (instances.length > 0 && totalBruto < 1) {
     breakdown.push({
       label: "Piso mínimo",
@@ -260,7 +273,8 @@ export function calculateSuggestedPMCost(manifestationData = {}) {
     activationExtra,
     dimensionsExtra,
     limitationAdjustment,
-    totalSuggested: sugerido
+    totalSuggested: sugerido,
+    hasCustomIntensityWithoutRule
   };
 }
 
