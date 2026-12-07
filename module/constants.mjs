@@ -4,7 +4,7 @@
  */
 
 export const SYSTEM_ID = "echoes";
-export const SYSTEM_VERSION = "2.0.1";
+export const SYSTEM_VERSION = "2.0.3";
 export const SCHEMA_VERSION = 5;
 export const RULES_SCHEMA_VERSION = 201;
 

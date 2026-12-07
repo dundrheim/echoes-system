@@ -108,9 +108,9 @@
   {{else}}
     <!-- Cabeçalho da Sessão de Duelo -->
     <header class="echoes-card echoes-duel-topbar" data-testid="duel-topbar">
-      <div>
+      <div class="echoes-duel-top-meta">
         <span class="echoes-dossier-tag">{{localize "ECHOES.PhaseG.arenaTag"}}</span>
-        <strong data-testid="duel-round-indicator">{{localize "ECHOES.PhaseG.exchangeLabel"}} {{state.round}}</strong>
+        <strong class="echoes-duel-round" data-testid="duel-round-indicator">{{localize "ECHOES.PhaseG.exchangeLabel"}} {{state.round}}</strong>
         <span class="echoes-badge" data-testid="duel-status-badge">{{statusLabel}}</span>
         {{#if isExperimentalTension}}
           <span class="echoes-badge echoes-spectator-badge" data-testid="duel-experimental-tension-badge">
@@ -136,7 +136,7 @@
           <i class="fa-solid fa-circle-question" aria-hidden="true"></i>
         </button>
         {{#unless isSpectator}}
-          <button type="button" class="echoes-btn echoes-btn-ghost echoes-btn-compact" data-action="exportHistory" data-testid="duel-export-history">
+          <button type="button" class="echoes-btn echoes-btn-secondary echoes-btn-compact" data-action="exportHistory" data-testid="duel-export-history">
             <i class="fa-solid fa-scroll" aria-hidden="true"></i>
             <span>{{localize "ECHOES.PhaseG.exportHistoryBtn"}}</span>
           </button>
@@ -144,7 +144,7 @@
         {{#if isGM}}
           <button
             type="button"
-            class="echoes-btn echoes-btn-compact {{#if showToAll}}echoes-btn-primary{{else}}echoes-btn-secondary{{/if}}"
+            class="echoes-btn echoes-btn-secondary echoes-btn-compact echoes-duel-toggle-btn {{#if showToAll}}is-on{{/if}}"
             data-action="gmToggleShowToAll"
             data-testid="duel-gm-toggle-show-all"
             title="{{localize 'ECHOES.PhaseH.showDuelToAllOption'}}"
@@ -154,7 +154,7 @@
           </button>
           <button
             type="button"
-            class="echoes-btn echoes-btn-compact {{#if publishExchangeCards}}echoes-btn-primary{{else}}echoes-btn-secondary{{/if}}"
+            class="echoes-btn echoes-btn-secondary echoes-btn-compact echoes-duel-toggle-btn {{#if publishExchangeCards}}is-on{{/if}}"
             data-action="gmTogglePublishChat"
             data-testid="duel-gm-toggle-publish-chat"
             title="{{localize 'ECHOES.PhaseH.publishExchangeChatOption'}}"
@@ -168,12 +168,13 @@
           <button type="button" class="echoes-btn echoes-btn-secondary echoes-btn-compact" data-action="gmAdjustPoints" data-testid="duel-gm-adjust">
             {{localize "ECHOES.PhaseG.gmAdjustBtn"}}
           </button>
+          <span class="echoes-action-divider" aria-hidden="true"></span>
           {{#unless isFinished}}
-            <button type="button" class="echoes-btn echoes-btn-ghost echoes-btn-compact" data-action="gmCancelDuel" data-testid="duel-gm-cancel">
+            <button type="button" class="echoes-btn echoes-btn-ghost echoes-btn-compact echoes-duel-danger-btn" data-action="gmCancelDuel" data-testid="duel-gm-cancel">
               {{localize "ECHOES.PhaseG.gmCancelBtn"}}
             </button>
           {{/unless}}
-          <button type="button" class="echoes-btn echoes-btn-primary echoes-btn-compact" data-action="gmNewDuel" data-testid="duel-gm-new">
+          <button type="button" class="echoes-btn echoes-btn-secondary echoes-btn-compact echoes-duel-danger-btn" data-action="gmNewDuel" data-testid="duel-gm-new">
             {{localize "ECHOES.PhaseG.gmNewDuelBtn"}}
           </button>
         {{/if}}
@@ -267,9 +268,12 @@
 
         <div class="echoes-duel-tracks">
           <div class="echoes-ds-track">
-            <span class="echoes-label-caps">
-              {{localize "ECHOES.PhaseG.momentumLabel"}} (<span data-testid="duel-momentum-A">{{state.momentumA}}</span>/{{momentumMax}})
-            </span>
+            <div class="echoes-duel-track-head">
+              <span class="echoes-label-caps">
+                {{localize "ECHOES.PhaseG.momentumLabel"}} <strong data-testid="duel-momentum-A">{{state.momentumA}}</strong>/{{momentumMax}}
+              </span>
+              <span class="echoes-duel-track-milestones">3:+1 · 5:+2</span>
+            </div>
             <div class="echoes-ds-pips echoes-duel-momentum-pips">
               {{#each momentumPipsA as |pip|}}
                 <span
@@ -382,9 +386,12 @@
 
         <div class="echoes-duel-tracks">
           <div class="echoes-ds-track">
-            <span class="echoes-label-caps">
-              {{localize "ECHOES.PhaseG.momentumLabel"}} (<span data-testid="duel-momentum-B">{{state.momentumB}}</span>/{{momentumMax}})
-            </span>
+            <div class="echoes-duel-track-head">
+              <span class="echoes-label-caps">
+                {{localize "ECHOES.PhaseG.momentumLabel"}} <strong data-testid="duel-momentum-B">{{state.momentumB}}</strong>/{{momentumMax}}
+              </span>
+              <span class="echoes-duel-track-milestones">3:+1 · 5:+2</span>
+            </div>
             <div class="echoes-ds-pips echoes-duel-momentum-pips">
               {{#each momentumPipsB as |pip|}}
                 <span
@@ -493,7 +500,10 @@
 
     <!-- Histórico Narrativo das Trocas (Fase H3.4) -->
     <section class="echoes-card" data-testid="duel-history-section">
-      <h3 class="echoes-section-title">{{localize "ECHOES.PhaseG.historyTitle"}} ({{historyView.length}})</h3>
+      <div class="echoes-subsection-head">
+        <h3 class="echoes-section-title">{{localize "ECHOES.PhaseG.historyTitle"}} ({{historyView.length}})</h3>
+        <span class="echoes-panel-code">LOG</span>
+      </div>
       {{#if historyView.length}}
         <ul class="echoes-item-list">
           {{#each historyView as |h|}}

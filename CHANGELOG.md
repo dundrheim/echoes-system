@@ -2,6 +2,24 @@
 
 Todas as alterações notáveis no sistema **Echoes** para Foundry VTT serão documentadas neste arquivo.
 
+## [Unreleased] — Revisão Visual Tactical Intelligence & Ataque Adicional Livre
+
+### Adicionado e Alterado
+- **Design System Tactical Intelligence (Etapas 1–7):** fontes locais offline `IBM Plex Sans` e `IBM Plex Mono` em `assets/fonts/`, tokens refinados em `styles/variables.css`, cantoneiras técnicas `6px`, PV segmentado `24×16px` com `Recuperar PV` à esquerda de `−/+`, Radar no topo na aba `Atributos e Skills` com preservação de scroll em `stepStat`, LR exibindo apenas valor vermelho de Golpe Debilitante com tooltip, Inventário com `"Arma Curta"`/`"Arma Longa"` e CTA vermelho reservado para `Atacar`, ficha NPC compacta, folhas de Item (`DIM-06`), cards de chat com rastreador visual Zero-JS de Death Save, Arena de Duelos com topbar separada e barras calibradas `10 Momentum`, Painel Tático (`TURNO ATIVO`) e diálogos `DialogV2` unificados.
+- **Ataque Adicional sem limite de usos na ficha:** removidos os bloqueios de usos por cena e por turno de `extraAttack`, mantendo penalidade `-2` no acerto, custos de referência em PM e bloqueios de contexto (Reação, AoO, Duelo, Ataque em Área).
+
+## [2.0.3] — Hotfix: Gerenciamento de Status do Personagem (Foundry VTT v14)
+
+### Corrigido e Adicionado
+- **Botão unificado de Status na ficha (`Ativo` / `Incapacitado` / `Morto`):** substituído o antigo indicador de `Downed` acima do botão `Death Save` (`templates/actor/parts/consequences.hbs`) por um botão de status com diferenciação visual intuitiva (verde `Ativo`, âmbar `Incapacitado`, vermelho `Morto`). O GM altera o status via menu compacto com sincronização imediata entre clientes; jogadores têm visualização somente leitura.
+- **Fonte única de verdade e automações (`resolveActorStatus`, `buildActorStatusUpdate`, `setActorStatus` em `module/services/death-saves.mjs` + `EchoesActor._preUpdate`):** atingir `0 PV` ou sofrer Golpe Debilitante marca `Incapacitado`; acumular 3 falhas em Death Saves marca `Morto`; estabilizar por Death Saves ou Medicina mantém `Incapacitado`; personagens em `Morto` não retornam automaticamente a `Incapacitado` ou `Ativo` ao receber dano, cura ou alterações de PV, preservando autoridade manual do GM sobre qualquer estado e compatibilidade total com `system.downed`.
+- **Substituição de referências visíveis de `Downed` por `Incapacitado`:** textos de interface, tooltips e resumos de dano em `pt-BR` atualizados de `Downed` para `Incapacitado` preservando chaves e dados internos existentes.
+
+## [2.0.2] — Hotfix: Controle Manual de Downed pelo GM (Foundry VTT v14)
+
+### Corrigido e Adicionado
+- **Alternância manual de `Downed` diretamente na ficha (somente GM):** o GM agora pode clicar no indicador de `Downed` nas fichas PC e NPC (`templates/actor/parts/consequences.hbs`) para ativar ou desativar o estado `system.downed` imediatamente via `toggleActorDowned` (`module/services/death-saves.mjs`), atualizando o indicador visual sem alterar automaticamente PV ou Death Saves. Jogadores não-GM mantêm visualização somente leitura.
+
 ## [2.0.1] — Modelo C de PV, Calculadora de PM e Fixes de UX/Chat (Foundry VTT v14)
 
 ### Adicionado e Alterado — Revisão 2.0.1

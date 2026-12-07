@@ -5,6 +5,7 @@
       <span class="echoes-dossier-tag">{{typeLabel}}</span>
       <input type="text" name="name" value="{{item.name}}" class="echoes-name-input" />
     </div>
+    <span class="echoes-badge echoes-pm-current-badge">{{localize "ECHOES.Manifestations.pmCost"}}: {{system.pmCost}} PM</span>
   </header>
 
   <div class="echoes-card echoes-form-grid echoes-cols-3">
@@ -382,10 +383,15 @@
 
   <!-- 6 Dimensões Independentes (todas opcionais — Intensidade removida em v2.0.1) -->
   <section class="echoes-card echoes-dimensions-section" data-testid="man-dimensions-section">
-    <h2 class="echoes-section-title">{{localize "ECHOES.Dimensions.sectionTitle"}}</h2>
-    <p class="echoes-muted-note" title="{{localize 'ECHOES.Dimensions.sectionHintTooltip'}}">{{localize "ECHOES.Dimensions.sectionHint"}}</p>
+    <div class="echoes-subsection-head">
+      <div>
+        <h2 class="echoes-section-title">{{localize "ECHOES.Dimensions.sectionTitle"}}</h2>
+        <p class="echoes-muted-note" title="{{localize 'ECHOES.Dimensions.sectionHintTooltip'}}">{{localize "ECHOES.Dimensions.sectionHint"}}</p>
+      </div>
+      <span class="echoes-panel-code">DIM-06</span>
+    </div>
 
-    <div class="echoes-form-grid echoes-cols-2">
+    <div class="echoes-form-grid echoes-cols-3">
       <label class="echoes-field">
         <span>{{localize "ECHOES.Dimensions.Labels.range"}}</span>
         <select name="system.dimensions.range" data-testid="dim-range">

@@ -90,7 +90,7 @@
   - `shiftBonus = Math.min(shifts, effectiveLethality)`, onde `effectiveLethality = baseLethality + max(amplifyLethality)` (`RULES.defaultLethality = 5`). Cards históricos pré-v2.0 caem no cap legado via `resolveAttackCardEffectiveLethality`.
   - Tiro Engajado (`getEngagedFirearmPenalty`): apenas quando `engaged === true` (Engajamento ≠ distância `immediate`), `short: -1`, `long: -2` apenas no acerto, inferido só via `firearmSize` ou `traits` canônicas (nunca pelo nome).
   - **Ataque Inconsequente:** exige `guard.high === true`, concede `echoes.recklessAttackBonus` (padrão `+2`, `0..6`) apenas no acerto e abre a guarda (`system.guard.high = false`) **somente após** a rolagem ser executada.
-  - **Ataque Adicional (`extraAttack`):** bloqueado em `reaction`, `aoo`, `duel` e `areaAttack`; máx. 1/turno; limites de cena `minor: 1`, `major: 2`, `extreme: null` (ilimitado na cena, 1/turno); penalidade `-2` no acerto; trava em memória `extraAttackLocks` contra duplo clique; `gmExtraAttackOverride` só vale para GM em `npc`.
+  - **Ataque Adicional (`extraAttack`):** bloqueado em `reaction`, `aoo`, `duel` e `areaAttack`; sem limite de usos por cena ou turno na ficha (Decisão D2); penalidade `-2` no acerto; trava em memória `extraAttackLocks` contra duplo clique; `gmExtraAttackOverride` só vale para GM em `npc`.
 - **Motor de Impacto v2.0 (`resolveDamageImpact`):**
   - Erro (`hit === false`): `0` PV; se Guarda estava Aberta (e `!ignoreGuard`), restaura para Alta.
   - `dano < LR`: Guarda Alta → `0` PV e Abre Guarda; Guarda Aberta → `1` PV garantido e restaura Guarda Alta.

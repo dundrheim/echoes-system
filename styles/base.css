@@ -835,6 +835,30 @@
   margin-top: 4px;
 }
 
+.echoes-dialog .echoes-attack-weapon-summary {
+  border-left: 2px solid var(--e-red);
+}
+
+.echoes-dialog .echoes-attack-weapon-summary::before,
+.echoes-dialog .echoes-attack-weapon-summary::after,
+.echoes-tactical-summary-bar::before,
+.echoes-tactical-summary-bar::after {
+  display: none;
+}
+
+.echoes-dialog .echoes-reckless-risk-box {
+  padding: 8px 10px;
+  border-radius: var(--e-radius);
+  background: var(--e-red-soft);
+  border: 1px solid rgba(227, 57, 74, 0.45);
+}
+
+.echoes-dialog .echoes-reckless-risk-box.is-disabled {
+  background: var(--e-surface-raised);
+  border-color: var(--e-line);
+  opacity: 0.7;
+}
+
 .echoes-dialog .echoes-roll-preview-box {
   display: flex;
   align-items: center;
@@ -855,15 +879,17 @@
 
 .echoes-dialog .echoes-roll-preview-meta code {
   font-family: var(--e-font-mono);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--e-text);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--e-secondary);
 }
 
 .echoes-dialog .echoes-roll-preview-total {
   font-family: var(--e-font-mono);
   font-size: 14px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: var(--e-text);
 }
 
@@ -877,10 +903,18 @@
 }
 
 .echoes-dialog .form-footer button {
-  flex: 1 1 160px;
+  flex: 0 1 auto;
+  min-width: 110px;
   height: auto;
   min-height: 32px;
-  padding: 6px 12px;
+  padding: 6px 14px;
+  border-radius: var(--e-radius);
+  border: 1px solid var(--e-line-strong);
+  background: var(--e-surface-raised);
+  color: var(--e-text);
+  font-family: var(--e-font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
   line-height: 1.25;
   white-space: normal;
   word-break: break-word;
@@ -889,6 +923,37 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
+  cursor: pointer;
+}
+
+.echoes-dialog .form-footer button:hover:not(:disabled) {
+  background: var(--e-surface-hover);
+  border-color: var(--e-red);
+}
+
+.echoes-dialog .form-footer button.default:not([data-action="cancel"]):not([data-action="no"]):not([data-action="close"]),
+.echoes-dialog .form-footer button[data-action="roll"],
+.echoes-dialog .form-footer button[data-action="attack"],
+.echoes-dialog .form-footer button[data-action="add"],
+.echoes-dialog .form-footer button[data-action="apply"],
+.echoes-dialog .form-footer button[data-action="confirm"],
+.echoes-dialog .form-footer button[data-action="yes"],
+.echoes-dialog .form-footer button[data-action="ok"] {
+  background: var(--e-red);
+  border-color: var(--e-red-bright);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.echoes-dialog .form-footer button.default:not([data-action="cancel"]):not([data-action="no"]):not([data-action="close"]):hover:not(:disabled),
+.echoes-dialog .form-footer button[data-action="roll"]:hover:not(:disabled),
+.echoes-dialog .form-footer button[data-action="attack"]:hover:not(:disabled),
+.echoes-dialog .form-footer button[data-action="add"]:hover:not(:disabled),
+.echoes-dialog .form-footer button[data-action="apply"]:hover:not(:disabled),
+.echoes-dialog .form-footer button[data-action="confirm"]:hover:not(:disabled),
+.echoes-dialog .form-footer button[data-action="yes"]:hover:not(:disabled),
+.echoes-dialog .form-footer button[data-action="ok"]:hover:not(:disabled) {
+  background: var(--e-red-bright);
 }
 
 .echoes-dialog .form-footer button i {
@@ -1079,14 +1144,14 @@
 }
 
 .echoes-effect-cat-pill {
-  padding: 3px 8px;
-  min-height: 24px;
-  border-radius: 999px;
+  padding: 4px 10px;
+  min-height: 26px;
+  border-radius: var(--e-radius);
   border: 1px solid var(--e-line-strong);
   background: var(--e-surface-raised);
-  color: var(--e-muted);
-  font-size: 0.72rem;
-  font-weight: 600;
+  color: var(--e-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
   line-height: 1.2;
   cursor: pointer;
   white-space: nowrap;
@@ -1101,6 +1166,7 @@
   background: var(--e-red);
   border-color: var(--e-red-bright);
   color: #ffffff;
+  font-weight: 600;
 }
 
 .echoes-effect-picker-scroll {
@@ -1159,7 +1225,7 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  padding: 7px 8px;
+  padding: 9px 10px;
   border-radius: var(--e-radius);
   background: var(--e-surface-raised);
   border: 1px solid var(--e-line);
@@ -1178,7 +1244,7 @@
 
 .echoes-effect-option.is-selected {
   border-color: var(--e-red-bright);
-  background: rgba(181, 31, 48, 0.16);
+  background: var(--e-red-soft);
 }
 
 .echoes-effect-option-body {
@@ -1245,7 +1311,25 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  border-left: 3px solid var(--e-red);
+  border-left: 2px solid var(--e-red);
+}
+
+.echoes-tactical-summary-bar .echoes-dossier-tag {
+  font-family: var(--e-font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--e-red-bright);
+  margin-right: 8px;
+}
+
+.echoes-tactical-panel .echoes-panel-code {
+  font-family: var(--e-font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--e-muted);
 }
 
 .echoes-tactical-row {
@@ -1273,4 +1357,146 @@
   display: flex;
   justify-content: center;
   padding: 4px 6px;
+}
+
+/* Botão e menu compacto de Status do Personagem (Tactical Intelligence: Ativo / Incapacitado / Morto) */
+.echoes-sheet .echoes-status-menu {
+  position: relative;
+  display: inline-block;
+  width: 100%;
+}
+
+.echoes-npc-sheet .echoes-status-menu {
+  width: auto;
+}
+
+.echoes-sheet .echoes-status-menu > summary {
+  list-style: none;
+}
+
+.echoes-sheet .echoes-status-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.echoes-sheet .echoes-status-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 24px;
+  padding: 3px 9px;
+  border-radius: var(--e-radius);
+  font-family: var(--e-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  border: 1px solid var(--e-line-strong);
+  background: var(--e-surface-raised);
+  color: var(--e-text);
+  user-select: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-color 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.echoes-npc-sheet .echoes-status-btn {
+  width: auto;
+}
+
+.echoes-sheet .echoes-status-btn.is-readonly {
+  cursor: default;
+}
+
+.echoes-sheet .echoes-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: currentColor;
+}
+
+.echoes-sheet .echoes-status-caret {
+  font-size: 10px;
+  opacity: 0.75;
+}
+
+.echoes-sheet .echoes-status-btn.is-active {
+  background: var(--e-good-soft);
+  border-color: var(--e-good);
+  color: var(--e-good);
+}
+
+.echoes-sheet .echoes-status-btn.is-incapacitated {
+  background: var(--e-warning-soft);
+  border-color: var(--e-warning);
+  color: var(--e-warning);
+}
+
+.echoes-sheet .echoes-status-btn.is-dead {
+  background: var(--e-red-dark);
+  border-color: var(--e-red-bright);
+  color: #ffffff;
+}
+
+.echoes-sheet .echoes-status-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 60;
+  min-width: 136px;
+  padding: 4px;
+  border-radius: var(--e-radius);
+  background: var(--e-surface);
+  border: 1px solid var(--e-line-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.echoes-sheet .echoes-status-option {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 0;
+  height: auto;
+  margin: 0;
+  padding: 5px 8px;
+  border-radius: var(--e-radius);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--e-text);
+  font-family: var(--e-font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+}
+
+.echoes-sheet .echoes-status-option:hover {
+  background: var(--e-surface-hover);
+}
+
+.echoes-sheet .echoes-status-option.is-active .echoes-status-dot {
+  color: var(--e-good);
+}
+
+.echoes-sheet .echoes-status-option.is-incapacitated .echoes-status-dot {
+  color: var(--e-warning);
+}
+
+.echoes-sheet .echoes-status-option.is-dead .echoes-status-dot {
+  color: var(--e-red-bright);
+}
+
+.echoes-sheet .echoes-status-option.is-selected {
+  background: var(--e-surface-raised);
+  border-color: var(--e-line-strong);
+  font-weight: 600;
 }

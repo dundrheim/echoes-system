@@ -178,6 +178,34 @@ export class EchoesActor extends foundry.documents.Actor {
         changed.system.hp.value = nextMax;
       }
     }
+
+    // 3. Automação de Status: 0 PV -> Incapacitado; Morto não retorna automaticamente por dano/cura/PV
+    const wasDead = Boolean(this._source.system?.deathSaves?.dead);
+    const isGmManualStatus = Boolean(
+      user?.isGM
+      && (options?.echoesManualStatusChange
+        || (changed?.system?.deathSaves && "dead" in changed.system.deathSaves))
+    );
+
+    if (wasDead && !isGmManualStatus) {
+      if (changed?.system?.deathSaves && "dead" in changed.system.deathSaves) {
+        changed.system.deathSaves.dead = true;
+      }
+      if (changed?.system?.downed && changed.system.downed.active === false) {
+        changed.system.downed.active = true;
+      }
+    } else if (!wasDead && !isGmManualStatus && changed?.system?.hp && "value" in changed.system.hp) {
+      const nextHp = Math.max(0, Math.trunc(Number(changed.system.hp.value ?? 0)));
+      if (nextHp === 0 && changed.system?.downed?.active !== true) {
+        changed.system.downed = {
+          active: true,
+          lethal: true,
+          reason: "hpZero",
+          cause: "hpZero",
+          eventId: ""
+        };
+      }
+    }
   }
 
   /** @override */

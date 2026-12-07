@@ -74,13 +74,17 @@ import {
   registerWeaponHotbarHook
 } from "./services/hotbar.mjs";
 import {
+  ACTOR_STATUS_IDS,
+  buildActorStatusUpdate,
   openDeathSavePanel,
   openMedicineStabilizeDialog,
   registerDeathSaveCardQuery,
   registerDeathSaveCardResult,
   rerollDeathSaveCardWithPd,
+  resolveActorStatus,
   rollDeathSaveToChat,
-  runInteractiveDeathSave
+  runInteractiveDeathSave,
+  setActorStatus
 } from "./services/death-saves.mjs";
 import {
   openDeterminationDialog,
@@ -335,6 +339,10 @@ Hooks.once("init", async () => {
     openPostDamageSequelaPrompt,
     openResolveCriticalInjuryDialog,
     openDeathSavePanel,
+    ACTOR_STATUS_IDS,
+    resolveActorStatus,
+    buildActorStatusUpdate,
+    setActorStatus,
     rollDeathSaveToChat,
     runInteractiveDeathSave,
     registerDeathSaveCardResult,

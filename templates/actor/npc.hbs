@@ -10,6 +10,7 @@
     />
 
     <div class="echoes-npc-ident">
+      <span class="echoes-dossier-tag">{{localize "ECHOES.Npc.compactTag"}}</span>
       <input
         type="text"
         name="name"
@@ -107,30 +108,22 @@
     </div>
     <div class="echoes-npc-thresholds">
       <div class="echoes-threshold-group">
-        <span class="echoes-label-caps">{{localize "ECHOES.V2.physicalLrLabel"}}</span>
-        <div class="echoes-npc-lr-row">
-          <label class="echoes-field">
-            <span>{{localize "ECHOES.V2.lrShort"}}</span>
-            <input type="number" name="system.thresholds.physical.lr" value="{{system.thresholds.physical.lr}}" min="0" step="1" data-testid="npc-phys-lr" />
-          </label>
-          <div class="echoes-npc-debilitating-box" title="{{localize 'ECHOES.V2.debilitatingTooltip'}}">
-            <span class="echoes-label-caps">{{localize "ECHOES.V2.debilitatingShort"}} (2×LR)</span>
-            <strong data-testid="npc-phys-debilitating">{{derived.debilitating.physical}}</strong>
-          </div>
+        <label class="echoes-field">
+          <span>{{localize "ECHOES.V2.physicalLrLabel"}}</span>
+          <input type="number" name="system.thresholds.physical.lr" value="{{system.thresholds.physical.lr}}" min="0" step="1" data-testid="npc-phys-lr" />
+        </label>
+        <div class="echoes-npc-debilitating-box" title="{{localize 'ECHOES.V2.debilitatingTooltip'}}">
+          <strong data-testid="npc-phys-debilitating">{{derived.debilitating.physical}}</strong>
         </div>
       </div>
 
       <div class="echoes-threshold-group">
-        <span class="echoes-label-caps">{{localize "ECHOES.V2.mentalLrLabel"}}</span>
-        <div class="echoes-npc-lr-row">
-          <label class="echoes-field">
-            <span>{{localize "ECHOES.V2.lrShort"}}</span>
-            <input type="number" name="system.thresholds.mental.lr" value="{{system.thresholds.mental.lr}}" min="0" step="1" data-testid="npc-ment-lr" />
-          </label>
-          <div class="echoes-npc-debilitating-box" title="{{localize 'ECHOES.V2.debilitatingTooltip'}}">
-            <span class="echoes-label-caps">{{localize "ECHOES.V2.debilitatingShort"}} (2×LR)</span>
-            <strong data-testid="npc-ment-debilitating">{{derived.debilitating.mental}}</strong>
-          </div>
+        <label class="echoes-field">
+          <span>{{localize "ECHOES.V2.mentalLrLabel"}}</span>
+          <input type="number" name="system.thresholds.mental.lr" value="{{system.thresholds.mental.lr}}" min="0" step="1" data-testid="npc-ment-lr" />
+        </label>
+        <div class="echoes-npc-debilitating-box" title="{{localize 'ECHOES.V2.debilitatingTooltip'}}">
+          <strong data-testid="npc-ment-debilitating">{{derived.debilitating.mental}}</strong>
         </div>
       </div>
     </div>
@@ -155,8 +148,8 @@
 
   <section class="echoes-card">
     <div class="echoes-subsection-head">
-      <h2 class="echoes-section-title">{{localize "ECHOES.Npc.attacks"}}</h2>
-      <button type="button" class="echoes-btn echoes-btn-primary echoes-btn-compact" data-action="createItem" data-type="weapon">
+      <h2 class="echoes-section-title">{{localize "ECHOES.Npc.attacks"}} ({{attacks.length}})</h2>
+      <button type="button" class="echoes-btn echoes-btn-secondary echoes-btn-compact" data-action="createItem" data-type="weapon">
         <i class="fa-solid fa-plus" aria-hidden="true"></i>
         <span>{{localize "ECHOES.Npc.addAttack"}}</span>
       </button>
@@ -166,11 +159,15 @@
         {{#each attacks as |atk|}}
           <li class="echoes-item-row draggable" draggable="true" data-item-id="{{atk.id}}">
             <div class="echoes-item-main">
-              <strong>{{atk.name}}</strong>
+              <div class="echoes-npc-attack-head">
+                <strong>{{atk.name}}</strong>
+                {{#if atk.system.attackBonus}}
+                  <span class="echoes-badge">{{echoesSigned atk.system.attackBonus}}</span>
+                {{/if}}
+                <span class="echoes-badge">{{localize "ECHOES.V2.lethalityShort"}} {{atk.system.lethality}}</span>
+              </div>
               <span class="echoes-item-meta">
-                {{#if atk.system.attackBonus}}{{echoesSigned atk.system.attackBonus}} · {{/if}}
                 {{atk.system.damageFormula}}{{#if atk.system.flatDamageBonus}} {{echoesSigned atk.system.flatDamageBonus}}{{/if}}
-                · {{localize "ECHOES.V2.lethalityShort"}} {{atk.system.lethality}}
                 · {{localize (concat "ECHOES.Ranges." atk.system.range)}}
                 · {{localize (concat "ECHOES.DamageTypes." atk.system.damageType)}}
               </span>
@@ -195,6 +192,7 @@
               >
                 <i class="fa-solid fa-burst" aria-hidden="true"></i>
               </button>
+              <span class="echoes-action-divider" aria-hidden="true"></span>
               <button type="button" class="echoes-icon-btn" data-action="duplicateItem" data-item-id="{{atk.id}}" title="{{localize 'ECHOES.Common.duplicate'}}">
                 <i class="fa-solid fa-copy" aria-hidden="true"></i>
               </button>
@@ -282,16 +280,22 @@
   </section>
   {{/unless}}
 
-  <section class="echoes-card">
-    <label class="echoes-field">
-      <span>{{localize "ECHOES.Npc.publicDescription"}}</span>
-      <textarea name="system.npc.description" rows="2">{{system.npc.description}}</textarea>
-    </label>
-    {{#if isGM}}
+  <section class="echoes-card echoes-npc-notes-card">
+    <div class="echoes-subsection-head">
+      <h2 class="echoes-section-title">{{localize "ECHOES.Npc.notesTitle"}}</h2>
+      <span class="echoes-panel-code">INTEL</span>
+    </div>
+    <div class="echoes-npc-notes-stack">
       <label class="echoes-field">
-        <span>{{localize "ECHOES.Npc.gmNotes"}}</span>
-        <textarea name="system.npc.gmNotes" rows="3">{{system.npc.gmNotes}}</textarea>
+        <span>{{localize "ECHOES.Npc.publicDescription"}}</span>
+        <textarea name="system.npc.description" rows="2">{{system.npc.description}}</textarea>
       </label>
-    {{/if}}
+      {{#if isGM}}
+        <label class="echoes-field">
+          <span>{{localize "ECHOES.Npc.gmNotes"}}</span>
+          <textarea name="system.npc.gmNotes" rows="3">{{system.npc.gmNotes}}</textarea>
+        </label>
+      {{/if}}
+    </div>
   </section>
 </div>

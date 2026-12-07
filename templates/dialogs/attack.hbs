@@ -64,7 +64,7 @@
     {{/if}}
   </div>
 
-  <div class="echoes-card echoes-attack-flags">
+  <div class="echoes-reckless-risk-box {{#unless canReckless}}is-disabled{{/unless}}">
     <label class="echoes-checkbox-inline {{#unless canReckless}}is-disabled{{/unless}}" title="{{#unless canReckless}}{{localize 'ECHOES.V1.recklessRequiresHighGuard'}}{{/unless}}">
       <input
         type="checkbox"
@@ -79,6 +79,9 @@
         {{/unless}}
       </span>
     </label>
+  </div>
+
+  <div class="echoes-card echoes-attack-flags">
 
     {{#if showExtraAttackOption}}
       <label class="echoes-checkbox-inline {{#unless canUseExtraAttack}}is-disabled{{/unless}}" title="{{extraAttackStatusLabel}}">

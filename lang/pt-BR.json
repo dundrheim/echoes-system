@@ -50,7 +50,7 @@
       "phaseBRoll": "Pendente (Fase B): motor de rolagens 2d6 e cards no chat.",
       "phaseCAttack": "Pendente (Fase C): fluxo completo de ataque, alvo e dano.",
       "phaseDDeathSave": "Pendente (Fase D): rolagem 1d20 de Death Save e estabilização.",
-      "phaseDApplyConsequence": "Pendente (Fase D): aplicação transacional de consequência, agravamento em cadeia, mitigação 2 PD e Downed automático."
+      "phaseDApplyConsequence": "Pendente (Fase D): aplicação transacional de consequência, agravamento em cadeia, mitigação 2 PD e Incapacitado automático."
     },
     "Header": {
       "dossierTag": "MI13 // C.O.P.S. — ARQUIVO SIGILOSO",
@@ -76,10 +76,10 @@
       "giftShort": "Dom",
       "physicalThresholds": "Limiares Físicos",
       "mentalThresholds": "Limiares Mentais",
-      "criticalThresholdTooltip": "Limiar Crítico (Severa + 3) → Downed imediato (não é 4º slot)",
-      "criticalShortHint": "C = Crítico / Downed",
+      "criticalThresholdTooltip": "Limiar Crítico (Severa + 3) → Incapacitado imediato (não é 4º slot)",
+      "criticalShortHint": "C = Crítico / Incapacitado",
       "consequences": "Consequências",
-      "downed": "DOWNED",
+      "downed": "Incapacitado",
       "lethal": "Letal",
       "deathSave": "Death Save"
     },
@@ -580,6 +580,7 @@
       "boss": "Chefe"
     },
     "Npc": {
+      "compactTag": "HOSTIL · FICHA COMPACTA",
       "namePlaceholder": "Nome do NPC / Criatura",
       "creatureType": "Tipo de Criatura",
       "category": "Categoria",
@@ -596,6 +597,7 @@
       "noBonusChecks": "Nenhum teste notável cadastrado.",
       "specialAbilities": "Habilidades Especiais e Dons",
       "specialAbilitiesPlaceholder": "Descreva traços especiais, fases narrativas ou regras excepcionais...",
+      "notesTitle": "Descrição Pública & Notas do GM",
       "publicDescription": "Descrição Pública",
       "gmNotes": "Notas do Mestre (Somente GM)"
     },
@@ -702,7 +704,7 @@
       "hit": "ACERTO",
       "miss": "ERROU",
       "predictedConsequence": "Consequência prevista",
-      "criticalDownedPreview": "CRÍTICO → DOWNED IMEDIATO",
+      "criticalDownedPreview": "CRÍTICO → INCAPACITADO IMEDIATO",
       "criticalPdHint": "2 PD reduzem Crítico → Severa antes da aplicação no diálogo de Consequência.",
       "noConsequence": "Abaixo do Limiar Leve — sem consequência.",
       "extraIncapacitated": "INCAPACITA FIGURANTE",
@@ -720,7 +722,7 @@
       "noPermissionTarget": "Sem permissão para alterar este personagem.",
       "applyDialogTitle": "Aplicar Consequência",
       "severityLabel": "Grau da Consequência",
-      "lethalEffect": "Efeito Letal (gera Death Saves se cair Downed)",
+      "lethalEffect": "Efeito Letal (gera Death Saves se ficar Incapacitado)",
       "nonLethal": "Não Letal",
       "injuryDescriptionLabel": "Descrição da Consequência (opcional)",
       "injuryDescriptionPlaceholder": "Ex.: Corte profundo no ombro, abalo psicológico...",
@@ -733,7 +735,7 @@
       "previewEscalation": "Agrava {from} → {to}",
       "previewFreed": "Libera slot {slot}",
       "previewPlaced": "Ocupa slot {slot}",
-      "previewDowned": "Causa Downed ({mode})",
+      "previewDowned": "Causa Incapacitado ({mode})",
       "consequenceCardSubtitle": "CONSEQUÊNCIA APLICADA",
       "slotOccupiedLabel": "Slot ocupado",
       "balanceLabel": "Saldo PD",
@@ -771,8 +773,8 @@
       "rerolledWithPdTag": "Rerrolado (2 PD)",
       "rollDeathSaveBtn": "Rolar Death Save (1d20)",
       "medicineBtn": "Medicina (Dif. 14)",
-      "clearDownedBtn": "Remover Downed / Resetar Saves",
-      "markDownedLethalBtn": "Marcar Downed",
+      "clearDownedBtn": "Restaurar Ativo / Resetar Saves",
+      "markDownedLethalBtn": "Marcar Incapacitado",
       "patient": "Paciente",
       "medicineTitle": "Medicina — Estabilizar",
       "medicineSubtitle": "ESTABILIZAÇÃO (MEDICINA)",
@@ -813,7 +815,9 @@
       "complicationGrantReason": "Complicação Narrativa (+1 PD)",
       "newSessionTitle": "Nova Sessão — Restaurar PD",
       "newSessionConfirm": "Restaurar Pontos de Determinação ao máximo em todos os {count} personagem(ns) jogadores?",
-      "newSessionDone": "Pontos de Determinação restaurados ao máximo em {count} agente(s)."
+      "newSessionDone": "Pontos de Determinação restaurados ao máximo em {count} agente(s).",
+      "toggleDownedClearTooltip": "Clique para desativar o estado Incapacitado (GM).",
+      "toggleDownedMarkTooltip": "Clique para ativar o estado Incapacitado (GM)."
     },
     "PhaseE": {
       "activeEffectsSummary": "Efeitos Quantitativos Ativos (Dons)",
@@ -842,6 +846,7 @@
       "trackerTag": "COMBAT TRACKER · ECHOES",
       "roundLabel": "Rodada",
       "turnLabel": "Turno",
+      "activeTurnBadge": "TURNO ATIVO",
       "noActiveCombat": "Nenhum encontro ativo no Combat Tracker. Inicie um combate no Foundry para gerenciar Engajamento, Flanco e Reações por combatente.",
       "explicitRulesHint": "Engajamento e faixas são explícitos (nunca deduzidos por distância de grid).",
       "combatantsTitle": "Combatentes e Economia de Ações",
@@ -893,7 +898,7 @@
         "reactionUnavailable": "Reação já foi gasta nesta rodada.",
         "notEngaged": "O reator não está explicitamente engajado com o alvo.",
         "carefulDisengageSafe": "Recuo Cuidadoso não provoca Ataque de Oportunidade.",
-        "reactorDowned": "Um combatente Downed não pode realizar Ataque de Oportunidade.",
+        "reactorDowned": "Um combatente Incapacitado não pode realizar Ataque de Oportunidade.",
         "selectTwoDifferent": "Selecione dois combatentes diferentes."
       }
     },
@@ -1083,9 +1088,9 @@
       "sequelaPromptRegisterBtn": "Registrar Sequela",
       "sequelaPromptSkipBtn": "Continuar sem registrar",
       "sequelaPromptReasonSevere": "Consequência Severa aplicada",
-      "sequelaPromptReasonDowned": "Personagem ficou Downed (0 PV)",
-      "sequelaPromptReasonRupture": "Ruptura atingida (Downed)",
-      "sequelaPromptReasonSevereDowned": "Consequência Severa e Downed",
+      "sequelaPromptReasonDowned": "Personagem ficou Incapacitado (0 PV)",
+      "sequelaPromptReasonRupture": "Ruptura atingida (Incapacitado)",
+      "sequelaPromptReasonSevereDowned": "Consequência Severa e Incapacitado",
       "applyDamageDialogTitle": "Aplicar Dano",
       "damageAppliedSubtitle": "DANO APLICADO",
       "damageTierLabel": "Faixa de Dano (Limiar)",
@@ -1107,9 +1112,9 @@
       "gmRerollAppliedConfirmTitle": "Confirmar Rerrolagem de Dano Já Aplicado",
       "gmRerollAppliedConfirmBody": "Este ataque/dano JÁ FOI APLICADO no alvo. Rerrolar agora atualizará apenas este card e NÃO desfará automaticamente PV, Guarda ou Sequelas anteriores. Será necessária reconciliação manual. Deseja continuar?",
       "gmRerollManualReconcileFlag": "Reconciliação manual necessária (dano anterior já havia sido aplicado).",
-      "ruptureThresholdTooltip": "Limiar de Ruptura (15 + Resistência + mods) → Downed instantâneo + avaliação de Ferimento Permanente.",
-      "ruptureShortHint": "R = Ruptura / Downed",
-      "ruptureDownedPreview": "RUPTURA → DOWNED INSTANTÂNEO",
+      "ruptureThresholdTooltip": "Limiar de Ruptura (15 + Resistência + mods) → Incapacitado instantâneo + avaliação de Ferimento Permanente.",
+      "ruptureShortHint": "R = Ruptura / Incapacitado",
+      "ruptureDownedPreview": "RUPTURA → INCAPACITADO INSTANTÂNEO",
       "thresholdShort": {
         "major": "M",
         "severe": "S",
@@ -1128,7 +1133,7 @@
         "guardOpened": "Guarda Aberta (0 PV)",
         "major": "Maior (−1 PV)",
         "severe": "Severa (−2 PV + Sequela)",
-        "rupture": "Golpe Debilitante (Downed)",
+        "rupture": "Golpe Debilitante (Incapacitado)",
         "miss": "Errou (Restaura Guarda)"
       },
       "previewHpChange": "PV: {before}/{max} → {after}/{max}",
@@ -1271,6 +1276,7 @@
       "registerTooltip": "Aplica as marcas deste Death Save na ficha e finaliza este card",
       "rerollPdBtn": "Rerrolar (2 PD)",
       "rerollPdTooltip": "Gasta {cost} PD para rerrolar este 1d20 no mesmo card (máx. 1x)",
+      "registeredTitle": "Death Save registrado na ficha",
       "registeredSummary": "Resultado registrado na ficha ({successes}/3 Sucessos · {failures}/3 Falhas)",
       "alreadyRegistered": "Este Death Save já foi registrado na ficha."
     },
@@ -1281,7 +1287,7 @@
       "lrSectionTitle": "Limiar de Resistência (LR)",
       "debilitatingLabel": "Golpe Debilitante",
       "debilitatingShort": "Debil.",
-      "debilitatingTooltip": "Golpe Debilitante (2 × LR): causa Downed imediato (ou dano escalável com Resiliência Sobrenatural).",
+      "debilitatingTooltip": "Golpe Debilitante (2 × LR): causa Incapacitado imediato (ou dano escalável com Resiliência Sobrenatural).",
       "lrPhysicalTooltip": "Limiar de Resistência Físico: 9 + RF ({rf}) + armadura + Dons. Degrau de 3 pontos por PV.",
       "lrMentalTooltip": "Limiar de Resistência Mental: 9 + RM ({rm}) + Dons. Degrau de 3 pontos por PV.",
       "targetLrLabel": "Resistência do Alvo",
@@ -1289,7 +1295,7 @@
       "lethalityShort": "Let.",
       "lethalityTooltip": "Limite máximo de Shifts convertidos em dano adicional para esta arma ou ataque (ampliável por Ampliar Letalidade).",
       "supernaturalResilienceLabel": "Resiliência Sobrenatural",
-      "supernaturalResilienceTooltip": "Não sofre Downed instantâneo por Golpe Debilitante (2×LR); recebe dano normal em degraus de 3 mantendo Sequela e Cicatriz Permanente.",
+      "supernaturalResilienceTooltip": "Não fica Incapacitado instantaneamente por Golpe Debilitante (2×LR); recebe dano normal em degraus de 3 mantendo Sequela e Cicatriz Permanente.",
       "pvLossOverrideLabel": "PV a perder",
       "sequelaPromptReasonDebilitating": "Golpe Debilitante atingido (≥ 2×LR)",
       "previewGuardGuaranteedHit": "Guarda Aberta: garante 1 PV mesmo abaixo do LR",
@@ -1320,6 +1326,14 @@
         "standard": "6 (Padrão Echoes 1.0)",
         "experimental": "9 (Experimental — Duelos longos)"
       }
+    },
+    "Status": {
+      "label": "Status",
+      "active": "Ativo",
+      "incapacitated": "Incapacitado",
+      "dead": "Morto",
+      "gmMenuTooltip": "Clique para alterar o status do personagem (GM).",
+      "readonlyTooltip": "Status atual do personagem (somente o GM pode alterar manualmente)."
     }
   }
 }

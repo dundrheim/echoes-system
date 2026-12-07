@@ -14,7 +14,10 @@
 
     <!-- Combatentes: Iniciativa, Economia A/M/R, Mobilidade e Ações Táticas -->
     <section class="echoes-card">
-      <h2 class="echoes-section-title">{{localize "ECHOES.PhaseF.combatantsTitle"}} ({{combatants.length}})</h2>
+      <div class="echoes-subsection-head">
+        <h2 class="echoes-section-title">{{localize "ECHOES.PhaseF.combatantsTitle"}} ({{combatants.length}})</h2>
+        <span class="echoes-panel-code">OPS-GRID</span>
+      </div>
       <ul class="echoes-item-list">
         {{#each combatants as |c|}}
           <li class="echoes-item-row echoes-tactical-row {{#if c.isActiveTurn}}is-active-turn{{/if}}" data-combatant-id="{{c.id}}" data-testid="tactical-combatant-{{c.id}}">
@@ -22,6 +25,9 @@
             <div class="echoes-item-main">
               <div class="echoes-man-title-row">
                 <strong>{{c.name}}</strong>
+                {{#if c.isActiveTurn}}
+                  <span class="echoes-badge echoes-badge-danger">{{localize "ECHOES.PhaseF.activeTurnBadge"}}</span>
+                {{/if}}
                 <span class="echoes-badge">{{c.teamLabel}}</span>
                 <span class="echoes-badge">Init: {{c.initiative}}</span>
                 <span class="echoes-badge" title="{{localize 'ECHOES.PhaseF.mobilityTooltip'}}">
@@ -205,7 +211,10 @@
 
     <!-- Ataque de Oportunidade (Reação) -->
     <section class="echoes-card">
-      <h2 class="echoes-section-title">{{localize "ECHOES.PhaseF.aooSectionTitle"}}</h2>
+      <div class="echoes-subsection-head">
+        <h2 class="echoes-section-title">{{localize "ECHOES.PhaseF.aooSectionTitle"}}</h2>
+        <span class="echoes-panel-code">ENG-AOO</span>
+      </div>
       <div class="echoes-form-grid echoes-cols-3">
         <label class="echoes-field">
           <span>{{localize "ECHOES.PhaseF.aooReactorLabel"}}</span>
@@ -235,7 +244,10 @@
     <!-- Faixas Abstratas Declaradas pelo GM (sem medição de grid) -->
     {{#if isGM}}
       <section class="echoes-card">
-        <h2 class="echoes-section-title">{{localize "ECHOES.PhaseF.abstractRangesTitle"}}</h2>
+        <div class="echoes-subsection-head">
+          <h2 class="echoes-section-title">{{localize "ECHOES.PhaseF.abstractRangesTitle"}}</h2>
+          <span class="echoes-panel-code">RANGE</span>
+        </div>
         <div class="echoes-form-grid echoes-cols-4">
           <label class="echoes-field">
             <span>{{localize "ECHOES.PhaseF.combatantA"}}</span>

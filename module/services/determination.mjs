@@ -224,6 +224,7 @@ async function executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm = fa
     const originalFormula = chatMessage.rolls?.[0]?.formula || flags.checkCard?.formula || "2d6";
     if (!skipConfirm) {
       const confirmed = await foundry.applications.api.DialogV2.confirm({
+        classes: ["echoes-sheet", "echoes-dialog"],
         window: { title: game.i18n.localize("ECHOES.PhaseD.rerollCheckTitle") },
         content: `<p>${game.i18n.format("ECHOES.PhaseD.rerollCheckConfirm", {
           name: foundry.utils.escapeHTML(actor.name),
@@ -418,6 +419,7 @@ export async function rerollCheckWithDetermination(chatMessage) {
     checkPdRerollLocks.add(lockKey);
     try {
       const confirmed = await foundry.applications.api.DialogV2.confirm({
+        classes: ["echoes-sheet", "echoes-dialog"],
         window: { title: game.i18n.localize("ECHOES.PhaseD.rerollCheckTitle") },
         content: `<p>${game.i18n.format("ECHOES.PhaseD.rerollCheckConfirm", {
           name: foundry.utils.escapeHTML(actor.name),
@@ -580,6 +582,7 @@ export async function restoreDeterminationNewSession() {
   if (pcs.length === 0) return [];
 
   const confirmed = await foundry.applications.api.DialogV2.confirm({
+    classes: ["echoes-sheet", "echoes-dialog"],
     window: { title: game.i18n.localize("ECHOES.PhaseD.newSessionTitle") },
     content: `<p>${game.i18n.format("ECHOES.PhaseD.newSessionConfirm", { count: pcs.length })}</p>`,
     rejectClose: false

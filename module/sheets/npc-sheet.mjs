@@ -12,7 +12,12 @@ import {
   openResolveCriticalInjuryDialog
 } from "../services/consequences.mjs";
 import { openLegacyHpMigrationWizard } from "../services/migrations.mjs";
-import { rollDeathSaveToChat } from "../services/death-saves.mjs";
+import {
+  buildActorStatusView,
+  rollDeathSaveToChat,
+  setActorStatus,
+  toggleActorDowned
+} from "../services/death-saves.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
@@ -56,6 +61,8 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       recoverConsequence: EchoesNpcSheet.#onRecoverConsequence,
       recoverAllConsequences: EchoesNpcSheet.#onRecoverAllConsequences,
       openDeathSave: EchoesNpcSheet.#onOpenDeathSave,
+      setActorStatus: EchoesNpcSheet.#onSetActorStatus,
+      toggleDowned: EchoesNpcSheet.#onToggleDowned,
       resolveCriticalInjury: EchoesNpcSheet.#onResolveCriticalInjury,
       addBonusCheck: EchoesNpcSheet.#onAddBonusCheck,
       removeBonusCheck: EchoesNpcSheet.#onRemoveBonusCheck,
@@ -202,8 +209,11 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     });
 
     context.hasOccupiedConsequence = context.sequelaList.length > 0 || context.consequenceSlots.some((s) => s.occupied);
+    context.actorStatus = buildActorStatusView(system);
     context.hasDeathSaveMarks = Boolean(
       system.downed?.active
+      || system.deathSaves?.dead
+      || system.deathSaves?.stabilized
       || (Number(system.deathSaves?.successes) || 0) > 0
       || (Number(system.deathSaves?.failures) || 0) > 0
     );
@@ -502,6 +512,7 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     if (!existing.trim()) return;
 
     const confirmed = await foundry.applications.api.DialogV2.confirm({
+      classes: ["echoes-sheet", "echoes-dialog"],
       window: { title: game.i18n.localize("ECHOES.Consequences.clearTitle") },
       content: `<p>${game.i18n.format("ECHOES.Consequences.clearConfirm", {
         slot: game.i18n.localize(`ECHOES.Consequences.${slotId}`)
@@ -530,6 +541,7 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     if (occupiedSlots.length === 0) return;
 
     const confirmed = await foundry.applications.api.DialogV2.confirm({
+      classes: ["echoes-sheet", "echoes-dialog"],
       window: { title: game.i18n.localize("ECHOES.PhaseD.recoverAllTitle") },
       content: `<p>${game.i18n.format("ECHOES.PhaseD.recoverAllConfirm", {
         name: foundry.utils.escapeHTML(this.document.name),
@@ -549,6 +561,20 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   static async #onOpenDeathSave() {
     if (this.document.limited) return;
     await rollDeathSaveToChat(this.document);
+  }
+
+  static async #onSetActorStatus(event, target) {
+    if (!game.user.isGM || this.document.limited) return;
+    const nextStatus = target.dataset.status;
+    if (!nextStatus) return;
+    const menu = target.closest("details");
+    if (menu) menu.open = false;
+    await setActorStatus(this.document, nextStatus);
+  }
+
+  static async #onToggleDowned() {
+    if (!game.user.isGM || this.document.limited) return;
+    await toggleActorDowned(this.document);
   }
 
   static async #onResolveCriticalInjury(event, target) {

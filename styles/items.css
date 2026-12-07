@@ -1,5 +1,5 @@
 /* ==========================================================================
-   ECHOES — Fichas de Itens (ItemSheetV2)
+   ECHOES — Fichas de Itens (ItemSheetV2 · Tactical Intelligence)
    weapon, armor, gear, gift, manifestation
    ========================================================================== */
 
@@ -8,12 +8,14 @@
   flex-direction: column;
   overflow: hidden;
   height: 100%;
+  container-type: inline-size;
+  container-name: echoes-item;
 }
 
 .echoes-item-body {
   flex: 1 1 auto;
   overflow-y: auto;
-  padding: 12px;
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -22,25 +24,50 @@
 .echoes-item-header {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   padding-bottom: 10px;
-  border-bottom: 2px solid var(--e-red);
+  border-bottom: 1px solid var(--e-line-strong);
 }
 
 .echoes-item-portrait {
-  width: 56px;
-  height: 56px;
+  width: 52px;
+  height: 52px;
   object-fit: cover;
-  border-radius: var(--e-radius);
-  border: 1px solid var(--e-red);
+  border-radius: var(--e-radius-lg);
+  border: 1px solid var(--e-line-strong);
   background: var(--e-surface-raised);
   cursor: pointer;
   flex-shrink: 0;
+  transition: border-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.echoes-item-portrait:hover {
+  border-color: var(--e-red);
 }
 
 .echoes-item-title-block {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.echoes-item-title-block .echoes-dossier-tag {
+  font-family: var(--e-font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--e-red-bright);
+  line-height: 1.2;
+}
+
+.echoes-pm-current-badge {
+  font-family: var(--e-font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .echoes-checkbox-stack {
@@ -52,7 +79,7 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
-  padding: 6px 8px;
+  padding: 8px 10px;
   background: var(--e-surface-raised);
   border: 1px solid var(--e-line);
   border-radius: var(--e-radius);
@@ -60,10 +87,13 @@
 
 .echoes-pm-banner {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 12px;
-  border-left: 3px solid var(--e-red);
-  font-size: 0.86rem;
+  border-left: 2px solid var(--e-red);
+  font-family: var(--e-font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .echoes-pm-banner.is-over {
@@ -76,9 +106,10 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 10px;
-  border-left: 3px solid var(--e-red);
+  border-left: 2px solid var(--e-red);
   font-family: var(--e-font-mono);
-  font-size: 0.82rem;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .echoes-dialog .echoes-attack-weapon-head {
@@ -93,9 +124,17 @@
   gap: 8px;
 }
 
+.echoes-item-sheet .echoes-panel-code {
+  font-family: var(--e-font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--e-muted);
+  white-space: nowrap;
+}
 
 /* ==========================================================================
-   ECHOES v0.3.0 — Editor de Efeitos & 7 Dimensões na ManifestationSheet
+   Editor de Efeitos, 6 Dimensões & Calculadora de PM (ManifestationSheet)
    ========================================================================== */
 .echoes-manifestation-sheet,
 .echoes-manifestation-sheet .window-content {
@@ -120,9 +159,46 @@
   margin-top: 8px;
 }
 
-/* Calculadora de PM Sugerido (Echoes v2.0.1) */
+.echoes-effect-instance-card {
+  background: var(--e-surface-raised);
+  border: 1px solid var(--e-line);
+  border-left: 2px solid var(--e-red);
+  border-radius: var(--e-radius);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.echoes-effect-instance-card.is-disabled {
+  opacity: 0.55;
+  border-left-color: var(--e-line-strong);
+}
+
+.echoes-effect-instance-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.echoes-effect-chip-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.echoes-effect-instance-desc {
+  margin: 0;
+  font-size: 12px;
+  color: var(--e-secondary);
+  line-height: 1.4;
+}
+
+/* Calculadora de PM Sugerido */
 .echoes-pm-calc-card {
-  border-left: 3px solid var(--e-red);
+  border-left: 2px solid var(--e-red);
 }
 
 .echoes-pm-calc-summary {
@@ -147,30 +223,31 @@
 
 .echoes-pm-calc-badge {
   font-family: var(--e-font-mono);
+  font-variant-numeric: tabular-nums;
   background: var(--e-red-soft);
   border-color: var(--e-red);
   color: var(--e-text);
 }
 
 .echoes-pm-calc-body {
-  margin-top: 8px;
-  padding-top: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
   border-top: 1px solid var(--e-line);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .echoes-pm-calc-breakdown {
   list-style: none;
   margin: 0;
-  padding: 6px 8px;
+  padding: 8px 10px;
   background: var(--e-surface-raised);
   border: 1px solid var(--e-line);
   border-radius: var(--e-radius);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
 }
 
 .echoes-pm-calc-row {
@@ -178,48 +255,15 @@
   justify-content: space-between;
   align-items: baseline;
   gap: 8px;
-  font-size: 0.82rem;
+  font-size: 12px;
+  color: var(--e-secondary);
 }
 
 .echoes-pm-calc-row-val {
   font-family: var(--e-font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--e-text);
   white-space: nowrap;
-}
-
-.echoes-effect-instance-card {
-  background: var(--e-surface-raised);
-  border: 1px solid var(--e-line-strong);
-  border-left: 3px solid var(--e-red);
-  border-radius: var(--e-radius);
-  padding: 8px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.echoes-effect-instance-card.is-disabled {
-  opacity: 0.6;
-  border-left-color: var(--e-line);
-}
-
-.echoes-effect-instance-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.echoes-effect-chip-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.echoes-effect-instance-desc {
-  margin: 0;
-  font-size: 0.76rem;
-  color: var(--e-muted);
 }
 
 .echoes-target-thresholds-preview {
@@ -228,6 +272,21 @@
   align-items: center;
   gap: 8px;
   font-family: var(--e-font-mono);
-  font-size: 0.82rem;
-  border-left: 3px solid var(--e-red);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  border-left: 2px solid var(--e-red);
+}
+
+@container echoes-item (max-width: 560px) {
+  .echoes-item-body .echoes-cols-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .echoes-item-body .echoes-span-3 {
+    grid-column: 1 / -1;
+  }
+
+  .echoes-checkbox-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
