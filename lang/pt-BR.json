@@ -250,7 +250,8 @@
       "area": "Área",
       "control": "Controle",
       "attributeScope": "Escopo de Atributo",
-      "isAutomated": "Efeito automatizável"
+      "isAutomated": "Efeito automatizável",
+      "expandCollapse": "Expandir / Recolher detalhes da Manifestação"
     },
     "ManifestationIntensities": {
       "minor": "Menor (+1)",
@@ -336,6 +337,8 @@
         "threatCategory": "Ameaça / Efeito Coberto",
         "targetScope": "Alvos / Escopo",
         "penaltyValue": "Penalidade",
+        "customIntensityValue": "Valor da Intensidade",
+        "customIntensityInvalid": "Informe um número inteiro válido para a intensidade personalizada.",
         "scope": "Escopo / Condição de Aplicação",
         "scopePlaceholder": "Ex.: somente enquanto a manifestação estiver ativa",
         "notes": "Notas / Regras Específicas"
@@ -542,6 +545,8 @@
       "damageFormula": "Dados de Dano",
       "damageType": "Tipo de Dano",
       "flatDamageBonus": "Bônus Fixo de Dano",
+      "weaponAttackBonus": "Bônus de Ataque",
+      "weaponAttackBonusTooltip": "Modificador individual aplicado exclusivamente na rolagem de acerto desta arma (inteiro positivo, negativo ou 0; em NPCs define o bônus pronto de ataque). Não soma ao dano, Letalidade ou Defesa.",
       "npcAttackBonus": "Bônus Pronto de Ataque (NPC)",
       "equipped": "Equipado",
       "usesAttributeInDamage": "Soma Atributo no dano (Legado)",
@@ -696,6 +701,8 @@
       "gmDefenseOverride": "Override de Defesa do Alvo (GM)",
       "situationalAttack": "Mod. Circunstancial (Ataque)",
       "situationalDamage": "Mod. Circunstancial (Dano)",
+      "attackManifestationsTitle": "Manifestações Aplicáveis (Amplificar Teste)",
+      "attackManifestationsSuppressedHint": "Apenas o maior bônus não acumulável será aplicado.",
       "attackPreview": "Prévia Ataque",
       "damagePreview": "Prévia Dano",
       "attackLabel": "Ataque",
@@ -1254,6 +1261,7 @@
       "applyBtn": "Aplicar sugerido",
       "applyTooltip": "Copia o valor sugerido para o campo Custo (PM) da Manifestação",
       "guideNotice": "Guia não restritivo para o Mestre — você pode editar o Custo (PM) livremente para qualquer valor.",
+      "customIntensityNotice": "Intensidade personalizada sem regra automática de custo em PM — defina o Custo em PM manualmente conforme aprovação do Mestre.",
       "limitationLabel": "Limitação / Preço",
       "Control": {
         "standard": "Padrão (+0)",

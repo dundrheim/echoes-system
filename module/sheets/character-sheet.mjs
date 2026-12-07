@@ -1,5 +1,14 @@
 import { ECHOES_CONFIG } from "../config.mjs";
-import { ATTRIBUTE_IDS, SKILL_IDS, CONSEQUENCE_SLOTS, DAMAGE_TYPES, RULES, SEQUELA_AFFECTED_ATTRIBUTES } from "../constants.mjs";
+import {
+  ATTRIBUTE_IDS,
+  SKILL_IDS,
+  CONSEQUENCE_SLOTS,
+  DAMAGE_TYPES,
+  RULES,
+  SEQUELA_AFFECTED_ATTRIBUTES,
+  normalizeManifestationActivation,
+  normalizeManifestationDuration
+} from "../constants.mjs";
 import { buildAttributeRadarData, calculateGiftPmSummary, clampNumber } from "../services/calculations.mjs";
 import {
   validateCreationRules,
@@ -59,11 +68,17 @@ function formatDimensionValue(dimKey, rawVal) {
   if (dimKey === "area" && ECHOES_CONFIG.manifestationAreas[rawVal]) {
     return game.i18n.localize(ECHOES_CONFIG.manifestationAreas[rawVal]);
   }
-  if (dimKey === "duration" && ECHOES_CONFIG.manifestationDurations[rawVal]) {
-    return game.i18n.localize(ECHOES_CONFIG.manifestationDurations[rawVal]);
+  if (dimKey === "duration") {
+    const normalized = normalizeManifestationDuration(rawVal);
+    if (normalized && ECHOES_CONFIG.manifestationDurations[normalized]) {
+      return game.i18n.localize(ECHOES_CONFIG.manifestationDurations[normalized]);
+    }
   }
-  if (dimKey === "activation" && ECHOES_CONFIG.manifestationActivations[rawVal]) {
-    return game.i18n.localize(ECHOES_CONFIG.manifestationActivations[rawVal]);
+  if (dimKey === "activation") {
+    const normalized = normalizeManifestationActivation(rawVal);
+    if (normalized && ECHOES_CONFIG.manifestationActivations[normalized]) {
+      return game.i18n.localize(ECHOES_CONFIG.manifestationActivations[normalized]);
+    }
   }
   return String(rawVal);
 }
@@ -76,6 +91,9 @@ function formatDimensionValue(dimKey, rawVal) {
 export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   /** @type {Set<string>} Estado local de UI (não persistido) para Dons expandidos */
   #expandedGifts = new Set();
+
+  /** @type {Set<string>} Estado local de UI (não persistido) para Manifestações expandidas */
+  #expandedManifestations = new Set();
 
   /** @type {string|null} Slot de consequência recém-marcado para receber foco pós-render */
   #focusConsequenceSlot = null;
@@ -128,6 +146,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       toggleDowned: EchoesCharacterSheet.#onToggleDowned,
       resolveCriticalInjury: EchoesCharacterSheet.#onResolveCriticalInjury,
       toggleGiftExpand: EchoesCharacterSheet.#onToggleGiftExpand,
+      toggleManifestationExpand: EchoesCharacterSheet.#onToggleManifestationExpand,
       openEffectPicker: EchoesCharacterSheet.#onOpenEffectPicker,
       removeEffectInstance: EchoesCharacterSheet.#onRemoveEffectInstance,
       useManifestation: EchoesCharacterSheet.#onUseManifestation,
@@ -439,8 +458,40 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
         const description = def && game.i18n.has(def.descriptionKey)
           ? game.i18n.localize(def.descriptionKey)
           : (def?.description ?? "");
-        const intensityVal = inst.config?.intensity;
-        const intensityLabel = intensityVal ? getIntensityLabel(intensityVal, [inst.type]) : "";
+        const cfg = inst.config ?? {};
+        const intensityVal = cfg.intensity;
+        const intensityLabel = intensityVal
+          ? getIntensityLabel(intensityVal, [inst.type], {
+              customValue: intensityVal === "custom" ? cfg.bonus : null
+            })
+          : "";
+
+        const detailParts = [];
+        if (cfg.attributeId && ECHOES_CONFIG.attributes[cfg.attributeId]) {
+          detailParts.push(game.i18n.localize(ECHOES_CONFIG.attributes[cfg.attributeId].label));
+        }
+        if (cfg.skillId && ECHOES_CONFIG.skills[cfg.skillId]) {
+          detailParts.push(game.i18n.localize(ECHOES_CONFIG.skills[cfg.skillId].label));
+        }
+        if (cfg.defense === "physical" || cfg.defense === "mental") {
+          detailParts.push(game.i18n.localize(cfg.defense === "mental" ? "ECHOES.Header.mentalDefense" : "ECHOES.Header.physicalDefense"));
+        }
+        if (cfg.thresholdKind === "physical" || cfg.thresholdKind === "mental") {
+          detailParts.push(game.i18n.localize(`ECHOES.DamageTypes.${cfg.thresholdKind}`));
+        }
+        if (cfg.damageFormula) {
+          detailParts.push(String(cfg.damageFormula));
+        }
+        if (inst.type === "supernaturalAttack" && cfg.lethality !== undefined && cfg.lethality !== null) {
+          detailParts.push(`${game.i18n.localize("ECHOES.V2.lethalityLabel")} ${cfg.lethality}`);
+        }
+        if (cfg.rangeBands && inst.type === "enhancedMobility") {
+          detailParts.push(`+${cfg.rangeBands} ${game.i18n.localize("ECHOES.PhaseF.bandsShort")}`);
+        }
+        if (cfg.scope) {
+          detailParts.push(String(cfg.scope).trim());
+        }
+
         return {
           id: inst.id,
           type: inst.type,
@@ -448,6 +499,8 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
           label,
           intensityLabel,
           description,
+          detailText: detailParts.filter(Boolean).join(" · "),
+          notes: String(cfg.notes ?? "").trim(),
           automationStatus: status,
           automationLabel: game.i18n.localize(`ECHOES.Effects.Automation.${status}`)
         };
@@ -477,6 +530,33 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
         ? (m.system.usesRemaining !== null && m.system.usesRemaining !== undefined ? m.system.usesRemaining : usesPerScene)
         : null;
 
+      // Metadados completos para o estado expandido (C1)
+      const effectIntensityLabels = [...new Set(effectTags.map((t) => t.intensityLabel).filter(Boolean))];
+      const intensitySummary = effectIntensityLabels.length > 0
+        ? effectIntensityLabels.join(", ")
+        : (m.system.intensity ? formatDimensionValue("intensity", m.system.intensity) : "");
+      const rangeVal = dims.range || (m.system.range && m.system.range !== "personal" ? m.system.range : "");
+      const metadataRows = [];
+      const pushMeta = (key, labelKey, val) => {
+        if (!val) return;
+        metadataRows.push({ key, label: game.i18n.localize(labelKey), value: val });
+      };
+      pushMeta("activation", "ECHOES.Dimensions.Labels.activation", activationLabel);
+      pushMeta("intensity", "ECHOES.Dimensions.Labels.intensity", intensitySummary);
+      pushMeta("range", "ECHOES.Dimensions.Labels.range", rangeVal ? formatDimensionValue("range", rangeVal) : "");
+      pushMeta("area", "ECHOES.Dimensions.Labels.area", dims.area ? formatDimensionValue("area", dims.area) : "");
+      pushMeta("duration", "ECHOES.Dimensions.Labels.duration", dims.duration ? formatDimensionValue("duration", dims.duration) : "");
+      pushMeta("control", "ECHOES.Dimensions.Labels.control", String(dims.control ?? "").trim());
+      pushMeta("versatility", "ECHOES.Dimensions.Labels.versatility", String(dims.versatility ?? "").trim());
+
+      const expandedDetails = {
+        description: String(m.system.description ?? "").trim(),
+        metadataRows,
+        effects: effectTags,
+        limitations: String(m.system.limitations ?? "").trim(),
+        price: String(m.system.price ?? "").trim()
+      };
+
       return {
         item: m,
         id: m.id,
@@ -489,7 +569,9 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
         isSupernaturalAttack,
         hasUses,
         usesPerScene,
-        usesRemaining
+        usesRemaining,
+        expanded: this.#expandedManifestations.has(m.id),
+        expandedDetails
       };
     };
 
@@ -1323,6 +1405,17 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       this.#expandedGifts.delete(giftId);
     } else {
       this.#expandedGifts.add(giftId);
+    }
+    this.render({ parts: ["gifts"] });
+  }
+
+  static #onToggleManifestationExpand(event, target) {
+    const manId = target.dataset.itemId;
+    if (!manId) return;
+    if (this.#expandedManifestations.has(manId)) {
+      this.#expandedManifestations.delete(manId);
+    } else {
+      this.#expandedManifestations.add(manId);
     }
     this.render({ parts: ["gifts"] });
   }

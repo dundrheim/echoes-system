@@ -187,124 +187,192 @@
                 {{#if gift.manifestations.length}}
                   <ul class="echoes-item-list">
                     {{#each gift.manifestations as |man|}}
-                      <li class="echoes-item-row echoes-manifestation-card {{#unless man.system.active}}is-inactive{{/unless}}" data-item-id="{{man.id}}">
-                        <div class="echoes-item-main">
-                          <div class="echoes-man-title-row">
-                            <strong>{{man.name}}</strong>
-                            <span class="echoes-badge">{{man.system.pmCost}} PM</span>
-                            <span class="echoes-badge echoes-man-activation-badge is-{{man.activationCategory}}">
-                              {{man.activationLabel}}
-                            </span>
-                            {{#if man.hasUses}}
-                              <span class="echoes-badge" data-testid="gift-man-uses-{{man.id}}">
-                                {{localize "ECHOES.PhaseE.usesShort"}}: {{man.usesRemaining}}/{{man.usesPerScene}}
+                      <li class="echoes-item-row echoes-manifestation-card {{#unless man.system.active}}is-inactive{{/unless}} {{#if man.expanded}}is-expanded{{/if}}" data-item-id="{{man.id}}">
+                        <div class="echoes-man-card-top">
+                          <div class="echoes-item-main">
+                            <div class="echoes-man-title-row">
+                              <strong>{{man.name}}</strong>
+                              <span class="echoes-badge">{{man.system.pmCost}} PM</span>
+                              <span class="echoes-badge echoes-man-activation-badge is-{{man.activationCategory}}">
+                                {{man.activationLabel}}
                               </span>
-                            {{/if}}
-                          </div>
-                          {{#if man.system.description}}
-                            <span class="echoes-item-meta">{{man.system.description}}</span>
-                          {{/if}}
+                              {{#if man.hasUses}}
+                                <span class="echoes-badge" data-testid="gift-man-uses-{{man.id}}">
+                                  {{localize "ECHOES.PhaseE.usesShort"}}: {{man.usesRemaining}}/{{man.usesPerScene}}
+                                </span>
+                              {{/if}}
+                            </div>
+                            {{#unless man.expanded}}
+                              {{#if man.system.description}}
+                                <span class="echoes-item-meta echoes-man-desc-collapsed">{{man.system.description}}</span>
+                              {{/if}}
+                            {{/unless}}
 
-                          <div class="echoes-tags-row" aria-label="{{localize 'ECHOES.Effects.sectionTitle'}}">
-                            {{#each man.effectTags as |tag|}}
-                              <span
-                                class="echoes-effect-tag-chip is-{{tag.automationStatus}} {{#unless tag.enabled}}is-disabled{{/unless}}"
-                                title="{{tag.description}} ({{tag.automationLabel}})"
-                                data-testid="gift-man-tag-{{tag.type}}"
-                              >
-                                <span>{{tag.label}}{{#if tag.intensityLabel}} · {{tag.intensityLabel}}{{/if}}</span>
-                                {{#if ../../isEditable}}
-                                  <button
-                                    type="button"
-                                    class="echoes-chip-remove"
-                                    data-action="removeEffectInstance"
-                                    data-item-id="{{man.id}}"
-                                    data-instance-id="{{tag.id}}"
-                                    aria-label="{{localize 'ECHOES.Common.delete'}}"
-                                  >×</button>
-                                {{/if}}
-                              </span>
-                            {{/each}}
-                            {{#if ../isEditable}}
-                              <button
-                                type="button"
-                                class="echoes-chip-add-btn"
-                                data-action="openEffectPicker"
-                                data-item-id="{{man.id}}"
-                                data-testid="gift-man-add-effect-{{man.id}}"
-                              >
-                                <i class="fa-solid fa-plus" aria-hidden="true"></i>
-                                <span>{{localize "ECHOES.Effects.addEffect"}}</span>
-                              </button>
-                            {{/if}}
-                          </div>
-
-                          {{#if man.dimensionChips.length}}
-                            <div class="echoes-dimensions-row" aria-label="{{localize 'ECHOES.Dimensions.sectionTitle'}}">
-                              {{#each man.dimensionChips as |dim|}}
-                                <span class="echoes-dimension-chip" data-testid="gift-man-dim-{{dim.key}}">
-                                  <em>{{dim.label}}:</em> {{dim.value}}
+                            <div class="echoes-tags-row" aria-label="{{localize 'ECHOES.Effects.sectionTitle'}}">
+                              {{#each man.effectTags as |tag|}}
+                                <span
+                                  class="echoes-effect-tag-chip is-{{tag.automationStatus}} {{#unless tag.enabled}}is-disabled{{/unless}}"
+                                  title="{{tag.description}} ({{tag.automationLabel}})"
+                                  data-testid="gift-man-tag-{{tag.type}}"
+                                >
+                                  <span>{{tag.label}}{{#if tag.intensityLabel}} · {{tag.intensityLabel}}{{/if}}</span>
+                                  {{#if ../../isEditable}}
+                                    <button
+                                      type="button"
+                                      class="echoes-chip-remove"
+                                      data-action="removeEffectInstance"
+                                      data-item-id="{{man.id}}"
+                                      data-instance-id="{{tag.id}}"
+                                      aria-label="{{localize 'ECHOES.Common.delete'}}"
+                                    >×</button>
+                                  {{/if}}
                                 </span>
                               {{/each}}
+                              {{#if ../isEditable}}
+                                <button
+                                  type="button"
+                                  class="echoes-chip-add-btn"
+                                  data-action="openEffectPicker"
+                                  data-item-id="{{man.id}}"
+                                  data-testid="gift-man-add-effect-{{man.id}}"
+                                >
+                                  <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                                  <span>{{localize "ECHOES.Effects.addEffect"}}</span>
+                                </button>
+                              {{/if}}
                             </div>
-                          {{/if}}
+
+                            {{#if man.dimensionChips.length}}
+                              <div class="echoes-dimensions-row" aria-label="{{localize 'ECHOES.Dimensions.sectionTitle'}}">
+                                {{#each man.dimensionChips as |dim|}}
+                                  <span class="echoes-dimension-chip" data-testid="gift-man-dim-{{dim.key}}">
+                                    <em>{{dim.label}}:</em> {{dim.value}}
+                                  </span>
+                                {{/each}}
+                              </div>
+                            {{/if}}
+                          </div>
+
+                          <div class="echoes-row-actions">
+                            <button
+                              type="button"
+                              class="echoes-btn {{#if man.isSupernaturalAttack}}echoes-btn-primary{{else}}echoes-btn-secondary{{/if}} echoes-btn-compact"
+                              data-action="useManifestation"
+                              data-item-id="{{man.id}}"
+                              data-testid="gift-man-use-{{man.id}}"
+                              title="{{localize 'ECHOES.PhaseE.useManifestationTooltip'}}"
+                              {{#unless man.system.active}}disabled{{/unless}}
+                            >
+                              <i class="fa-solid {{#if man.isSupernaturalAttack}}fa-crosshairs{{else}}fa-sparkles{{/if}}" aria-hidden="true"></i>
+                              <span>{{#if man.isSupernaturalAttack}}{{localize "ECHOES.Inventory.attack"}}{{else}}{{localize "ECHOES.PhaseE.useBtn"}}{{/if}}</span>
+                            </button>
+                            {{#if man.hasUses}}
+                              {{#if ../isEditable}}
+                                <button
+                                  type="button"
+                                  class="echoes-icon-btn"
+                                  data-action="resetManifestationUses"
+                                  data-item-id="{{man.id}}"
+                                  title="{{localize 'ECHOES.PhaseE.resetUsesTooltip'}}"
+                                >
+                                  <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
+                                </button>
+                              {{/if}}
+                            {{/if}}
+                            <button
+                              type="button"
+                              class="echoes-icon-btn echoes-man-expand-btn {{#if man.expanded}}is-active{{/if}}"
+                              data-action="toggleManifestationExpand"
+                              data-item-id="{{man.id}}"
+                              data-testid="gift-man-expand-{{man.id}}"
+                              aria-expanded="{{#if man.expanded}}true{{else}}false{{/if}}"
+                              title="{{localize 'ECHOES.Manifestations.expandCollapse'}}"
+                            >
+                              <i class="fa-solid {{#if man.expanded}}fa-chevron-up{{else}}fa-chevron-down{{/if}}" aria-hidden="true"></i>
+                            </button>
+                            <button
+                              type="button"
+                              class="echoes-icon-btn {{#if man.system.active}}is-active{{/if}}"
+                              data-action="toggleItemActive"
+                              data-item-id="{{man.id}}"
+                              data-field="system.active"
+                              title="{{localize 'ECHOES.Gifts.toggleActive'}}"
+                            >
+                              <i class="fa-solid fa-power-off" aria-hidden="true"></i>
+                            </button>
+                            <button
+                              type="button"
+                              class="echoes-icon-btn"
+                              data-action="editItem"
+                              data-item-id="{{man.id}}"
+                              title="{{localize 'ECHOES.Common.edit'}}"
+                            >
+                              <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+                            </button>
+                            <button
+                              type="button"
+                              class="echoes-icon-btn echoes-icon-danger"
+                              data-action="deleteItem"
+                              data-item-id="{{man.id}}"
+                              title="{{localize 'ECHOES.Common.delete'}}"
+                            >
+                              <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                            </button>
+                          </div>
                         </div>
 
-                        <div class="echoes-row-actions">
-                          <button
-                            type="button"
-                            class="echoes-btn {{#if man.isSupernaturalAttack}}echoes-btn-primary{{else}}echoes-btn-secondary{{/if}} echoes-btn-compact"
-                            data-action="useManifestation"
-                            data-item-id="{{man.id}}"
-                            data-testid="gift-man-use-{{man.id}}"
-                            title="{{localize 'ECHOES.PhaseE.useManifestationTooltip'}}"
-                            {{#unless man.system.active}}disabled{{/unless}}
-                          >
-                            <i class="fa-solid {{#if man.isSupernaturalAttack}}fa-crosshairs{{else}}fa-sparkles{{/if}}" aria-hidden="true"></i>
-                            <span>{{#if man.isSupernaturalAttack}}{{localize "ECHOES.Inventory.attack"}}{{else}}{{localize "ECHOES.PhaseE.useBtn"}}{{/if}}</span>
-                          </button>
-                          {{#if man.hasUses}}
-                            {{#if ../isEditable}}
-                              <button
-                                type="button"
-                                class="echoes-icon-btn"
-                                data-action="resetManifestationUses"
-                                data-item-id="{{man.id}}"
-                                title="{{localize 'ECHOES.PhaseE.resetUsesTooltip'}}"
-                              >
-                                <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
-                              </button>
+                        {{#if man.expanded}}
+                          <div class="echoes-man-expanded-panel" data-testid="gift-man-details-{{man.id}}">
+                            {{#if man.expandedDetails.description}}
+                              <p class="echoes-man-detail-desc">{{man.expandedDetails.description}}</p>
                             {{/if}}
-                          {{/if}}
-                          <button
-                            type="button"
-                            class="echoes-icon-btn {{#if man.system.active}}is-active{{/if}}"
-                            data-action="toggleItemActive"
-                            data-item-id="{{man.id}}"
-                            data-field="system.active"
-                            title="{{localize 'ECHOES.Gifts.toggleActive'}}"
-                          >
-                            <i class="fa-solid fa-power-off" aria-hidden="true"></i>
-                          </button>
-                          <button
-                            type="button"
-                            class="echoes-icon-btn"
-                            data-action="editItem"
-                            data-item-id="{{man.id}}"
-                            title="{{localize 'ECHOES.Common.edit'}}"
-                          >
-                            <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
-                          </button>
-                          <button
-                            type="button"
-                            class="echoes-icon-btn echoes-icon-danger"
-                            data-action="deleteItem"
-                            data-item-id="{{man.id}}"
-                            title="{{localize 'ECHOES.Common.delete'}}"
-                          >
-                            <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                          </button>
-                        </div>
+
+                            {{#if man.expandedDetails.metadataRows.length}}
+                              <dl class="echoes-man-detail-grid">
+                                {{#each man.expandedDetails.metadataRows as |row|}}
+                                  <div class="echoes-man-detail-item" data-testid="gift-man-detail-{{row.key}}">
+                                    <dt>{{row.label}}</dt>
+                                    <dd>{{row.value}}</dd>
+                                  </div>
+                                {{/each}}
+                              </dl>
+                            {{/if}}
+
+                            {{#if man.expandedDetails.effects.length}}
+                              <div class="echoes-man-detail-section">
+                                <span class="echoes-label-caps">{{localize "ECHOES.Effects.sectionTitle"}}</span>
+                                <ul class="echoes-man-detail-effects">
+                                  {{#each man.expandedDetails.effects as |eff|}}
+                                    <li class="{{#unless eff.enabled}}is-disabled{{/unless}}">
+                                      <strong>{{eff.label}}</strong>{{#if eff.intensityLabel}} <span class="echoes-item-meta">({{eff.intensityLabel}})</span>{{/if}}
+                                      <span class="echoes-auto-badge is-{{eff.automationStatus}}">{{eff.automationLabel}}</span>
+                                      {{#if eff.detailText}}
+                                        <span class="echoes-item-meta">· {{eff.detailText}}</span>
+                                      {{/if}}
+                                      {{#if eff.notes}}
+                                        <span class="echoes-man-detail-note">{{eff.notes}}</span>
+                                      {{/if}}
+                                    </li>
+                                  {{/each}}
+                                </ul>
+                              </div>
+                            {{/if}}
+
+                            {{#if man.expandedDetails.limitations}}
+                              <div class="echoes-man-detail-text-row">
+                                <span class="echoes-label-caps">{{localize "ECHOES.Gifts.limitations"}}</span>
+                                <p>{{man.expandedDetails.limitations}}</p>
+                              </div>
+                            {{/if}}
+
+                            {{#if man.expandedDetails.price}}
+                              <div class="echoes-man-detail-text-row">
+                                <span class="echoes-label-caps">{{localize "ECHOES.Gifts.price"}}</span>
+                                <p>{{man.expandedDetails.price}}</p>
+                              </div>
+                            {{/if}}
+                          </div>
+                        {{/if}}
                       </li>
                     {{/each}}
                   </ul>
@@ -328,19 +396,86 @@
       <h3 class="echoes-section-title">{{localize "ECHOES.Gifts.orphanManifestations"}}</h3>
       <ul class="echoes-item-list">
         {{#each orphanManifestations as |man|}}
-          <li class="echoes-item-row">
-            <div class="echoes-item-main">
-              <strong>{{man.name}}</strong>
-              <span class="echoes-item-meta">{{man.system.pmCost}} PM</span>
+          <li class="echoes-item-row echoes-manifestation-card {{#unless man.system.active}}is-inactive{{/unless}} {{#if man.expanded}}is-expanded{{/if}}" data-item-id="{{man.id}}">
+            <div class="echoes-man-card-top">
+              <div class="echoes-item-main">
+                <div class="echoes-man-title-row">
+                  <strong>{{man.name}}</strong>
+                  <span class="echoes-badge">{{man.system.pmCost}} PM</span>
+                  <span class="echoes-badge echoes-man-activation-badge is-{{man.activationCategory}}">
+                    {{man.activationLabel}}
+                  </span>
+                </div>
+              </div>
+              <div class="echoes-row-actions">
+                <button
+                  type="button"
+                  class="echoes-icon-btn echoes-man-expand-btn {{#if man.expanded}}is-active{{/if}}"
+                  data-action="toggleManifestationExpand"
+                  data-item-id="{{man.id}}"
+                  data-testid="gift-man-expand-{{man.id}}"
+                  aria-expanded="{{#if man.expanded}}true{{else}}false{{/if}}"
+                  title="{{localize 'ECHOES.Manifestations.expandCollapse'}}"
+                >
+                  <i class="fa-solid {{#if man.expanded}}fa-chevron-up{{else}}fa-chevron-down{{/if}}" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="echoes-icon-btn" data-action="editItem" data-item-id="{{man.id}}" title="{{localize 'ECHOES.Common.edit'}}">
+                  <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="echoes-icon-btn echoes-icon-danger" data-action="deleteItem" data-item-id="{{man.id}}" title="{{localize 'ECHOES.Common.delete'}}">
+                  <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                </button>
+              </div>
             </div>
-            <div class="echoes-row-actions">
-              <button type="button" class="echoes-icon-btn" data-action="editItem" data-item-id="{{man.id}}" title="{{localize 'ECHOES.Common.edit'}}">
-                <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
-              </button>
-              <button type="button" class="echoes-icon-btn echoes-icon-danger" data-action="deleteItem" data-item-id="{{man.id}}" title="{{localize 'ECHOES.Common.delete'}}">
-                <i class="fa-solid fa-trash" aria-hidden="true"></i>
-              </button>
-            </div>
+
+            {{#if man.expanded}}
+              <div class="echoes-man-expanded-panel" data-testid="gift-man-details-{{man.id}}">
+                {{#if man.expandedDetails.description}}
+                  <p class="echoes-man-detail-desc">{{man.expandedDetails.description}}</p>
+                {{/if}}
+                {{#if man.expandedDetails.metadataRows.length}}
+                  <dl class="echoes-man-detail-grid">
+                    {{#each man.expandedDetails.metadataRows as |row|}}
+                      <div class="echoes-man-detail-item" data-testid="gift-man-detail-{{row.key}}">
+                        <dt>{{row.label}}</dt>
+                        <dd>{{row.value}}</dd>
+                      </div>
+                    {{/each}}
+                  </dl>
+                {{/if}}
+                {{#if man.expandedDetails.effects.length}}
+                  <div class="echoes-man-detail-section">
+                    <span class="echoes-label-caps">{{localize "ECHOES.Effects.sectionTitle"}}</span>
+                    <ul class="echoes-man-detail-effects">
+                      {{#each man.expandedDetails.effects as |eff|}}
+                        <li class="{{#unless eff.enabled}}is-disabled{{/unless}}">
+                          <strong>{{eff.label}}</strong>{{#if eff.intensityLabel}} <span class="echoes-item-meta">({{eff.intensityLabel}})</span>{{/if}}
+                          <span class="echoes-auto-badge is-{{eff.automationStatus}}">{{eff.automationLabel}}</span>
+                          {{#if eff.detailText}}
+                            <span class="echoes-item-meta">· {{eff.detailText}}</span>
+                          {{/if}}
+                          {{#if eff.notes}}
+                            <span class="echoes-man-detail-note">{{eff.notes}}</span>
+                          {{/if}}
+                        </li>
+                      {{/each}}
+                    </ul>
+                  </div>
+                {{/if}}
+                {{#if man.expandedDetails.limitations}}
+                  <div class="echoes-man-detail-text-row">
+                    <span class="echoes-label-caps">{{localize "ECHOES.Gifts.limitations"}}</span>
+                    <p>{{man.expandedDetails.limitations}}</p>
+                  </div>
+                {{/if}}
+                {{#if man.expandedDetails.price}}
+                  <div class="echoes-man-detail-text-row">
+                    <span class="echoes-label-caps">{{localize "ECHOES.Gifts.price"}}</span>
+                    <p>{{man.expandedDetails.price}}</p>
+                  </div>
+                {{/if}}
+              </div>
+            {{/if}}
           </li>
         {{/each}}
       </ul>
