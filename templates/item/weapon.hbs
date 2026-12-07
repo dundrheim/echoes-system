@@ -95,9 +95,16 @@
       <input type="number" name="system.lethality" value="{{system.lethality}}" min="0" step="1" data-testid="weapon-lethality-input" />
     </label>
 
-    <label class="echoes-field">
-      <span>{{localize "ECHOES.Items.npcAttackBonus"}}</span>
-      <input type="number" name="system.attackBonus" value="{{system.attackBonus}}" step="1" placeholder="—" />
+    <label class="echoes-field" title="{{localize 'ECHOES.Items.weaponAttackBonusTooltip'}}">
+      <span>{{localize "ECHOES.Items.weaponAttackBonus"}}</span>
+      <input
+        type="number"
+        name="system.attackBonus"
+        value="{{weaponAttackBonusValue}}"
+        step="1"
+        placeholder="0"
+        data-testid="weapon-attack-bonus-input"
+      />
     </label>
 
     <label class="echoes-field">

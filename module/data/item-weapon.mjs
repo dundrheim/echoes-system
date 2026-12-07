@@ -49,7 +49,7 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       damageFormula: new fields.StringField({ required: true, blank: false, initial: "1d6" }),
       flatDamageBonus: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0 }),
       lethality: new fields.NumberField({ required: true, nullable: false, integer: true, initial: RULES.defaultLethality, min: 0 }),
-      attackBonus: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null }),
+      attackBonus: new fields.NumberField({ required: false, nullable: true, integer: true, initial: 0 }),
       range: new fields.StringField({
         required: true,
         choices: RANGE_BANDS,
@@ -66,5 +66,16 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
       tags: new fields.ArrayField(new fields.StringField({ blank: false }), { initial: [] }),
       notes: new fields.StringField({ required: false, blank: true, initial: "" })
     };
+  }
+
+  /**
+   * Normaliza armas existentes sem `attackBonus` definido (ou `null`) para valor padrão `0`.
+   * @override
+   */
+  static migrateData(source) {
+    if (source && (source.attackBonus === undefined || source.attackBonus === null || source.attackBonus === "")) {
+      source.attackBonus = 0;
+    }
+    return super.migrateData(source);
   }
 }

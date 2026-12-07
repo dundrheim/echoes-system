@@ -198,6 +198,7 @@ export function collectActiveManifestationModifiers(
             effectType: allowedTypes.has("attackBonus") && !allowedTypes.has("testBonus") ? "attackBonus" : "testBonus",
             giftId: sys.giftId ?? "",
             giftName,
+            scope: String(cfg.scope ?? "").trim(),
             gmAllowStack: Boolean(cfg.gmAllowStack)
           });
           continue;

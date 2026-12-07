@@ -138,6 +138,32 @@
     {{/if}}
   </div>
 
+  {{#if attackManifestations.length}}
+    <div class="echoes-card echoes-attack-manifestations" data-testid="attack-manifestations-box">
+      <span class="echoes-label-caps">{{localize "ECHOES.Combat.attackManifestationsTitle"}}</span>
+      <div class="echoes-attack-manifestations-list">
+        {{#each attackManifestations as |mod|}}
+          <label class="echoes-checkbox-inline" {{#if mod.scope}}title="{{mod.scope}}"{{/if}}>
+            <input
+              type="checkbox"
+              name="attackManifestationIds"
+              value="{{mod.sourceId}}"
+              data-testid="attack-man-checkbox-{{mod.sourceId}}"
+            />
+            <span>
+              <strong>{{mod.label}}</strong>
+              <span class="echoes-badge">{{mod.signedValue}}</span>
+              {{#if mod.scope}}
+                <em class="echoes-item-meta">({{mod.scope}})</em>
+              {{/if}}
+            </span>
+          </label>
+        {{/each}}
+      </div>
+      <p class="echoes-muted-note" data-attack-man-stack-note hidden>{{localize "ECHOES.Combat.attackManifestationsSuppressedHint"}}</p>
+    </div>
+  {{/if}}
+
   <div class="echoes-form-grid echoes-cols-2">
     <label class="echoes-field">
       <span>{{localize "ECHOES.Combat.situationalAttack"}}</span>

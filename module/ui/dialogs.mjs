@@ -16,10 +16,12 @@ import {
 } from "../services/rolls.mjs";
 import { evaluateRange } from "../services/ranges.mjs";
 import {
+  collectWeaponAttackManifestations,
   computeWeaponPreview,
   getEngagedFirearmPenalty,
   resolveFirearmSize,
   resolveTargetThresholds,
+  resolveWeaponAttackManifestationModifiers,
   rollWeaponAttack,
   rollWeaponDamageManual
 } from "../services/combat.mjs";
@@ -487,6 +489,16 @@ export async function openAttackDialog(
         ? game.i18n.localize(`ECHOES.V1.extraAttackReasons.${extraAttackEval.reason}`)
         : "");
 
+  const attackManifestations = collectWeaponAttackManifestations(actor, weapon).map((mod) => ({
+    sourceId: mod.sourceId,
+    label: mod.label,
+    giftName: mod.giftName || "",
+    value: mod.value,
+    signedValue: formatSigned(mod.value),
+    scope: mod.scope || "",
+    gmAllowStack: Boolean(mod.gmAllowStack)
+  }));
+
   const content = await foundry.applications.handlebars.renderTemplate(
     "systems/echoes/templates/dialogs/attack.hbs",
     {
@@ -503,6 +515,7 @@ export async function openAttackDialog(
       canUseExtraAttack: extraAttackEval.available,
       extraAttackStatusLabel,
       extraAttackContextBlocked: extraAttackEval.reason === "blockedContext",
+      attackManifestations,
       targetOptions,
       rangeOptions,
       damageTypeLabel: game.i18n.localize(`ECHOES.DamageTypes.${sys.damageType}`),
@@ -546,6 +559,8 @@ export async function openAttackDialog(
       const surpriseEl = root.querySelector('[name="surprise"]');
       const sitAtkEl = root.querySelector('[name="situationalAttackBonus"]');
       const sitDmgEl = root.querySelector('[name="situationalDamageBonus"]');
+      const manCheckEls = Array.from(root.querySelectorAll('input[name="attackManifestationIds"]'));
+      const manStackNoteEl = root.querySelector("[data-attack-man-stack-note]");
       const warningWrap = root.querySelector("[data-range-warning]");
       const warningText = root.querySelector("[data-range-warning-text]");
       const atkPreviewEl = root.querySelector("[data-attack-preview]");
@@ -570,6 +585,13 @@ export async function openAttackDialog(
         const sitAtk = Math.trunc(Number(sitAtkEl?.value) || 0);
         const sitDmg = Math.trunc(Number(sitDmgEl?.value) || 0);
         const surpriseAtkBonus = surpriseEl?.checked ? 4 : 0;
+        const selectedManIds = manCheckEls.filter((el) => el.checked).map((el) => el.value);
+        const resolvedManMods = resolveWeaponAttackManifestationModifiers(actor, weapon, {
+          selectedManifestationIds: selectedManIds
+        });
+        if (manStackNoteEl) {
+          manStackNoteEl.hidden = resolvedManMods.suppressed.length === 0;
+        }
 
         if (warningWrap && warningText) {
           if (rangeEval.requiresGmOverride) {
@@ -592,6 +614,7 @@ export async function openAttackDialog(
               flank,
               surpriseAtkBonus,
               recklessAtkBonus,
+              resolvedManMods.total,
               sitAtk
             ]);
           }
@@ -657,7 +680,7 @@ export async function openAttackDialog(
         }
       });
 
-      for (const el of [targetEl, rangeEl, gmOverrideEl, engagedEl, recklessEl, extraAttackEl, gmExtraOverrideEl, armorAppEl, flankEl, surpriseEl, sitAtkEl, sitDmgEl]) {
+      for (const el of [targetEl, rangeEl, gmOverrideEl, engagedEl, recklessEl, extraAttackEl, gmExtraOverrideEl, armorAppEl, flankEl, surpriseEl, sitAtkEl, sitDmgEl, ...manCheckEls]) {
         el?.addEventListener("change", updatePreview);
         el?.addEventListener("input", updatePreview);
       }
@@ -712,6 +735,7 @@ export async function openAttackDialog(
             defenseOverride: rawDefOverride !== null && rawDefOverride !== "" ? Number(rawDefOverride) : null,
             situationalAttackBonus: Math.trunc(Number(fd.get("situationalAttackBonus") ?? 0)),
             situationalDamageBonus: Math.trunc(Number(fd.get("situationalDamageBonus") ?? 0)),
+            selectedManifestationIds: fd.getAll("attackManifestationIds").map(String).filter(Boolean),
             messageMode: getCurrentMessageMode()
           };
         }

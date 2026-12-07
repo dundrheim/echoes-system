@@ -808,22 +808,95 @@ export function evaluateCriticalOutcome({
 }
 
 /**
+ * Resolve o Bônus de Ataque individual configurado na arma (inteiro positivo, negativo ou zero; padrão 0).
+ * Armas existentes sem o campo ou com `null` assumem `0`. Afeta exclusivamente a rolagem de acerto.
+ */
+export function resolveWeaponAttackBonus(weapon) {
+  const raw = weapon?.system?.attackBonus ?? weapon?.attackBonus;
+  if (raw === null || raw === undefined || raw === "") return 0;
+  const num = Number(raw);
+  return Number.isFinite(num) ? Math.trunc(num) : 0;
+}
+
+/**
+ * Coleta Manifestações ativas elegíveis para o ataque da arma (`Amplificar Teste` / `attackBonus` legado),
+ * reutilizando integralmente `collectActiveManifestationModifiers` (sem pipeline paralelo).
+ */
+export function collectWeaponAttackManifestations(actor, weapon) {
+  if (!actor || !weapon || actor.type === "npc") return [];
+  const sys = weapon.system ?? {};
+  const items = Array.from(actor.items ?? []);
+  return collectActiveManifestationModifiers(items, {
+    effectTypes: ["attackBonus", "testBonus"],
+    attributeId: sys.attributeId || null,
+    skillId: sys.skillId || null
+  });
+}
+
+/**
+ * Resolve os modificadores de Manifestações aplicáveis ao ataque da arma respeitando seleção por checkbox,
+ * deduplicação por `sourceId` (evita dupla aplicação automática + manual) e regras de não acúmulo.
+ */
+export function resolveWeaponAttackManifestationModifiers(
+  actor,
+  weapon,
+  { selectedManifestationIds = null } = {}
+) {
+  const eligible = collectWeaponAttackManifestations(actor, weapon);
+  if (eligible.length === 0) {
+    return { eligible: [], selected: [], total: 0, applied: [], suppressed: [] };
+  }
+
+  let chosen;
+  if (selectedManifestationIds !== null && selectedManifestationIds !== undefined) {
+    const idSet = new Set(
+      Array.isArray(selectedManifestationIds)
+        ? selectedManifestationIds.map(String)
+        : Array.from(selectedManifestationIds).map(String)
+    );
+    const seen = new Set();
+    chosen = eligible.filter((mod) => {
+      const sid = String(mod.sourceId);
+      if (!idSet.has(sid) || seen.has(sid)) return false;
+      seen.add(sid);
+      return true;
+    });
+  } else {
+    const seen = new Set();
+    chosen = eligible.filter((mod) => {
+      const sid = String(mod.sourceId);
+      if (seen.has(sid)) return false;
+      seen.add(sid);
+      return true;
+    });
+  }
+
+  const resolved = resolveStackedModifiers(chosen);
+  return {
+    eligible,
+    selected: chosen,
+    ...resolved
+  };
+}
+
+/**
  * Calcula prévia do bônus de ataque e fórmula de dano de uma arma pertencente a um ator (v0.3.0).
- * - PC: ataque = Atributo + Skill (suporta valores excepcionais do GM).
+ * - PC: ataque = Atributo + Skill + Bônus de Ataque da Arma (suporta valores excepcionais do GM).
  * - NPC: ataque = `weapon.system.attackBonus` (jamais soma Atributo/Skill duas vezes).
- * - Dano: `damageFormula + flatDamageBonus` (JAMAIS soma Atributo; evita duplicar `+N` se já constar na fórmula).
+ * - Dano: `damageFormula + flatDamageBonus` (JAMAIS soma Atributo nem Bônus de Ataque; evita duplicar `+N`).
  */
 export function computeWeaponPreview(actor, weapon) {
   const sys = weapon?.system ?? {};
   const isNpc = actor?.type === "npc";
+  const weaponAttackBonus = resolveWeaponAttackBonus(weapon);
 
-  let attackBonus = 0;
+  let attackBonus = weaponAttackBonus;
   if (isNpc) {
-    attackBonus = Number(sys.attackBonus ?? 0) || 0;
+    attackBonus = weaponAttackBonus;
   } else if (actor?.type === "character") {
     const attrVal = Number(actor.system?.attributes?.[sys.attributeId] ?? 0) || 0;
     const skillVal = Number(actor.system?.skills?.[sys.skillId] ?? 0) || 0;
-    attackBonus = attrVal + skillVal;
+    attackBonus = attrVal + skillVal + weaponAttackBonus;
   }
 
   const dice = (sys.damageFormula || "1d6").trim();
@@ -849,6 +922,7 @@ export function computeWeaponPreview(actor, weapon) {
     : { baseLethality, bonus: 0, effectiveLethality: baseLethality };
 
   return {
+    weaponAttackBonus,
     attackBonus,
     attackFormula: buildCheckFormula([attackBonus]),
     offensiveAttributeValue: 0,
@@ -916,6 +990,7 @@ export async function rollWeaponAttack(
     flankBonus = 0,
     situationalAttackBonus = 0,
     situationalDamageBonus = 0,
+    selectedManifestationIds = null,
     rollDamageOnNoTarget = false,
     messageMode = null,
     rollMode = null
@@ -969,19 +1044,15 @@ export async function rollWeaponAttack(
 
   const isNpc = actor.type === "npc";
   const preview = computeWeaponPreview(actor, weapon);
+  const weaponAttackBonus = preview.weaponAttackBonus;
   const engagedPenalty = getEngagedFirearmPenalty(weapon, { engaged: Boolean(engaged) });
 
   // Modificadores ativos de Manifestações (apenas PC por padrão; NPC usa bônus prontos)
+  // Quando selectedManifestationIds é informado (checkboxes do diálogo), aplica SOMENTE os selecionados sem duplicação.
   const items = Array.from(actor.items ?? []);
   const attackMods = isNpc
     ? { total: 0, applied: [], suppressed: [] }
-    : resolveStackedModifiers(
-        collectActiveManifestationModifiers(items, {
-          effectTypes: ["attackBonus", "testBonus"],
-          attributeId: sys.attributeId,
-          skillId: sys.skillId
-        })
-      );
+    : resolveWeaponAttackManifestationModifiers(actor, weapon, { selectedManifestationIds });
 
   const damageMods = isNpc
     ? { total: 0, applied: [], suppressed: [] }
@@ -1018,6 +1089,7 @@ export async function rollWeaponAttack(
     : [
         Number(actor.system.attributes[sys.attributeId] ?? 0),
         Number(actor.system.skills[sys.skillId] ?? 0),
+        weaponAttackBonus,
         rangeEval.penalty,
         engagedPenalty,
         extraAttackPenalty,
@@ -1102,6 +1174,13 @@ export async function rollWeaponAttack(
       label: game.i18n.localize(`ECHOES.Skills.${sys.skillId}`),
       signed: formatSigned(actor.system.skills[sys.skillId] ?? 0)
     });
+    if (weaponAttackBonus !== 0) {
+      attackBreakdown.push({
+        label: game.i18n.localize("ECHOES.Items.weaponAttackBonus"),
+        signed: formatSigned(weaponAttackBonus),
+        ...(weaponAttackBonus < 0 ? { isPenalty: true } : {})
+      });
+    }
   }
   if (rangeEval.penalty) {
     attackBreakdown.push({
