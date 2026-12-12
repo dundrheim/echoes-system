@@ -2,6 +2,12 @@
 
 Todas as alterações notáveis no sistema **Echoes** para Foundry VTT serão documentadas neste arquivo.
 
+## [Em desenvolvimento]
+
+### Documentação
+
+- Sincroniza a especificação modular da v3.1 com a Rev12. Registra o checkpoint, o baseline, os critérios de teste e os PINs vigentes.
+
 ## [3.0.0] — Evolution Update (`2d10`, Progressão, Dons & Análise Tática — Foundry VTT v14)
 
 ### Adicionado e Alterado (M1–M8 / D1–D8)
