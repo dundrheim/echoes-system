@@ -82,7 +82,7 @@
           <span class="echoes-die-face {{#if ../isNaturalCrit}}is-crit{{/if}} {{#if ../isNaturalFumble}}is-fumble{{/if}}">{{face}}</span>
         {{/each}}
       </div>
-      <div class="echoes-chat-total-box {{#if isNaturalFumble}}is-failure{{else if hitInfo.hasTarget}}{{#if hitInfo.hit}}is-success{{else}}is-failure{{/if}}{{/if}}">
+      <div class="echoes-chat-total-box {{#if isNaturalFumble}}is-failure{{else if isNaturalCrit}}is-success{{else if hitInfo.hasTarget}}{{#if hitInfo.hit}}is-success{{else}}is-failure{{/if}}{{/if}}">
         <span class="echoes-chat-total-label">{{localize "ECHOES.Combat.attackLabel"}}</span>
         <strong class="echoes-chat-total-value" data-testid="chat-attack-total">{{attackTotal}}</strong>
       </div>
@@ -91,10 +91,16 @@
     {{#if isNaturalCrit}}
       <div class="echoes-chat-crit-banner is-crit" data-testid="chat-natural-crit-banner">
         <strong>{{localize "ECHOES.V1.naturalCritBadge"}}</strong>
-        {{#if naturalCritMissed}}
-          <span>{{localize "ECHOES.V1.naturalCritAttackMissedHint"}}</span>
+        {{#if critBonusFormula}}
+          {{#if naturalCritMissed}}
+            <span>{{localize "ECHOES.V1.naturalCritAttackMissedHint"}}</span>
+          {{else}}
+            <span>{{localize "ECHOES.V1.naturalCritDamageHint" formula=critBonusFormula}}</span>
+          {{/if}}
+        {{else if autoHitBelowDefense}}
+          <span>{{localize "ECHOES.V3.naturalCritBelowDefHint" formula=criticalDamagePreviewFormula}}</span>
         {{else}}
-          <span>{{localize "ECHOES.V1.naturalCritDamageHint" formula=critBonusFormula}}</span>
+          <span>{{localize "ECHOES.V3.naturalCritAttackHint" formula=criticalDamagePreviewFormula}}</span>
         {{/if}}
       </div>
     {{else if isNaturalFumble}}
@@ -228,7 +234,11 @@
     <footer class="echoes-chat-footer" data-testid="chat-untargeted-deferred-footer">
       {{#if isNaturalCrit}}
         <span class="echoes-chat-muted-result" data-testid="chat-deferred-crit-reserved">
-          {{localize "ECHOES.V1.deferredCritReserved" formula=critBonusFormula}}
+          {{#if critBonusFormula}}
+            {{localize "ECHOES.V1.deferredCritReserved" formula=critBonusFormula}}
+          {{else}}
+            {{localize "ECHOES.V3.deferredCritDoubledHint" formula=criticalDamagePreviewFormula}}
+          {{/if}}
         </span>
       {{/if}}
       <div class="echoes-chat-actions-row">

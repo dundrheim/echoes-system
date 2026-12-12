@@ -138,6 +138,18 @@
     {{/if}}
   </div>
 
+  {{#if hasTacticalAdvantage}}
+    <div class="echoes-card echoes-dialog-tactical-advantage" data-testid="attack-tactical-advantage-box">
+      <label class="echoes-checkbox-inline" title="{{localize 'ECHOES.TacticalAnalysis.useInRollHint'}}">
+        <input type="checkbox" name="useTacticalAdvantage" data-testid="attack-tactical-advantage-checkbox" />
+        <span>
+          {{localize "ECHOES.TacticalAnalysis.useInRollLabel"}}
+          <strong>(+{{tacticalAdvantageBonus}})</strong>
+        </span>
+      </label>
+    </div>
+  {{/if}}
+
   {{#if attackManifestations.length}}
     <div class="echoes-card echoes-attack-manifestations" data-testid="attack-manifestations-box">
       <span class="echoes-label-caps">{{localize "ECHOES.Combat.attackManifestationsTitle"}}</span>

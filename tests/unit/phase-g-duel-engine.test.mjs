@@ -40,17 +40,18 @@ describe("Fase G — Engine Pura de Duelos 1.0 (Jokenpô, Apostas, Momentum, Ten
     });
     expect(init.priority).toBe("A");
     expect(init.momentumMax).toBe(10);
-    expect(init.tensionLimit).toBe(6);
+    expect(init.tensionLimit).toBe(9);
+    expect(init.resolutionEngine).toBe("2d10");
 
     // Troca 1: A tem Prioridade (+1), A vence por margem 6 => +3 Momentum (entra em 3..4 => +1 a partir da PRÓXIMA Troca!)
     const r1 = resolveDuelExchange(init, {
       stanceA: "aggressive",
       bidA: 0,
-      roll2d6A: 10,
+      roll2d10A: 10,
       competencyBonusA: 3,
       stanceB: "technical", // A ganha +2 de Jokenpô
       bidB: 0,
-      roll2d6B: 7,
+      roll2d10B: 7,
       competencyBonusB: 3
     });
     // totalA = 10 + 3 + 0 + 2 + 0 + 1(prio R1) = 16; totalB = 7 + 3 = 10; margem = 6 => +3 Momentum
@@ -68,11 +69,11 @@ describe("Fase G — Engine Pura de Duelos 1.0 (Jokenpô, Apostas, Momentum, Ten
     const r2 = resolveDuelExchange(r1.state, {
       stanceA: "defensive",
       bidA: 0,
-      roll2d6A: 7,
+      roll2d10A: 7,
       competencyBonusA: 3,
       stanceB: "defensive",
       bidB: 0,
-      roll2d6B: 11,
+      roll2d10B: 11,
       competencyBonusB: 3
     });
     // totalA = 7 + 3 + 1(stage 3..4) + 0(prio R2) = 11; totalB = 14
@@ -81,72 +82,94 @@ describe("Fase G — Engine Pura de Duelos 1.0 (Jokenpô, Apostas, Momentum, Ten
     expect(r2.result.totalA).toBe(11);
   });
 
-  it("Echoes v1.0: verifica vitória por 10 Momentum ANTES de punir exposição por Tensão >= 6", () => {
+  it("Echoes v3.0 (D8): verifica vitória por 10 Momentum ANTES de punir exposição por Tensão >= 9", () => {
     const state = {
       ...createDuelSessionState({ id: "d2", baseInitiativeA: 10, baseInitiativeB: 8 }),
-      round: 4,
+      round: 6,
       momentumA: 8,
-      tensionA: 4,
-      tensionB: 2
+      tensionA: 7,
+      tensionB: 3
     };
 
-    // A faz aposta Temerária (+2T +1 natural = 7 >= 6), mas vence a Troca e alcança 10 Momentum -> A VENCE!
+    // A faz aposta Temerária (+2T +1 natural = 10 >= 9), mas vence a Troca e alcança 10 Momentum -> A VENCE!
     const res = resolveDuelExchange(state, {
       stanceA: "aggressive",
       bidA: 2,
-      roll2d6A: 9,
+      roll2d10A: 12,
       competencyBonusA: 3,
       stanceB: "technical",
       bidB: 0,
-      roll2d6B: 7,
+      roll2d10B: 9,
       competencyBonusB: 2
     });
 
+    expect(res.state.tensionLimit).toBe(9);
     expect(res.state.momentumA).toBe(10);
     expect(res.state.status).toBe("decisiveStrike");
     expect(res.state.winnerSide).toBe("A");
     expect(res.state.victoryReason).toBe("momentum10");
   });
 
-  it("Exposição por Tensão 6 (simples e dupla com tiebreaker) resolve conforme SPEC §16.5.10–11", () => {
-    const base = {
+  it("Exposição por Tensão padrão 9 e variante curta 6 (simples e dupla com tiebreaker) resolve corretamente", () => {
+    const base9 = {
       ...createDuelSessionState({ id: "d3", baseInitiativeA: 9, baseInitiativeB: 9 }),
-      round: 2,
+      round: 5,
       priority: null,
-      tensionA: 5,
+      tensionA: 8,
       tensionB: 2
     };
 
-    // A atinge Tensão 6 sem chegar a 5 Momentum -> B conquista Golpe Decisivo!
-    const singleExp = resolveDuelExchange(base, {
+    // A atinge Tensão 9 sem chegar a 10 Momentum -> B conquista Golpe Decisivo!
+    const singleExp = resolveDuelExchange(base9, {
       stanceA: "aggressive",
       bidA: 0,
-      roll2d6A: 7,
+      roll2d10A: 10,
       competencyBonusA: 2,
       stanceB: "aggressive",
       bidB: 0,
-      roll2d6B: 7,
+      roll2d10B: 10,
       competencyBonusB: 2
     });
     expect(singleExp.state.status).toBe("decisiveStrike");
     expect(singleExp.state.winnerSide).toBe("B");
     expect(singleExp.state.victoryReason).toBe("tensionExposureA");
 
+    // Variante curta (Tensão 6) também suportada via tensionLimit: 6
+    const base6 = {
+      ...createDuelSessionState({ id: "d3-short", baseInitiativeA: 9, baseInitiativeB: 9, tensionLimit: 6 }),
+      round: 2,
+      priority: null,
+      tensionA: 5,
+      tensionB: 2
+    };
+    const shortExp = resolveDuelExchange(base6, {
+      stanceA: "aggressive",
+      bidA: 0,
+      roll2d10A: 10,
+      competencyBonusA: 2,
+      stanceB: "aggressive",
+      bidB: 0,
+      roll2d10B: 10,
+      competencyBonusB: 2
+    });
+    expect(shortExp.state.status).toBe("decisiveStrike");
+    expect(shortExp.state.winnerSide).toBe("B");
+
     // Dupla exposição empatada sem prioridade -> tiebreaker
-    const bothExpBase = { ...base, tensionA: 5, tensionB: 5 };
+    const bothExpBase = { ...base9, tensionA: 8, tensionB: 8 };
     const dblTie = resolveDuelExchange(bothExpBase, {
       stanceA: "defensive",
       bidA: 0,
-      roll2d6A: 7,
+      roll2d10A: 10,
       competencyBonusA: 2,
       stanceB: "defensive",
       bidB: 0,
-      roll2d6B: 7,
+      roll2d10B: 10,
       competencyBonusB: 2
     });
     expect(dblTie.state.status).toBe("tiebreaker");
 
-    const tb = resolveDuelTiebreaker(dblTie.state, { totalA: 12, totalB: 9 });
+    const tb = resolveDuelTiebreaker(dblTie.state, { totalA: 15, totalB: 11 });
     expect(tb.resolved).toBe(true);
     expect(tb.state.status).toBe("decisiveStrike");
     expect(tb.state.winnerSide).toBe("A");

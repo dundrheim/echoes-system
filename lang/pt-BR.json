@@ -47,7 +47,7 @@
       "newItemName": "Novo(a) {type}"
     },
     "Pending": {
-      "phaseBRoll": "Pendente (Fase B): motor de rolagens 2d6 e cards no chat.",
+      "phaseBRoll": "Pendente (Fase B): motor de rolagens 2d10 e cards no chat.",
       "phaseCAttack": "Pendente (Fase C): fluxo completo de ataque, alvo e dano.",
       "phaseDDeathSave": "Pendente (Fase D): rolagem 1d20 de Death Save e estabilização.",
       "phaseDApplyConsequence": "Pendente (Fase D): aplicação transacional de consequência, agravamento em cadeia, mitigação 2 PD e Incapacitado automático."
@@ -63,10 +63,11 @@
       "movement": "Movimento",
       "reaction": "Reação",
       "initiative": "Iniciativa",
+      "initiativeBreakdown": "Iniciativa: Reflexos + Intelecto ({base}) + Dons ({gift})",
       "rollInitiative": "Rolar",
-      "rollInitiativeTooltip": "Rolar Iniciativa (2d6 + bônus)",
+      "rollInitiativeTooltip": "Rolar Iniciativa (2d10 + Reflexos + Intelecto + modificadores)",
       "quickTest": "Rolagem Rápida",
-      "quickTestTooltip": "Abrir janela de rolagem rápida 2d6",
+      "quickTestTooltip": "Abrir janela de rolagem rápida 2d10",
       "physicalDefense": "Defesa Física",
       "mentalDefense": "Defesa Mental",
       "defensePhysicalBreakdown": "Defesa Física: Base {base} + Dom {gift} (Armadura aplica-se aos Limiares)",
@@ -204,7 +205,7 @@
     },
     "Gifts": {
       "title": "Dons Sobrenaturais",
-      "subtitle": "Orçamento independente por Dom (3 × Grau PM).",
+      "subtitle": "Escala de Graus 1–10 (PM = Grau × 3) · Orçamento compartilhado de Graus.",
       "addGift": "Adicionar Dom",
       "addManifestation": "Adicionar Manifestação",
       "empty": "Nenhum Dom cadastrado. Use \"Adicionar Dom\" conforme aprovação narrativa do Mestre.",
@@ -227,7 +228,21 @@
       "pmTotal": "PM Máximo",
       "pmSpent": "PM Gastos",
       "pmFree": "PM Livres",
-      "manifestations": "Manifestações"
+      "manifestations": "Manifestações",
+      "degreeBudgetLabel": "Orçamento de Graus",
+      "degreeBudgetGmLabel": "Orçamento compartilhado de Graus (definido exclusivamente pelo Mestre, independente do nível).",
+      "degreeBudgetPlayerHint": "Independente do nível · Configurado pelo GM",
+      "degreeBudgetSpent": "Utilizados",
+      "degreeBudgetAvailable": "disponíveis",
+      "degreeBudgetOverNotice": "Orçamento compartilhado de Graus excedido — nenhum Dom ou Manifestação foi removido automaticamente.",
+      "pmOverBudgetNotice": "PM gastos excedem o orçamento atual deste Dom — Manifestações existentes foram preservadas.",
+      "errors": {
+        "degreeBudgetGmOnly": "O orçamento compartilhado de Graus é configurado exclusivamente pelo Mestre.",
+        "giftDegreeOverBudget": "Orçamento compartilhado de Graus ({budget}) insuficiente para este aumento.",
+        "exceedsConventionalMax": "Jogadores podem elevar o Grau de Dom até {max}. Valores acima são exclusivos do Mestre.",
+        "extraordinaryGmOnly": "Apenas o Mestre pode elevar um Grau já extraordinário.",
+        "invalidInteger": "Informe um Grau inteiro válido (mínimo 1)."
+      }
     },
     "GiftOrigins": {
       "pact": "Pacto",
@@ -236,6 +251,7 @@
       "innate": "Inato",
       "mutation": "Mutação",
       "technology": "Tecnologia Anômala",
+      "extraordinaryTraining": "Treinamento Extraordinário",
       "other": "Outra"
     },
     "Manifestations": {
@@ -613,17 +629,23 @@
       "deleteGiftKeepManifestations": "Excluir Dom e desvincular Manifestações"
     },
     "Difficulties": {
+      "trivial": "Trivial",
       "easy": "Fácil",
+      "simple": "Simples",
+      "moderate": "Moderada",
+      "challenging": "Desafiadora",
       "standard": "Padrão",
       "hard": "Difícil",
+      "veryHard": "Muito difícil",
       "extreme": "Extrema",
-      "legendary": "Lendária",
+      "extraordinary": "Extraordinária",
       "supernatural": "Sobrenatural",
+      "legendary": "Lendária",
       "custom": "Customizada",
       "none": "Sem dificuldade (rolagem aberta)"
     },
     "Rolls": {
-      "dialogTitle": "Teste 2d6",
+      "dialogTitle": "Teste 2d10",
       "rollButton": "Rolar",
       "noAttribute": "Sem Atributo",
       "noSkill": "Sem Skill",
@@ -638,12 +660,12 @@
       "formulaPreview": "Prévia da Rolagem",
       "clickToRollAttribute": "Clique para abrir teste com este Atributo",
       "clickToRollSkill": "Clique para abrir teste com esta Skill",
-      "clickToRollNpcCheck": "Rolar este teste notável do NPC (2d6 + bônus)",
-      "genericCheck": "Teste 2d6",
+      "clickToRollNpcCheck": "Rolar este teste notável do NPC (2d10 + bônus)",
+      "genericCheck": "Teste 2d10",
       "testCardSubtitle": "TESTE DE AGENTE",
       "npcCheckSubtitle": "TESTE DE NPC",
       "initiativeSubtitle": "ROLAGEM DE INICIATIVA",
-      "diceFaces": "Faces dos dados 2d6",
+      "diceFaces": "Faces dos dados 2d10",
       "total": "Total",
       "success": "SUCESSO",
       "failure": "FALHA",
@@ -655,10 +677,10 @@
       "validSummary": "Distribuição de criação válida (12 Atributos até rank 4, 18 Skills, máx. 1 Skill em 4).",
       "errors": {
         "attributeOverBudget": "Orçamento de Atributos excedido ({spent}/{budget}).",
-        "attributeFiveNotAllowed": "No nível 1, Atributos podem atingir no máximo rank 4 (rank 5 disponível a partir do nível 2).",
+        "attributeFiveNotAllowed": "Atributos até rank 4 até o Nível 5 (rank 5 disponível a partir do Nível 6).",
         "skillOverBudget": "Orçamento de Skills excedido ({spent}/{budget}).",
         "tooManySkillsAtFour": "Na criação, no máximo {max} Skill pode iniciar em 4.",
-        "skillFiveNotAllowed": "Skills em nível 5 não são permitidas na criação inicial.",
+        "skillFiveNotAllowed": "Skills até rank 4 nos Níveis 1–3 (rank 5 disponível a partir do Nível 4).",
         "outOfBounds": "Valor fora dos limites permitidos."
       },
       "warnings": {
@@ -786,7 +808,7 @@
       "patient": "Paciente",
       "medicineTitle": "Medicina — Estabilizar",
       "medicineSubtitle": "ESTABILIZAÇÃO (MEDICINA)",
-      "medicineRuleHint": "Teste 2d6 + Intelecto + Medicina contra Dificuldade {diff}. Sucesso estabiliza; falha não gera marca de falha.",
+      "medicineRuleHint": "Teste 2d10 + Intelecto + Medicina contra Dificuldade {diff}. Sucesso estabiliza; falha não gera marca de falha.",
       "medicActor": "Socorrista",
       "manualBonusOption": "Informar bônus manualmente",
       "manualMedicineBonus": "Bônus de Medicina (Int + Med)",
@@ -802,7 +824,7 @@
       "resolvedWithoutNote": "Resolvido pelo Mestre",
       "openDeterminationTooltip": "Abrir painel de Determinação (PD)",
       "rerollPdBtn": "Rerrolar (1 PD)",
-      "rerollPdTooltip": "Gastar 1 Ponto de Determinação para rerrolar este teste 2d6",
+      "rerollPdTooltip": "Gastar 1 Ponto de Determinação para rerrolar este teste 2d10",
       "alreadyRerolledShort": "Rerrolado (1 PD)",
       "alreadyRerolledPd": "Este teste já recebeu intervenção de Determinação.",
       "cannotSpendOtherPd": "Você não tem permissão para gastar PD deste personagem.",
@@ -813,7 +835,7 @@
       "previousRollLabel": "Resultado anterior",
       "narrativeDetailLabel": "Detalhe Narrativo Favorável (1 PD)",
       "narrativeDetailPlaceholder": "Ex.: Há uma saída de emergência destrancada no corredor lateral...",
-      "pdSummaryNote": "1 PD: rerrolar teste 2d6 ou propor detalhe narrativo. 2 PD: rerrolar Death Save. PD não mitiga dano nem gravidade.",
+      "pdSummaryNote": "1 PD: rerrolar teste 2d10 ou propor detalhe narrativo. 2 PD: rerrolar Death Save. PD não mitiga dano nem gravidade.",
       "spendNarrativeBtn": "Detalhe Narrativo (1 PD)",
       "grantComplicationBtn": "+1 PD (Complicação)",
       "newSessionRestoreBtn": "Nova Sessão (3 PD)",
@@ -996,13 +1018,13 @@
         "tensionExposureB": "Adversário exposto por Tensão máxima!",
         "doubleExposure": "Dupla Exposição — vencedor da Troca conquista Golpe Decisivo!",
         "doubleExposurePriority": "Dupla Exposição empatada — decidido pela Prioridade!",
-        "doubleExposureTiebreaker": "Dupla Exposição empatada sem Prioridade — rolagem final de desempate!",
-        "simultaneousMomentum5": "Empate excepcional em 5 Momentum — rolagem final de desempate!",
-        "simultaneousMomentum10": "Empate excepcional em 10 Momentum — rolagem final de desempate!",
-        "tiebreakerWin": "Vencedor do desempate final!"
+        "doubleExposureTiebreaker": "Dupla Exposição empatada sem Prioridade — Troca de Desempate em 2d10!",
+        "simultaneousMomentum5": "Empate excepcional em 5 Momentum — Troca de Desempate necessária!",
+        "simultaneousMomentum10": "10 Momentum simultâneos — Troca de Desempate em 2d10!",
+        "tiebreakerWin": "Vencedor da Troca de Desempate!"
       },
-      "tiebreakerTitle": "Rolagem Final de Desempate",
-      "runTiebreakerBtn": "Rolar Desempate (GM)",
+      "tiebreakerTitle": "Troca de Desempate (2d10)",
+      "runTiebreakerBtn": "Rolar Desempate 2d10 (GM)",
       "decisiveStrikeTag": "GOLPE DECISIVO",
       "decisiveNonLethalBtn": "Vitória Não Letal (Narrativa)",
       "decisiveLethalBtn": "Golpe Decisivo Letal (+2 / +4)",
@@ -1038,7 +1060,8 @@
         "senderMismatch": "Identidade declarada diverge do remetente autenticado.",
         "recoveredLostLocks": "O cliente do Mestre foi recarregado e perdeu escolhas secretas em memória. As travas afetadas foram reabertas com segurança para novo envio.",
         "onlyWinnerOrGM": "Somente o vencedor do Duelo ou o Mestre pode executar o Golpe Decisivo.",
-        "submitFailed": "Não foi possível registrar a escolha secreta."
+        "submitFailed": "Não foi possível registrar a escolha secreta.",
+        "legacy2d6DuelBlocked": "Este Duelo pertence ao motor legado 2d6 (v2) e não pode continuar em 2d10. O histórico foi preservado; encerre ou inicie um novo Duelo."
       }
     },
     "PhaseH": {
@@ -1048,7 +1071,11 @@
       "packGearShort": "Equipamentos",
       "packNotFound": "Compêndio {pack} não encontrado neste mundo.",
       "agentLevelLabel": "Nível de Agente",
-      "agentLevelTooltip": "Nível de experiência do agente (1–10; separado da Classe/Patente MI13). Define os orçamentos de Atributos e Skills sem apagar pontos já comprados.",
+      "agentLevelShort": "Nível {level}",
+      "agentLevelTooltip": "Nível de experiência do agente (1–10; separado da Classe/Patente MI13). Definido exclusivamente pelo Mestre.",
+      "levelGmOnly": "O Nível de Agente é definido exclusivamente pelo Mestre através de marcos narrativos.",
+      "levelCapsBadge": "Teto Atr {attr} · Skl {skill}",
+      "levelCapsTooltip": "Limites convencionais deste nível: Atributos até {attr}, Skills até {skill} (L1–3: 4/4, L4–5: 4/5, L6–10: 5/5).",
       "levelConventionalCap": "Jogadores podem ajustar o Nível de Agente até {max}. Valores acima são exclusivos do Mestre.",
       "budgetAvailableShort": "livres",
       "budgetExceededShort": "excedido",
@@ -1209,11 +1236,11 @@
         "sceneUsesExhausted": "Usos da cena esgotados",
         "blockedContext": "Indisponível em Reação, AoO, Duelo ou Área"
       },
-      "naturalCritLabel": "Crítico Natural (6,6)",
-      "naturalCritBadge": "CRÍTICO NATURAL (6,6)",
+      "naturalCritLabel": "Crítico Natural (19–20)",
+      "naturalCritBadge": "CRÍTICO NATURAL (19–20)",
       "naturalCritDamageHint": "+{formula} no dano se o ataque acertar (não altera o acerto).",
       "naturalCritAttackMissedHint": "6,6 natural não converte erro em acerto (sem dano crítico).",
-      "naturalFumbleBadge": "FALHA CRÍTICA (1,1)",
+      "naturalFumbleBadge": "FALHA CRÍTICA (2–3)",
       "naturalFumbleHint": "Falha automática · Complicação narrativa do Mestre.",
       "gmRerollContextLabel": "Rerrolar (GM)",
       "gmRerollGmOnly": "Somente o Mestre pode executar Rerrolar (GM).",
@@ -1331,9 +1358,41 @@
       },
       "duelTensionLimit": {
         "name": "Limite de Tensão em Duelos",
-        "hint": "Padrão 6; 9 é experimental para duelos mais longos com 10 de Momentum. Alterar não afeta duelos já em andamento.",
-        "standard": "6 (Padrão Echoes 1.0)",
-        "experimental": "9 (Experimental — Duelos longos)"
+        "hint": "Padrão 9 na v3.0 (D8); 6 é a variante curta/legada. Alterar não afeta duelos já em andamento.",
+        "standard": "9 (Padrão Echoes v3.0)",
+        "short": "6 (Variante curta / legado)",
+        "experimental": "9 (Padrão Echoes v3.0)"
+      }
+    },
+    "PassiveCompetencies": {
+      "title": "Competências Passivas",
+      "scaleTooltip": "Indicadores narrativos derivados · Escala: {scale}",
+      "rowTooltip": "{label} = {formula} ({value}) · {purpose} Escala: {scale}",
+      "items": {
+        "poise": {
+          "label": "Traquejo",
+          "formula": "Presença + Influência",
+          "purpose": "Desenvoltura e competência social."
+        },
+        "erudition": {
+          "label": "Erudição",
+          "formula": "Intelecto + Conhecimento",
+          "purpose": "Cultura geral e repertório intelectual."
+        },
+        "awareness": {
+          "label": "Atenção",
+          "formula": "Reflexos + Percepção",
+          "purpose": "Percepção passiva do ambiente."
+        }
+      },
+      "tiers": {
+        "inexistent": "Inexistente",
+        "rudimentary": "Rudimentar",
+        "basic": "Básica",
+        "competent": "Competente",
+        "exceptional": "Excepcional",
+        "masterful": "Magistral",
+        "superhuman": "Extra-humana"
       }
     },
     "Status": {
@@ -1343,6 +1402,68 @@
       "dead": "Morto",
       "gmMenuTooltip": "Clique para alterar o status do personagem (GM).",
       "readonlyTooltip": "Status atual do personagem (somente o GM pode alterar manualmente)."
+    },
+    "V3": {
+      "naturalCritAutoSuccessHint": "Sucesso automático (soma natural 19–20).",
+      "naturalCritBelowDiffHint": "Sucesso automático (abaixo da CD: 0 Shifts).",
+      "naturalCritAttackHint": "Acerto automático · Dobra apenas os dados de dano elegíveis ({formula}).",
+      "naturalCritBelowDefHint": "Acerto automático (abaixo da Defesa: 0 Shifts) · Dados de dano dobrados ({formula}).",
+      "deferredCritDoubledHint": "Crítico natural (19–20): ao rolar dano, os dados elegíveis da arma serão dobrados ({formula}).",
+      "critDiceDoubledShort": "Crítico 2×",
+      "legacy2d6RerollBlocked": "Rerrolagem bloqueada: este card histórico pertence ao motor 2d6 (v2) e foi preservado sem alterações. Nenhum PD foi consumido.",
+      "legacy2d6PendingOpBlocked": "Operação bloqueada: este card pendente pertence ao motor 2d6 (v2) e não pode ser resolvido sob as regras da v3.0.",
+      "duelNatCritShort": "Crítico 19–20",
+      "duelNatFumbleShort": "Falha 2–3",
+      "duelDoubleCritShort": "Crítico Mútuo (+1/+1 Mom.)",
+      "duelDoubleFumbleShort": "Falha Crítica Mútua (0 Mom.)",
+      "duelTieBothGainShort": "Empate (+1/+1 Mom.)",
+      "duelTiebreakerRoundBadge": "Tentativa #{count}"
+    },
+    "TacticalAnalysis": {
+      "title": "Análise Tática",
+      "advantageLabel": "Vantagem Tática",
+      "dialogTitle": "Realizar Análise Tática",
+      "dialogTag": "AÇÃO LIVRE · ANÁLISE TÁTICA",
+      "pdCostBadge": "Custo: {cost} PD (Saldo: {current}/{max})",
+      "skillLabel": "Skill de Análise",
+      "beneficiaryLabel": "Beneficiário",
+      "selfLabel": "Próprio",
+      "confirmButton": "Analisar (1 PD)",
+      "performButton": "Realizar Análise (1 PD)",
+      "clearButton": "Remover",
+      "clearSceneButton": "Encerrar Cena (Limpar VT)",
+      "sceneEndHint": "Fim de cena remove toda Vantagem Tática restante dos Agentes.",
+      "sceneClearedNotice": "Vantagem Tática removida ao fim da cena ({count} agente(s)).",
+      "gmStepUp": "Aumentar Vantagem Tática manualmente (GM)",
+      "gmStepDown": "Reduzir Vantagem Tática manualmente (GM)",
+      "statusAvailable": "Disponível neste turno (1 PD)",
+      "statusUsedTurn": "Já utilizada neste turno",
+      "statusNoPd": "Sem PD suficiente",
+      "statusOutOfCombat": "Fora de combate (requer GM)",
+      "outOfCombatGmNotice": "Fora de combate: a realização exige autorização/execução do GM.",
+      "dialogRulesHint": "Sucesso: +2 VT · Sucesso com 4+ Shifts: +3 VT (mantém o maior, não acumula). Crítico 19–20 abaixo da CD concede +2 VT. Vantagem Tática não se aplica à Análise Tática.",
+      "useInRollLabel": "Usar Vantagem Tática",
+      "useInRollHint": "Consome sua Vantagem Tática atual para adicionar o bônus a esta rolagem (acerto ou erro).",
+      "chatSubtitle": "Análise Tática · Ação Livre (1 PD) · Beneficiário: {beneficiary}",
+      "chatGranted": "Vantagem Tática concedida a {beneficiary}: {bonus} (atual: {final}).",
+      "chatFailed": "Análise Tática falhou: nenhuma Vantagem Tática concedida.",
+      "chatRerollPreserved": "Rerrolagem por Determinação: Análise Tática para {beneficiary} ({bonus}).",
+      "errors": {
+        "invalidAnalyst": "Analista inválido para Análise Tática.",
+        "invalidBeneficiary": "Beneficiário inválido para Vantagem Tática.",
+        "invalidSkill": "Selecione uma Skill válida para a Análise Tática.",
+        "unauthorized": "Você não tem permissão para realizar Análise Tática por este personagem.",
+        "inProgress": "Já existe uma Análise Tática em andamento para este agente.",
+        "outOfCombatGmRequired": "Fora de combate, Análise Tática exige autorização/execução do GM.",
+        "alreadyUsedThisTurn": "Análise Tática já foi realizada neste turno.",
+        "insufficientPd": "Determinação insuficiente (requer 1 PD).",
+        "noActiveGM": "Nenhum Mestre (GM) conectado para processar a Análise Tática.",
+        "notGM": "Apenas o Mestre (GM) pode executar esta consulta.",
+        "unauthenticatedQuery": "Consulta rejeitada: remetente não autenticado.",
+        "unknownSender": "Consulta rejeitada: remetente desconhecido.",
+        "impersonationMismatch": "Consulta rejeitada: identidade do remetente inconsistente.",
+        "tacticalAdvantageGmOnly": "Apenas o GM pode elevar ou conceder manualmente Vantagem Tática."
+      }
     }
   }
 }

@@ -13,18 +13,18 @@ import { spendDeterminationPoints } from "../../module/services/determination.mj
 import { buildCharacterMigrationUpdate } from "../../module/services/migrations.mjs";
 
 describe("Fase H2.1 — Níveis de Experiência de Agente (1–10) e Orçamentos", () => {
-  it("corresponde integralmente à tabela oficial de níveis 1–10 v1.1 (+2 skills/nível; atributos 12..18)", () => {
+  it("corresponde integralmente à tabela oficial de níveis 1–10 v3.0 (Atributos 12 + floor(L/2); Skills 18 + 2*(L-1))", () => {
     const expected = [
       [1, 12, 18, false, false],
-      [2, 12, 20, true, true],
-      [3, 13, 22, true, true],
-      [4, 13, 24, true, true],
-      [5, 14, 26, true, true],
+      [2, 13, 20, false, false],
+      [3, 13, 22, false, false],
+      [4, 14, 24, true, false],
+      [5, 14, 26, true, false],
       [6, 15, 28, true, true],
       [7, 15, 30, true, true],
       [8, 16, 32, true, true],
-      [9, 17, 34, true, true],
-      [10, 18, 36, true, true]
+      [9, 16, 34, true, true],
+      [10, 17, 36, true, true]
     ];
 
     for (const [lvl, attrB, skillB, allowSkill5, allowAttr5] of expected) {
@@ -42,7 +42,7 @@ describe("Fase H2.1 — Níveis de Experiência de Agente (1–10) e Orçamentos
   it("permite níveis extraordinários (>10) e overrides do GM sem clamp destrutivo", () => {
     const lvl12 = getAgentLevelBudgets(12);
     expect(lvl12.isExtraordinaryLevel).toBe(true);
-    expect(lvl12.attributeBudget).toBe(19);
+    expect(lvl12.attributeBudget).toBe(18);
     expect(lvl12.skillBudget).toBe(40);
 
     const overridden = getAgentLevelBudgets(3, { attributeBudgetOverride: 25, skillBudgetOverride: 45 });
@@ -51,16 +51,16 @@ describe("Fase H2.1 — Níveis de Experiência de Agente (1–10) e Orçamentos
     expect(overridden.hasOverride).toBe(true);
   });
 
-  it("libera Skill 5 a partir do Nível 2 mantendo bloqueio no Nível 1 (criação)", () => {
+  it("libera Skill 5 a partir do Nível 4 mantendo bloqueio nos Níveis 1–3", () => {
     const attrs = { physical: 2, reflexes: 2, intellect: 1, presence: 1, spirit: 1 };
     const skillsWithFive = { ranged: 5, perception: 3, melee: 2 };
 
-    // Nível 1: Skill 5 bloqueada
-    const v1 = validateCreationRules(attrs, skillsWithFive, { attributeBudget: 7, skillBudget: 18, level: 1 });
-    expect(v1.isValid).toBe(false);
-    expect(v1.errors.some((e) => e.code === "skillFiveNotAllowed")).toBe(true);
+    // Nível 3: Skill 5 bloqueada para jogador
+    const v3 = validateCreationRules(attrs, skillsWithFive, { attributeBudget: 13, skillBudget: 22, level: 3 });
+    expect(v3.isValid).toBe(false);
+    expect(v3.errors.some((e) => e.code === "skillFiveNotAllowed")).toBe(true);
 
-    const policyL1 = enforceStatChangePolicy({
+    const policyL3 = enforceStatChangePolicy({
       currentValue: 4,
       nextValue: 5,
       kind: "skill",
@@ -69,16 +69,16 @@ describe("Fase H2.1 — Níveis de Experiência de Agente (1–10) e Orçamentos
       creationMode: true,
       attributes: attrs,
       skills: { ranged: 4, perception: 2 },
-      budgets: { level: 1, attributeBudget: 7, skillBudget: 18 }
+      budgets: { level: 3, attributeBudget: 13, skillBudget: 22 }
     });
-    expect(policyL1.allowed).toBe(false);
-    expect(policyL1.code).toBe("skillFiveNotAllowed");
+    expect(policyL3.allowed).toBe(false);
+    expect(policyL3.code).toBe("skillFiveNotAllowed");
 
-    // Nível 2: Skill 5 permitida normalmente para jogador
-    const v2 = validateCreationRules(attrs, skillsWithFive, { attributeBudget: 7, skillBudget: 20, level: 2 });
-    expect(v2.isValid).toBe(true);
+    // Nível 4: Skill 5 permitida normalmente para jogador
+    const v4 = validateCreationRules(attrs, skillsWithFive, { attributeBudget: 14, skillBudget: 24, level: 4 });
+    expect(v4.isValid).toBe(true);
 
-    const policyL2 = enforceStatChangePolicy({
+    const policyL4 = enforceStatChangePolicy({
       currentValue: 4,
       nextValue: 5,
       kind: "skill",
@@ -87,10 +87,10 @@ describe("Fase H2.1 — Níveis de Experiência de Agente (1–10) e Orçamentos
       creationMode: true,
       attributes: attrs,
       skills: { ranged: 4, perception: 2 },
-      budgets: { level: 2, attributeBudget: 7, skillBudget: 20 }
+      budgets: { level: 4, attributeBudget: 14, skillBudget: 24 }
     });
-    expect(policyL2.allowed).toBe(true);
-    expect(policyL2.sanitizedValue).toBe(5);
+    expect(policyL4.allowed).toBe(true);
+    expect(policyL4.sanitizedValue).toBe(5);
   });
 
   it("reduzir o nível sinaliza orçamento excedido sem apagar pontos já comprados e preserva stats extraordinários do GM", () => {

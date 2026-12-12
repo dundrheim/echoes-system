@@ -2,10 +2,10 @@ import { RULES, SYSTEM_ID } from "../constants.mjs";
 import { applyDeathSaveOutcome, evaluateDeathSaveDie, renderDeathSaveCardHtml } from "./death-saves.mjs";
 import {
   evaluateCheckResult,
-  evaluateNatural2d6Faces,
+  evaluateNatural2d10Faces,
   formatSigned,
-  getConfiguredNaturalCritBonusDice,
-  getDifficultyMeta
+  getDifficultyMeta,
+  isLegacy2d6ChatMessage
 } from "./rolls.mjs";
 import {
   buildDamageBreakdownEntries,
@@ -15,6 +15,7 @@ import {
   evaluateTargetConsequencePreview,
   formatResolvedDamageSummary,
   renderAttackCardContent,
+  resolveAttackDamageFormula,
   resolveTargetDefense,
   resolveTargetThresholds,
   serializeRollsForChatUpdate
@@ -85,6 +86,16 @@ export function extractMessageVisibility(message) {
 export function inspectRerollReconciliationCapability(message) {
   const flags = message?.flags?.[SYSTEM_ID] ?? {};
   const cardType = flags.cardType ?? "generic";
+
+  if (isLegacy2d6ChatMessage(message)) {
+    return {
+      hasAppliedEffects: false,
+      canSafelyReconcile: false,
+      legacyBlocked: true,
+      kind: cardType,
+      reason: "legacy2d6Blocked"
+    };
+  }
 
   if (cardType === "deathSave" && flags.deathSaveBeforeSnapshot && flags.actorUuid) {
     return {
@@ -221,6 +232,11 @@ export async function gmRerollChatMessage(
     ui.notifications.warn(game.i18n.localize("ECHOES.V1.gmRerollNoRoll"));
     return null;
   }
+  // Decisão D2 (M1.5): bloquear rerrolagem de cards históricos 2d6 preservando seu conteúdo
+  if (isLegacy2d6ChatMessage(message)) {
+    ui.notifications.warn(game.i18n.localize("ECHOES.V3.legacy2d6RerollBlocked"));
+    return null;
+  }
 
   if (activeRerollLocks.has(message.id)) {
     return null;
@@ -335,7 +351,15 @@ export async function gmRerollChatMessage(
 
     const safeIndex = Math.max(0, Math.min(selectableRolls.length - 1, Math.trunc(Number(chosenIndex) || 0)));
     const sourceRoll = rolls[safeIndex];
-    const formula = String(sourceRoll?.formula || "2d6");
+    let formula = String(sourceRoll?.formula || RULES.resolutionDice);
+    let attackDamageFormulaInfo = null;
+    if (cardType === "attack" && flags.attackCard && safeIndex === 1) {
+      const baseDmgFormula = (flags.attackCard.weaponDamageFormula || flags.attackCard.damageFormula || formula).trim();
+      attackDamageFormulaInfo = resolveAttackDamageFormula(baseDmgFormula, {
+        isCritical: Boolean(flags.attackCard.isNaturalCrit)
+      });
+      formula = attackDamageFormulaInfo.effectiveFormula;
+    }
     const previousTotal = Number(sourceRoll?.total ?? 0);
     const previousFaces = extractFacesFromRoll(sourceRoll);
 
@@ -362,9 +386,7 @@ export async function gmRerollChatMessage(
 
       if (safeIndex === 0) {
         rollTypeLabel = "attack";
-        const natEval = evaluateNatural2d6Faces(newFaces, {
-          bonusDice: getConfiguredNaturalCritBonusDice()
-        });
+        const natEval = evaluateNatural2d10Faces(newFaces);
 
         const targetDefenseInfo = targetActor
           ? resolveTargetDefense(targetActor, {
@@ -378,6 +400,7 @@ export async function gmRerollChatMessage(
           attackTotal: newRoll.total,
           targetDefense: targetDefenseInfo?.total ?? null,
           lethality: effectiveLethality,
+          isNaturalCrit: natEval.isNaturalCrit,
           isNaturalFumble: natEval.isNaturalFumble
         });
 
@@ -395,9 +418,12 @@ export async function gmRerollChatMessage(
         card.targetDefenseInfo = targetDefenseInfo;
         card.isNaturalCrit = natEval.isNaturalCrit;
         card.isNaturalFumble = natEval.isNaturalFumble;
-        card.naturalCritMissed = Boolean(natEval.isNaturalCrit && hitInfo.hasTarget && hitInfo.hit === false);
-        card.critBonusFormula = natEval.bonusFormula;
+        card.naturalSum = natEval.naturalSum;
+        card.naturalCritMissed = false;
+        card.autoHitBelowDefense = Boolean(hitInfo.autoHitBelowDefense);
+        card.critBonusFormula = null;
         card.targetGuardOpenOnMiss = targetGuardOpenOnMiss;
+        card.resolutionEngine = RULES.resolutionDice;
 
         if (!isAppliedAttack) {
           // Etapa 2.5 §4: Rerrolar ataque antes de aplicar INVALIDA dano pendente obsoleto
@@ -407,6 +433,7 @@ export async function gmRerollChatMessage(
           card.damageFaces = [];
           card.critDamageFaces = [];
           card.critDamageTotal = 0;
+          card.isCriticalDamage = false;
           card.damageCalc = null;
           card.damageBreakdown = [];
           card.consequencePreview = null;
@@ -425,6 +452,7 @@ export async function gmRerollChatMessage(
           flags.damageState = "notRolled";
           flags.damageTotal = null;
           flags.critDamageTotal = 0;
+          flags.isCriticalDamage = false;
           flags.predictedTier = targetGuardOpenOnMiss ? "miss" : null;
           flags.predictedSeverity = targetGuardOpenOnMiss ? "miss" : null;
           flags.isCritical = false;
@@ -437,7 +465,7 @@ export async function gmRerollChatMessage(
               naturalFaces: natEval.naturalFaces,
               isNaturalCrit: natEval.isNaturalCrit,
               isNaturalFumble: natEval.isNaturalFumble,
-              critBonusFormula: natEval.bonusFormula,
+              critBonusFormula: null,
               damageMessageId: null
             };
           }
@@ -453,28 +481,24 @@ export async function gmRerollChatMessage(
         card.gmRerollCount = history.length + 1;
         card.gmRerollLastAt = new Date().toISOString();
 
+        flags.resolutionEngine = RULES.resolutionDice;
+        flags.rulesVersion = "3.0";
         flags.hit = hitInfo.hit;
         flags.shifts = hitInfo.shifts;
         flags.naturalFaces = natEval.naturalFaces;
+        flags.naturalSum = natEval.naturalSum;
         flags.isNaturalCrit = natEval.isNaturalCrit;
         flags.isNaturalFumble = natEval.isNaturalFumble;
-        flags.critBonusFormula = natEval.bonusFormula;
+        flags.critBonusFormula = null;
         flags.targetGuardOpenOnMiss = targetGuardOpenOnMiss;
         flags.attackCard = card;
 
         updatedContent = await renderAttackCardContent(card);
       } else {
-        // safeIndex === 1: Rerrolar APENAS O DANO preservando resultado do ataque e Shifts!
+        // safeIndex === 1: Rerrolar APENAS O DANO preservando resultado do ataque e Shifts (v3.0 dobra dados elegíveis se crítico)
         rollTypeLabel = "damage";
-        let critDamageRoll = null;
-        let critDamageFaces = [];
-        let critDamageTotal = 0;
-        if (card.isNaturalCrit && card.critBonusFormula) {
-          critDamageRoll = new foundry.dice.Roll(card.critBonusFormula);
-          await critDamageRoll.evaluate();
-          critDamageFaces = extractFacesFromRoll(critDamageRoll);
-          critDamageTotal = Number(critDamageRoll.total) || 0;
-        }
+        const isCriticalDamage = Boolean(attackDamageFormulaInfo?.doubledDice);
+        const effectiveDamageFormula = attackDamageFormulaInfo?.effectiveFormula || card.damageFormula || card.weaponDamageFormula || formula;
 
         const shifts = card.hasTarget ? (Number(card.hitInfo?.shifts) || 0) : 0;
         const effectiveLethality = card.effectiveLethality ?? card.maxShiftBonus ?? RULES.defaultLethality;
@@ -486,18 +510,19 @@ export async function gmRerollChatMessage(
           surprise: false,
           manifestationDamageBonus: card.damageModsTotal ?? 0,
           situationalDamageBonus: card.situationalDamageBonus ?? 0,
-          critBonusTotal: critDamageTotal
+          critBonusTotal: 0
         });
 
         const damageBreakdown = buildDamageBreakdownEntries({
-          damageFormula: card.damageFormula || card.weaponDamageFormula || formula,
+          damageFormula: effectiveDamageFormula,
           damageCalc,
           hasTarget: Boolean(card.hasTarget),
           shifts,
           effectiveLethality,
           baseLethality: card.baseLethality ?? card.baseShiftCap ?? RULES.defaultLethality,
           lethalityBonus: card.lethalityBonus ?? card.shiftCapBonus ?? 0,
-          critBonusFormula: card.critBonusFormula,
+          critBonusFormula: null,
+          isCriticalDamage,
           damageModsApplied: card.damageModsApplied ?? []
         });
 
@@ -532,9 +557,12 @@ export async function gmRerollChatMessage(
           targetGuardOpenOnMiss: false
         });
 
+        card.damageFormula = effectiveDamageFormula;
+        card.isCriticalDamage = isCriticalDamage;
         card.damageFaces = newFaces;
-        card.critDamageFaces = critDamageFaces;
-        card.critDamageTotal = critDamageTotal;
+        card.critBonusFormula = null;
+        card.critDamageFaces = [];
+        card.critDamageTotal = 0;
         card.damageCalc = damageCalc;
         card.damageBreakdown = damageBreakdown;
         card.targetThresholdsInfo = targetThresholdsInfo;
@@ -547,10 +575,11 @@ export async function gmRerollChatMessage(
         card.gmRerollLastAt = new Date().toISOString();
 
         nextRolls = [rolls[0], newRoll];
-        if (critDamageRoll) nextRolls.push(critDamageRoll);
 
         flags.damageTotal = damageCalc.total;
-        flags.critDamageTotal = critDamageTotal;
+        flags.critBonusFormula = null;
+        flags.critDamageTotal = 0;
+        flags.isCriticalDamage = isCriticalDamage;
         flags.predictedTier = consequencePreview?.tier ?? null;
         flags.predictedSeverity = consequencePreview?.severity ?? null;
         flags.isCritical = Boolean(consequencePreview?.isRupture || consequencePreview?.isCritical);
@@ -563,27 +592,15 @@ export async function gmRerollChatMessage(
       }
 
     // ------------------------------------------------------------------
-    // 2. CARD DE TESTE 2D6 (PC ou NPC)
+    // 2. CARD DE TESTE 2D10 (PC ou NPC)
     // ------------------------------------------------------------------
     } else if ((cardType === "check" || cardType === "npcCheck") && flags.checkCard) {
       rollTypeLabel = cardType;
       const checkCard = foundry.utils.deepClone(flags.checkCard);
-      const natEval = evaluateNatural2d6Faces(newFaces, {
-        bonusDice: getConfiguredNaturalCritBonusDice()
-      });
-
-      let critBonusRoll = null;
-      let critBonusFaces = [];
-      let critBonusTotal = 0;
-      if (natEval.isNaturalCrit && natEval.bonusFormula) {
-        critBonusRoll = new foundry.dice.Roll(natEval.bonusFormula);
-        await critBonusRoll.evaluate();
-        critBonusFaces = extractFacesFromRoll(critBonusRoll);
-        critBonusTotal = Number(critBonusRoll.total) || 0;
-      }
-
-      const finalTotal = newRoll.total + critBonusTotal;
+      const natEval = evaluateNatural2d10Faces(newFaces);
+      const finalTotal = newRoll.total;
       const evaluation = evaluateCheckResult(finalTotal, checkCard.difficulty ?? null, {
+        isNaturalCrit: natEval.isNaturalCrit,
         isNaturalFumble: natEval.isNaturalFumble
       });
       const diffMeta = getDifficultyMeta(evaluation.difficulty);
@@ -591,22 +608,15 @@ export async function gmRerollChatMessage(
       const nextBreakdown = Array.isArray(checkCard.baseBreakdown)
         ? foundry.utils.deepClone(checkCard.baseBreakdown)
         : (Array.isArray(checkCard.breakdown) ? checkCard.breakdown.filter((b) => !b.isCritBonus) : []);
-      if (natEval.isNaturalCrit && critBonusTotal > 0) {
-        nextBreakdown.push({
-          label: `${game.i18n.localize("ECHOES.V1.naturalCritLabel")} (+${natEval.bonusFormula})`,
-          value: critBonusTotal,
-          signed: formatSigned(critBonusTotal),
-          isGift: true,
-          isCritBonus: true
-        });
-      }
 
       checkCard.faces = newFaces;
-      checkCard.critBonusFaces = critBonusFaces;
+      checkCard.naturalSum = natEval.naturalSum;
+      checkCard.critBonusFaces = [];
       checkCard.isNaturalCrit = natEval.isNaturalCrit;
       checkCard.isNaturalFumble = natEval.isNaturalFumble;
-      checkCard.critBonusFormula = natEval.bonusFormula;
-      checkCard.critBonusTotal = critBonusTotal;
+      checkCard.autoSuccessBelowDifficulty = evaluation.autoSuccessBelowDifficulty;
+      checkCard.critBonusFormula = null;
+      checkCard.critBonusTotal = 0;
       checkCard.total = finalTotal;
       checkCard.breakdown = nextBreakdown;
       checkCard.hasDifficulty = evaluation.hasDifficulty;
@@ -615,6 +625,7 @@ export async function gmRerollChatMessage(
       checkCard.success = evaluation.success;
       checkCard.shifts = evaluation.shifts;
       checkCard.hasGmReroll = true;
+      checkCard.resolutionEngine = RULES.resolutionDice;
       if (flags.pdRerolled) {
         checkCard.canRerollWithPd = false;
       }
@@ -623,15 +634,18 @@ export async function gmRerollChatMessage(
         "systems/echoes/templates/chat/roll-card.hbs",
         checkCard
       );
-      nextRolls = critBonusRoll ? [newRoll, critBonusRoll] : [newRoll];
+      nextRolls = [newRoll];
 
+      flags.resolutionEngine = RULES.resolutionDice;
+      flags.rulesVersion = "3.0";
       flags.baseTotal = newRoll.total;
-      flags.critBonusTotal = critBonusTotal;
+      flags.critBonusTotal = 0;
       flags.total = finalTotal;
       flags.naturalFaces = natEval.naturalFaces;
+      flags.naturalSum = natEval.naturalSum;
       flags.isNaturalCrit = natEval.isNaturalCrit;
       flags.isNaturalFumble = natEval.isNaturalFumble;
-      flags.critBonusFormula = natEval.bonusFormula;
+      flags.critBonusFormula = null;
       flags.success = evaluation.success;
       flags.shifts = evaluation.shifts;
       flags.checkCard = checkCard;

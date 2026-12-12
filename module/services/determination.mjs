@@ -1,12 +1,16 @@
 import { RULES, SYSTEM_ID } from "../constants.mjs";
+import {
+  evaluateTacticalAnalysisOutcome,
+  resolveNextTacticalAdvantage
+} from "./calculations.mjs";
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
 import { authorizeQuerySender } from "./query-auth.mjs";
 import {
   evaluateCheckResult,
-  evaluateNatural2d6Faces,
+  evaluateNatural2d10Faces,
   formatSigned,
-  getConfiguredNaturalCritBonusDice,
-  getDifficultyMeta
+  getDifficultyMeta,
+  isLegacy2d6ChatMessage
 } from "./rolls.mjs";
 import { bindDialogRenameHooks, resolveLiveDisplayName } from "./rename-sync.mjs";
 
@@ -14,7 +18,7 @@ import { bindDialogRenameHooks, resolveLiveDisplayName } from "./rename-sync.mjs
  * Serviços puros e adapters Foundry VTT v14 de Pontos de Determinação (PD) — Fase D (SPEC §14).
  *
  * Gastos padrão:
- * - 1 PD: Rerrolar teste próprio 2d6 (usa o novo resultado; máx. 1x por teste).
+ * - 1 PD: Rerrolar teste próprio 2d10 (usa o novo resultado; máx. 1x por teste).
  * - 1 PD: Rerrolar Death Save antes de gravar marcas (em death-saves.mjs).
  * - 1 PD: Sugerir detalhe narrativo plausível favorável (sujeito ao GM).
  * - 2 PD: Reduzir consequência iminente em 1 grau antes de alterar slots (em consequences.mjs).
@@ -62,7 +66,7 @@ export function grantDeterminationPoints(currentValue, amount = 1, max = RULES.d
 }
 
 /* ============================================================================
- * Adapters Foundry VTT v14 (Painel PD, Reroll 2d6, Detalhe Narrativo, Nova Sessão)
+ * Adapters Foundry VTT v14 (Painel PD, Reroll 2d10, Detalhe Narrativo, Nova Sessão)
  * ============================================================================ */
 
 async function postDeterminationLog(actor, { cost = 0, added = 0, reason = "", detail = "", balance = 0, max = 3 }) {
@@ -101,24 +105,24 @@ const checkPdRerollLocks = new Set();
 export const CHECK_PD_REROLL_QUERY_KEY = `${SYSTEM_ID}.rerollCheckPd`;
 
 /**
- * Constrói o estado completo `checkCard` para um card de teste 2d6 rerrolado com 1 PD,
- * garantindo compatibilidade integral com `Rerrolar (GM)` in-place (total, sucesso, shifts, 6,6/1,1 e bloqueio de novo PD).
+ * Constrói o estado completo `checkCard` para um card de teste 2d10 rerrolado com 1 PD,
+ * garantindo compatibilidade integral com `Rerrolar (GM)` in-place (total, sucesso, shifts, 19–20/2–3 e bloqueio de novo PD).
  */
 export function buildPdRerolledCheckCardState({
   actorName = "",
   actorImg = "",
   checkTitle = "",
   subtitle = "",
-  formula = "2d6",
+  formula = RULES.resolutionDice,
   faces = [],
   critBonusFaces = [],
-  natEval = { isNaturalCrit: false, isNaturalFumble: false, bonusFormula: null },
+  natEval = { isNaturalCrit: false, isNaturalFumble: false, naturalSum: null, bonusFormula: null },
   critBonusTotal = 0,
   total = 0,
   previousTotal = "—",
   previousRollLabel = "Rolagem anterior",
   critLabel = "Crítico natural",
-  evaluation = { hasDifficulty: false, difficulty: null, success: null, shifts: 0 },
+  evaluation = { hasDifficulty: false, difficulty: null, success: null, shifts: 0, autoSuccessBelowDifficulty: false },
   difficultyLabel = ""
 } = {}) {
   const baseBreakdown = [
@@ -128,15 +132,6 @@ export function buildPdRerolledCheckCardState({
     }
   ];
   const breakdown = [...baseBreakdown];
-  if (natEval.isNaturalCrit && critBonusTotal > 0 && natEval.bonusFormula) {
-    breakdown.push({
-      label: `${critLabel} (+${natEval.bonusFormula})`,
-      value: critBonusTotal,
-      signed: formatSigned(critBonusTotal),
-      isGift: true,
-      isCritBonus: true
-    });
-  }
 
   return {
     actorName,
@@ -145,11 +140,13 @@ export function buildPdRerolledCheckCardState({
     subtitle,
     formula,
     faces: Array.isArray(faces) ? [...faces] : [],
+    naturalSum: natEval.naturalSum ?? null,
     critBonusFaces: Array.isArray(critBonusFaces) ? [...critBonusFaces] : [],
     isNaturalCrit: Boolean(natEval.isNaturalCrit),
     isNaturalFumble: Boolean(natEval.isNaturalFumble),
-    critBonusFormula: natEval.bonusFormula ?? null,
-    critBonusTotal: Number(critBonusTotal) || 0,
+    autoSuccessBelowDifficulty: Boolean(evaluation.autoSuccessBelowDifficulty),
+    critBonusFormula: null,
+    critBonusTotal: 0,
     total: Number(total) || 0,
     baseBreakdown,
     breakdown,
@@ -161,7 +158,8 @@ export function buildPdRerolledCheckCardState({
     shifts: Number(evaluation.shifts) || 0,
     canRerollWithPd: false,
     hasGmReroll: false,
-    isPdReroll: true
+    isPdReroll: true,
+    resolutionEngine: RULES.resolutionDice
   };
 }
 
@@ -196,6 +194,14 @@ async function executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm = fa
     const flags = chatMessage.flags?.echoes;
     if (!flags || flags.cardType !== "check") return null;
 
+    // Decisão D2 (M1.5): bloquear rerrolagem de cards históricos 2d6 sem consumir PD
+    if (isLegacy2d6ChatMessage(chatMessage)) {
+      if (!skipConfirm) {
+        ui.notifications?.warn?.(game.i18n.localize("ECHOES.V3.legacy2d6RerollBlocked"));
+      }
+      return null;
+    }
+
     if (flags.pdRerolled) {
       if (!skipConfirm) {
         ui.notifications?.info?.(game.i18n.localize("ECHOES.PhaseD.alreadyRerolledPd"));
@@ -221,7 +227,7 @@ async function executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm = fa
       return null;
     }
 
-    const originalFormula = chatMessage.rolls?.[0]?.formula || flags.checkCard?.formula || "2d6";
+    const originalFormula = chatMessage.rolls?.[0]?.formula || flags.checkCard?.formula || RULES.resolutionDice;
     if (!skipConfirm) {
       const confirmed = await foundry.applications.api.DialogV2.confirm({
         classes: ["echoes-sheet", "echoes-dialog"],
@@ -237,7 +243,7 @@ async function executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm = fa
 
       // Revalidação atômica após retorno do diálogo de confirmação
       const freshFlags = chatMessage.flags?.echoes;
-      if (!freshFlags || freshFlags.pdRerolled) return null;
+      if (!freshFlags || freshFlags.pdRerolled || isLegacy2d6ChatMessage(chatMessage)) return null;
       const freshSpend = spendDeterminationPoints(actor.system?.determination?.value ?? 0, 1);
       if (!freshSpend.allowed) {
         ui.notifications?.warn?.(game.i18n.localize("ECHOES.PhaseD.insufficientPd"));
@@ -261,26 +267,48 @@ async function executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm = fa
       }
     }
 
-    const natEval = evaluateNatural2d6Faces(faces, { bonusDice: getConfiguredNaturalCritBonusDice() });
-    let critBonusRoll = null;
-    let critBonusFaces = [];
-    let critBonusTotal = 0;
-    if (natEval.isNaturalCrit && natEval.bonusFormula) {
-      critBonusRoll = new foundry.dice.Roll(natEval.bonusFormula);
-      await critBonusRoll.evaluate();
-      for (const die of critBonusRoll.dice ?? []) {
-        for (const r of die.results ?? []) {
-          if (r.active !== false) critBonusFaces.push(r.result);
-        }
-      }
-      critBonusTotal = Number(critBonusRoll.total) || 0;
-    }
-
-    const finalTotal = roll.total + critBonusTotal;
+    const natEval = evaluateNatural2d10Faces(faces);
+    const finalTotal = roll.total;
     const evaluation = evaluateCheckResult(finalTotal, flags.difficulty ?? null, {
+      isNaturalCrit: natEval.isNaturalCrit,
       isNaturalFumble: natEval.isNaturalFumble
     });
     const diffMeta = getDifficultyMeta(evaluation.difficulty);
+
+    const isTacticalAnalysis = Boolean(flags.isTacticalAnalysis && flags.tacticalAnalysis);
+    let tacticalMeta = isTacticalAnalysis ? { ...flags.tacticalAnalysis } : null;
+    let tacticalAnalysisNote = null;
+    if (isTacticalAnalysis) {
+      const rerollOutcome = evaluateTacticalAnalysisOutcome(evaluation);
+      const prevGranted = Math.max(0, Math.trunc(Number(flags.tacticalAnalysis.grantedBonus ?? 0) || 0));
+      let appliedAdvantage = Math.max(0, Math.trunc(Number(flags.tacticalAnalysis.appliedAdvantage ?? prevGranted) || 0));
+      const beneficiary = await resolveCheckActorFromFlags({
+        actorUuid: flags.tacticalAnalysis.beneficiaryActorUuid,
+        actorId: flags.tacticalAnalysis.beneficiaryActorId
+      });
+      if (beneficiary && rerollOutcome.grantedBonus > prevGranted) {
+        const curBeneficiaryAdv = Math.max(0, Math.trunc(Number(beneficiary.system?.tacticalAdvantage ?? 0) || 0));
+        const nextBeneficiaryAdv = resolveNextTacticalAdvantage(curBeneficiaryAdv, rerollOutcome.grantedBonus);
+        if (nextBeneficiaryAdv > curBeneficiaryAdv) {
+          await beneficiary.update({ "system.tacticalAdvantage": nextBeneficiaryAdv });
+        }
+        appliedAdvantage = nextBeneficiaryAdv;
+        tacticalMeta.grantedBonus = rerollOutcome.grantedBonus;
+        tacticalMeta.appliedAdvantage = appliedAdvantage;
+        tacticalAnalysisNote = game.i18n.format("ECHOES.TacticalAnalysis.chatGranted", {
+          beneficiary: beneficiary.name,
+          bonus: formatSigned(rerollOutcome.grantedBonus),
+          final: formatSigned(appliedAdvantage)
+        });
+      } else {
+        tacticalAnalysisNote = rerollOutcome.grantedBonus > 0
+          ? game.i18n.format("ECHOES.TacticalAnalysis.chatRerollPreserved", {
+              beneficiary: flags.tacticalAnalysis.beneficiaryName || beneficiary?.name || "",
+              bonus: formatSigned(rerollOutcome.grantedBonus)
+            })
+          : game.i18n.localize("ECHOES.TacticalAnalysis.chatFailed");
+      }
+    }
 
     const rerolledCheckCard = buildPdRerolledCheckCardState({
       actorName: actor.name,
@@ -289,9 +317,9 @@ async function executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm = fa
       subtitle: `${game.i18n.localize("ECHOES.Header.determination")} (−1 PD · ${finalSpend.next}/${actor.system.determination.max})`,
       formula: originalFormula,
       faces,
-      critBonusFaces,
+      critBonusFaces: [],
       natEval,
-      critBonusTotal,
+      critBonusTotal: 0,
       total: finalTotal,
       previousTotal: flags.total ?? "—",
       previousRollLabel: game.i18n.localize("ECHOES.PhaseD.previousRollLabel"),
@@ -299,6 +327,9 @@ async function executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm = fa
       evaluation,
       difficultyLabel: game.i18n.localize(diffMeta.labelKey)
     });
+    if (tacticalAnalysisNote) {
+      rerolledCheckCard.tacticalAnalysisNote = tacticalAnalysisNote;
+    }
 
     const content = await foundry.applications.handlebars.renderTemplate(
       "systems/echoes/templates/chat/roll-card.hbs",
@@ -308,21 +339,26 @@ async function executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm = fa
     const message = await createEchoesChatMessage(
       {
         speaker: foundry.documents.ChatMessage.getSpeaker({ actor }),
-        rolls: critBonusRoll ? [roll, critBonusRoll] : [roll],
+        rolls: [roll],
         content,
         flags: {
           echoes: {
             cardType: "check",
+            resolutionEngine: RULES.resolutionDice,
+            rulesVersion: "3.0",
+            ...(isTacticalAnalysis ? { isTacticalAnalysis: true, tacticalAnalysis: tacticalMeta } : {}),
+            tacticalAdvantageBonus: Number(flags.checkCard?.tacticalAdvantageBonus ?? 0) || 0,
             actorId: actor.id,
             actorUuid: actor.uuid,
             difficulty: evaluation.difficulty,
             baseTotal: roll.total,
-            critBonusTotal,
+            critBonusTotal: 0,
             total: finalTotal,
             naturalFaces: natEval.naturalFaces,
+            naturalSum: natEval.naturalSum,
             isNaturalCrit: natEval.isNaturalCrit,
             isNaturalFumble: natEval.isNaturalFumble,
-            critBonusFormula: natEval.bonusFormula,
+            critBonusFormula: null,
             success: evaluation.success,
             shifts: evaluation.shifts,
             pdRerolled: true,
@@ -341,7 +377,7 @@ async function executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm = fa
 }
 
 /**
- * Registra query ponto-a-ponto Foundry v14 (CONFIG.queries) para rerrolagem de teste 2d6 com 1 PD
+ * Registra query ponto-a-ponto Foundry v14 (CONFIG.queries) para rerrolagem de teste 2d10 com 1 PD
  * quando o dono do personagem não é o autor da ChatMessage original (ex.: teste rolado pelo GM).
  */
 export function registerCheckPdRerollQuery() {
@@ -365,6 +401,9 @@ export function registerCheckPdRerollQuery() {
     });
     if (!auth.ok) return { ok: false, reason: auth.reason };
 
+    // Decisão D2 (M1.5): após autorização fail-closed, bloqueia cards históricos 2d6 sem consumir PD
+    if (isLegacy2d6ChatMessage(chatMessage)) return { ok: false, reason: "legacy2d6Blocked" };
+
     const res = await executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm: true });
     if (!res) {
       return {
@@ -377,13 +416,19 @@ export function registerCheckPdRerollQuery() {
 }
 
 /**
- * Rerrola um card de teste 2d6 gastando 1 PD (máx. 1 intervenção de PD por teste; somente dono ou GM).
+ * Rerrola um card de teste 2d10 gastando 1 PD (máx. 1 intervenção de PD por teste; somente dono ou GM).
  * Se o jogador for dono do ator mas não autor da mensagem original, delega autoritativamente ao GM ativo.
  */
 export async function rerollCheckWithDetermination(chatMessage) {
   if (!chatMessage) return null;
   const flags = chatMessage.flags?.echoes;
   if (!flags || flags.cardType !== "check") return null;
+
+  // Decisão D2 (M1.5): bloquear rerrolagem de cards históricos 2d6 sem consumir PD
+  if (isLegacy2d6ChatMessage(chatMessage)) {
+    ui.notifications?.warn?.(game.i18n.localize("ECHOES.V3.legacy2d6RerollBlocked"));
+    return null;
+  }
 
   if (flags.pdRerolled) {
     ui.notifications?.info?.(game.i18n.localize("ECHOES.PhaseD.alreadyRerolledPd"));
@@ -415,7 +460,7 @@ export async function rerollCheckWithDetermination(chatMessage) {
       return null;
     }
 
-    const originalFormula = chatMessage.rolls?.[0]?.formula || flags.checkCard?.formula || "2d6";
+    const originalFormula = chatMessage.rolls?.[0]?.formula || flags.checkCard?.formula || RULES.resolutionDice;
     checkPdRerollLocks.add(lockKey);
     try {
       const confirmed = await foundry.applications.api.DialogV2.confirm({

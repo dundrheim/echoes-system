@@ -7,7 +7,9 @@ import {
 import {
   buildDuelQuickGuideData,
   buildExchangeNarrativeSummary,
-  getDuelMomentumStageBonus
+  getDuelMomentumStageBonus,
+  isLegacy2d6DuelState,
+  normalizeDuelTensionLimit
 } from "../services/duel-engine.mjs";
 import {
   canUserControlDuelSide,
@@ -257,8 +259,11 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
         selected: this.#draft[side].bid === b
       }));
 
+    const isLegacy2d6Duel = isLegacy2d6DuelState(state);
+
     const historyView = (state.history ?? []).map((h) => {
       const exId = h.exchangeId || `${state.id}:r${h.round}`;
+      const isLegacyEntry = h.resolutionEngine !== "2d10" && h.roll2d10A === undefined && h.roll2d6A !== undefined;
       const momGain = h.exchangeWinner === "A"
         ? h.momentumGainA
         : h.exchangeWinner === "B"
@@ -269,16 +274,30 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
       if (h.bidRollBonusA) bonusTagsA.push(`+${h.bidRollBonusA} ${game.i18n.localize("ECHOES.PhaseH.bidShort")}`);
       if (h.stageBonusA || h.advBonusA) bonusTagsA.push(`+${h.stageBonusA ?? h.advBonusA} ${game.i18n.localize("ECHOES.PhaseG.momentumLabel")}`);
       if (h.firstRoundPrioA) bonusTagsA.push(`+${h.firstRoundPrioA} ${game.i18n.localize("ECHOES.PhaseH.priorityShort")}`);
-      if (h.isNaturalCritA) bonusTagsA.push(`6,6 (+${h.critBonusA || 0})`);
-      if (h.isNaturalFumbleA) bonusTagsA.push("1,1");
+      if (h.isNaturalCritA) {
+        bonusTagsA.push(isLegacyEntry ? `6,6 (+${h.critBonusA || 0})` : game.i18n.localize("ECHOES.V3.duelNatCritShort"));
+      }
+      if (h.isNaturalFumbleA) {
+        bonusTagsA.push(isLegacyEntry ? "1,1" : game.i18n.localize("ECHOES.V3.duelNatFumbleShort"));
+      }
 
       const bonusTagsB = [];
       if (h.jokenpoBonusB) bonusTagsB.push(`+${h.jokenpoBonusB} ${game.i18n.localize("ECHOES.PhaseH.postureShort")}`);
       if (h.bidRollBonusB) bonusTagsB.push(`+${h.bidRollBonusB} ${game.i18n.localize("ECHOES.PhaseH.bidShort")}`);
       if (h.stageBonusB || h.advBonusB) bonusTagsB.push(`+${h.stageBonusB ?? h.advBonusB} ${game.i18n.localize("ECHOES.PhaseG.momentumLabel")}`);
       if (h.firstRoundPrioB) bonusTagsB.push(`+${h.firstRoundPrioB} ${game.i18n.localize("ECHOES.PhaseH.priorityShort")}`);
-      if (h.isNaturalCritB) bonusTagsB.push(`6,6 (+${h.critBonusB || 0})`);
-      if (h.isNaturalFumbleB) bonusTagsB.push("1,1");
+      if (h.isNaturalCritB) {
+        bonusTagsB.push(isLegacyEntry ? `6,6 (+${h.critBonusB || 0})` : game.i18n.localize("ECHOES.V3.duelNatCritShort"));
+      }
+      if (h.isNaturalFumbleB) {
+        bonusTagsB.push(isLegacyEntry ? "1,1" : game.i18n.localize("ECHOES.V3.duelNatFumbleShort"));
+      }
+
+      const isDoubleCrit = h.outcome === "doubleCrit";
+      const isDoubleFumble = h.outcome === "doubleFumble";
+      const isBothGainMomentum = Boolean(
+        h.bothGainMomentum || isDoubleCrit || (!h.exchangeWinner && h.momentumGainA > 0 && h.momentumGainB > 0)
+      );
 
       return {
         ...h,
@@ -290,6 +309,11 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
         isWinnerA: h.exchangeWinner === "A",
         isWinnerB: h.exchangeWinner === "B",
         isTie: !h.exchangeWinner,
+        isDoubleCrit,
+        isDoubleFumble,
+        isBothGainMomentum,
+        decidedByCrit: Boolean(h.decidedByCrit),
+        decidedByFumble: Boolean(h.decidedByFumble),
         momentumGain: momGain,
         bonusTagsA,
         bonusTagsB,
@@ -329,12 +353,13 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
       ? game.i18n.localize(`ECHOES.PhaseG.victoryReasons.${state.victoryReason}`)
       : "";
 
-    const canExecuteDecisive = state.status === "decisiveStrike"
+    const canExecuteDecisive = !isLegacy2d6Duel
+      && state.status === "decisiveStrike"
       && !isSpectator
       && (isGM || (state.winnerSide === "A" && canControlA) || (state.winnerSide === "B" && canControlB));
 
     const momentumMax = Number(state.momentumMax) || RULES.duelMomentumMax;
-    const tensionLimit = Number(state.tensionLimit) || RULES.duelTensionDefault;
+    const tensionLimit = normalizeDuelTensionLimit(state.tensionLimit);
     const stageBonusA = getDuelMomentumStageBonus(state.momentumA);
     const stageBonusB = getDuelMomentumStageBonus(state.momentumB);
 
@@ -342,12 +367,17 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
       hasDuel: true,
       isGM,
       isSpectator,
+      isLegacy2d6Duel,
       showToAll: Boolean(state.showToAll),
       publishExchangeCards: state.publishExchangeCards !== false,
       state: liveState,
       momentumMax,
       tensionLimit,
-      isExperimentalTension: tensionLimit === RULES.duelTensionExperimental,
+      isShortTension: tensionLimit < RULES.duelTensionDefault,
+      isNonDefaultTension: tensionLimit !== RULES.duelTensionDefault,
+      isExperimentalTension: false,
+      tiebreakerCount: Number(state.tiebreakerRound) || 0,
+      tiebreakerHistory: state.tiebreakerHistory ?? [],
       stageBonusA,
       stageBonusB,
       statusLabel,
@@ -360,10 +390,10 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
       canExecuteDecisive,
       canControlA,
       canControlB,
-      canPickA: state.status === "waiting" && canControlA && !state.lockedA,
-      canPickB: state.status === "waiting" && canControlB && !state.lockedB,
-      canChangeStyleA: state.status === "waiting" && canControlA && !state.lockedA && liveA.actor?.type !== "npc",
-      canChangeStyleB: state.status === "waiting" && canControlB && !state.lockedB && liveB.actor?.type !== "npc",
+      canPickA: !isLegacy2d6Duel && state.status === "waiting" && canControlA && !state.lockedA,
+      canPickB: !isLegacy2d6Duel && state.status === "waiting" && canControlB && !state.lockedB,
+      canChangeStyleA: !isLegacy2d6Duel && state.status === "waiting" && canControlA && !state.lockedA && liveA.actor?.type !== "npc",
+      canChangeStyleB: !isLegacy2d6Duel && state.status === "waiting" && canControlB && !state.lockedB && liveB.actor?.type !== "npc",
       momentumPipsA: buildPips(state.momentumA, momentumMax, { milestones: [3, 5] }),
       momentumPipsB: buildPips(state.momentumB, momentumMax, { milestones: [3, 5] }),
       tensionPipsA: buildPips(state.tensionA, tensionLimit),

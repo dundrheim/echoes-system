@@ -105,8 +105,8 @@ describe("Fase E — Dons Completos, Múltiplos Dons Independentes e Ativações
       items
     );
 
-    // Defesa Física = 9 + 2 (Reflexos) + 2 (maior entre +2 e +1) = 13 (NUNCA 14)
-    expect(derived.defenses.physical.total).toBe(13);
+    // Defesa Física = 13 + 2 (Reflexos) + 2 (maior entre +2 e +1) = 17 (NUNCA 18)
+    expect(derived.defenses.physical.total).toBe(17);
     expect(derived.defenses.physical.manifestation).toBe(2);
     // Atributo Efetivo +3 NÃO altera LR Físico (Físico 2 -> RF=1 -> LR 10, Debilitante 20)
     expect(derived.thresholds.physical.lr).toBe(10);
@@ -126,7 +126,7 @@ describe("Fase E — Dons Completos, Múltiplos Dons Independentes e Ativações
       { attributes: { physical: 2, reflexes: 2, spirit: 1 }, skills: { perception: 2 } },
       items
     );
-    expect(derivedAfter.defenses.physical.total).toBe(12);
+    expect(derivedAfter.defenses.physical.total).toBe(16);
     expect(derivedAfter.mobilityBonusBands).toBe(0);
   });
 

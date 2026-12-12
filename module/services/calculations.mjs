@@ -1,4 +1,12 @@
-import { ATTRIBUTE_IDS, SKILL_IDS, RULES, AGENT_LEVEL_TABLE } from "../constants.mjs";
+import {
+  ATTRIBUTE_IDS,
+  SKILL_IDS,
+  RULES,
+  AGENT_LEVEL_TABLE,
+  PASSIVE_COMPETENCY_IDS,
+  PASSIVE_COMPETENCY_SPECS,
+  PASSIVE_COMPETENCY_TIERS
+} from "../constants.mjs";
 import { collectActiveManifestationModifiers, resolveStackedModifiers } from "./modifiers.mjs";
 
 /**
@@ -111,8 +119,146 @@ export function calculateThresholds(
   };
 }
 
-export function calculateCharacterInitiativeBonus(reflexes, perception, manifestationBonus = 0) {
-  return (Number(reflexes) || 0) + (Number(perception) || 0) + (Number(manifestationBonus) || 0);
+/**
+ * Calcula o modificador-base de Iniciativa do personagem (v3.0 M6):
+ * Iniciativa = Reflexos + Intelecto (+ bônus de Manifestações/modificadores).
+ */
+export function calculateCharacterInitiativeBonus(reflexes, intellect, manifestationBonus = 0) {
+  return (Number(reflexes) || 0) + (Number(intellect) || 0) + (Number(manifestationBonus) || 0);
+}
+
+/**
+ * Classifica o valor numérico de uma Competência Passiva na escala oficial (v3.0 M6).
+ */
+export function classifyPassiveCompetency(value = 0) {
+  const numeric = Math.max(0, Math.trunc(Number(value) || 0));
+  const tier = PASSIVE_COMPETENCY_TIERS.find((t) => numeric >= t.min && numeric <= t.max)
+    ?? PASSIVE_COMPETENCY_TIERS[PASSIVE_COMPETENCY_TIERS.length - 1];
+  return {
+    id: tier.id,
+    labelKey: `ECHOES.PassiveCompetencies.tiers.${tier.id}`,
+    min: tier.min,
+    max: tier.max,
+    isSuperhuman: tier.id === "superhuman"
+  };
+}
+
+/**
+ * Calcula as 3 Competências Passivas derivadas (sem persistir redundâncias):
+ * - Traquejo = Presença + Influência
+ * - Erudição = Intelecto + Conhecimento
+ * - Atenção = Reflexos + Percepção
+ */
+export function calculatePassiveCompetencies(attributes = {}, skills = {}) {
+  const result = {};
+  for (const id of PASSIVE_COMPETENCY_IDS) {
+    const spec = PASSIVE_COMPETENCY_SPECS[id];
+    const attrVal = Math.max(0, Math.trunc(Number(attributes?.[spec.attributeId]) || 0));
+    const skillVal = Math.max(0, Math.trunc(Number(skills?.[spec.skillId]) || 0));
+    const value = attrVal + skillVal;
+    const tier = classifyPassiveCompetency(value);
+    result[id] = {
+      id,
+      attributeId: spec.attributeId,
+      skillId: spec.skillId,
+      attributeValue: attrVal,
+      skillValue: skillVal,
+      value,
+      tierId: tier.id,
+      tierLabelKey: tier.labelKey,
+      isSuperhuman: tier.isSuperhuman
+    };
+  }
+  return result;
+}
+
+/** @type {Set<string>} Travas síncronas anti-corrida por ator para consumo de Vantagem Tática */
+const tacticalAdvantageConsumeLocks = new Set();
+
+export function buildCombatTurnKey({ combat = globalThis.game?.combat ?? null, actor = null } = {}) {
+  if (!combat || !combat.started || Number(combat.round) < 1) {
+    return null;
+  }
+  const combatants = Array.from(combat.combatants ?? []);
+  const tokenId = actor?.token?.id ?? (actor?.isToken ? actor?.parent?.id : null) ?? null;
+  const matched = actor
+    ? combatants.find((c) => (tokenId ? c.tokenId === tokenId : c.actorId === actor.id))
+    : null;
+  const participantKey = matched?.id || tokenId || actor?.uuid || actor?.id || "unknown";
+  return `${combat.id}:r${combat.round}:t${combat.turn}:${participantKey}`;
+}
+
+export function isTacticalAnalysisAvailableThisTurn({ actor, combat = globalThis.game?.combat ?? null } = {}) {
+  const turnKey = buildCombatTurnKey({ combat, actor });
+  if (!turnKey) {
+    return {
+      inCombat: false,
+      turnKey: null,
+      usedThisTurn: false,
+      requiresGmApproval: true
+    };
+  }
+  const lastKey = String(actor?.system?.tacticalAnalysisLastTurnKey ?? "");
+  return {
+    inCombat: true,
+    turnKey,
+    usedThisTurn: lastKey === turnKey,
+    requiresGmApproval: false
+  };
+}
+
+export function evaluateTacticalAnalysisOutcome(evaluation) {
+  if (!evaluation || !evaluation.success) {
+    return { grantedBonus: 0, tier: "failure" };
+  }
+  const shifts = Math.max(0, Math.trunc(Number(evaluation.shifts) || 0));
+  if (shifts >= RULES.tacticalAdvantageHighShifts) {
+    return { grantedBonus: RULES.tacticalAdvantageHighBonus, tier: "highSuccess" };
+  }
+  return { grantedBonus: RULES.tacticalAdvantageBaseBonus, tier: "success" };
+}
+
+export function resolveNextTacticalAdvantage(currentValue = 0, grantedBonus = 0) {
+  const cur = Math.max(0, Math.trunc(Number(currentValue) || 0));
+  const grant = Math.max(0, Math.trunc(Number(grantedBonus) || 0));
+  if (grant <= 0) return cur;
+  return Math.max(cur, grant);
+}
+
+export function resolveTacticalAdvantageForRoll({
+  requested = false,
+  available = 0,
+  isTacticalAnalysis = false
+} = {}) {
+  if (isTacticalAnalysis) {
+    return { applied: false, bonus: 0, reason: "excludedForTacticalAnalysis" };
+  }
+  const avail = Math.max(0, Math.trunc(Number(available) || 0));
+  if (!requested || avail <= 0) {
+    return { applied: false, bonus: 0, reason: null };
+  }
+  return { applied: true, bonus: avail, reason: null };
+}
+
+export async function consumeTacticalAdvantageAtomic(actor, { expectedMin = 1 } = {}) {
+  if (!actor || actor.type !== "character") {
+    return { consumed: false, bonus: 0 };
+  }
+  const lockKey = String(actor?.uuid || actor?.token?.uuid || actor?.id || "");
+  if (!lockKey || tacticalAdvantageConsumeLocks.has(lockKey)) {
+    return { consumed: false, bonus: 0, locked: true };
+  }
+  tacticalAdvantageConsumeLocks.add(lockKey);
+  try {
+    const current = Math.max(0, Math.trunc(Number(actor.system?.tacticalAdvantage ?? 0) || 0));
+    if (current < expectedMin) {
+      return { consumed: false, bonus: 0 };
+    }
+    await actor.update({ "system.tacticalAdvantage": 0 });
+    return { consumed: true, bonus: current };
+  } finally {
+    tacticalAdvantageConsumeLocks.delete(lockKey);
+  }
 }
 
 export function calculateSpentPoints(valuesMap, allowedKeys) {
@@ -121,9 +267,29 @@ export function calculateSpentPoints(valuesMap, allowedKeys) {
 }
 
 /**
- * Calcula os orçamentos oficiais de Atributos e Skills para um Nível de Agente (Fase H2.1).
- * Níveis 1–10 seguem exatamente AGENT_LEVEL_TABLE; níveis extraordinários do GM (>10)
- * extrapolam sem truncar (+1 Atributo em níveis ímpares, +2 Skills por nível).
+ * Retorna os limites convencionais de Atributos e Skills para um Nível de Agente (v3.0 M4):
+ * - Níveis 1–3: Atributos 4, Skills 4.
+ * - Níveis 4–5: Atributos 4, Skills 5.
+ * - Níveis 6–10+: Atributos 5, Skills 5.
+ */
+export function getConventionalStatCaps(level = RULES.agentLevelMin) {
+  const parsed = Math.trunc(Number(level));
+  const safeLevel = Number.isFinite(parsed) && parsed >= RULES.agentLevelMin ? parsed : RULES.agentLevelMin;
+  const allowAttributeFive = safeLevel >= RULES.attributeFiveUnlockLevel;
+  const allowSkillFive = safeLevel >= RULES.skillFiveUnlockLevel;
+  return {
+    level: safeLevel,
+    maxAttribute: allowAttributeFive ? RULES.attributeMax : RULES.creationMaxAttribute,
+    maxSkill: allowSkillFive ? RULES.skillMax : RULES.creationMaxSkill,
+    allowAttributeFive,
+    allowSkillFive
+  };
+}
+
+/**
+ * Calcula os orçamentos oficiais de Atributos e Skills para um Nível de Agente (v3.0 M4).
+ * Fórmulas canônicas: Atributos = 12 + floor(nível / 2), Skills = 18 + 2 × (nível − 1).
+ * Níveis extraordinários do GM (>10) seguem as mesmas fórmulas sem truncamento.
  * Overrides opcionais do GM substituem o orçamento calculado sem alterar stats já comprados.
  */
 export function getAgentLevelBudgets(
@@ -133,10 +299,11 @@ export function getAgentLevelBudgets(
   const parsed = Math.trunc(Number(level));
   const safeLevel = Number.isFinite(parsed) && parsed >= RULES.agentLevelMin ? parsed : RULES.agentLevelMin;
 
+  const caps = getConventionalStatCaps(safeLevel);
   const tableRow = AGENT_LEVEL_TABLE[safeLevel];
   const baseAttrBudget = tableRow
     ? tableRow.attributeBudget
-    : AGENT_LEVEL_TABLE[RULES.agentLevelMax].attributeBudget + Math.floor((safeLevel - RULES.agentLevelMax + 1) / 2);
+    : RULES.creationAttributeBudget + Math.floor(safeLevel / 2);
   const baseSkillBudget = tableRow
     ? tableRow.skillBudget
     : RULES.creationSkillBudget + (safeLevel - 1) * 2;
@@ -150,9 +317,11 @@ export function getAgentLevelBudgets(
     skillBudget: hasSkillOverride ? Math.max(0, Math.trunc(Number(skillBudgetOverride))) : baseSkillBudget,
     baseAttributeBudget: baseAttrBudget,
     baseSkillBudget: baseSkillBudget,
-    allowAttributeFive: safeLevel >= 2,
+    maxAttribute: caps.maxAttribute,
+    maxSkill: caps.maxSkill,
+    allowAttributeFive: caps.allowAttributeFive,
     maxAttributeAtCreation: safeLevel <= 1 ? RULES.creationMaxAttribute : null,
-    allowSkillFive: safeLevel >= 2,
+    allowSkillFive: caps.allowSkillFive,
     maxSkillsAtFour: safeLevel <= 1 ? RULES.creationMaxSkillsAtFour : null,
     isExtraordinaryLevel: safeLevel > RULES.agentLevelMax,
     hasOverride: hasAttrOverride || hasSkillOverride
@@ -160,8 +329,9 @@ export function getAgentLevelBudgets(
 }
 
 export function calculateGiftPmMax(degree) {
-  const clamped = clampNumber(degree ?? RULES.giftDegreeMin, RULES.giftDegreeMin, RULES.giftDegreeMax);
-  return clamped * RULES.pmPerDegree;
+  const parsed = Math.trunc(Number(degree));
+  const safeDegree = Number.isFinite(parsed) && parsed >= RULES.giftDegreeMin ? parsed : RULES.giftDegreeMin;
+  return safeDegree * RULES.pmPerDegree;
 }
 
 export function calculateGiftPmSummary(degree, manifestations = []) {
@@ -177,6 +347,88 @@ export function calculateGiftPmSummary(degree, manifestations = []) {
     remaining,
     overBudget: spent > max
   };
+}
+
+/**
+ * Calcula o resumo do orçamento compartilhado de Graus de Dom do personagem (v3.0 M5).
+ * Contabiliza exclusivamente itens `gift` (jamais `manifestation`).
+ * Preserva diferença explícita entre `giftDegreeBudget === 0` e `null/undefined` (legado não migrado).
+ */
+export function calculateCharacterGiftDegreeSummary(system, items = []) {
+  const gifts = Array.isArray(items) ? items.filter((i) => i?.type === "gift") : [];
+  const spent = gifts.reduce((sum, gift) => {
+    const deg = Math.trunc(Number(gift?.system?.degree ?? RULES.giftDegreeMin));
+    return sum + (Number.isFinite(deg) && deg >= 0 ? deg : 0);
+  }, 0);
+
+  const rawBudget = system?.giftDegreeBudget;
+  const hasConfiguredBudget = rawBudget !== null && rawBudget !== undefined && Number.isFinite(Number(rawBudget));
+  const budget = hasConfiguredBudget
+    ? Math.max(0, Math.trunc(Number(rawBudget)))
+    : spent;
+  const remaining = budget - spent;
+  const overBudget = remaining < 0;
+
+  return {
+    budget,
+    spent,
+    remaining,
+    overBudget,
+    exceeded: overBudget ? Math.abs(remaining) : 0,
+    giftCount: gifts.length,
+    hasConfiguredBudget,
+    isLegacyUninitialized: !hasConfiguredBudget
+  };
+}
+
+/**
+ * Política de governança para alteração de Grau de Dom (v3.0 M5):
+ * - GM edita livremente qualquer inteiro >= 1 (inclusive > 10 e acima do orçamento).
+ * - Jogador respeita teto convencional (1..10) e orçamento compartilhado de Graus configurado,
+ *   preservando valores existentes concedidos pelo GM e sempre permitindo redução.
+ */
+export function enforceGiftDegreePolicy({
+  currentDegree = RULES.giftDegreeMin,
+  nextDegree,
+  isGM = false,
+  actorGiftDegreeBudget = null,
+  otherGiftsSpent = 0
+} = {}) {
+  const curParsed = Math.trunc(Number(currentDegree));
+  const cur = Number.isFinite(curParsed) && curParsed >= RULES.giftDegreeMin ? curParsed : RULES.giftDegreeMin;
+
+  if (nextDegree === "" || nextDegree === null || nextDegree === undefined || typeof nextDegree === "boolean") {
+    return { allowed: false, code: "invalidInteger", sanitizedValue: cur };
+  }
+  const parsed = Number(nextDegree);
+  if (!Number.isSafeInteger(parsed) || parsed < RULES.giftDegreeMin) {
+    return { allowed: false, code: "invalidInteger", sanitizedValue: cur };
+  }
+  if (parsed === cur || isGM) {
+    return { allowed: true, code: null, sanitizedValue: parsed };
+  }
+  if (parsed > RULES.giftDegreeMax && parsed > cur) {
+    return {
+      allowed: false,
+      code: cur > RULES.giftDegreeMax ? "extraordinaryGmOnly" : "exceedsConventionalMax",
+      sanitizedValue: cur,
+      conventionalMax: RULES.giftDegreeMax
+    };
+  }
+  if (parsed > cur && actorGiftDegreeBudget !== null && actorGiftDegreeBudget !== undefined && Number.isFinite(Number(actorGiftDegreeBudget))) {
+    const budget = Math.max(0, Math.trunc(Number(actorGiftDegreeBudget)));
+    const projectedSpent = Math.max(0, Math.trunc(Number(otherGiftsSpent) || 0)) + parsed;
+    if (projectedSpent > budget) {
+      return {
+        allowed: false,
+        code: "giftDegreeOverBudget",
+        sanitizedValue: cur,
+        budget,
+        projectedSpent
+      };
+    }
+  }
+  return { allowed: true, code: null, sanitizedValue: parsed };
 }
 
 /**
@@ -238,8 +490,8 @@ export function calculateCharacterDerived(system, items = []) {
 
   const physical = Number(attributes.physical) || 0;
   const reflexes = Number(attributes.reflexes) || 0;
+  const intellect = Number(attributes.intellect) || 0;
   const spirit = Number(attributes.spirit) || 0;
-  const perception = Number(skills.perception) || 0;
 
   // Modificadores ativos de Manifestações (v0.3: separados por natureza sem duplicação)
   const physDefMods = resolveStackedModifiers(
@@ -286,7 +538,7 @@ export function calculateCharacterDerived(system, items = []) {
     ? system.sequelas.filter((s) => s && s.active !== false)
     : [];
 
-  const initiativeBase = calculateCharacterInitiativeBonus(reflexes, perception, 0);
+  const initiativeBase = calculateCharacterInitiativeBonus(reflexes, intellect, 0);
   const initiativeBonus = initiativeBase + initMods.total;
 
   // Defesas v0.3: Base + Manifestações de Defesa (NUNCA Armadura)
@@ -443,6 +695,8 @@ export function calculateCharacterDerived(system, items = []) {
     progression: {
       level: levelInfo.level,
       isExtraordinaryLevel: levelInfo.isExtraordinaryLevel,
+      maxAttribute: levelInfo.maxAttribute,
+      maxSkill: levelInfo.maxSkill,
       allowAttributeFive: levelInfo.allowAttributeFive,
       maxAttributeAtCreation: levelInfo.maxAttributeAtCreation,
       allowSkillFive: levelInfo.allowSkillFive,
@@ -469,7 +723,9 @@ export function calculateCharacterDerived(system, items = []) {
       overSkillBudget: remainingSkillPoints < 0,
       skillsAtFour,
       hasSkillFive
-    }
+    },
+    giftDegrees: calculateCharacterGiftDegreeSummary(system, items),
+    passiveCompetencies: calculatePassiveCompetencies(attributes, skills)
   };
 }
 

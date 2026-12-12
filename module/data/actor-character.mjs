@@ -64,6 +64,47 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
         min: RULES.agentLevelMin
       }),
 
+      // Orçamento compartilhado de Graus de Dom (v3.0 M5; exclusivo do GM; null = legado não inicializado)
+      giftDegreeBudget: new fields.NumberField({
+        required: false,
+        nullable: true,
+        integer: true,
+        initial: null,
+        min: 0
+      }),
+
+      // Vantagem Tática ativa (v3.0 M7; 0 = ausente; dura até uso ou fim da cena)
+      tacticalAdvantage: new fields.NumberField({
+        required: true,
+        nullable: false,
+        integer: true,
+        initial: 0,
+        min: 0
+      }),
+
+      // Chave de turno da última Análise Tática em combate (combatId:rX:tY:combatantId)
+      tacticalAnalysisLastTurnKey: new fields.StringField({
+        required: false,
+        blank: true,
+        initial: ""
+      }),
+
+      // Vantagem Tática ativa (v3.0 M7; 0 = ausente; dura até uso ou fim da cena)
+      tacticalAdvantage: new fields.NumberField({
+        required: true,
+        nullable: false,
+        integer: true,
+        initial: 0,
+        min: 0
+      }),
+
+      // Chave de turno da última Análise Tática em combate (combatId:rX:tY:combatantId)
+      tacticalAnalysisLastTurnKey: new fields.StringField({
+        required: false,
+        blank: true,
+        initial: ""
+      }),
+
       bio: new fields.SchemaField({
         alias: new fields.StringField({ required: false, blank: true, initial: "" }),
         age: new fields.StringField({ required: false, blank: true, initial: "" }),

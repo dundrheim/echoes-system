@@ -6,15 +6,15 @@
 
 | Arquivo | Símbolos Públicos | Responsabilidade |
 |---|---|---|
-| `module/ui/dialogs.mjs` | `openCharacterCheckDialog(actor, opts)`, `openNpcCheckDialog(actor, opts)`, `openAttackDialog(actor, weapon, opts)`, `openManualDamageDialog(actor, weapon)` | Modais `DialogV2.wait` de teste 2d6 (PC/NPC), ataque com arma (prévia ao vivo, alcance, engajamento, flanco, surpresa, ataque imprudente, ataque adicional, limiares do alvo) e dano manual. |
+| `module/ui/dialogs.mjs` | `openCharacterCheckDialog(actor, opts)`, `openNpcCheckDialog(actor, opts)`, `openAttackDialog(actor, weapon, opts)`, `openManualDamageDialog(actor, weapon)`, `openTacticalAnalysisDialog(actor, opts)` | Modais `DialogV2.wait` de teste `2d10` (PC/NPC, com checkbox opcional de Vantagem Tática), ataque com arma (prévia ao vivo, alcance, engajamento, flanco, surpresa, ataque imprudente, ataque adicional, Vantagem Tática opcional para PCs, limiares do alvo), Análise Tática (`1 PD`, beneficiário aliado/próprio, VT excluída) e dano manual. |
 | `module/ui/effect-picker.mjs` | `openEffectPickerDialog(manifestationItem)` | Modal `DialogV2.wait` (`.echoes-effect-picker-dialog`) responsivo ao viewport para seleção múltipla dos 33 efeitos de `EFFECT_CATALOG` + aplicação personalizada, com busca sem acentos via `requestAnimationFrame` e filtros por categoria. |
-| `module/ui/tactical-panel.mjs` | `EchoesTacticalPanel` (`ApplicationV2`, `#echoes-tactical-panel`, `780×620`), `openTacticalPanel()`, `refreshTacticalPanelIfOpen()` | Singleton de controle tático do combate ativo (economia A/M/R, iniciativa, engajamentos, flanco `+1`/`+2`, 5 faixas de alcance, Corrida, Recuo Cuidadoso/Descuidado e Ataque de Oportunidade). |
+| `module/ui/tactical-panel.mjs` | `EchoesTacticalPanel` (`ApplicationV2`, `#echoes-tactical-panel`, `780×620`), `openTacticalPanel()`, `refreshTacticalPanelIfOpen()` | Singleton de controle tático do combate ativo (economia A/M/R, iniciativa, engajamentos, flanco `+1`/`+2`, 5 faixas de alcance, Corrida, Recuo Cuidadoso/Descuidado, Ataque de Oportunidade e encerramento de cena GM para limpar Vantagem Tática). |
 | `module/ui/duel-app.mjs` | `EchoesDuelApp` (`ApplicationV2`, `#echoes-duel-app`, `1020×720`), `openDuelArena()`, `refreshDuelArenaIfOpen()` | Singleton da Arena de Duelos (10 Momentum) com painéis espelhados A/B, rascunho secreto local (`#draft`), popups de troca (`sessionStorage`), troca de estilo de ataque, guia rápido (`duel-guide.hbs`) e controles GM. |
 
 ### Inventário de `PARTS` e `data-action`
 
 - **`EchoesTacticalPanel`** (`PARTS.body`: `templates/dialogs/tactical-panel.hbs`, scrollable `.echoes-tactical-scroll`):
-  - `actions` (11): `toggleCombatantResource`, `resetCombatantResources`, `rollCombatantInitiative`, `toggleEngagement`, `removeEngagement`, `setRangeLabel`, `doSprint`, `doCarefulDisengage`, `doCarelessDisengage`, `doOpportunityAttack`, `clearAllEngagements`.
+  - `actions` (12): `toggleCombatantResource`, `resetCombatantResources`, `rollCombatantInitiative`, `toggleEngagement`, `removeEngagement`, `setRangeLabel`, `doSprint`, `doCarefulDisengage`, `doCarelessDisengage`, `doOpportunityAttack`, `clearAllEngagements`, `clearSceneTacticalAdvantages`.
 - **`EchoesDuelApp`** (`PARTS.body`: `templates/dialogs/duel-arena.hbs`, scrollable `.echoes-duel-scroll`):
   - `actions` (17): `startDuel`, `selectStance`, `selectBid`, `confirmChoice`, `changeAttackStyle`, `openDuelGuide`, `runTiebreaker`, `decisiveNonLethal`, `decisiveLethal`, `gmResetLocks`, `gmAdjustPoints`, `gmToggleShowToAll`, `gmTogglePublishChat`, `gmCancelDuel`, `gmNewDuel`, `exportHistory`, `dismissExchangePopup`.
 - **Modais `DialogV2.wait` (`dialogs.mjs` / `effect-picker.mjs`):**

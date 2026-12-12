@@ -1,5 +1,6 @@
 import { RANGE_BANDS } from "../constants.mjs";
 import { resolveLiveDisplayName } from "../services/rename-sync.mjs";
+import { clearSceneTacticalAdvantages } from "../services/tactical-analysis.mjs";
 import {
   buildCombatantsLookup,
   calculateFlankBonus,
@@ -52,7 +53,8 @@ export class EchoesTacticalPanel extends HandlebarsApplicationMixin(ApplicationV
       doCarefulDisengage: EchoesTacticalPanel.#onCarefulDisengage,
       doCarelessDisengage: EchoesTacticalPanel.#onCarelessDisengage,
       doOpportunityAttack: EchoesTacticalPanel.#onOpportunityAttack,
-      clearAllEngagements: EchoesTacticalPanel.#onClearAllEngagements
+      clearAllEngagements: EchoesTacticalPanel.#onClearAllEngagements,
+      clearSceneTacticalAdvantages: EchoesTacticalPanel.#onClearSceneTacticalAdvantages
     }
   };
 
@@ -292,6 +294,14 @@ export class EchoesTacticalPanel extends HandlebarsApplicationMixin(ApplicationV
     const target = combat.combatants.get(targetId);
     if (!reactor || !target) return;
     await performOpportunityAttack(combat, reactor, target, { openDialog: false });
+  }
+
+  static async #onClearSceneTacticalAdvantages() {
+    if (!game.user?.isGM) return;
+    const { clearedCount } = await clearSceneTacticalAdvantages();
+    ui.notifications.info(
+      game.i18n.format("ECHOES.TacticalAnalysis.sceneClearedNotice", { count: clearedCount })
+    );
   }
 }
 

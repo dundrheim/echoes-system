@@ -51,10 +51,10 @@ describe("Motor 2d6 + Atributo + Skill, Dificuldades, Probabilidades e Shifts", 
     expect(hits12).toBe(21);
   });
 
-  it("monta fórmula 2d6 limpa omitindo termos zero e preservando sinais", () => {
-    expect(buildCheckFormula([0, 0])).toBe("2d6");
-    expect(buildCheckFormula([2, 3])).toBe("2d6 + 2 + 3");
-    expect(buildCheckFormula([7, 8, -2])).toBe("2d6 + 7 + 8 - 2");
+  it("monta fórmula 2d10 limpa omitindo termos zero e preservando sinais", () => {
+    expect(buildCheckFormula([0, 0])).toBe("2d10");
+    expect(buildCheckFormula([2, 3])).toBe("2d10 + 2 + 3");
+    expect(buildCheckFormula([7, 8, -2])).toBe("2d10 + 7 + 8 - 2");
   });
 
   it("calcula sucesso, falha e Shifts corretamente (empate = sucesso com 0 shifts)", () => {
@@ -75,13 +75,18 @@ describe("Motor 2d6 + Atributo + Skill, Dificuldades, Probabilidades e Shifts", 
     expect(open.success).toBeNull();
   });
 
-  it("classifica dificuldades padrão v1.1 (8/11/14/17/20/23), customizada e aberta", () => {
-    expect(getDifficultyMeta(8).id).toBe("easy");
-    expect(getDifficultyMeta(11).id).toBe("standard");
-    expect(getDifficultyMeta(14).id).toBe("hard");
-    expect(getDifficultyMeta(17).id).toBe("extreme");
-    expect(getDifficultyMeta(20).id).toBe("legendary");
-    expect(getDifficultyMeta(23).id).toBe("supernatural");
+  it("classifica dificuldades padrão v3.0 (8..30), customizada e aberta", () => {
+    expect(getDifficultyMeta(8).id).toBe("trivial");
+    expect(getDifficultyMeta(10).id).toBe("easy");
+    expect(getDifficultyMeta(12).id).toBe("simple");
+    expect(getDifficultyMeta(14).id).toBe("moderate");
+    expect(getDifficultyMeta(16).id).toBe("challenging");
+    expect(getDifficultyMeta(18).id).toBe("hard");
+    expect(getDifficultyMeta(20).id).toBe("veryHard");
+    expect(getDifficultyMeta(22).id).toBe("extreme");
+    expect(getDifficultyMeta(24).id).toBe("extraordinary");
+    expect(getDifficultyMeta(26).id).toBe("supernatural");
+    expect(getDifficultyMeta(30).id).toBe("legendary");
     expect(getDifficultyMeta(15).id).toBe("custom");
     expect(getDifficultyMeta(null).id).toBe("none");
   });

@@ -102,8 +102,8 @@ describe("Armas v0.3, Alcance Abstrato, Engajamento, Armaduras nos Limiares, Dan
       items: [heavyVest]
     };
 
-    // Defesa NÃO inclui armadura (9 + 2 = 11)
-    expect(resolveTargetDefense(targetPc, { damageType: "physical" }).total).toBe(11);
+    // Defesa NÃO inclui armadura (v3.0: 13 + 2 = 15)
+    expect(resolveTargetDefense(targetPc, { damageType: "physical" }).total).toBe(15);
     // v2.0: Físico 2 -> RF = round(2 * 0.6) = 1; LR = 9 + 1 + armadura 3 = 13; Debilitante = 26
     const thr = resolveTargetThresholds(targetPc, { damageType: "physical", weaponCategory: "firearm", armorApplicable: true });
     expect(thr).toMatchObject({ lr: 13, debilitating: 26, major: 13, rupture: 26, armorBonus: 3 });

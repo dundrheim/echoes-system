@@ -3,6 +3,8 @@ import { ECHOES_CONFIG } from "../config.mjs";
 import {
   buildExchangeNarrativeSummary,
   createDuelSessionState,
+  isLegacy2d6DuelState,
+  normalizeDuelTensionLimit,
   resolveDuelExchange,
   resolveDuelTiebreaker,
   validateChoiceSubmission,
@@ -11,10 +13,10 @@ import {
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
 import { authorizeQuerySender } from "./query-auth.mjs";
 import { resolveLiveActorSync, resolveLiveDisplayName } from "./rename-sync.mjs";
-import { evaluateNatural2d6Faces, getConfiguredNaturalCritBonusDice } from "./rolls.mjs";
+import { buildCheckFormula, evaluateNatural2d10Faces } from "./rolls.mjs";
 
 /**
- * Controlador Autoritativo Multiplayer de Duelos 1.0 (Foundry VTT v14).
+ * Controlador Autoritativo Multiplayer de Duelos 2.0 (Foundry VTT v14 / Echoes v3.0).
  *
  * Arquitetura de Segurança (SPEC §16.1 & §16.8):
  * - Estado público (`activeDuelState` em game.settings world-scoped) JAMAIS contém
@@ -24,7 +26,7 @@ import { evaluateNatural2d6Faces, getConfiguredNaturalCritBonusDice } from "./ro
  *   Nenhum outro jogador recebe o pacote de escolha do adversário.
  * - O GM mantém as escolhas pendentes exclusivamente em memória privada (`gmSecretChoices`),
  *   valida permissão real do usuário + `stateVersion`, recomputa bônus a partir dos Actors
- *   reais no GM, rola `foundry.dice.Roll("2d6")` e grava o resultado atômico.
+ *   reais no GM, rola `foundry.dice.Roll("2d10")` e grava o resultado atômico.
  * - Suporta reconexão/F5 (reidratação automática do estado público) e controles GM de
  *   recuperação/ajuste/cancelamento caso um participante desconecte.
  */
@@ -145,8 +147,8 @@ async function saveActiveDuelState(state) {
 
 export function getConfiguredDuelTensionLimit() {
   try {
-    const val = Number(game?.settings?.get(SYSTEM_ID, "duelTensionLimit"));
-    if (val === RULES.duelTensionExperimental) return RULES.duelTensionExperimental;
+    const val = game?.settings?.get(SYSTEM_ID, "duelTensionLimit");
+    return normalizeDuelTensionLimit(val);
   } catch {
     // fallback fora do Foundry
   }
@@ -162,8 +164,8 @@ export function registerDuelSettingsAndQueries() {
     type: Number,
     default: RULES.duelTensionDefault,
     choices: {
-      6: "ECHOES.Settings.duelTensionLimit.standard",
-      9: "ECHOES.Settings.duelTensionLimit.experimental"
+      [RULES.duelTensionDefault]: "ECHOES.Settings.duelTensionLimit.standard",
+      [RULES.duelTensionShort]: "ECHOES.Settings.duelTensionLimit.short"
     }
   });
 
@@ -292,11 +294,11 @@ export async function startDuelSession({
     return null;
   }
 
-  // Rola Iniciativa-base 1x no início do duelo
+  // Rola Iniciativa-base 1x no início do duelo em 2d10
   const initBonusA = Number(actorA.getRollData?.()?.initiativeBonus) || 0;
   const initBonusB = Number(actorB.getRollData?.()?.initiativeBonus) || 0;
-  const initRollA = new foundry.dice.Roll(`2d6 + ${initBonusA}`);
-  const initRollB = new foundry.dice.Roll(`2d6 + ${initBonusB}`);
+  const initRollA = new foundry.dice.Roll(buildCheckFormula([initBonusA]));
+  const initRollB = new foundry.dice.Roll(buildCheckFormula([initBonusB]));
   await initRollA.evaluate();
   await initRollB.evaluate();
 
@@ -321,6 +323,8 @@ export async function startDuelSession({
     actorBName: actorB.name,
     actorAImg: actorA.img,
     actorBImg: actorB.img,
+    tokenAUuid: actorA.token?.uuid ?? (actorA.isToken ? actorA.parent?.uuid : null) ?? null,
+    tokenBUuid: actorB.token?.uuid ?? (actorB.isToken ? actorB.parent?.uuid : null) ?? null,
     ownerAUserId: ownerAUserId || detectPlayerOwner(actorA),
     ownerBUserId: ownerBUserId || detectPlayerOwner(actorB),
     baseInitiativeA: initRollA.total,
@@ -358,6 +362,10 @@ export async function startDuelSession({
 export async function submitDuelSecretChoice({ side, stance, bid }) {
   const state = getActiveDuelState();
   if (!state) return { ok: false, reason: "noActiveDuel" };
+  if (isLegacy2d6DuelState(state)) {
+    ui?.notifications?.warn?.(game.i18n.localize("ECHOES.PhaseG.errors.legacy2d6DuelBlocked"));
+    return { ok: false, reason: "legacy2d6DuelBlocked" };
+  }
 
   const payload = {
     duelId: state.id,
@@ -389,6 +397,10 @@ export async function submitDuelSecretChoice({ side, stance, bid }) {
 export async function submitDuelAttackStyleChange({ side, attributeId, skillId }) {
   const state = getActiveDuelState();
   if (!state) return { ok: false, reason: "noActiveDuel" };
+  if (isLegacy2d6DuelState(state)) {
+    ui?.notifications?.warn?.(game.i18n.localize("ECHOES.PhaseG.errors.legacy2d6DuelBlocked"));
+    return { ok: false, reason: "legacy2d6DuelBlocked" };
+  }
 
   const payload = {
     duelId: state.id,
@@ -495,6 +507,9 @@ export async function handleAuthoritativeStyleChange(payload = {}, queryOptions 
     if (!auth.ok) {
       return { ok: false, reason: auth.reason === "noPermission" ? "unauthorized" : auth.reason };
     }
+    if (isLegacy2d6DuelState(state)) {
+      return { ok: false, reason: "legacy2d6DuelBlocked" };
+    }
 
     const actor = await resolveActor(
       payload.side === "A" ? state.actorAUuid : state.actorBUuid,
@@ -557,6 +572,9 @@ export async function handleAuthoritativeChoiceSubmission(payload = {}, queryOpt
     if (!auth.ok) {
       return { ok: false, reason: auth.reason === "noPermission" ? "unauthorized" : auth.reason };
     }
+    if (isLegacy2d6DuelState(state)) {
+      return { ok: false, reason: "legacy2d6DuelBlocked" };
+    }
 
     const key = getSecretBucketKey(state.id, state.round);
     if (!gmSecretChoices.has(key)) {
@@ -613,6 +631,10 @@ export async function handleAuthoritativeChoiceSubmission(payload = {}, queryOpt
 }
 
 async function resolveCurrentDuelRoundAuthoritative(state, choiceA, choiceB) {
+  if (isLegacy2d6DuelState(state)) {
+    return { state, result: null, blocked: true };
+  }
+
   const actorA = await resolveActor(state.actorAUuid, state.actorAId);
   const actorB = await resolveActor(state.actorBUuid, state.actorBId);
 
@@ -620,48 +642,31 @@ async function resolveCurrentDuelRoundAuthoritative(state, choiceA, choiceB) {
   const compA = computeDuelCompetencyBonus(actorA, state.competencyA);
   const compB = computeDuelCompetencyBonus(actorB, state.competencyB);
 
-  const rollA = new foundry.dice.Roll("2d6");
-  const rollB = new foundry.dice.Roll("2d6");
+  const rollA = new foundry.dice.Roll(RULES.resolutionDice);
+  const rollB = new foundry.dice.Roll(RULES.resolutionDice);
   await rollA.evaluate();
   await rollB.evaluate();
 
   const facesA = extractDieFaces(rollA);
   const facesB = extractDieFaces(rollB);
-  const critDiceSetting = getConfiguredNaturalCritBonusDice();
-  const natA = evaluateNatural2d6Faces(facesA, { bonusDice: critDiceSetting });
-  const natB = evaluateNatural2d6Faces(facesB, { bonusDice: critDiceSetting });
+  const natA = evaluateNatural2d10Faces(facesA);
+  const natB = evaluateNatural2d10Faces(facesB);
 
   const rollsForChat = [rollA, rollB];
-  let critBonusA = 0;
-  let critBonusB = 0;
-  if (natA.isNaturalCrit && natA.bonusFormula) {
-    const crA = new foundry.dice.Roll(natA.bonusFormula);
-    await crA.evaluate();
-    critBonusA = Number(crA.total) || 0;
-    rollsForChat.push(crA);
-  }
-  if (natB.isNaturalCrit && natB.bonusFormula) {
-    const crB = new foundry.dice.Roll(natB.bonusFormula);
-    await crB.evaluate();
-    critBonusB = Number(crB.total) || 0;
-    rollsForChat.push(crB);
-  }
 
   const { state: resolvedState, result } = resolveDuelExchange(state, {
     stanceA: choiceA.stance,
     bidA: choiceA.bid,
-    roll2d6A: rollA.total,
+    roll2d10A: rollA.total,
     facesA,
     competencyBonusA: compA.bonus,
-    critBonusA,
     isNaturalCritA: natA.isNaturalCrit,
     isNaturalFumbleA: natA.isNaturalFumble,
     stanceB: choiceB.stance,
     bidB: choiceB.bid,
-    roll2d6B: rollB.total,
+    roll2d10B: rollB.total,
     facesB,
     competencyBonusB: compB.bonus,
-    critBonusB,
     isNaturalCritB: natB.isNaturalCrit,
     isNaturalFumbleB: natB.isNaturalFumble
   });
@@ -672,37 +677,86 @@ async function resolveCurrentDuelRoundAuthoritative(state, choiceA, choiceB) {
 }
 
 /**
- * Resolve desempate final (em caso de dupla exposição empatada sem prioridade).
+ * Resolve Troca de Desempate em 2d10 (D5 — 10 Momentum simultâneos ou dupla exposição empatada).
  */
 export async function runDuelTiebreakerAuthoritative() {
   if (!game.user?.isGM) return null;
-  const state = getActiveDuelState();
-  if (!state || state.status !== "tiebreaker") return null;
+  const initial = getActiveDuelState();
+  if (!initial || initial.status !== "tiebreaker") return null;
 
-  const actorA = await resolveActor(state.actorAUuid, state.actorAId);
-  const actorB = await resolveActor(state.actorBUuid, state.actorBId);
-  const compA = computeDuelCompetencyBonus(actorA, state.competencyA);
-  const compB = computeDuelCompetencyBonus(actorB, state.competencyB);
+  return enqueueDuelMutation(initial.id, async () => {
+    const lockKey = `${initial.id}::tiebreaker`;
+    if (gmResolvingLocks.has(lockKey)) return null;
+    gmResolvingLocks.add(lockKey);
 
-  let rollA, rollB, res;
-  do {
-    rollA = new foundry.dice.Roll(`2d6 + ${compA.bonus}`);
-    rollB = new foundry.dice.Roll(`2d6 + ${compB.bonus}`);
-    await rollA.evaluate();
-    await rollB.evaluate();
-    res = resolveDuelTiebreaker(state, { totalA: rollA.total, totalB: rollB.total });
-  } while (!res.resolved);
+    try {
+      const state = getActiveDuelState();
+      if (!state || state.status !== "tiebreaker") return null;
+      if (isLegacy2d6DuelState(state)) {
+        ui?.notifications?.warn?.(game.i18n.localize("ECHOES.PhaseG.errors.legacy2d6DuelBlocked"));
+        return null;
+      }
 
-  await saveActiveDuelState(res.state);
-  await postDuelSummaryChat(res.state, {
-    eventType: "tiebreaker",
-    headline: game.i18n.format("ECHOES.PhaseG.chatTiebreakerWinner", {
-      winner: res.state.winnerSide === "A" ? res.state.actorAName : res.state.actorBName,
-      a: rollA.total,
-      b: rollB.total
-    })
+      const actorA = await resolveActor(state.actorAUuid, state.actorAId);
+      const actorB = await resolveActor(state.actorBUuid, state.actorBId);
+      const compA = computeDuelCompetencyBonus(actorA, state.competencyA);
+      const compB = computeDuelCompetencyBonus(actorB, state.competencyB);
+
+      let currentTieState = state;
+      let rollA;
+      let rollB;
+      let res;
+      let attempts = 0;
+
+      do {
+        rollA = new foundry.dice.Roll(buildCheckFormula([compA.bonus]));
+        rollB = new foundry.dice.Roll(buildCheckFormula([compB.bonus]));
+        await rollA.evaluate();
+        await rollB.evaluate();
+
+        const facesA = extractDieFaces(rollA);
+        const facesB = extractDieFaces(rollB);
+        const natA = evaluateNatural2d10Faces(facesA);
+        const natB = evaluateNatural2d10Faces(facesB);
+        const diceSumA = facesA.reduce((acc, n) => acc + (Number(n) || 0), 0);
+        const diceSumB = facesB.reduce((acc, n) => acc + (Number(n) || 0), 0);
+
+        res = resolveDuelTiebreaker(currentTieState, {
+          totalA: rollA.total,
+          roll2d10A: facesA.length >= 2 ? diceSumA : (Number(rollA.total) || 0) - compA.bonus,
+          competencyBonusA: compA.bonus,
+          facesA,
+          isNaturalCritA: natA.isNaturalCrit,
+          isNaturalFumbleA: natA.isNaturalFumble,
+          totalB: rollB.total,
+          roll2d10B: facesB.length >= 2 ? diceSumB : (Number(rollB.total) || 0) - compB.bonus,
+          competencyBonusB: compB.bonus,
+          facesB,
+          isNaturalCritB: natB.isNaturalCrit,
+          isNaturalFumbleB: natB.isNaturalFumble
+        });
+        currentTieState = res.state;
+        attempts += 1;
+      } while (!res.resolved && attempts < 50);
+
+      await saveActiveDuelState(res.state);
+      if (res.resolved) {
+        const { nameA, nameB } = resolveDuelLiveNames(res.state);
+        await postDuelSummaryChat(res.state, {
+          eventType: "tiebreaker",
+          rolls: [rollA, rollB],
+          headline: game.i18n.format("ECHOES.PhaseG.chatTiebreakerWinner", {
+            winner: res.state.winnerSide === "A" ? nameA : nameB,
+            a: rollA.total,
+            b: rollB.total
+          })
+        });
+      }
+      return res.state;
+    } finally {
+      gmResolvingLocks.delete(lockKey);
+    }
   });
-  return res.state;
 }
 
 /**
@@ -713,6 +767,10 @@ export async function runDuelTiebreakerAuthoritative() {
 export async function executeDecisiveStrike({ lethal = false } = {}) {
   const state = getActiveDuelState();
   if (!state || state.status !== "decisiveStrike" || !state.winnerSide) return null;
+  if (isLegacy2d6DuelState(state)) {
+    ui?.notifications?.warn?.(game.i18n.localize("ECHOES.PhaseG.errors.legacy2d6DuelBlocked"));
+    return null;
+  }
 
   const winnerSide = state.winnerSide;
   const loserSide = winnerSide === "A" ? "B" : "A";
@@ -794,10 +852,11 @@ export async function gmAdjustDuelState(patch = {}) {
     const state = getActiveDuelState();
     if (!state) return null;
     const mMax = Number(state.momentumMax) || RULES.duelMomentumMax;
-    const tLim = Number(state.tensionLimit) || RULES.duelTensionDefault;
+    const tLim = normalizeDuelTensionLimit(patch.tensionLimit ?? state.tensionLimit);
     const next = {
       ...state,
       ...patch,
+      tensionLimit: tLim,
       momentumA: Math.max(0, Math.min(mMax, Math.trunc(Number(patch.momentumA ?? state.momentumA) || 0))),
       momentumB: Math.max(0, Math.min(mMax, Math.trunc(Number(patch.momentumB ?? state.momentumB) || 0))),
       tensionA: Math.max(0, Math.min(tLim, Math.trunc(Number(patch.tensionA ?? state.tensionA) || 0))),
@@ -938,6 +997,8 @@ async function postDuelExchangeChat(state, result, rolls = []) {
       isExchange: true,
       state: liveState,
       result,
+      isDoubleCrit: result.outcome === "doubleCrit",
+      isDoubleFumble: result.outcome === "doubleFumble",
       stanceALabel: stanceLabels[result.stanceA] ?? result.stanceA,
       stanceBLabel: stanceLabels[result.stanceB] ?? result.stanceB,
       bidALabel: game.i18n.localize(`ECHOES.PhaseG.bids.${result.bidA}`),
@@ -965,6 +1026,8 @@ async function postDuelExchangeChat(state, result, rolls = []) {
       flags: {
         echoes: {
           cardType: "duelExchange",
+          resolutionEngine: "2d10",
+          rulesVersion: "3.0",
           duelId: state.id,
           exchangeId,
           round: result.round
@@ -975,7 +1038,7 @@ async function postDuelExchangeChat(state, result, rolls = []) {
   );
 }
 
-async function postDuelSummaryChat(state, { eventType, headline }) {
+async function postDuelSummaryChat(state, { eventType, headline, rolls = [] }) {
   const { nameA, nameB } = resolveDuelLiveNames(state);
   const liveState = { ...state, actorAName: nameA, actorBName: nameB };
   const content = await foundry.applications.handlebars.renderTemplate(
@@ -989,10 +1052,13 @@ async function postDuelSummaryChat(state, { eventType, headline }) {
   );
   return createEchoesChatMessage(
     {
+      ...(Array.isArray(rolls) && rolls.length ? { rolls } : {}),
       content,
       flags: {
         echoes: {
           cardType: "duelSummary",
+          resolutionEngine: "2d10",
+          rulesVersion: "3.0",
           duelId: state.id,
           eventType
         }

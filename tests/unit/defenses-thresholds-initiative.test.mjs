@@ -13,11 +13,11 @@ import {
 } from "../../module/services/calculations.mjs";
 
 describe("Defesas, Limiares (L/M/S/C), Armadura v0.3 e Valores Extraordinários GM", () => {
-  it("calcula Defesa Física (9 + Reflexos) e Defesa Mental (9 + Espírito) sem armadura", () => {
-    expect(calculateDefenseBase(0)).toBe(9);
-    expect(calculateDefenseBase(2)).toBe(11);
-    expect(calculateDefenseBase(6)).toBe(15);
-    expect(calculateDefenseBase(10)).toBe(19);
+  it("calcula Defesa Física (13 + Reflexos) e Defesa Mental (13 + Espírito) sem armadura (v3.0 M2)", () => {
+    expect(calculateDefenseBase(0)).toBe(13);
+    expect(calculateDefenseBase(2)).toBe(15);
+    expect(calculateDefenseBase(6)).toBe(19);
+    expect(calculateDefenseBase(10)).toBe(23);
     expect(calculateArmorDefenseBonus().bonus).toBe(0);
   });
 
@@ -52,8 +52,8 @@ describe("Defesas, Limiares (L/M/S/C), Armadura v0.3 e Valores Extraordinários 
       items
     );
 
-    // Defesa Física permanece 11 mesmo com armadura +3!
-    expect(derived.defenses.physical.total).toBe(11);
+    // Defesa Física permanece 15 (13 + 2) mesmo com armadura +3!
+    expect(derived.defenses.physical.total).toBe(15);
     expect(derived.defenses.physical.armor).toBe(0);
     // Físico 2 -> RF=1 -> LR 10 + armadura 3 = 13; Debilitante = 26
     expect(derived.lr.physical).toBe(13);
@@ -74,11 +74,12 @@ describe("Defesas, Limiares (L/M/S/C), Armadura v0.3 e Valores Extraordinários 
       [{ type: "armor", name: "Colete Leve", system: { equipped: true, physicalThresholdBonus: 1, mentalThresholdBonus: 0 } }]
     );
 
-    expect(derived.defenses.physical.total).toBe(11);
-    expect(derived.defenses.mental.total).toBe(10);
+    expect(derived.defenses.physical.total).toBe(15);
+    expect(derived.defenses.mental.total).toBe(14);
     expect(derived.thresholds.physical.lr).toBe(11);
     expect(derived.thresholds.physical.debilitating).toBe(22);
-    expect(derived.initiativeBonus).toBe(5);
+    // v3.0 M6: Iniciativa = Reflexos (2) + Intelecto (1) = 3
+    expect(derived.initiativeBonus).toBe(3);
   });
 
   it("separa corretamente Manifestações: amplifyDefense só altera Defesa; strengthenThresholds só altera LR (e 2×LR)", () => {
@@ -109,21 +110,21 @@ describe("Defesas, Limiares (L/M/S/C), Armadura v0.3 e Valores Extraordinários 
       items
     );
 
-    // amplifyDefense (+2 físico) -> Defesa Física 11+2=13, LR Físico intocado (RF=1 -> LR 10, Debilitante 20)
-    expect(derived.defenses.physical.total).toBe(13);
+    // amplifyDefense (+2 físico) -> Defesa Física 15+2=17, LR Físico intocado (RF=1 -> LR 10, Debilitante 20)
+    expect(derived.defenses.physical.total).toBe(17);
     expect(derived.thresholds.physical.lr).toBe(10);
     expect(derived.thresholds.physical.debilitating).toBe(20);
 
-    // strengthenThresholds (+1 mental direto) -> LR Mental (RM=1 -> 10+1=11, Debilitante 22), Defesa Mental intocada (10)
-    expect(derived.defenses.mental.total).toBe(10);
+    // strengthenThresholds (+1 mental direto) -> LR Mental (RM=1 -> 10+1=11, Debilitante 22), Defesa Mental intocada (14)
+    expect(derived.defenses.mental.total).toBe(14);
     expect(derived.thresholds.mental.lr).toBe(11);
     expect(derived.thresholds.mental.debilitating).toBe(22);
 
-    // amplifyInitiative (+2) -> 2 + 3 + 2 = 7
-    expect(derived.initiativeBonus).toBe(7);
+    // amplifyInitiative (+2) -> Reflexos (2) + Intelecto (1) + 2 = 5
+    expect(derived.initiativeBonus).toBe(5);
   });
 
-  it("calcula Iniciativa (Reflexos + Percepção) e PM máximo por Dom (3 × Grau)", () => {
+  it("calcula Iniciativa (Reflexos + Intelecto) e PM máximo por Dom (3 × Grau)", () => {
     expect(calculateCharacterInitiativeBonus(2, 3)).toBe(5);
     expect(calculateCharacterInitiativeBonus(6, 8)).toBe(14);
     expect(calculateGiftPmMax(1)).toBe(3);

@@ -26,6 +26,12 @@
       <div class="echoes-chat-outcome">
         {{#if winnerName}}
           <span class="echoes-outcome-badge is-success">{{winnerName}} (+{{#if result.momentumGainA}}{{result.momentumGainA}}{{else}}{{result.momentumGainB}}{{/if}} Mom.)</span>
+        {{else if isDoubleCrit}}
+          <span class="echoes-chat-muted-result">{{localize "ECHOES.V3.duelDoubleCritShort"}}</span>
+        {{else if result.bothGainMomentum}}
+          <span class="echoes-chat-muted-result">{{localize "ECHOES.V3.duelTieBothGainShort"}}</span>
+        {{else if isDoubleFumble}}
+          <span class="echoes-chat-muted-result">{{localize "ECHOES.V3.duelDoubleFumbleShort"}}</span>
         {{else}}
           <span class="echoes-chat-muted-result">{{localize "ECHOES.PhaseG.tieShort"}}</span>
         {{/if}}

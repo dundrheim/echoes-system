@@ -2,6 +2,7 @@ import { CONSEQUENCE_SLOTS, RULES, SYSTEM_ID } from "../constants.mjs";
 import {
   calculateDefenseBase,
   calculateThresholds,
+  consumeTacticalAdvantageAtomic,
   getArmorThresholdBonusValue
 } from "./calculations.mjs";
 import {
@@ -15,10 +16,10 @@ import {
 import { evaluateRange } from "./ranges.mjs";
 import {
   buildCheckFormula,
-  evaluateNatural2d6Faces,
+  evaluateNatural2d10Faces,
   formatSigned,
-  getConfiguredNaturalCritBonusDice,
-  getConfiguredRecklessAttackBonus
+  getConfiguredRecklessAttackBonus,
+  isLegacy2d6ChatMessage
 } from "./rolls.mjs";
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
 import { spendDeterminationPoints } from "./determination.mjs";
@@ -323,31 +324,93 @@ export function resolveWeaponBaseLethality(weapon) {
   return RULES.defaultLethality;
 }
 
+/**
+ * Dobra exclusivamente a quantidade de dados elegíveis em uma fórmula de dano (Echoes v3.0 — M2.3):
+ * - Exemplos: `1d6` → `2d6`, `2d8+2` → `4d8+2`, `3d6+3` → `6d6+3`, `2d6+1d8+4` → `4d6+2d8+4`, `d6` → `2d6`.
+ * - Preserva faces, modificadores de dado (ex.: `kh1`), bônus fixos e rótulos de sabor `[...]`.
+ * - Jamais dobra bônus fixos, Shifts, Letalidade, Atributos ou multiplica o resultado rolado por 2.
+ */
+export function buildCriticalDamageFormula(damageFormula = "1d6") {
+  const baseFormula = String(damageFormula ?? "").trim() || "1d6";
+  let doubledDice = false;
+
+  // Preserva integralmente segmentos entre colchetes `[flavor]` do Foundry
+  const segments = baseFormula.split(/(\[[^\]]*\])/g);
+  const transformed = segments
+    .map((segment) => {
+      if (segment.startsWith("[") && segment.endsWith("]")) {
+        return segment;
+      }
+      return segment.replace(/(?<![A-Za-z0-9_])(\d*)d(\d+|%)/gi, (_match, rawCount, faces) => {
+        const count = rawCount === "" ? 1 : Math.trunc(Number(rawCount));
+        if (!Number.isFinite(count) || count < 0) return _match;
+        if (count > 0) doubledDice = true;
+        return `${count * 2}d${faces}`;
+      });
+    })
+    .join("");
+
+  return {
+    baseFormula,
+    effectiveFormula: transformed,
+    doubledDice
+  };
+}
+
+/**
+ * Resolve a fórmula de dano efetiva de um ataque (convencional ou crítico v3.0).
+ * Sempre parte da fórmula base da arma para impedir dupla duplicação em rerrolagens.
+ */
+export function resolveAttackDamageFormula(damageFormula = "1d6", { isCritical = false } = {}) {
+  const baseFormula = String(damageFormula ?? "").trim() || "1d6";
+  if (!isCritical) {
+    return {
+      baseFormula,
+      effectiveFormula: baseFormula,
+      isCritical: false,
+      doubledDice: false
+    };
+  }
+  const crit = buildCriticalDamageFormula(baseFormula);
+  return {
+    ...crit,
+    isCritical: true
+  };
+}
+
 export function calculateHit({
   attackTotal,
   targetDefense = null,
   lethality = null,
   maxShiftDamageBonus = RULES.defaultLethality,
+  isNaturalCrit = false,
   isNaturalFumble = false
 } = {}) {
   const effectiveLethality = lethality !== null && lethality !== undefined
     ? Math.max(0, Math.trunc(Number(lethality) || 0))
     : Math.max(0, Math.trunc(Number(maxShiftDamageBonus) || 0));
   const total = Number(attackTotal) || 0;
+  const fumble = Boolean(isNaturalFumble);
+  const crit = Boolean(isNaturalCrit) && !fumble;
+
   if (targetDefense === null || targetDefense === undefined) {
     return {
       hasTarget: false,
-      hit: isNaturalFumble ? false : null,
+      hit: fumble ? false : crit ? true : null,
       targetDefense: null,
       shifts: 0,
       shiftDamageBonus: 0,
       effectiveLethality,
-      isNaturalFumble: Boolean(isNaturalFumble)
+      isNaturalCrit: crit,
+      isNaturalFumble: fumble,
+      autoHitBelowDefense: false,
+      autoMissAboveDefense: false
     };
   }
 
   const def = Number(targetDefense);
-  const hit = isNaturalFumble ? false : total >= def;
+  // M2.2: 19–20 acerta automaticamente (com 0 Shifts se total < Defesa); 2–3 erra automaticamente mesmo se total >= Defesa.
+  const hit = fumble ? false : crit ? true : total >= def;
   const shifts = hit ? Math.max(0, total - def) : 0;
   const shiftDamageBonus = hit ? Math.min(shifts, effectiveLethality) : 0;
 
@@ -358,7 +421,10 @@ export function calculateHit({
     shifts,
     shiftDamageBonus,
     effectiveLethality,
-    isNaturalFumble: Boolean(isNaturalFumble)
+    isNaturalCrit: crit,
+    isNaturalFumble: fumble,
+    autoHitBelowDefense: Boolean(crit && total < def),
+    autoMissAboveDefense: Boolean(fumble && total >= def)
   };
 }
 
@@ -377,7 +443,7 @@ export function resolveSurpriseAttackBonus({ surprise = false } = {}) {
  * - Armadura JAMAIS é subtraída do dano.
  * - Surpresa atua APENAS no acerto (+4), JAMAIS no dano (`surpriseBonus` sempre 0).
  * - Shifts limitados a `maxShiftDamageBonus` (padrão +3).
- * - Crítico natural (6,6) em ataque acertado adiciona `critBonusTotal` (+1d6 ou +2d6 experimental).
+ * - Crítico natural (19–20) em ataque acertado dobra apenas os dados elegíveis de dano.
  */
 export function calculateDamage({
   weaponRollTotal = 0,
@@ -966,7 +1032,7 @@ function extractDieFaces(roll) {
  * 1. Valida alcance abstrato;
  * 2. Aplica penalidade de tiro Engajado (curta -1 / longa -2) apenas quando marcado `engaged`;
  * 3. Resolve Defesa do alvo (SEM armadura) e Limiares contextuais (COM armadura aplicável + Crítico);
- * 4. Rola ataque 2d6 e, se acertou, rola dados de dano sem Atributo no dano;
+ * 4. Rola ataque 2d10 e, se acertou, rola dados de dano sem Atributo no dano (dobrando dados elegíveis em crítico);
  * 5. Classifica consequência prevista (inclusive `critical`) e publica card adaptado ao chat.
  */
 const extraAttackLocks = new Set();
@@ -990,6 +1056,7 @@ export async function rollWeaponAttack(
     flankBonus = 0,
     situationalAttackBonus = 0,
     situationalDamageBonus = 0,
+    useTacticalAdvantage = false,
     selectedManifestationIds = null,
     rollDamageOnNoTarget = false,
     messageMode = null,
@@ -1083,6 +1150,14 @@ export async function rollWeaponAttack(
 
   const surpriseAttackBonus = resolveSurpriseAttackBonus({ surprise: Boolean(surprise) });
 
+  let tacticalAdvantageBonus = 0;
+  if (!isNpc && useTacticalAdvantage) {
+    const consumed = await consumeTacticalAdvantageAtomic(actor);
+    if (consumed.consumed) {
+      tacticalAdvantageBonus = consumed.bonus;
+    }
+  }
+
   // Monta fórmula de ataque (Etapa 4: Surpresa +4 no acerto; Etapa 1: Ataque Adicional -2 no acerto)
   const attackTerms = isNpc
     ? [preview.attackBonus, rangeEval.penalty, engagedPenalty, extraAttackPenalty, clampedFlank, surpriseAttackBonus, recklessRes.attackBonus, sitAtk]
@@ -1097,6 +1172,7 @@ export async function rollWeaponAttack(
         surpriseAttackBonus,
         recklessRes.attackBonus,
         attackMods.total,
+        tacticalAdvantageBonus,
         sitAtk
       ];
 
@@ -1115,12 +1191,10 @@ export async function rollWeaponAttack(
     await actor.update(actorPostRollUpdate);
   }
 
-  // Avaliação de Crítico Natural (6,6) e Falha Crítica (1,1) estritamente sobre os 2 dados naturais do ataque
-  const natEval = evaluateNatural2d6Faces(attackFaces, {
-    bonusDice: getConfiguredNaturalCritBonusDice()
-  });
+  // Avaliação de Crítico Natural (19–20) e Falha Crítica (2–3) estritamente sobre os 2d10 naturais do ataque (M2.2)
+  const natEval = evaluateNatural2d10Faces(attackFaces);
 
-  // Defesa do alvo (SEM armadura) e Letalidade efetiva individual da arma/ataque (Echoes v2.0 §2.5)
+  // Defesa do alvo (13 + REF/ESP, SEM armadura) e Letalidade efetiva individual da arma/ataque
   const baseLethality = resolveWeaponBaseLethality(weapon);
   const lethalityInfo = resolveEffectiveLethality(items, {
     baseLethality,
@@ -1155,6 +1229,7 @@ export async function rollWeaponAttack(
     attackTotal: attackRoll.total,
     targetDefense: targetDefenseInfo?.total ?? null,
     maxShiftDamageBonus: maxShiftBonus,
+    isNaturalCrit: natEval.isNaturalCrit,
     isNaturalFumble: natEval.isNaturalFumble
   });
 
@@ -1230,6 +1305,13 @@ export async function rollWeaponAttack(
       isGift: true
     });
   }
+  if (tacticalAdvantageBonus > 0) {
+    attackBreakdown.push({
+      label: game.i18n.localize("ECHOES.TacticalAnalysis.advantageLabel"),
+      signed: formatSigned(tacticalAdvantageBonus),
+      isGift: true
+    });
+  }
   if (sitAtk !== 0) {
     attackBreakdown.push({
       label: game.i18n.localize("ECHOES.Rolls.situationalBonus"),
@@ -1237,29 +1319,30 @@ export async function rollWeaponAttack(
     });
   }
 
-  // Rola dano se acertou (1,1 nunca rola dano; 6,6 soma +1d6/+2d6 APENAS no dano de ataque acertado)
+  // Rola dano se acertou (2–3 nunca rola dano; 19–20 acerta automaticamente e dobra apenas os dados elegíveis de dano — M2.3)
+  const baseDamageFormula = (sys.damageFormula || "1d6").trim();
+  let rolledDamageFormula = baseDamageFormula;
+  let isCriticalDamage = false;
   let damageRoll = null;
-  let critDamageRoll = null;
+  const critDamageRoll = null;
   let damageFaces = [];
-  let critDamageFaces = [];
-  let critDamageTotal = 0;
+  const critDamageFaces = [];
+  const critDamageTotal = 0;
   let damageCalc = null;
   let damageBreakdown = [];
   let consequencePreview = null;
 
   const shouldRollDamage = !natEval.isNaturalFumble && (hitInfo.hit === true || (!hitInfo.hasTarget && rollDamageOnNoTarget));
   if (shouldRollDamage) {
-    const diceFormula = (sys.damageFormula || "1d6").trim();
-    damageRoll = new foundry.dice.Roll(diceFormula);
+    const dmgFormulaInfo = resolveAttackDamageFormula(baseDamageFormula, {
+      isCritical: natEval.isNaturalCrit
+    });
+    rolledDamageFormula = dmgFormulaInfo.effectiveFormula;
+    isCriticalDamage = Boolean(dmgFormulaInfo.doubledDice);
+
+    damageRoll = new foundry.dice.Roll(rolledDamageFormula);
     await damageRoll.evaluate();
     damageFaces = extractDieFaces(damageRoll);
-
-    if (natEval.isNaturalCrit && natEval.bonusFormula) {
-      critDamageRoll = new foundry.dice.Roll(natEval.bonusFormula);
-      await critDamageRoll.evaluate();
-      critDamageFaces = extractDieFaces(critDamageRoll);
-      critDamageTotal = Number(critDamageRoll.total) || 0;
-    }
 
     damageCalc = calculateDamage({
       weaponRollTotal: damageRoll.total,
@@ -1269,20 +1352,16 @@ export async function rollWeaponAttack(
       surprise,
       manifestationDamageBonus: damageMods.total,
       situationalDamageBonus: sitDmg,
-      critBonusTotal: critDamageTotal
+      critBonusTotal: 0
     });
 
     damageBreakdown.push({
-      label: `${game.i18n.localize("ECHOES.Combat.weaponDice")} (${diceFormula})`,
-      signed: `${damageCalc.weaponRollTotal}`
+      label: isCriticalDamage
+        ? `${game.i18n.localize("ECHOES.Combat.weaponDice")} (${rolledDamageFormula} · ${game.i18n.localize("ECHOES.V3.critDiceDoubledShort")})`
+        : `${game.i18n.localize("ECHOES.Combat.weaponDice")} (${rolledDamageFormula})`,
+      signed: `${damageCalc.weaponRollTotal}`,
+      ...(isCriticalDamage ? { isGift: true } : {})
     });
-    if (critDamageTotal > 0) {
-      damageBreakdown.push({
-        label: `${game.i18n.localize("ECHOES.V1.naturalCritLabel")} (+${natEval.bonusFormula})`,
-        signed: formatSigned(critDamageTotal),
-        isGift: true
-      });
-    }
     if (damageCalc.flatDamageBonus !== 0) {
       damageBreakdown.push({
         label: game.i18n.localize("ECHOES.Items.flatDamageBonus"),
@@ -1447,17 +1526,22 @@ export async function rollWeaponAttack(
     extraAttackPenalty,
     recklessApplied: recklessRes.applied,
     recklessBonus: recklessRes.attackBonus,
+    tacticalAdvantageBonus,
     isNaturalCrit: natEval.isNaturalCrit,
     isNaturalFumble: natEval.isNaturalFumble,
-    naturalCritMissed: Boolean(natEval.isNaturalCrit && hitInfo.hasTarget && hitInfo.hit === false),
-    critBonusFormula: natEval.bonusFormula,
+    naturalSum: natEval.naturalSum,
+    naturalCritMissed: false,
+    autoHitBelowDefense: Boolean(hitInfo.autoHitBelowDefense),
+    critBonusFormula: null,
     critDamageFaces,
     critDamageTotal,
+    isCriticalDamage,
+    resolutionEngine: RULES.resolutionDice,
     damageState,
     hasDamage: Boolean(damageCalc),
     isUntargetedDeferred,
     canRollDeferredDamage: Boolean(!damageCalc && !natEval.isNaturalFumble && (!hitInfo.hasTarget || hitInfo.hit === true)),
-    damageFormula: (sys.damageFormula || "1d6").trim(),
+    damageFormula: rolledDamageFormula,
     damageFaces,
     damageCalc,
     damageBreakdown,
@@ -1476,7 +1560,6 @@ export async function rollWeaponAttack(
 
   const rollsArray = [attackRoll];
   if (damageRoll) rollsArray.push(damageRoll);
-  if (critDamageRoll) rollsArray.push(critDamageRoll);
 
   const message = await createEchoesChatMessage(
     {
@@ -1486,7 +1569,8 @@ export async function rollWeaponAttack(
       flags: {
         echoes: {
           cardType: "attack",
-          rulesVersion: "2.0",
+          resolutionEngine: RULES.resolutionDice,
+          rulesVersion: "3.0",
           actorId: actor.id,
           actorUuid: actor.uuid,
           weaponId: weapon.id,
@@ -1508,10 +1592,12 @@ export async function rollWeaponAttack(
             attackerGuardBefore
           },
           naturalFaces: natEval.naturalFaces,
+          naturalSum: natEval.naturalSum,
           isNaturalCrit: natEval.isNaturalCrit,
           isNaturalFumble: natEval.isNaturalFumble,
-          critBonusFormula: natEval.bonusFormula,
-          critDamageTotal,
+          critBonusFormula: null,
+          critDamageTotal: 0,
+          isCriticalDamage,
           damageTotal: damageCalc?.total ?? null,
           damageType: sys.damageType,
           damageState,
@@ -1602,7 +1688,8 @@ export function resolveAttackCardEffectiveLethality({
   const hasV2LethalityField =
     (card?.effectiveLethality !== undefined && card?.effectiveLethality !== null)
     || (card?.baseLethality !== undefined && card?.baseLethality !== null);
-  const isV2Card = hasV2LethalityField || String(rulesVersion || "") === "2.0";
+  const parsedRulesMajor = Number.parseFloat(String(rulesVersion ?? ""));
+  const isV2Card = hasV2LethalityField || (Number.isFinite(parsedRulesMajor) && parsedRulesMajor >= 2);
 
   if (!isV2Card) {
     const historicalCap = Math.max(
@@ -2031,9 +2118,12 @@ export async function renderAttackCardContent(cardState) {
     !isApplied
     && !pdUsed
     && !cardState.hasDamage
-    && cardState.hitInfo?.hit === false
+    && (cardState.hitInfo?.hit === false || (!cardState.hasTarget && cardState.isNaturalFumble))
   );
   const showMissActionsFooter = Boolean(targetGuardOpenOnMiss || showRerollAttackPd);
+  const criticalDamagePreviewFormula = buildCriticalDamageFormula(
+    cardState.weaponDamageFormula || cardState.damageFormula || "1d6"
+  ).effectiveFormula;
 
   const damageStateLabel = game.i18n.localize(`ECHOES.V1.cardState.${damageState}`);
   const appliedSummaryText = isApplied && cardState.appliedResult
@@ -2055,6 +2145,7 @@ export async function renderAttackCardContent(cardState) {
       showApplyAction,
       showRerollAttackPd,
       showMissActionsFooter,
+      criticalDamagePreviewFormula,
       appliedSummaryText,
       hasGmReroll: Number(cardState.gmRerollCount || 0) > 0,
       gmRerollCount: Number(cardState.gmRerollCount || 0)
@@ -2077,6 +2168,7 @@ export function buildDamageBreakdownEntries({
   shiftCapBonus = 0,
   baseShiftCap = RULES.defaultLethality,
   critBonusFormula = null,
+  isCriticalDamage = false,
   damageModsApplied = []
 } = {}) {
   const effLeth = effectiveLethality !== null && effectiveLethality !== undefined
@@ -2094,8 +2186,11 @@ export function buildDamageBreakdownEntries({
 
   const entries = [
     {
-      label: `${game.i18n.localize("ECHOES.Combat.weaponDice")} (${damageFormula})`,
-      signed: `${damageCalc.weaponRollTotal}`
+      label: isCriticalDamage
+        ? `${game.i18n.localize("ECHOES.Combat.weaponDice")} (${damageFormula} · ${game.i18n.localize("ECHOES.V3.critDiceDoubledShort")})`
+        : `${game.i18n.localize("ECHOES.Combat.weaponDice")} (${damageFormula})`,
+      signed: `${damageCalc.weaponRollTotal}`,
+      ...(isCriticalDamage ? { isGift: true } : {})
     }
   ];
   if (damageCalc.critBonusTotal > 0 && critBonusFormula) {
@@ -2264,6 +2359,12 @@ export async function rollAttackCardDamageInPlace(attackMessage) {
     return null;
   }
 
+  // M2 / D2: operações pendentes originadas em cards históricos 2d6 não são executadas sob regras v3.0
+  if (isLegacy2d6ChatMessage(attackMessage)) {
+    ui.notifications?.warn?.(game.i18n.localize("ECHOES.V3.legacy2d6PendingOpBlocked"));
+    return null;
+  }
+
   if (deferredDamageLocks.has(attackMessage.id)) return null;
   deferredDamageLocks.add(attackMessage.id);
 
@@ -2301,24 +2402,24 @@ export async function rollAttackCardDamageInPlace(attackMessage) {
           critBonusFormula: liveSnap.critBonusFormula ?? null,
           attackTotal: liveSnap.attackTotal || 0,
           attackFaces: liveSnap.naturalFaces || [],
-          attackFormula: attackMessage.rolls?.[0]?.formula || "2d6",
+          attackFormula: attackMessage.rolls?.[0]?.formula || RULES.resolutionDice,
           attackBreakdown: []
         };
 
-    const damageFormula = workingCard.weaponDamageFormula || workingCard.damageFormula || "1d6";
+    const baseDamageFormula = (workingCard.weaponDamageFormula || workingCard.damageFormula || "1d6").trim();
+    const dmgFormulaInfo = resolveAttackDamageFormula(baseDamageFormula, {
+      isCritical: Boolean(workingCard.isNaturalCrit)
+    });
+    const damageFormula = dmgFormulaInfo.effectiveFormula;
+    const isCriticalDamage = Boolean(dmgFormulaInfo.doubledDice);
+
     const damageRoll = new foundry.dice.Roll(damageFormula);
     await damageRoll.evaluate();
     const damageFaces = extractDieFaces(damageRoll);
 
-    let critDamageRoll = null;
-    let critDamageFaces = [];
-    let critDamageTotal = 0;
-    if (workingCard.isNaturalCrit && workingCard.critBonusFormula) {
-      critDamageRoll = new foundry.dice.Roll(workingCard.critBonusFormula);
-      await critDamageRoll.evaluate();
-      critDamageFaces = extractDieFaces(critDamageRoll);
-      critDamageTotal = Number(critDamageRoll.total) || 0;
-    }
+    const critDamageRoll = null;
+    const critDamageFaces = [];
+    const critDamageTotal = 0;
 
     const shifts = workingCard.hasTarget ? (Number(workingCard.hitInfo?.shifts) || 0) : 0;
     const lethalityMeta = resolveAttackCardEffectiveLethality({
@@ -2334,7 +2435,7 @@ export async function rollAttackCardDamageInPlace(attackMessage) {
       surprise: false, // Etapa 4: Surpresa nunca soma no dano
       manifestationDamageBonus: workingCard.damageModsTotal ?? 0,
       situationalDamageBonus: workingCard.situationalDamageBonus ?? 0,
-      critBonusTotal: critDamageTotal
+      critBonusTotal: 0
     });
 
     const damageBreakdown = buildDamageBreakdownEntries({
@@ -2342,10 +2443,11 @@ export async function rollAttackCardDamageInPlace(attackMessage) {
       damageCalc,
       hasTarget: Boolean(workingCard.hasTarget),
       shifts,
-      effectiveLethality: workingCard.effectiveLethality ?? workingCard.maxShiftBonus ?? RULES.defaultLethality,
-      baseLethality: workingCard.baseLethality ?? workingCard.baseShiftCap ?? RULES.defaultLethality,
-      lethalityBonus: workingCard.lethalityBonus ?? workingCard.shiftCapBonus ?? 0,
-      critBonusFormula: workingCard.critBonusFormula,
+      effectiveLethality: lethalityMeta.effectiveLethality,
+      baseLethality: lethalityMeta.baseLethality,
+      lethalityBonus: lethalityMeta.lethalityBonus,
+      critBonusFormula: null,
+      isCriticalDamage,
       damageModsApplied: workingCard.damageModsApplied ?? []
     });
 
@@ -2406,10 +2508,13 @@ export async function rollAttackCardDamageInPlace(attackMessage) {
     workingCard.hasDamage = true;
     workingCard.isUntargetedDeferred = false;
     workingCard.canRollDeferredDamage = false;
+    workingCard.weaponDamageFormula = baseDamageFormula;
     workingCard.damageFormula = damageFormula;
     workingCard.damageFaces = damageFaces;
+    workingCard.critBonusFormula = null;
     workingCard.critDamageFaces = critDamageFaces;
     workingCard.critDamageTotal = critDamageTotal;
+    workingCard.isCriticalDamage = isCriticalDamage;
     workingCard.damageCalc = damageCalc;
     workingCard.damageBreakdown = damageBreakdown;
     workingCard.targetThresholdsInfo = targetThresholdsInfo;
@@ -2420,17 +2525,18 @@ export async function rollAttackCardDamageInPlace(attackMessage) {
 
     const updatedContent = await renderAttackCardContent(workingCard);
 
-    // Preserva o Roll de ataque original (índice 0) e anexa dano (+ crit se houver) no MESMO ChatMessage!
+    // Preserva o Roll de ataque original (índice 0) e anexa dano no MESMO ChatMessage!
     const existingAttackRoll = attackMessage.rolls?.[0] ?? null;
     const nextRolls = [];
     if (existingAttackRoll) nextRolls.push(existingAttackRoll);
     nextRolls.push(damageRoll);
-    if (critDamageRoll) nextRolls.push(critDamageRoll);
 
     const nextFlags = foundry.utils.deepClone(attackMessage.flags?.[SYSTEM_ID] ?? {});
     nextFlags.damageState = "damageRolled";
     nextFlags.damageTotal = damageCalc.total;
-    nextFlags.critDamageTotal = critDamageTotal;
+    nextFlags.critBonusFormula = null;
+    nextFlags.critDamageTotal = 0;
+    nextFlags.isCriticalDamage = isCriticalDamage;
     nextFlags.predictedTier = consequencePreview?.tier ?? null;
     nextFlags.predictedSeverity = consequencePreview?.severity ?? null;
     nextFlags.isCritical = Boolean(consequencePreview?.isRupture || consequencePreview?.isCritical);
@@ -2498,6 +2604,12 @@ export async function assignTargetToAttackCard(
     return null;
   }
 
+  // M2 / D2: operações pendentes em cards históricos 2d6 não são recalculadas sob regras v3.0
+  if (isLegacy2d6ChatMessage(attackMessage)) {
+    ui.notifications?.warn?.(game.i18n.localize("ECHOES.V3.legacy2d6PendingOpBlocked"));
+    return null;
+  }
+
   const damageType = card.damageType || "physical";
   const weaponCategory = card.weaponCategory || "firearm";
   const lethalityMeta = resolveAttackCardEffectiveLethality({
@@ -2521,6 +2633,7 @@ export async function assignTargetToAttackCard(
     attackTotal: card.attackTotal,
     targetDefense: targetDefenseInfo?.total ?? null,
     lethality: effectiveLethality,
+    isNaturalCrit: Boolean(card.isNaturalCrit),
     isNaturalFumble: Boolean(card.isNaturalFumble)
   });
 
@@ -2567,6 +2680,7 @@ export async function assignTargetToAttackCard(
       baseLethality: lethalityMeta.baseLethality,
       lethalityBonus: lethalityMeta.lethalityBonus,
       critBonusFormula: card.critBonusFormula,
+      isCriticalDamage: Boolean(card.isCriticalDamage),
       damageModsApplied: card.damageModsApplied ?? []
     });
     consequencePreview = evaluateTargetConsequencePreview(targetActor, damageCalc.total, {
@@ -2612,7 +2726,8 @@ export async function assignTargetToAttackCard(
     card.lethalityBonus = lethalityMeta.lethalityBonus;
   }
   card.hitInfo = hitInfo;
-  card.naturalCritMissed = Boolean(card.isNaturalCrit && hitInfo.hit === false);
+  card.naturalCritMissed = false;
+  card.autoHitBelowDefense = Boolean(hitInfo.autoHitBelowDefense);
   card.targetGuardOpenOnMiss = targetGuardOpenOnMiss;
   card.damageState = damageState;
   card.hasDamage = Boolean(damageCalc);
@@ -2766,8 +2881,12 @@ export function evaluateAttackPdRerollEligibility({
   damageState = "notRolled",
   consequenceApplied = false,
   isNaturalFumble = false,
+  isLegacy2d6 = false,
   canAct = true
 } = {}) {
+  if (isLegacy2d6) {
+    return { eligible: false, reason: "legacy2d6Blocked", pdAvailable: 0 };
+  }
   const isMissed = Boolean(hitInfo?.hit === false || (!hitInfo?.hasTarget && isNaturalFumble));
   if (!isMissed) {
     return { eligible: false, reason: "notMissed", pdAvailable: 0 };
@@ -2790,11 +2909,12 @@ export function evaluateAttackPdRerollEligibility({
 }
 
 /**
- * Recalcula puramente o estado completo de um card de ataque após gastar 1 PD para rerrolar.
+ * Recalcula puramente o estado completo de um card de ataque após gastar 1 PD para rerrolar (Echoes v3.0 — M2).
  * Preserva todo o contexto original (arma, modificadores, Letalidade, alvo) e marca `pdUsed = true`.
- * - Erro → Acerto: recalcula Shifts reais, bonusShifts (limitado pela Letalidade), crítico natural 6,6,
+ * - Erro → Acerto: recalcula Shifts reais, bonusShifts (limitado pela Letalidade), crítico natural 19–20
+ *   (acerto automático com 0 Shifts se abaixo da Defesa + dobra dos dados elegíveis de dano),
  *   dano, LR/Golpe Debilitante/Guarda Alta e botões de aplicação.
- * - Erro → Erro: atualiza faces/total/falha crítica 1,1, bloqueia nova rerrolagem por PD e preserva
+ * - Erro → Erro: atualiza faces/total/falha crítica 2–3, bloqueia nova rerrolagem por PD e preserva
  *   Restaurar Guarda Alta quando o alvo está com Guarda Aberta.
  */
 export function computeAttackPdRerollCardState({
@@ -2804,13 +2924,14 @@ export function computeAttackPdRerollCardState({
   targetActor = null,
   damageRollTotal = null,
   damageFaces = [],
+  damageFormulaUsed = null,
+  isCriticalDamage = null,
   critDamageTotal = 0,
   critDamageFaces = [],
-  damageBreakdown = null,
-  bonusDice = 1
+  damageBreakdown = null
 } = {}) {
   const nextCard = structuredClone(card);
-  const natEval = evaluateNatural2d6Faces(newAttackFaces, { bonusDice });
+  const natEval = evaluateNatural2d10Faces(newAttackFaces);
 
   const targetDefenseInfo = targetActor
     ? resolveTargetDefense(targetActor, {
@@ -2831,6 +2952,7 @@ export function computeAttackPdRerollCardState({
     attackTotal: newAttackTotal,
     targetDefense: targetDefenseInfo?.total ?? null,
     lethality: effectiveLethality,
+    isNaturalCrit: natEval.isNaturalCrit,
     isNaturalFumble: natEval.isNaturalFumble
   });
 
@@ -2844,6 +2966,11 @@ export function computeAttackPdRerollCardState({
     }).podeRestaurarGuarda
   );
 
+  const baseDamageFormula = (nextCard.weaponDamageFormula || nextCard.damageFormula || "1d6").trim();
+  const dmgFormulaInfo = resolveAttackDamageFormula(baseDamageFormula, {
+    isCritical: natEval.isNaturalCrit
+  });
+
   nextCard.attackFaces = Array.isArray(newAttackFaces) ? [...newAttackFaces] : [];
   nextCard.attackTotal = Number(newAttackTotal) || 0;
   nextCard.hitInfo = hitInfo;
@@ -2851,11 +2978,15 @@ export function computeAttackPdRerollCardState({
   nextCard.targetThresholdsInfo = targetThresholdsInfo;
   nextCard.isNaturalCrit = natEval.isNaturalCrit;
   nextCard.isNaturalFumble = natEval.isNaturalFumble;
-  nextCard.naturalCritMissed = Boolean(natEval.isNaturalCrit && hitInfo.hasTarget && hitInfo.hit === false);
-  nextCard.critBonusFormula = natEval.bonusFormula;
+  nextCard.naturalSum = natEval.naturalSum;
+  nextCard.naturalCritMissed = false;
+  nextCard.autoHitBelowDefense = Boolean(hitInfo.autoHitBelowDefense);
+  nextCard.critBonusFormula = null;
   nextCard.targetGuardOpenOnMiss = targetGuardOpenOnMiss;
   nextCard.pdUsed = true;
   nextCard.pdRerolled = true;
+  nextCard.resolutionEngine = RULES.resolutionDice;
+  nextCard.weaponDamageFormula = baseDamageFormula;
 
   if (targetActor) {
     nextCard.targetStateSnapshot = buildTargetStateSnapshot(targetActor, {
@@ -2878,7 +3009,7 @@ export function computeAttackPdRerollCardState({
       surprise: false,
       manifestationDamageBonus: nextCard.damageModsTotal ?? 0,
       situationalDamageBonus: nextCard.situationalDamageBonus ?? 0,
-      critBonusTotal: Number(critDamageTotal) || 0
+      critBonusTotal: 0
     });
     damageState = "damageRolled";
     if (targetActor) {
@@ -2900,9 +3031,13 @@ export function computeAttackPdRerollCardState({
 
   nextCard.damageState = damageState;
   nextCard.hasDamage = Boolean(damageCalc);
+  nextCard.damageFormula = damageFormulaUsed || dmgFormulaInfo.effectiveFormula;
+  nextCard.isCriticalDamage = Boolean(
+    damageCalc && (isCriticalDamage !== null ? isCriticalDamage : dmgFormulaInfo.doubledDice)
+  );
   nextCard.damageFaces = damageCalc ? [...damageFaces] : [];
-  nextCard.critDamageFaces = damageCalc ? [...critDamageFaces] : [];
-  nextCard.critDamageTotal = damageCalc ? (Number(critDamageTotal) || 0) : 0;
+  nextCard.critDamageFaces = [];
+  nextCard.critDamageTotal = 0;
   nextCard.damageCalc = damageCalc;
   nextCard.damageBreakdown = damageCalc ? (Array.isArray(damageBreakdown) ? damageBreakdown : []) : [];
   nextCard.consequencePreview = consequencePreview;
@@ -2956,6 +3091,9 @@ export function registerAttackPdRerollQuery() {
     });
     if (!auth.ok) return { ok: false, reason: auth.reason };
 
+    // Decisão D2 (M2): após autorização fail-closed, bloqueia cards históricos 2d6 sem consumir PD
+    if (isLegacy2d6ChatMessage(chatMessage)) return { ok: false, reason: "legacy2d6Blocked" };
+
     const res = await rerollMissedAttackWithDetermination(chatMessage);
     return { ok: Boolean(res?.rerolled) };
   };
@@ -2963,9 +3101,10 @@ export function registerAttackPdRerollQuery() {
 
 /**
  * Gasta 1 PD do ator atacante para rerrolar um ataque errado no MESMO ChatMessage (in-place):
+ * - Bloqueia cards históricos 2d6 antes de consumir PD (Decisão D2).
  * - Revalida !pdUsed, !applied, >= 1 PD e permissão com trava contra duplo clique.
  * - Consome 1 PD via `spendDeterminationPoints` (determination.mjs).
- * - Se acertar com alvo, rola automaticamente o dano (e +1d6 crítico se 6,6) e recalcula LR/Guarda/PV.
+ * - Se acertar com alvo, rola automaticamente o dano (dobrando dados elegíveis em crítico 19–20) e recalcula LR/Guarda/PV.
  * - Atualiza o MESMO ChatMessage sem criar card duplicado.
  */
 export async function rerollMissedAttackWithDetermination(chatMessage) {
@@ -2973,73 +3112,79 @@ export async function rerollMissedAttackWithDetermination(chatMessage) {
   const flags = chatMessage.flags?.[SYSTEM_ID];
   if (!flags || flags.cardType !== "attack" || !flags.attackCard) return null;
 
-  const lockKey = chatMessage.id;
-  if (attackPdRerollLocks.has(lockKey)) return null;
-
-  let attacker = null;
-  if (flags.actorUuid) {
-    try {
-      const doc = await fromUuid(flags.actorUuid);
-      attacker = doc?.actor ?? doc ?? null;
-    } catch {
-      attacker = null;
-    }
-  }
-  if (!attacker && flags.actorId) {
-    attacker = game.actors?.get(flags.actorId) ?? null;
-  }
-  if (!attacker) return null;
-
-  const canAct = Boolean(game.user?.isGM || attacker.isOwner);
-  const elig = evaluateAttackPdRerollEligibility({
-    attackerActor: attacker,
-    hitInfo: flags.attackCard.hitInfo ?? { hasTarget: Boolean(flags.attackCard.hasTarget), hit: flags.hit },
-    pdUsed: Boolean(flags.pdUsed || flags.pdRerolled || flags.attackCard.pdUsed),
-    damageState: flags.attackCard.damageState || flags.damageState || "notRolled",
-    consequenceApplied: Boolean(flags.consequenceApplied),
-    isNaturalFumble: Boolean(flags.isNaturalFumble || flags.attackCard.isNaturalFumble),
-    canAct
-  });
-
-  if (!elig.eligible) {
-    if (elig.reason === "alreadyUsed") {
-      ui.notifications.info(game.i18n.localize("ECHOES.PhaseD.alreadyRerolledPd"));
-    } else if (elig.reason === "insufficientPD") {
-      ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.insufficientPd"));
-    } else if (elig.reason === "noPermission") {
-      ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.cannotSpendOtherPd"));
-    } else if (elig.reason === "alreadyApplied") {
-      ui.notifications.info(game.i18n.localize("ECHOES.PhaseD.alreadyApplied"));
-    }
+  // Decisão D2 (M2): bloquear rerrolagem de cards históricos 2d6 antes de consumir PD
+  if (isLegacy2d6ChatMessage(chatMessage)) {
+    ui.notifications?.warn?.(game.i18n.localize("ECHOES.V3.legacy2d6RerollBlocked"));
     return null;
   }
 
-  // Se o jogador é dono do atacante mas não pode editar o ChatMessage (ex.: criado pelo GM), delega via CONFIG.queries
-  if (!game.user.isGM && !chatMessage.isAuthor) {
-    const activeGM = game.users?.activeGM;
-    if (!activeGM) {
-      ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.cannotSpendOtherPd"));
+  const lockKey = chatMessage.id;
+  if (attackPdRerollLocks.has(lockKey)) return null;
+  // Adquire lock sincronamente ANTES de qualquer `await` para impedir duplo consumo concorrente de PD
+  attackPdRerollLocks.add(lockKey);
+
+  try {
+    let attacker = null;
+    if (flags.actorUuid) {
+      try {
+        const doc = await fromUuid(flags.actorUuid);
+        attacker = doc?.actor ?? doc ?? null;
+      } catch {
+        attacker = null;
+      }
+    }
+    if (!attacker && flags.actorId) {
+      attacker = game.actors?.get(flags.actorId) ?? null;
+    }
+    if (!attacker) return null;
+
+    const canAct = Boolean(game.user?.isGM || attacker.isOwner);
+    const elig = evaluateAttackPdRerollEligibility({
+      attackerActor: attacker,
+      hitInfo: flags.attackCard.hitInfo ?? { hasTarget: Boolean(flags.attackCard.hasTarget), hit: flags.hit },
+      pdUsed: Boolean(flags.pdUsed || flags.pdRerolled || flags.attackCard.pdUsed),
+      damageState: flags.attackCard.damageState || flags.damageState || "notRolled",
+      consequenceApplied: Boolean(flags.consequenceApplied),
+      isNaturalFumble: Boolean(flags.isNaturalFumble || flags.attackCard.isNaturalFumble),
+      isLegacy2d6: isLegacy2d6ChatMessage(chatMessage),
+      canAct
+    });
+
+    if (!elig.eligible) {
+      if (elig.reason === "legacy2d6Blocked") {
+        ui.notifications?.warn?.(game.i18n.localize("ECHOES.V3.legacy2d6RerollBlocked"));
+      } else if (elig.reason === "alreadyUsed") {
+        ui.notifications.info(game.i18n.localize("ECHOES.PhaseD.alreadyRerolledPd"));
+      } else if (elig.reason === "insufficientPD") {
+        ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.insufficientPd"));
+      } else if (elig.reason === "noPermission") {
+        ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.cannotSpendOtherPd"));
+      } else if (elig.reason === "alreadyApplied") {
+        ui.notifications.info(game.i18n.localize("ECHOES.PhaseD.alreadyApplied"));
+      }
       return null;
     }
-    attackPdRerollLocks.add(lockKey);
-    try {
+
+    // Se o jogador é dono do atacante mas não pode editar o ChatMessage (ex.: criado pelo GM), delega via CONFIG.queries
+    if (!game.user.isGM && !chatMessage.isAuthor) {
+      const activeGM = game.users?.activeGM;
+      if (!activeGM) {
+        ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.cannotSpendOtherPd"));
+        return null;
+      }
       const qRes = await activeGM.query(ATTACK_PD_REROLL_QUERY_KEY, {
         messageId: chatMessage.id,
         userId: game.user.id
       });
       return qRes?.ok ? { rerolled: true, message: chatMessage } : null;
-    } finally {
-      attackPdRerollLocks.delete(lockKey);
     }
-  }
 
-  attackPdRerollLocks.add(lockKey);
-  try {
-    // Revalidação atômica após adquirir lock
+    // Revalidação atômica sob lock
     const freshFlags = chatMessage.flags?.[SYSTEM_ID] ?? {};
     const freshCard = freshFlags.attackCard;
     if (
       !freshCard
+      || isLegacy2d6ChatMessage(chatMessage)
       || freshFlags.pdUsed
       || freshFlags.pdRerolled
       || freshCard.pdUsed
@@ -3058,13 +3203,12 @@ export async function rerollMissedAttackWithDetermination(chatMessage) {
     // Consome 1 PD do ator atacante
     await attacker.update({ "system.determination.value": spend.next });
 
-    // Refaz a rolagem 2d6 + modificadores preservando a fórmula original do card
-    const attackFormula = freshCard.attackFormula || chatMessage.rolls?.[0]?.formula || "2d6";
+    // Refaz a rolagem 2d10 + modificadores preservando a fórmula original do card
+    const attackFormula = freshCard.attackFormula || chatMessage.rolls?.[0]?.formula || RULES.resolutionDice;
     const newAttackRoll = new foundry.dice.Roll(attackFormula);
     await newAttackRoll.evaluate();
     const newAttackFaces = extractDieFaces(newAttackRoll);
-    const bonusDice = getConfiguredNaturalCritBonusDice();
-    const natEval = evaluateNatural2d6Faces(newAttackFaces, { bonusDice });
+    const natEval = evaluateNatural2d10Faces(newAttackFaces);
 
     // Resolve alvo original (priorizando token sintético se houver)
     let targetActor = null;
@@ -3101,32 +3245,25 @@ export async function rerollMissedAttackWithDetermination(chatMessage) {
       attackTotal: newAttackRoll.total,
       targetDefense: targetDefenseInfo?.total ?? null,
       lethality: effectiveLethality,
+      isNaturalCrit: natEval.isNaturalCrit,
       isNaturalFumble: natEval.isNaturalFumble
     });
 
-    // Se o novo resultado ACERTAR com alvo, rola o dano (+ dado crítico se 6,6)
+    // Se o novo resultado ACERTAR com alvo, rola o dano (dobrando dados elegíveis em crítico 19–20)
     const nextRolls = [newAttackRoll];
+    const baseDamageFormula = (freshCard.weaponDamageFormula || freshCard.damageFormula || "1d6").trim();
+    const dmgFormulaInfo = resolveAttackDamageFormula(baseDamageFormula, {
+      isCritical: natEval.isNaturalCrit
+    });
     let damageRoll = null;
     let damageFaces = [];
-    let critDamageRoll = null;
-    let critDamageFaces = [];
-    let critDamageTotal = 0;
     let damageBreakdown = [];
 
     if (previewHit.hit === true && freshCard.hasTarget) {
-      const damageFormula = (freshCard.weaponDamageFormula || freshCard.damageFormula || "1d6").trim();
-      damageRoll = new foundry.dice.Roll(damageFormula);
+      damageRoll = new foundry.dice.Roll(dmgFormulaInfo.effectiveFormula);
       await damageRoll.evaluate();
       damageFaces = extractDieFaces(damageRoll);
       nextRolls.push(damageRoll);
-
-      if (natEval.isNaturalCrit && natEval.bonusFormula) {
-        critDamageRoll = new foundry.dice.Roll(natEval.bonusFormula);
-        await critDamageRoll.evaluate();
-        critDamageFaces = extractDieFaces(critDamageRoll);
-        critDamageTotal = Number(critDamageRoll.total) || 0;
-        nextRolls.push(critDamageRoll);
-      }
 
       const tempDamageCalc = calculateDamage({
         weaponRollTotal: damageRoll.total,
@@ -3136,17 +3273,18 @@ export async function rerollMissedAttackWithDetermination(chatMessage) {
         surprise: false,
         manifestationDamageBonus: freshCard.damageModsTotal ?? 0,
         situationalDamageBonus: freshCard.situationalDamageBonus ?? 0,
-        critBonusTotal: critDamageTotal
+        critBonusTotal: 0
       });
       damageBreakdown = buildDamageBreakdownEntries({
-        damageFormula,
+        damageFormula: dmgFormulaInfo.effectiveFormula,
         damageCalc: tempDamageCalc,
         hasTarget: true,
         shifts: previewHit.shifts,
         effectiveLethality,
         baseLethality: freshCard.baseLethality ?? freshCard.baseShiftCap ?? RULES.defaultLethality,
         lethalityBonus: freshCard.lethalityBonus ?? freshCard.shiftCapBonus ?? 0,
-        critBonusFormula: natEval.bonusFormula,
+        critBonusFormula: null,
+        isCriticalDamage: Boolean(dmgFormulaInfo.doubledDice),
         damageModsApplied: freshCard.damageModsApplied ?? []
       });
     }
@@ -3158,23 +3296,26 @@ export async function rerollMissedAttackWithDetermination(chatMessage) {
       targetActor,
       damageRollTotal: damageRoll ? damageRoll.total : null,
       damageFaces,
-      critDamageTotal,
-      critDamageFaces,
-      damageBreakdown,
-      bonusDice
+      damageFormulaUsed: dmgFormulaInfo.effectiveFormula,
+      isCriticalDamage: Boolean(damageRoll && dmgFormulaInfo.doubledDice),
+      damageBreakdown
     });
 
     const updatedContent = await renderAttackCardContent(computed.card);
     const nextFlags = foundry.utils.deepClone(freshFlags);
+    nextFlags.resolutionEngine = RULES.resolutionDice;
+    nextFlags.rulesVersion = "3.0";
     nextFlags.pdUsed = true;
     nextFlags.pdRerolled = true;
     nextFlags.hit = computed.hitInfo.hit;
     nextFlags.shifts = computed.hitInfo.shifts;
     nextFlags.naturalFaces = computed.natEval.naturalFaces;
+    nextFlags.naturalSum = computed.natEval.naturalSum;
     nextFlags.isNaturalCrit = computed.natEval.isNaturalCrit;
     nextFlags.isNaturalFumble = computed.natEval.isNaturalFumble;
-    nextFlags.critBonusFormula = computed.natEval.bonusFormula;
-    nextFlags.critDamageTotal = critDamageTotal;
+    nextFlags.critBonusFormula = null;
+    nextFlags.critDamageTotal = 0;
+    nextFlags.isCriticalDamage = Boolean(computed.card.isCriticalDamage);
     nextFlags.damageTotal = computed.damageCalc?.total ?? null;
     nextFlags.damageState = computed.card.damageState;
     nextFlags.predictedTier = computed.consequencePreview?.tier ?? (computed.targetGuardOpenOnMiss ? "miss" : null);
@@ -3191,7 +3332,7 @@ export async function rerollMissedAttackWithDetermination(chatMessage) {
         naturalFaces: computed.natEval.naturalFaces,
         isNaturalCrit: computed.natEval.isNaturalCrit,
         isNaturalFumble: computed.natEval.isNaturalFumble,
-        critBonusFormula: computed.natEval.bonusFormula,
+        critBonusFormula: null,
         damageMessageId: null
       };
     }

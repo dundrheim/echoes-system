@@ -112,9 +112,9 @@
         <span class="echoes-dossier-tag">{{localize "ECHOES.PhaseG.arenaTag"}}</span>
         <strong class="echoes-duel-round" data-testid="duel-round-indicator">{{localize "ECHOES.PhaseG.exchangeLabel"}} {{state.round}}</strong>
         <span class="echoes-badge" data-testid="duel-status-badge">{{statusLabel}}</span>
-        {{#if isExperimentalTension}}
-          <span class="echoes-badge echoes-spectator-badge" data-testid="duel-experimental-tension-badge">
-            {{localize "ECHOES.V1.duelExperimentalTensionBadge"}}
+        {{#if isNonDefaultTension}}
+          <span class="echoes-badge echoes-spectator-badge" data-testid="duel-nondefault-tension-badge">
+            {{localize "ECHOES.PhaseG.tensionLabel"}} {{tensionLimit}}
           </span>
         {{/if}}
         {{#if isSpectator}}
@@ -181,6 +181,13 @@
       </div>
     </header>
 
+    {{#if isLegacy2d6Duel}}
+      <aside class="echoes-card echoes-duel-decisive-banner" role="alert" data-testid="duel-legacy-2d6-banner">
+        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+        <span>{{localize "ECHOES.PhaseG.errors.legacy2d6DuelBlocked"}}</span>
+      </aside>
+    {{/if}}
+
     <!-- Popup/Toast Dedicado de Vencedor da Troca (Fase H3.1 — distinto da vitória final) -->
     {{#if exchangePopup}}
       <aside class="echoes-card echoes-duel-exchange-popup" role="status" aria-live="polite" data-testid="duel-exchange-popup" data-exchange-id="{{exchangePopup.exchangeId}}">
@@ -203,9 +210,19 @@
           <div class="echoes-duel-popup-info">
             <span class="echoes-dossier-tag">{{localize "ECHOES.PhaseH.exchangePopupTag"}} · {{localize "ECHOES.PhaseG.exchangeLabel"}} {{exchangePopup.round}}</span>
             <strong class="echoes-duel-popup-title" data-testid="duel-popup-winner">
-              {{#if exchangePopup.isTie}}
+              {{#if exchangePopup.isDoubleFumble}}
+                <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                {{localize "ECHOES.V3.duelDoubleFumbleShort"}}
+              {{else if exchangePopup.isDoubleCrit}}
+                <i class="fa-solid fa-star" aria-hidden="true"></i>
+                {{localize "ECHOES.V3.duelDoubleCritShort"}}
+              {{else if exchangePopup.isTie}}
                 <i class="fa-solid fa-scale-balanced" aria-hidden="true"></i>
-                {{localize "ECHOES.PhaseH.exchangeTieHeadline"}}
+                {{#if exchangePopup.isBothGainMomentum}}
+                  {{localize "ECHOES.V3.duelTieBothGainShort"}}
+                {{else}}
+                  {{localize "ECHOES.PhaseH.exchangeTieHeadline"}}
+                {{/if}}
               {{else}}
                 <i class="fa-solid fa-trophy" aria-hidden="true"></i>
                 {{exchangePopup.winnerName}} (+{{exchangePopup.momentumGain}} {{localize "ECHOES.PhaseG.momentumLabel"}})
@@ -463,15 +480,22 @@
       </section>
     </div>
 
-    <!-- Desempate de Dupla Exposição -->
+    <!-- Troca de Desempate (2d10) -->
     {{#if isTiebreaker}}
       <section class="echoes-card echoes-duel-decisive-banner" data-testid="duel-tiebreaker-banner">
-        <strong>{{localize "ECHOES.PhaseG.tiebreakerTitle"}}</strong>
-        <p class="echoes-muted-note">{{victoryReasonLabel}}</p>
+        <div>
+          <strong>{{localize "ECHOES.PhaseG.tiebreakerTitle"}}</strong>
+          {{#if tiebreakerCount}}
+            <span class="echoes-badge" data-testid="duel-tiebreaker-round-badge">{{localize "ECHOES.V3.duelTiebreakerRoundBadge" count=tiebreakerCount}}</span>
+          {{/if}}
+          <p class="echoes-muted-note">{{victoryReasonLabel}}</p>
+        </div>
         {{#if isGM}}
-          <button type="button" class="echoes-btn echoes-btn-primary" data-action="runTiebreaker" data-testid="duel-run-tiebreaker">
-            {{localize "ECHOES.PhaseG.runTiebreakerBtn"}}
-          </button>
+          {{#unless isLegacy2d6Duel}}
+            <button type="button" class="echoes-btn echoes-btn-primary" data-action="runTiebreaker" data-testid="duel-run-tiebreaker">
+              {{localize "ECHOES.PhaseG.runTiebreakerBtn"}}
+            </button>
+          {{/unless}}
         {{/if}}
       </section>
     {{/if}}
@@ -514,9 +538,19 @@
                   class="echoes-duel-history-winner {{#if h.isTie}}is-tie{{else}}is-win{{/if}}"
                   data-testid="duel-history-winner-{{h.round}}"
                 >
-                  {{#if h.isTie}}
+                  {{#if h.isDoubleFumble}}
+                    <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                    {{localize "ECHOES.V3.duelDoubleFumbleShort"}}
+                  {{else if h.isDoubleCrit}}
+                    <i class="fa-solid fa-star" aria-hidden="true"></i>
+                    {{localize "ECHOES.V3.duelDoubleCritShort"}}
+                  {{else if h.isTie}}
                     <i class="fa-solid fa-scale-balanced" aria-hidden="true"></i>
-                    {{localize "ECHOES.PhaseG.tieShort"}}
+                    {{#if h.isBothGainMomentum}}
+                      {{localize "ECHOES.V3.duelTieBothGainShort"}}
+                    {{else}}
+                      {{localize "ECHOES.PhaseG.tieShort"}}
+                    {{/if}}
                   {{else}}
                     <i class="fa-solid fa-trophy" aria-hidden="true"></i>
                     {{h.winnerName}} (+{{h.momentumGain}} Mom.{{#if h.margin}} · Δ+{{h.margin}}{{/if}})

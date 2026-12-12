@@ -748,7 +748,7 @@ describe("Fase A — Estabilização Crítica Pós-Auditoria (Regressões A1–A
         id: "chk1",
         author: gm, // Criado pelo GM (outro autor!)
         isAuthor: false,
-        rolls: [{ formula: "2d6 + 3" }],
+        rolls: [{ formula: "2d10 + 3" }],
         flags: origFlags,
         getFlag: (ns, k) => origFlags[ns]?.[k],
         setFlag: vi.fn(async (ns, k, v) => {
@@ -803,12 +803,11 @@ describe("Fase A — Estabilização Crítica Pós-Auditoria (Regressões A1–A
         documents: {
           ChatMessage: FakeChatMessage
         },
-        // 1º roll (PD reroll): 4+4+3 = 11 (Sucesso, +0 shifts); 2º roll (GM reroll): 6+6+3 = 15 + 4 crit = 19 (Sucesso, +8 shifts)
+        // 1º roll (PD reroll): 4+4+3 = 11 (Sucesso vs CD 11, +0 shifts); 2º roll (GM reroll): 9+10+3 = 22 (Crítico 2d10 sem dado extra, +11 shifts)
         dice: {
           Roll: createFakeRollClass([
             { total: 11, faces: [4, 4] },
-            { total: 15, faces: [6, 6] },
-            { total: 4, faces: [4] }
+            { total: 22, faces: [9, 10] }
           ])
         }
       };
@@ -849,14 +848,14 @@ describe("Fase A — Estabilização Crítica Pós-Auditoria (Regressões A1–A
       expect(rerolledMsg.flags.echoes.checkCard.canRerollWithPd).toBe(false);
       expect(rerolledMsg.flags.echoes.checkCard.difficulty).toBe(11);
 
-      // 4. Rerrolar (GM) no card rerrolado com PD recalcula total/sucesso/shifts/6,6, custa 0 PD e mantém canRerollWithPd=false
+      // 4. Rerrolar (GM) no card rerrolado com PD recalcula total/sucesso/shifts/19–20, custa 0 PD e mantém canRerollWithPd=false
       const gmRes = await gmRerollChatMessage(rerolledMsg, { rollIndex: 0 });
       expect(gmRes.sameMessageId).toBe(rerolledMsg.id);
       expect(pc.system.determination.value).toBe(1); // GM reroll custou 0 PD!
       expect(rerolledMsg.flags.echoes.isNaturalCrit).toBe(true);
-      expect(rerolledMsg.flags.echoes.total).toBe(19);
+      expect(rerolledMsg.flags.echoes.total).toBe(22);
       expect(rerolledMsg.flags.echoes.success).toBe(true);
-      expect(rerolledMsg.flags.echoes.shifts).toBe(8);
+      expect(rerolledMsg.flags.echoes.shifts).toBe(11);
       expect(rerolledMsg.flags.echoes.checkCard.canRerollWithPd).toBe(false);
       expect(rerolledMsg.flags.echoes.pdRerolled).toBe(true);
 
@@ -881,7 +880,7 @@ describe("Fase A — Estabilização Crítica Pós-Auditoria (Regressões A1–A
         id: "atk_applied_1",
         author: gm,
         isAuthor: true,
-        rolls: [{ formula: "2d6 + 3", total: 12, dice: [{ results: [{ result: 5, active: true }, { result: 4, active: true }] }] }],
+        rolls: [{ formula: "2d10 + 3", total: 12, dice: [{ results: [{ result: 5, active: true }, { result: 4, active: true }] }] }],
         flags: {
           echoes: {
             cardType: "attack",

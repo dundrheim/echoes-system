@@ -7,12 +7,12 @@ import {
 } from "../../module/services/combat.mjs";
 import {
   evaluateCheckResult,
-  evaluateNatural2d6Faces
+  evaluateNatural2d10Faces
 } from "../../module/services/rolls.mjs";
 import { evaluateDeathSaveDie } from "../../module/services/death-saves.mjs";
 import { resetTurnResources } from "../../module/services/tactics.mjs";
 
-describe("Echoes v1.0 — Gate G2: Guarda Alta Universal, Ataque Inconsequente e Críticos Naturais 2d6", () => {
+describe("Echoes v1.0/v3.0 — Gate G2: Guarda Alta Universal, Ataque Inconsequente e Críticos Naturais 2d10", () => {
   it("B1–B4: Guarda Alta switch exato (Alta->Aberta->Garante Maior/Restaura; Erro restaura; Severa prevalece; múltiplos atacantes; turno nunca reseta)", () => {
     // 1. Alta + acerto abaixo de Maior -> abre Guarda (0 PV)
     const hit1 = applyV1DamagePlan({
@@ -118,25 +118,24 @@ describe("Echoes v1.0 — Gate G2: Guarda Alta Universal, Ataque Inconsequente e
     expect(blocked.blockedReason).toBe("guardAlreadyOpen");
   });
 
-  it("C1–C4: Críticos Naturais (6,6 = +1d6/+2d6 sem explodir; 1,1 = falha automática; 5+5+2 não é crit; 1d20 Death Save intacto)", () => {
-    // 6,6 padrão (+1d6)
-    const crit1 = evaluateNatural2d6Faces([6, 6], { bonusDice: 1 });
+  it("C1–C4: Críticos Naturais 2d10 (19–20 = crítico sem dado bônus; 2–3 = falha automática; 9+9+mod não é crit; 1d20 Death Save intacto)", () => {
+    // 19–20 natural -> Crítico Natural sem dado extra na v3.0 (D6)
+    const crit1 = evaluateNatural2d10Faces([10, 9]);
     expect(crit1.isNaturalCrit).toBe(true);
     expect(crit1.isNaturalFumble).toBe(false);
-    expect(crit1.bonusFormula).toBe("1d6");
+    expect(crit1.bonusFormula).toBeNull();
 
-    // 6,6 variante experimental (+2d6)
-    const crit2 = evaluateNatural2d6Faces([6, 6], { bonusDice: 2 });
+    const crit2 = evaluateNatural2d10Faces([10, 10]);
     expect(crit2.isNaturalCrit).toBe(true);
-    expect(crit2.bonusFormula).toBe("2d6");
+    expect(crit2.bonusFormula).toBeNull();
 
-    // 5 + 5 + modificador = 12 NÃO dispara 6,6
-    const nonCrit = evaluateNatural2d6Faces([5, 5], { bonusDice: 1 });
+    // 9 + 9 = 18 (+ modificador) NÃO dispara crítico natural
+    const nonCrit = evaluateNatural2d10Faces([9, 9]);
     expect(nonCrit.isNaturalCrit).toBe(false);
     expect(nonCrit.isNaturalFumble).toBe(false);
 
-    // 1,1 dispara falha automática mesmo com total >= dificuldade ou ataque >= defesa
-    const fumble = evaluateNatural2d6Faces([1, 1], { bonusDice: 1 });
+    // 2–3 dispara falha automática mesmo com total >= dificuldade ou ataque >= defesa
+    const fumble = evaluateNatural2d10Faces([1, 2]);
     expect(fumble.isNaturalFumble).toBe(true);
     expect(fumble.isNaturalCrit).toBe(false);
 
@@ -148,19 +147,23 @@ describe("Echoes v1.0 — Gate G2: Guarda Alta Universal, Ataque Inconsequente e
     expect(hitFumble.hit).toBe(false);
     expect(hitFumble.shifts).toBe(0);
 
-    // 6,6 no ataque NÃO converte erro em acerto: ataque 12 vs Defesa 14 = erro!
-    const critMiss = calculateHit({ attackTotal: 12, targetDefense: 14, isNaturalFumble: false });
-    expect(critMiss.hit).toBe(false);
+    // 19–20 no ataque converte erro numérico em acerto automático com 0 Shifts (M2)
+    const critAutoHit = calculateHit({ attackTotal: 12, targetDefense: 14, isNaturalCrit: true });
+    expect(critAutoHit.hit).toBe(true);
+    expect(critAutoHit.shifts).toBe(0);
 
-    // 6,6 no ataque acertado adiciona critBonusTotal (+1d6) ao dano
-    const critDmg = calculateDamage({
-      weaponRollTotal: 8,
+    const normalMiss = calculateHit({ attackTotal: 12, targetDefense: 14, isNaturalCrit: false, isNaturalFumble: false });
+    expect(normalMiss.hit).toBe(false);
+
+    // Sem dado extra legado em critBonusTotal quando dano crítico já foi dobrado na fórmula
+    const dmg = calculateDamage({
+      weaponRollTotal: 11,
       flatDamageBonus: 2,
       shifts: 1,
-      critBonusTotal: 5
+      critBonusTotal: 0
     });
-    expect(critDmg.critBonusTotal).toBe(5);
-    expect(critDmg.total).toBe(16);
+    expect(dmg.critBonusTotal).toBe(0);
+    expect(dmg.total).toBe(14);
 
     // Death Save 1d20 continua obedecendo exatamente 1 / 2-10 / 11-19 / 20
     expect(evaluateDeathSaveDie(1).outcome).toBe("critFailure");

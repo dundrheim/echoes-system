@@ -27,12 +27,17 @@ export const ECHOES_CONFIG = {
   rules: RULES,
 
   difficulties: [
-    { value: RULES.difficulties[0], id: "easy", label: "ECHOES.Difficulties.easy" },
-    { value: RULES.difficulties[1], id: "standard", label: "ECHOES.Difficulties.standard" },
-    { value: RULES.difficulties[2], id: "hard", label: "ECHOES.Difficulties.hard" },
-    { value: RULES.difficulties[3], id: "extreme", label: "ECHOES.Difficulties.extreme" },
-    { value: RULES.difficulties[4], id: "legendary", label: "ECHOES.Difficulties.legendary" },
-    { value: RULES.difficulties[5], id: "supernatural", label: "ECHOES.Difficulties.supernatural" }
+    { value: RULES.difficulties[0], id: "trivial", label: "ECHOES.Difficulties.trivial" },
+    { value: RULES.difficulties[1], id: "easy", label: "ECHOES.Difficulties.easy" },
+    { value: RULES.difficulties[2], id: "simple", label: "ECHOES.Difficulties.simple" },
+    { value: RULES.difficulties[3], id: "moderate", label: "ECHOES.Difficulties.moderate" },
+    { value: RULES.difficulties[4], id: "challenging", label: "ECHOES.Difficulties.challenging" },
+    { value: RULES.difficulties[5], id: "hard", label: "ECHOES.Difficulties.hard" },
+    { value: RULES.difficulties[6], id: "veryHard", label: "ECHOES.Difficulties.veryHard" },
+    { value: RULES.difficulties[7], id: "extreme", label: "ECHOES.Difficulties.extreme" },
+    { value: RULES.difficulties[8], id: "extraordinary", label: "ECHOES.Difficulties.extraordinary" },
+    { value: RULES.difficulties[9], id: "supernatural", label: "ECHOES.Difficulties.supernatural" },
+    { value: RULES.difficulties[10], id: "legendary", label: "ECHOES.Difficulties.legendary" }
   ],
 
   defaultImages: {

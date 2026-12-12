@@ -1,24 +1,25 @@
 # `module/data` — EGM Contract
 
-> **Peanuts (Resumo):** Camada de schemas `foundry.abstract.TypeDataModel` (Foundry VTT v14) que define estrutura, validação declarativa, normalização em leitura (`migrateData`) e derivados em memória (`prepareDerivedData`) para os 2 tipos de `Actor` (`character`, `npc`) e 5 tipos de `Item` (`weapon`, `armor`, `gear`, `gift`, `manifestation`) do Echoes `v2.0.1` (`SCHEMA_VERSION = 5`).
+> **Peanuts (Resumo):** Camada de schemas `foundry.abstract.TypeDataModel` (Foundry VTT v14) que define estrutura, validação declarativa, normalização em leitura (`migrateData`) e derivados em memória (`prepareDerivedData`) para os 2 tipos de `Actor` (`character`, `npc`) e 5 tipos de `Item` (`weapon`, `armor`, `gear`, `gift`, `manifestation`) do Echoes `v3.0.0` (`SCHEMA_VERSION = 6`).
 
 ## Public Interface & Exports
 | Arquivo | Símbolos Públicos | Responsabilidade |
 |---|---|---|
-| `actor-character.mjs` | `CharacterData` | `TypeDataModel` de PC (`character`): 5 atributos, 15 skills, `level`, `bio`, `determination`, `hp` + `pvGmBonus`, `guard`, `sequelas`, `characterCreation`, `overrides` e `prepareDerivedData` via `calculateCharacterDerived`. |
+| `actor-character.mjs` | `CharacterData` | `TypeDataModel` de PC (`character`): 5 atributos, 15 skills, `level`, `giftDegreeBudget`, `tacticalAdvantage`, `tacticalAnalysisLastTurnKey`, `bio`, `determination`, `hp` + `pvGmBonus`, `guard`, `sequelas`, `characterCreation`, `overrides` e `prepareDerivedData` via `calculateCharacterDerived`. |
 | `actor-npc.mjs` | `NpcData` | `TypeDataModel` de NPC (`npc`): ficha compacta com `npc.category`/`creatureType`/`supernaturalResilience`, `initiativeBonus`, `defenses`, `thresholds.{physical,mental}.lr`, `bonusChecks`, `hp`, `migrateData` pré-v2.0 e `prepareDerivedData` via `calculateNpcDerived`. |
 | `common-fields.mjs` | `createHealthSchemaField`, `createGuardSchemaField`, `createSequelasField`, `createMigrationStateField`, `createWoundSlotField`, `createWoundsSchemaField`, `createDownedSchemaField`, `createCriticalInjuriesField`, `createDeathSavesSchemaField`, `createCombatResourcesSchemaField`, `createNullableThresholdsField` | Fábricas reutilizáveis de `foundry.data.fields` compartilhadas por `CharacterData` e `NpcData` (PV, Guarda Alta, Sequelas, Death Saves, recursos de combate, estado de migração e estruturas legadas). |
 | `item-weapon.mjs` | `WeaponData` | `TypeDataModel` de arma (`weapon`): `presetId`, `category`, `firearmSize`, `skillId`, `attributeId` (somente ataque), `damageFormula`, `flatDamageBonus`, `lethality`, `attackBonus`, `range`, `damageType`, `traits`, `tags`. |
 | `item-armor.mjs` | `ArmorData` | `TypeDataModel` de armadura (`armor`): `physicalThresholdBonus`, `mentalThresholdBonus`, `coverage` (`ARMOR_COVERAGES`), `limitations`, `traits` e `migrateData` de campos legados de defesa. |
 | `item-gear.mjs` | `GearData` | `TypeDataModel` de equipamento geral (`gear`): `description`, `quantity`, `equipped`, `weightNote`, `category`, `notes`, `traits`. |
-| `item-gift.mjs` | `GiftData` | `TypeDataModel` de Dom (`gift`): `origin`, `concept`, `domain`, `limitations`, `price`, `degree` (1..5), `notes`, `active` e derivado `pmMax = calculateGiftPmMax(this.degree)`. |
+| `item-gift.mjs` | `GiftData` | `TypeDataModel` de Dom (`gift`): `origin` (`GIFT_ORIGINS`, incl. `extraordinaryTraining`), `concept`, `domain`, `limitations`, `price`, `degree` (inteiro `>= 1`, sem `max` no schema para permitir valores extraordinários do GM; convencional `1..10`), `notes`, `active` e derivado `pmMax = calculateGiftPmMax(this.degree)`. |
 | `item-manifestation.mjs` | `ManifestationData` | `TypeDataModel` de Manifestação (`manifestation`): vínculo `giftId` ao Dom irmão no mesmo `Actor`, `effectInstances`, 6 `dimensions`, `pmCalculator`, `pmCost`, usos por cena e `migrateData` v2.0.1. |
 
 ## Invariants & Rules (Hay)
-- **Versionamento e Paridade com Manifest (`v2.0.1`):** todos os 7 `TypeDataModel` definem `schemaVersion` (`integer: true`, `min: 1`, `initial: SCHEMA_VERSION = 5`), sem `template.json` legado; os tipos batem 1:1 com `system.json` (`documentTypes`).
+- **Versionamento e Paridade com Manifest (`v3.0.0`):** todos os 7 `TypeDataModel` definem `schemaVersion` (`integer: true`, `min: 1`, `initial: SCHEMA_VERSION = 6`), sem `template.json` legado; os tipos batem 1:1 com `system.json` (`documentTypes`).
 - **Atributos e Skills sem teto no Schema (`CharacterData`):** `attributes` (`ATTRIBUTE_IDS`: `physical`, `reflexes`, `intellect`, `presence`, `spirit`) e `skills` (`SKILL_IDS`: 15 chaves) impõem apenas `integer: true`, `min: 0` — **sem `max`** — para permitir valores excepcionais do GM sem clamp silencioso. Os limites convencionais (`0..5`, ou criação Nível 1: orçamento `12/18`, máx. Atributo `4`, máx. 1 Skill em `4`) são aplicados em [`EchoesActor._preUpdate`](../documents/EGM.md) e nas sheets.
 - **Progressão, Bio e Determinação (`CharacterData`):**
   - `level`: inteiro `>= 1` (`RULES.agentLevelMin`, sem teto artificial; `1..10` convencional, separado de `bio.rank`).
+  - `giftDegreeBudget`: inteiro nullable `>= 0` (`initial: null` para diferenciar legado não migrado de `0` explícito; novos PCs inicializam `0` em `_preCreate`).
   - `bio`: 12 strings livres (`alias`, `age`, `origin`, `rank`, `division`, `affiliation` com default `"MI13"`, `occupation`, `appearance`, `personality`, `history`, `notes`, `portraitNotes`).
   - `characterCreation`: `attributeBudget` (`12`), `skillBudget` (`18`), `attributeBudgetOverride`/`skillBudgetOverride` (inteiros nullable `>= 0`) e `creationMode` (`false`).
   - `determination`: `value` e `max` inteiros `0..10` (`initial: 3`).

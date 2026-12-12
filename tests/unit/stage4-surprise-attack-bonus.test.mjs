@@ -15,8 +15,8 @@ describe("Etapa 4 — Surpresa: +4 no acerto, nunca no dano, Shifts teto +5 (v1.
     expect(bonusOff).toBe(0);
 
     // Fórmula de acerto recebe +4 explicitamente (sem alterar dano)
-    expect(buildCheckFormula([2, 3, bonusOn])).toBe("2d6 + 2 + 3 + 4");
-    expect(buildCheckFormula([2, 3, bonusOff])).toBe("2d6 + 2 + 3");
+    expect(buildCheckFormula([2, 3, bonusOn])).toBe("2d10 + 2 + 3 + 4");
+    expect(buildCheckFormula([2, 3, bonusOff])).toBe("2d10 + 2 + 3");
 
     // Dano NÃO recebe +4 mesmo com surprise: true
     const dmgWithSurprise = calculateDamage({

@@ -9,7 +9,7 @@ import {
   normalizeManifestationActivation,
   normalizeManifestationDuration
 } from "../constants.mjs";
-import { calculateGiftPmSummary } from "../services/calculations.mjs";
+import { calculateGiftPmSummary, enforceGiftDegreePolicy } from "../services/calculations.mjs";
 import { computeWeaponPreview, resolveWeaponAttackBonus } from "../services/combat.mjs";
 import { calculateSuggestedPMCost } from "../services/gifts.mjs";
 import { sortLocalizedEntries } from "../services/rename-sync.mjs";
@@ -140,6 +140,11 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       const linked = item.actor
         ? item.actor.items.filter((i) => i.type === "manifestation" && i.system.giftId === item.id)
         : [];
+      const isGM = Boolean(game.user?.isGM);
+      const degVal = Number(system.degree) || RULES.giftDegreeMin;
+      context.isGM = isGM;
+      context.giftDegreeMax = RULES.giftDegreeMax;
+      context.degreeInputMax = isGM ? null : Math.max(RULES.giftDegreeMax, degVal);
       context.linkedManifestations = linked;
       context.pmSummary = calculateGiftPmSummary(system.degree, linked);
     }
@@ -483,6 +488,31 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
         sys.dimensions.activation = sys.activation;
       } else if (triggerName === "system.dimensions.activation" && sys.dimensions?.activation) {
         sys.activation = sys.dimensions.activation;
+      }
+    }
+
+    if (this.document.type === "gift" && "degree" in sys) {
+      const actor = this.document.actor;
+      const otherGiftsSpent = actor?.type === "character"
+        ? Array.from(actor.items ?? [])
+            .filter((i) => i?.type === "gift" && i.id !== this.document.id)
+            .reduce((sum, g) => sum + Math.max(0, Math.trunc(Number(g.system?.degree ?? RULES.giftDegreeMin) || 0)), 0)
+        : 0;
+      const res = enforceGiftDegreePolicy({
+        currentDegree: this.document._source?.system?.degree ?? RULES.giftDegreeMin,
+        nextDegree: sys.degree,
+        isGM: Boolean(game.user?.isGM),
+        actorGiftDegreeBudget: actor?.type === "character" ? (actor.system?.giftDegreeBudget ?? null) : null,
+        otherGiftsSpent
+      });
+      sys.degree = res.sanitizedValue;
+      if (!res.allowed) {
+        ui.notifications.warn(
+          game.i18n.format(`ECHOES.Gifts.errors.${res.code}`, {
+            max: RULES.giftDegreeMax,
+            budget: res.budget ?? 0
+          })
+        );
       }
     }
 

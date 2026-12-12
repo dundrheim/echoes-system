@@ -23,11 +23,13 @@ import { DEFAULT_WEAPON_PRESETS, getWeaponPresetData } from "./services/ranges.m
 import {
   buildV11ShotgunMigrationUpdate,
   buildV2ActorMigrationUpdate,
+  buildV3ActorMigrationUpdate,
   buildV2ManifestationMigrationUpdate,
   buildV2WeaponMigrationUpdate,
   migrateWorldToV03,
   migrateWorldToV1,
   migrateWorldToV2,
+  migrateWorldToV3,
   openLegacyHpMigrationWizard
 } from "./services/migrations.mjs";
 import {
@@ -48,6 +50,7 @@ import {
 } from "./services/consequences.mjs";
 import {
   assignTargetToAttackCard,
+  buildCriticalDamageFormula,
   classifyDamageTier,
   computeAttackPdRerollCardState,
   detectTargetStateDrift,
@@ -57,12 +60,16 @@ import {
   openLateTargetPickerDialog,
   registerAttackPdRerollQuery,
   rerollMissedAttackWithDetermination,
+  resolveAttackDamageFormula,
   resolveDamageImpact,
   resolveRecklessAttackChoice,
   rollAttackCardDamageInPlace,
   rollDeferredUntargetedDamage
 } from "./services/combat.mjs";
-import { evaluateNatural2d6Faces } from "./services/rolls.mjs";
+import {
+  evaluateNatural2d10Faces,
+  isLegacy2d6ChatMessage
+} from "./services/rolls.mjs";
 import {
   gmRerollChatMessage,
   openGmRerollHistoryDialog,
@@ -113,9 +120,14 @@ import {
   performOpportunityAttack
 } from "./services/tactics.mjs";
 import {
-  openTacticalPanel,
-  refreshTacticalPanelIfOpen
-} from "./ui/tactical-panel.mjs";
+  clearSceneTacticalAdvantages,
+  executeTacticalAnalysisAuthoritative,
+  performTacticalAnalysis,
+  registerTacticalAnalysisQuery,
+  setActorTacticalAdvantageGM
+} from "./services/tactical-analysis.mjs";
+import { openTacticalPanel, refreshTacticalPanelIfOpen } from "./ui/tactical-panel.mjs";
+import { openTacticalAnalysisDialog } from "./ui/dialogs.mjs";
 import {
   registerDuelSettingsAndQueries,
   registerDuelBroadcastOpenHandler,
@@ -129,6 +141,10 @@ import {
   gmAdjustDuelState,
   gmSetDuelOptions
 } from "./services/duel-controller.mjs";
+import {
+  isLegacy2d6DuelState,
+  normalizeDuelTensionLimit
+} from "./services/duel-engine.mjs";
 import { openDuelArena, refreshDuelArenaIfOpen } from "./ui/duel-app.mjs";
 import { resolveLiveDisplayName, sortLocalizedEntries } from "./services/rename-sync.mjs";
 
@@ -137,6 +153,7 @@ const PARTIAL_TEMPLATES = [
   "systems/echoes/templates/actor/parts/determination.hbs",
   "systems/echoes/templates/dialogs/roll-test.hbs",
   "systems/echoes/templates/dialogs/attack.hbs",
+  "systems/echoes/templates/dialogs/tactical-analysis.hbs",
   "systems/echoes/templates/dialogs/effect-picker.hbs",
   "systems/echoes/templates/dialogs/apply-consequence.hbs",
   "systems/echoes/templates/dialogs/death-save-panel.hbs",
@@ -243,17 +260,14 @@ Hooks.once("init", async () => {
     range: { min: 0, max: 6, step: 1 }
   });
 
+  // Decisão D6 (v3.0): configuração legada depreciada e oculta, sem efeito operacional na v3.0
   game.settings.register(SYSTEM_ID, "naturalCritBonusDice", {
     name: "ECHOES.Settings.naturalCritBonusDice.name",
     hint: "ECHOES.Settings.naturalCritBonusDice.hint",
     scope: "world",
-    config: true,
+    config: false,
     type: Number,
-    default: RULES.naturalCritBonusDiceDefault,
-    choices: {
-      1: "ECHOES.Settings.naturalCritBonusDice.one",
-      2: "ECHOES.Settings.naturalCritBonusDice.two"
-    }
+    default: 0
   });
 
   game.settings.register(SYSTEM_ID, "systemMigrationVersion", {
@@ -271,6 +285,7 @@ Hooks.once("init", async () => {
   registerDeathSaveCardQuery();
   registerAttackPdRerollQuery();
   registerCheckPdRerollQuery();
+  registerTacticalAnalysisQuery();
 
   // Registro dos hooks Echoes v1.0 (G3): Menu Rerrolar (GM) no Chat + Drag-to-Hotbar de Armas
   registerChatRerollHook();
@@ -300,8 +315,10 @@ Hooks.once("init", async () => {
     migrateWorldToV03,
     migrateWorldToV1,
     migrateWorldToV2,
+    migrateWorldToV3,
     buildV11ShotgunMigrationUpdate,
     buildV2ActorMigrationUpdate,
+    buildV3ActorMigrationUpdate,
     buildV2WeaponMigrationUpdate,
     buildV2ManifestationMigrationUpdate,
     calculateMaxPV,
@@ -311,6 +328,8 @@ Hooks.once("init", async () => {
     calculateSuggestedPMCost,
     getIntensityLabel,
     evaluateMissGuardRestoration,
+    buildCriticalDamageFormula,
+    resolveAttackDamageFormula,
     resolveDamageImpact,
     resolveEffectiveLethality,
     resolveEffectiveShiftCap,
@@ -322,7 +341,10 @@ Hooks.once("init", async () => {
     formatResolvedDamageSummary,
     detectTargetStateDrift,
     resolveRecklessAttackChoice,
-    evaluateNatural2d6Faces,
+    evaluateNatural2d10Faces,
+    isLegacy2d6ChatMessage,
+    isLegacy2d6DuelState,
+    normalizeDuelTensionLimit,
     gmRerollChatMessage,
     openGmRerollHistoryDialog,
     rollAttackCardDamageInPlace,
@@ -364,6 +386,11 @@ Hooks.once("init", async () => {
     performCarefulDisengage,
     performCarelessDisengage,
     performOpportunityAttack,
+    performTacticalAnalysis,
+    executeTacticalAnalysisAuthoritative,
+    setActorTacticalAdvantageGM,
+    clearSceneTacticalAdvantages,
+    openTacticalAnalysisDialog,
     openDuelArena,
     getActiveDuelState,
     startDuelSession,
@@ -402,7 +429,7 @@ Hooks.once("ready", async () => {
     await ensureEchoesTranslations();
     if (game.user?.isGM) {
       await ensureOfficialCompendiumsPopulated();
-      await migrateWorldToV2();
+      await migrateWorldToV3();
     }
     checkBroadcastDuelOnReady();
     console.info(`Echoes | Sistema pronto v${SYSTEM_VERSION} (Foundry VTT v14)`);
@@ -532,7 +559,7 @@ Hooks.on("renderChatMessageHTML", (message, html) => {
     }
   }
 
-  // 2. Botão "Rerrolar (1 PD)" em cards de teste 2d6 de PC
+  // 2. Botão "Rerrolar (1 PD)" em cards de teste 2d10 de PC (cards 2d6 são bloqueados com aviso D2)
   const rerollBtn = html.querySelector('[data-action="rerollWithPD"]');
   if (rerollBtn) {
     if (message.getFlag("echoes", "pdRerolled")) {

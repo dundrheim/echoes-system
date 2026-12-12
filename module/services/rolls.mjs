@@ -6,10 +6,11 @@ import {
   getConsequencePenalty
 } from "./modifiers.mjs";
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
+import { consumeTacticalAdvantageAtomic, getConventionalStatCaps } from "./calculations.mjs";
 
 /**
- * Serviço de rolagens 2d6, dificuldades, regras de criação 7/18, validação de stats
- * extraordinários (GM) e cards de chat (Foundry VTT v14 — Echoes v0.3.0).
+ * Serviço de rolagens 2d10, dificuldades, regras de criação 12/18, validação de stats
+ * extraordinários (GM) e cards de chat (Foundry VTT v14 — Echoes v3.0.0).
  */
 
 /**
@@ -82,7 +83,10 @@ export function enforceStatChangePolicy({
   budgets = {}
 }) {
   const min = kind === "attribute" ? RULES.attributeMin : RULES.skillMin;
-  const conventionalMax = kind === "attribute" ? RULES.attributeMax : RULES.skillMax;
+  const globalMax = kind === "attribute" ? RULES.attributeMax : RULES.skillMax;
+  const hasExplicitLevel = budgets?.level !== undefined && budgets?.level !== null;
+  const caps = hasExplicitLevel ? getConventionalStatCaps(budgets.level) : null;
+  const conventionalMax = caps ? (kind === "attribute" ? caps.maxAttribute : caps.maxSkill) : globalMax;
 
   if (nextValue === "" || nextValue === null || nextValue === undefined || typeof nextValue === "boolean") {
     return { allowed: false, code: "invalidInteger", sanitizedValue: currentValue };
@@ -105,11 +109,16 @@ export function enforceStatChangePolicy({
     return { allowed: true, code: null, sanitizedValue: parsed };
   }
 
-  // Não-GM não pode elevar acima do limite convencional nem elevar valor já extraordinário
+  // Não-GM não pode elevar acima do limite convencional do nível nem elevar valor já extraordinário
   if (parsed > conventionalMax && parsed > cur) {
+    const code = cur > globalMax
+      ? "extraordinaryGmOnly"
+      : (conventionalMax < globalMax
+        ? (kind === "attribute" ? "attributeFiveNotAllowed" : "skillFiveNotAllowed")
+        : "exceedsConventionalMax");
     return {
       allowed: false,
-      code: cur > conventionalMax ? "extraordinaryGmOnly" : "exceedsConventionalMax",
+      code,
       sanitizedValue: cur,
       conventionalMax
     };
@@ -140,8 +149,9 @@ export function validateCreationRules(
   } = {}
 ) {
   const safeLevel = Math.max(1, Math.trunc(Number(level) || 1));
-  const allowAttributeFive = safeLevel >= 2;
-  const allowSkillFive = safeLevel >= 2;
+  const caps = getConventionalStatCaps(safeLevel);
+  const allowAttributeFive = caps.allowAttributeFive;
+  const allowSkillFive = caps.allowSkillFive;
   const spentAttributes = ATTRIBUTE_IDS.reduce((sum, id) => sum + (Number(attributes[id]) || 0), 0);
   const spentSkills = SKILL_IDS.reduce((sum, id) => sum + (Number(skills[id]) || 0), 0);
 
@@ -174,7 +184,7 @@ export function validateCreationRules(
     warnings.push({ code: "skillsRemaining", remaining: remainingSkills });
   }
 
-  if (!allowSkillFive && skillsAtFour.length > RULES.creationMaxSkillsAtFour) {
+  if (safeLevel <= 1 && skillsAtFour.length > RULES.creationMaxSkillsAtFour) {
     errors.push({
       code: "tooManySkillsAtFour",
       count: skillsAtFour.length,
@@ -192,6 +202,8 @@ export function validateCreationRules(
 
   return {
     level: safeLevel,
+    maxAttribute: caps.maxAttribute,
+    maxSkill: caps.maxSkill,
     allowAttributeFive,
     allowSkillFive,
     spentAttributes,
@@ -202,7 +214,7 @@ export function validateCreationRules(
     remainingSkills,
     hasAttributeFive: attributesAtFive.length > 0,
     skillsAtFourCount: skillsAtFour.length,
-    maxSkillsAtFour: allowSkillFive ? null : RULES.creationMaxSkillsAtFour,
+    maxSkillsAtFour: safeLevel <= 1 ? RULES.creationMaxSkillsAtFour : null,
     hasSkillFive: skillsAtFive.length > 0,
     errors,
     warnings,
@@ -243,10 +255,11 @@ export function canChangeStatInCreation(
   }
 
   const safeLevel = Math.max(1, Math.trunc(Number(budgets.level) || 1));
-  if (kind === "attribute" && safeLevel <= 1 && nextValue > RULES.creationMaxAttribute) {
+  const caps = getConventionalStatCaps(safeLevel);
+  if (kind === "attribute" && !caps.allowAttributeFive && nextValue > caps.maxAttribute) {
     return { allowed: false, code: "attributeFiveNotAllowed" };
   }
-  if (kind === "skill" && safeLevel <= 1 && nextValue > RULES.creationMaxSkill) {
+  if (kind === "skill" && !caps.allowSkillFive && nextValue > caps.maxSkill) {
     return { allowed: false, code: "skillFiveNotAllowed" };
   }
 
@@ -276,7 +289,7 @@ export function getDifficultyMeta(difficulty) {
 }
 
 export function buildCheckFormula(terms = []) {
-  const parts = ["2d6"];
+  const parts = [RULES.resolutionDice];
   for (const raw of terms) {
     const val = Number(raw) || 0;
     if (val === 0) continue;
@@ -286,17 +299,12 @@ export function buildCheckFormula(terms = []) {
 }
 
 /**
- * Lê a quantidade configurada de dados bônus para Crítico Natural (6,6): 1 (+1d6 padrão) ou 2 (+2d6 experimental).
+ * @deprecated Depreciado na v3.0 (Decisão D6): `naturalCritBonusDice` não possui
+ * efeito operacional na v3.0 (testes não ofensivos não somam dado extra; ataques críticos
+ * dobram apenas os dados de dano elegíveis em M2).
  */
 export function getConfiguredNaturalCritBonusDice() {
-  try {
-    const val = game?.settings?.get(SYSTEM_ID, "naturalCritBonusDice");
-    const num = Math.trunc(Number(val));
-    if (num === 1 || num === 2) return num;
-  } catch {
-    // fallback fora do Foundry
-  }
-  return RULES.naturalCritBonusDiceDefault;
+  return 0;
 }
 
 /**
@@ -315,68 +323,136 @@ export function getConfiguredRecklessAttackBonus() {
 }
 
 /**
- * Avalia estritamente os 2 dados naturais originais de uma rolagem 2d6 (Echoes v1.0 — Seção 6):
- * - `[6, 6]` => Crítico Natural (`isNaturalCrit: true`, `+1d6` padrão ou `+2d6` experimental, nunca explode).
- * - `[1, 1]` => Falha Crítica Natural (`isNaturalFumble: true`, falha automática + complicação narrativa do GM).
- * - Nunca dispara por soma modificada (ex.: 5 + 5 + 2 = 12 não é 6,6) nem em Death Save (1d20).
+ * Avalia estritamente a soma natural dos 2d10 de resolução (Echoes v3.0 — M1.2):
+ * - Soma natural 2–3 (1+1, 1+2, 2+1 => 3%): Falha Crítica (falha automática).
+ * - Soma natural 19–20 (9+10, 10+9, 10+10 => 3%): Sucesso Crítico (sucesso automático, sem dado extra).
+ * - Soma natural 4–18 (94%): resolução convencional.
+ * Jamais dispara por soma modificada ou por rolagens fora do motor 2d10 (ex.: Death Save 1d20).
  */
-export function evaluateNatural2d6Faces(faces = [], { bonusDice = RULES.naturalCritBonusDiceDefault } = {}) {
-  const arr = Array.isArray(faces) ? faces.slice(0, 2).map((f) => Math.trunc(Number(f))) : [];
-  if (arr.length < 2 || arr.some((n) => !Number.isFinite(n))) {
+export function evaluateNatural2d10Faces(faces = []) {
+  const arr = Array.isArray(faces) ? faces.slice(0, 2).map((f) => Number(f)) : [];
+  const valid = arr.length === 2
+    && arr.every((n) => Number.isInteger(n) && n >= 1 && n <= RULES.resolutionDieFaces);
+
+  if (!valid) {
     return {
       isNaturalCrit: false,
       isNaturalFumble: false,
-      naturalFaces: arr,
+      naturalFaces: arr.filter((n) => Number.isFinite(n)).map((n) => Math.trunc(n)),
+      naturalSum: null,
+      category: "invalid",
       bonusDice: 0,
       bonusFormula: null
     };
   }
+
   const [d1, d2] = arr;
-  if (d1 === 6 && d2 === 6) {
-    const count = Math.max(1, Math.min(2, Math.trunc(Number(bonusDice) || RULES.naturalCritBonusDiceDefault)));
-    return {
-      isNaturalCrit: true,
-      isNaturalFumble: false,
-      naturalFaces: [d1, d2],
-      bonusDice: count,
-      bonusFormula: `${count}d6`
-    };
-  }
-  if (d1 === 1 && d2 === 1) {
+  const naturalSum = d1 + d2;
+
+  if (naturalSum <= RULES.naturalFumbleMaxSum) {
     return {
       isNaturalCrit: false,
       isNaturalFumble: true,
       naturalFaces: [d1, d2],
+      naturalSum,
+      category: "fumble",
       bonusDice: 0,
       bonusFormula: null
     };
   }
+
+  if (naturalSum >= RULES.naturalCritMinSum) {
+    return {
+      isNaturalCrit: true,
+      isNaturalFumble: false,
+      naturalFaces: [d1, d2],
+      naturalSum,
+      category: "crit",
+      bonusDice: 0,
+      bonusFormula: null
+    };
+  }
+
   return {
     isNaturalCrit: false,
     isNaturalFumble: false,
     naturalFaces: [d1, d2],
+    naturalSum,
+    category: "normal",
     bonusDice: 0,
     bonusFormula: null
   };
 }
 
-export function evaluateCheckResult(total, difficulty, { isNaturalFumble = false } = {}) {
+const LEGACY_2D6_GUARDED_CARD_TYPES = new Set([
+  "check",
+  "npcCheck",
+  "attack",
+  "initiative",
+  "medicineStabilize"
+]);
+
+/**
+ * Identifica cards históricos originados no motor 2d6 da v2 (Decisão D2 / M1.5).
+ * Nunca marca Death Saves (1d20) nem rolagens manuais de dano (`damageManual`, ex.: 2d6 de espada).
+ */
+export function isLegacy2d6ChatMessage(message) {
+  if (!message) return false;
+  const flags = message.flags?.[SYSTEM_ID];
+  if (!flags || !flags.cardType) return false;
+  if (!LEGACY_2D6_GUARDED_CARD_TYPES.has(flags.cardType)) return false;
+
+  if (flags.resolutionEngine === RULES.resolutionDice) return false;
+  if (flags.rulesVersion === "3.0" || Number(flags.rulesVersion) >= 3) return false;
+
+  const primaryRoll = Array.isArray(message.rolls) ? message.rolls[0] : null;
+  const formula = String(
+    primaryRoll?.formula
+    || flags.checkCard?.formula
+    || flags.attackCard?.attackFormula
+    || ""
+  );
+
+  if (/\b2d10\b/i.test(formula)) return false;
+  if (/\b2d6\b/i.test(formula)) return true;
+
+  const firstDie = Array.isArray(primaryRoll?.dice) ? primaryRoll.dice[0] : null;
+  if (firstDie && Number(firstDie.number) === 2 && Number(firstDie.faces) === 6) {
+    return true;
+  }
+
+  return false;
+}
+
+export function evaluateCheckResult(
+  total,
+  difficulty,
+  { isNaturalCrit = false, isNaturalFumble = false } = {}
+) {
   const numericTotal = Number(total) || 0;
+  const crit = Boolean(isNaturalCrit) && !isNaturalFumble;
+  const fumble = Boolean(isNaturalFumble);
+
   if (difficulty === null || difficulty === undefined || difficulty === "") {
     return {
       total: numericTotal,
       difficulty: null,
       hasDifficulty: false,
-      success: isNaturalFumble ? false : null,
+      success: fumble ? false : crit ? true : null,
       shifts: 0,
       margin: 0,
-      isNaturalFumble: Boolean(isNaturalFumble)
+      isNaturalCrit: crit,
+      isNaturalFumble: fumble,
+      autoSuccessBelowDifficulty: false,
+      autoFailAboveDifficulty: false
     };
   }
 
   const numericDiff = Number(difficulty);
-  const success = isNaturalFumble ? false : numericTotal >= numericDiff;
-  const shifts = success ? Math.max(0, numericTotal - numericDiff) : 0;
+  const margin = numericTotal - numericDiff;
+  const success = fumble ? false : crit ? true : numericTotal >= numericDiff;
+  // M1.3: Em sucessos automáticos abaixo da CD, utilizar 0 Shifts (nunca inventar Shifts extras).
+  const shifts = success ? Math.max(0, margin) : 0;
 
   return {
     total: numericTotal,
@@ -384,8 +460,11 @@ export function evaluateCheckResult(total, difficulty, { isNaturalFumble = false
     hasDifficulty: true,
     success,
     shifts,
-    margin: numericTotal - numericDiff,
-    isNaturalFumble: Boolean(isNaturalFumble)
+    margin,
+    isNaturalCrit: crit,
+    isNaturalFumble: fumble,
+    autoSuccessBelowDifficulty: Boolean(crit && numericTotal < numericDiff),
+    autoFailAboveDifficulty: Boolean(fumble && numericTotal >= numericDiff)
   };
 }
 
@@ -404,6 +483,8 @@ export function buildBreakdownEntries({
   appliedModifiers = [],
   consequencePenalty = 0,
   consequenceLabel = "Consequências",
+  tacticalAdvantageBonus = 0,
+  tacticalAdvantageLabel = "Vantagem Tática",
   situationalBonus = 0,
   situationalLabel = "Circunstancial"
 } = {}) {
@@ -432,6 +513,14 @@ export function buildBreakdownEntries({
       value: Number(consequencePenalty),
       signed: formatSigned(consequencePenalty),
       isPenalty: true
+    });
+  }
+  if (Number(tacticalAdvantageBonus) > 0) {
+    entries.push({
+      label: tacticalAdvantageLabel,
+      value: Number(tacticalAdvantageBonus),
+      signed: formatSigned(tacticalAdvantageBonus),
+      isGift: true
     });
   }
   if (Number(situationalBonus) !== 0) {
@@ -466,10 +555,11 @@ export async function rollCharacterCheck(
   {
     attributeId = null,
     skillId = null,
-    difficulty = 10,
+    difficulty = RULES.defaultDifficulty,
     situationalBonus = 0,
     applyConsequencePenalty = false,
     includeManifestations = true,
+    useTacticalAdvantage = false,
     messageMode = null,
     rollMode = null
   } = {}
@@ -507,27 +597,23 @@ export async function rollCharacterCheck(
   const consequencePenalty = applyConsequencePenalty ? woundData.penalty : 0;
 
   const sitBonus = Number.isFinite(Number(situationalBonus)) ? Math.trunc(Number(situationalBonus)) : 0;
-  const formula = buildCheckFormula([attrValue, skillValue, stacked.total, consequencePenalty, sitBonus]);
+  let tacticalAdvantageBonus = 0;
+  if (useTacticalAdvantage) {
+    const consumed = await consumeTacticalAdvantageAtomic(actor);
+    if (consumed.consumed) {
+      tacticalAdvantageBonus = consumed.bonus;
+    }
+  }
+  const formula = buildCheckFormula([attrValue, skillValue, stacked.total, consequencePenalty, tacticalAdvantageBonus, sitBonus]);
 
   const roll = new foundry.dice.Roll(formula);
   await roll.evaluate();
 
   const faces = extractDieFaces(roll);
-  const critDiceSetting = getConfiguredNaturalCritBonusDice();
-  const natEval = evaluateNatural2d6Faces(faces, { bonusDice: critDiceSetting });
-
-  let critBonusRoll = null;
-  let critBonusFaces = [];
-  let critBonusTotal = 0;
-  if (natEval.isNaturalCrit && natEval.bonusFormula) {
-    critBonusRoll = new foundry.dice.Roll(natEval.bonusFormula);
-    await critBonusRoll.evaluate();
-    critBonusFaces = extractDieFaces(critBonusRoll);
-    critBonusTotal = Number(critBonusRoll.total) || 0;
-  }
-
-  const finalTotal = roll.total + critBonusTotal;
+  const natEval = evaluateNatural2d10Faces(faces);
+  const finalTotal = roll.total;
   const evaluation = evaluateCheckResult(finalTotal, difficulty, {
+    isNaturalCrit: natEval.isNaturalCrit,
     isNaturalFumble: natEval.isNaturalFumble
   });
   const diffMeta = getDifficultyMeta(evaluation.difficulty);
@@ -545,18 +631,11 @@ export async function rollCharacterCheck(
     appliedModifiers: stacked.applied,
     consequencePenalty,
     consequenceLabel: game.i18n.localize("ECHOES.V1.sequelasTitle"),
+    tacticalAdvantageBonus,
+    tacticalAdvantageLabel: game.i18n.localize("ECHOES.TacticalAnalysis.advantageLabel"),
     situationalBonus: sitBonus,
     situationalLabel: game.i18n.localize("ECHOES.Rolls.situationalBonus")
   });
-  if (natEval.isNaturalCrit && critBonusTotal > 0) {
-    breakdown.push({
-      label: `${game.i18n.localize("ECHOES.V1.naturalCritLabel")} (+${natEval.bonusFormula})`,
-      value: critBonusTotal,
-      signed: formatSigned(critBonusTotal),
-      isGift: true,
-      isCritBonus: true
-    });
-  }
 
   const activeMessageMode = messageMode || rollMode || getCurrentMessageMode();
   const checkCardState = {
@@ -566,13 +645,16 @@ export async function rollCharacterCheck(
     subtitle: game.i18n.localize("ECHOES.Rolls.testCardSubtitle"),
     formula,
     faces,
-    critBonusFaces,
+    naturalSum: natEval.naturalSum,
+    critBonusFaces: [],
     isNaturalCrit: natEval.isNaturalCrit,
     isNaturalFumble: natEval.isNaturalFumble,
-    critBonusFormula: natEval.bonusFormula,
-    critBonusTotal,
+    autoSuccessBelowDifficulty: evaluation.autoSuccessBelowDifficulty,
+    critBonusFormula: null,
+    critBonusTotal: 0,
+    tacticalAdvantageBonus,
     total: finalTotal,
-    baseBreakdown: breakdown.filter((b) => !b.isCritBonus),
+    baseBreakdown: breakdown,
     breakdown,
     suppressedModifiers: stacked.suppressed,
     hasDifficulty: evaluation.hasDifficulty,
@@ -581,7 +663,8 @@ export async function rollCharacterCheck(
     success: evaluation.success,
     shifts: evaluation.shifts,
     canRerollWithPd: true,
-    hasGmReroll: false
+    hasGmReroll: false,
+    resolutionEngine: RULES.resolutionDice
   };
   const content = await foundry.applications.handlebars.renderTemplate(
     "systems/echoes/templates/chat/roll-card.hbs",
@@ -591,23 +674,27 @@ export async function rollCharacterCheck(
   const message = await createEchoesChatMessage(
     {
       speaker: foundry.documents.ChatMessage.getSpeaker({ actor }),
-      rolls: critBonusRoll ? [roll, critBonusRoll] : [roll],
+      rolls: [roll],
       content,
       flags: {
         echoes: {
           cardType: "check",
+          resolutionEngine: RULES.resolutionDice,
+          rulesVersion: "3.0",
           actorId: actor.id,
           actorUuid: actor.uuid,
           attributeId,
           skillId,
           difficulty: evaluation.difficulty,
           baseTotal: roll.total,
-          critBonusTotal,
+          critBonusTotal: 0,
           total: finalTotal,
           naturalFaces: natEval.naturalFaces,
+          naturalSum: natEval.naturalSum,
           isNaturalCrit: natEval.isNaturalCrit,
           isNaturalFumble: natEval.isNaturalFumble,
-          critBonusFormula: natEval.bonusFormula,
+          critBonusFormula: null,
+          tacticalAdvantageBonus,
           success: evaluation.success,
           shifts: evaluation.shifts,
           checkCard: checkCardState
@@ -617,7 +704,7 @@ export async function rollCharacterCheck(
     activeMessageMode
   );
 
-  return { roll, critBonusRoll, naturalCrit: natEval, evaluation, message };
+  return { roll, critBonusRoll: null, naturalCrit: natEval, evaluation, message };
 }
 
 export async function rollNpcBonusCheck(
@@ -625,7 +712,7 @@ export async function rollNpcBonusCheck(
   {
     label = "",
     bonus = 0,
-    difficulty = 10,
+    difficulty = RULES.defaultDifficulty,
     situationalBonus = 0,
     messageMode = null,
     rollMode = null
@@ -643,19 +730,10 @@ export async function rollNpcBonusCheck(
   await roll.evaluate();
 
   const faces = extractDieFaces(roll);
-  const natEval = evaluateNatural2d6Faces(faces, { bonusDice: getConfiguredNaturalCritBonusDice() });
-  let critBonusRoll = null;
-  let critBonusFaces = [];
-  let critBonusTotal = 0;
-  if (natEval.isNaturalCrit && natEval.bonusFormula) {
-    critBonusRoll = new foundry.dice.Roll(natEval.bonusFormula);
-    await critBonusRoll.evaluate();
-    critBonusFaces = extractDieFaces(critBonusRoll);
-    critBonusTotal = Number(critBonusRoll.total) || 0;
-  }
-
-  const finalTotal = roll.total + critBonusTotal;
+  const natEval = evaluateNatural2d10Faces(faces);
+  const finalTotal = roll.total;
   const evaluation = evaluateCheckResult(finalTotal, difficulty, {
+    isNaturalCrit: natEval.isNaturalCrit,
     isNaturalFumble: natEval.isNaturalFumble
   });
   const diffMeta = getDifficultyMeta(evaluation.difficulty);
@@ -667,15 +745,6 @@ export async function rollNpcBonusCheck(
     situationalBonus: sitBonus,
     situationalLabel: game.i18n.localize("ECHOES.Rolls.situationalBonus")
   });
-  if (natEval.isNaturalCrit && critBonusTotal > 0) {
-    breakdown.push({
-      label: `${game.i18n.localize("ECHOES.V1.naturalCritLabel")} (+${natEval.bonusFormula})`,
-      value: critBonusTotal,
-      signed: formatSigned(critBonusTotal),
-      isGift: true,
-      isCritBonus: true
-    });
-  }
 
   const activeMessageMode = messageMode || rollMode || getCurrentMessageMode();
   const checkCardState = {
@@ -685,13 +754,15 @@ export async function rollNpcBonusCheck(
     subtitle: game.i18n.localize("ECHOES.Rolls.npcCheckSubtitle"),
     formula,
     faces,
-    critBonusFaces,
+    naturalSum: natEval.naturalSum,
+    critBonusFaces: [],
     isNaturalCrit: natEval.isNaturalCrit,
     isNaturalFumble: natEval.isNaturalFumble,
-    critBonusFormula: natEval.bonusFormula,
-    critBonusTotal,
+    autoSuccessBelowDifficulty: evaluation.autoSuccessBelowDifficulty,
+    critBonusFormula: null,
+    critBonusTotal: 0,
     total: finalTotal,
-    baseBreakdown: breakdown.filter((b) => !b.isCritBonus),
+    baseBreakdown: breakdown,
     breakdown,
     suppressedModifiers: [],
     hasDifficulty: evaluation.hasDifficulty,
@@ -699,7 +770,8 @@ export async function rollNpcBonusCheck(
     difficultyLabel: game.i18n.localize(diffMeta.labelKey),
     success: evaluation.success,
     shifts: evaluation.shifts,
-    hasGmReroll: false
+    hasGmReroll: false,
+    resolutionEngine: RULES.resolutionDice
   };
   const content = await foundry.applications.handlebars.renderTemplate(
     "systems/echoes/templates/chat/roll-card.hbs",
@@ -709,17 +781,20 @@ export async function rollNpcBonusCheck(
   const message = await createEchoesChatMessage(
     {
       speaker: foundry.documents.ChatMessage.getSpeaker({ actor }),
-      rolls: critBonusRoll ? [roll, critBonusRoll] : [roll],
+      rolls: [roll],
       content,
       flags: {
         echoes: {
           cardType: "npcCheck",
+          resolutionEngine: RULES.resolutionDice,
+          rulesVersion: "3.0",
           actorId: actor.id,
           difficulty: evaluation.difficulty,
           baseTotal: roll.total,
-          critBonusTotal,
+          critBonusTotal: 0,
           total: finalTotal,
           naturalFaces: natEval.naturalFaces,
+          naturalSum: natEval.naturalSum,
           isNaturalCrit: natEval.isNaturalCrit,
           isNaturalFumble: natEval.isNaturalFumble,
           success: evaluation.success,
@@ -731,7 +806,7 @@ export async function rollNpcBonusCheck(
     activeMessageMode
   );
 
-  return { roll, critBonusRoll, naturalCrit: natEval, evaluation, message };
+  return { roll, critBonusRoll: null, naturalCrit: natEval, evaluation, message };
 }
 
 export async function rollActorInitiative(actor) {
@@ -763,9 +838,9 @@ export async function rollActorInitiative(actor) {
           signed: formatSigned(actor.system.attributes.reflexes)
         },
         {
-          label: game.i18n.localize("ECHOES.Skills.perception"),
-          value: Number(actor.system.skills.perception) || 0,
-          signed: formatSigned(actor.system.skills.perception)
+          label: game.i18n.localize("ECHOES.Attributes.intellect.label"),
+          value: Number(actor.system.attributes.intellect) || 0,
+          signed: formatSigned(actor.system.attributes.intellect)
         },
         ...(Number(actor.system.derived?.initiativeManifestation)
           ? [
@@ -815,6 +890,8 @@ export async function rollActorInitiative(actor) {
       flags: {
         echoes: {
           cardType: "initiative",
+          resolutionEngine: RULES.resolutionDice,
+          rulesVersion: "3.0",
           actorId: actor.id,
           total: roll.total
         }

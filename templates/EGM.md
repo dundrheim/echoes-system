@@ -1,6 +1,6 @@
 # `templates` — EGM Architectural Index
 
-> **Peanuts (Visão Geral):** Camada de apresentação declarativa Handlebars do sistema `echoes` (`v2.0.1`, Foundry VTT `v14.371`), reunindo **33 templates `.hbs`** em 4 subdiretórios por domínio (`actor/`, `item/`, `dialogs/`, `chat/`). Alimenta `ActorSheetV2`, `ItemSheetV2`, `ApplicationV2`, `DialogV2` e `ChatMessage`, sem jQuery, sem `<script>` inline e 100% localizado em `pt-BR`.
+> **Peanuts (Visão Geral):** Camada de apresentação declarativa Handlebars do sistema `echoes` (`v3.0.0`, Foundry VTT `v14.371`), reunindo **34 templates `.hbs`** em 4 subdiretórios por domínio (`actor/`, `item/`, `dialogs/`, `chat/`). Alimenta `ActorSheetV2`, `ItemSheetV2`, `ApplicationV2`, `DialogV2` e `ChatMessage`, sem jQuery, sem `<script>` inline e 100% localizado em `pt-BR`.
 
 ## Subdirectory Index (Navigation Map)
 
@@ -8,7 +8,7 @@
 |---|---|---|---|
 | `./actor/` | [actor/EGM.md](./actor/EGM.md) · [actor/parts/EGM.md](./actor/parts/EGM.md) | 9 templates de `ActorSheetV2`: `npc.hbs` (`EchoesNpcSheet.PARTS.sheet`), 6 `PARTS` de `EchoesCharacterSheet` (cabeçalho + 4 abas) e 2 parciais `{{> ...}}` (`consequences.hbs`, `determination.hbs`). | Fichas PC/NPC, PV unificados + Guarda + Sequelas, LR/Debilitante, Dons/Manifestações, Inventário |
 | `./item/` | [item/EGM.md](./item/EGM.md) | 5 templates 1:1 com `documentTypes.Item` (`weapon.hbs`, `armor.hbs`, `gear.hbs`, `gift.hbs`, `manifestation.hbs`), cada um montado em `PARTS.body` das subclasses de `EchoesItemSheet` (`ItemSheetV2`). | Arsenal (Letalidade/Porte), Armaduras (Limiares), Dons (PM), Manifestações (6 Dimensões + Calculadora PM) |
-| `./dialogs/` | [dialogs/EGM.md](./dialogs/EGM.md) | 9 templates auxiliares: 2 `ApplicationV2` (`tactical-panel.hbs`, `duel-arena.hbs`), 6 `DialogV2` ativos (`roll-test.hbs`, `attack.hbs`, `effect-picker.hbs`, `apply-consequence.hbs`, `sequela-prompt.hbs`, `duel-guide.hbs`) e 1 painel API-only (`death-save-panel.hbs`). | Testes 2d6, Ataque contextual, Seletor de 33 Efeitos, Sequela pós-dano, Painel Tático, Arena de Duelos |
+| `./dialogs/` | [dialogs/EGM.md](./dialogs/EGM.md) | 10 templates auxiliares: 2 `ApplicationV2` (`tactical-panel.hbs`, `duel-arena.hbs`), 7 `DialogV2` ativos (`roll-test.hbs`, `attack.hbs`, `tactical-analysis.hbs`, `effect-picker.hbs`, `apply-consequence.hbs`, `sequela-prompt.hbs`, `duel-guide.hbs`) e 1 painel API-only (`death-save-panel.hbs`). | Testes `2d10`, Ataque contextual, Análise Tática, Seletor de 33 Efeitos, Sequela pós-dano, Painel Tático, Arena de Duelos |
 | `./chat/` | [chat/EGM.md](./chat/EGM.md) | 10 templates `.echoes-chat-card` para `ChatMessage`: 9 renderizados ativamente pelos serviços de domínio (com ciclos in-place) e 1 legado inativo (`gm-reroll-card.hbs`). | Cards de teste, ataque/dano, consequência, Death Save in-place, PD, Manifestações, Tática, Duelos |
 
 ## Local Files Contract

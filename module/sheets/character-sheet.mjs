@@ -4,22 +4,36 @@ import {
   SKILL_IDS,
   CONSEQUENCE_SLOTS,
   DAMAGE_TYPES,
+  PASSIVE_COMPETENCY_IDS,
+  PASSIVE_COMPETENCY_TIERS,
   RULES,
   SEQUELA_AFFECTED_ATTRIBUTES,
   normalizeManifestationActivation,
   normalizeManifestationDuration
 } from "../constants.mjs";
-import { buildAttributeRadarData, calculateGiftPmSummary, clampNumber } from "../services/calculations.mjs";
+import {
+  buildAttributeRadarData,
+  calculateCharacterGiftDegreeSummary,
+  calculateGiftPmSummary,
+  calculatePassiveCompetencies,
+  clampNumber,
+  enforceGiftDegreePolicy,
+  getAgentLevelBudgets,
+  getConventionalStatCaps,
+  isTacticalAnalysisAvailableThisTurn
+} from "../services/calculations.mjs";
 import {
   validateCreationRules,
   enforceStatChangePolicy,
   isExtraordinaryStat,
   rollActorInitiative
 } from "../services/rolls.mjs";
+import { setActorTacticalAdvantageGM } from "../services/tactical-analysis.mjs";
 import {
   openCharacterCheckDialog,
   openAttackDialog,
-  openManualDamageDialog
+  openManualDamageDialog,
+  openTacticalAnalysisDialog
 } from "../ui/dialogs.mjs";
 import { openEffectPickerDialog } from "../ui/effect-picker.mjs";
 import { computeWeaponPreview } from "../services/combat.mjs";
@@ -122,10 +136,14 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       quickTest: EchoesCharacterSheet.#onQuickTest,
       openTactical: EchoesCharacterSheet.#onOpenTactical,
       openDuel: EchoesCharacterSheet.#onOpenDuel,
+      openTacticalAnalysis: EchoesCharacterSheet.#onOpenTacticalAnalysis,
+      stepTacticalAdvantage: EchoesCharacterSheet.#onStepTacticalAdvantage,
+      clearTacticalAdvantage: EchoesCharacterSheet.#onClearTacticalAdvantage,
       rollAttribute: EchoesCharacterSheet.#onRollAttribute,
       rollSkill: EchoesCharacterSheet.#onRollSkill,
       stepStat: EchoesCharacterSheet.#onStepStat,
       stepLevel: EchoesCharacterSheet.#onStepLevel,
+      stepGiftDegreeBudget: EchoesCharacterSheet.#onStepGiftDegreeBudget,
       setDetermination: EchoesCharacterSheet.#onSetDetermination,
       openDetermination: EchoesCharacterSheet.#onOpenDetermination,
       toggleResource: EchoesCharacterSheet.#onToggleResource,
@@ -369,7 +387,10 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       ? system.criticalInjuriesPending.filter((inj) => !inj.resolved)
       : [];
 
-    // Atributos preparados (sem clamp no GM; não-GM preserva valor excepcional sem elevar)
+    const currentLevel = Math.max(RULES.agentLevelMin, Math.trunc(Number(system.level) || RULES.agentLevelMin));
+    const levelCaps = getConventionalStatCaps(currentLevel);
+
+    // Atributos preparados (sem clamp no GM; não-GM respeita teto convencional do nível e preserva valores maiores)
     context.attributeList = ATTRIBUTE_IDS.map((id) => {
       const value = Number(system.attributes[id]) || 0;
       const extraordinary = isExtraordinaryStat("attribute", value);
@@ -380,9 +401,9 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
         description: game.i18n.localize(`ECHOES.Attributes.${id}.description`),
         value,
         min: RULES.attributeMin,
-        conventionalMax: RULES.attributeMax,
-        inputMax: isGM ? null : Math.max(RULES.attributeMax, value),
-        canIncrease: isGM || value < RULES.attributeMax,
+        conventionalMax: levelCaps.maxAttribute,
+        inputMax: isGM ? null : Math.max(levelCaps.maxAttribute, value),
+        canIncrease: isGM || value < levelCaps.maxAttribute,
         isExtraordinary: extraordinary
       };
     });
@@ -409,9 +430,9 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
           totalBonus,
           totalBonusSigned: totalBonus >= 0 ? `+${totalBonus}` : `${totalBonus}`,
           min: RULES.skillMin,
-          conventionalMax: RULES.skillMax,
-          inputMax: isGM ? null : Math.max(RULES.skillMax, value),
-          canIncrease: isGM || value < RULES.skillMax,
+          conventionalMax: levelCaps.maxSkill,
+          inputMax: isGM ? null : Math.max(levelCaps.maxSkill, value),
+          canIncrease: isGM || value < levelCaps.maxSkill,
           isExtraordinary: extraordinary
         };
       })
@@ -578,6 +599,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     context.gifts = giftItems.map((gift) => {
       const linked = manifestationItems.filter((m) => m.system.giftId === gift.id);
       const pm = calculateGiftPmSummary(gift.system.degree, linked);
+      const degVal = Number(gift.system.degree) || RULES.giftDegreeMin;
       return {
         item: gift,
         id: gift.id,
@@ -586,10 +608,14 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
         system: gift.system,
         originLabel: game.i18n.localize(`ECHOES.GiftOrigins.${gift.system.origin}`),
         pm,
+        degreeInputMax: isGM ? null : Math.max(RULES.giftDegreeMax, degVal),
         expanded: this.#expandedGifts.has(gift.id),
         manifestations: linked.map(buildManifestationSummary)
       };
     });
+
+    context.giftDegreeMax = RULES.giftDegreeMax;
+    context.giftDegrees = derived.giftDegrees ?? calculateCharacterGiftDegreeSummary(system, allItems);
 
     // Resumo auditável de modificadores ativos dos Dons (Fase E: sem empilhar duplicados)
     const rawGiftSummary = summarizeActorGiftModifiers(allItems);
@@ -654,12 +680,13 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       label: game.i18n.localize(key)
     }));
 
-    // Progressão de Nível de Experiência do Agente (Fase H2.1 — separado da Classe/Patente MI13)
-    const currentLevel = Math.max(RULES.agentLevelMin, Math.trunc(Number(system.level) || RULES.agentLevelMin));
+    // Progressão de Nível de Experiência do Agente (v3.0 M4 — controle exclusivo do GM)
     const progression = derived.progression ?? {
       level: currentLevel,
       attributeBudget: system.characterCreation.attributeBudget,
       skillBudget: system.characterCreation.skillBudget,
+      maxAttribute: levelCaps.maxAttribute,
+      maxSkill: levelCaps.maxSkill,
       spentAttributePoints: 0,
       spentSkillPoints: 0,
       remainingAttributePoints: 0,
@@ -668,16 +695,18 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       overSkillBudget: false,
       exceededAttributePoints: 0,
       exceededSkillPoints: 0,
-      allowSkillFive: currentLevel >= 2,
+      allowAttributeFive: levelCaps.allowAttributeFive,
+      allowSkillFive: levelCaps.allowSkillFive,
       isExtraordinaryLevel: currentLevel > RULES.agentLevelMax
     };
     context.agentLevel = {
       value: currentLevel,
       min: RULES.agentLevelMin,
       conventionalMax: RULES.agentLevelMax,
+      canEdit: isGM,
       inputMax: isGM ? null : Math.max(RULES.agentLevelMax, currentLevel),
-      canIncrease: isGM || currentLevel < RULES.agentLevelMax,
-      canDecrease: currentLevel > RULES.agentLevelMin,
+      canIncrease: isGM,
+      canDecrease: isGM && currentLevel > RULES.agentLevelMin,
       isExtraordinary: currentLevel > RULES.agentLevelMax,
       progression
     };
@@ -697,6 +726,66 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
         game.i18n.format(`ECHOES.Creation.warnings.${warn.code}`, warn)
       )
     };
+
+    // Competências Passivas derivadas (v3.0 M6 — somente leitura narrativa, sem persistência)
+    const passiveMap = derived.passiveCompetencies ?? calculatePassiveCompetencies(system.attributes, system.skills);
+    const scaleSummary = PASSIVE_COMPETENCY_TIERS.map((t) => {
+      const range = t.max === Infinity ? `${t.min}+` : (t.min === t.max ? `${t.min}` : `${t.min}–${t.max}`);
+      return `${range}: ${game.i18n.localize(`ECHOES.PassiveCompetencies.tiers.${t.id}`)}`;
+    }).join(" · ");
+    context.passiveScaleTooltip = game.i18n.format("ECHOES.PassiveCompetencies.scaleTooltip", {
+      scale: scaleSummary
+    });
+    context.passiveCompetencies = PASSIVE_COMPETENCY_IDS.map((id) => {
+      const entry = passiveMap[id];
+      const label = game.i18n.localize(`ECHOES.PassiveCompetencies.items.${id}.label`);
+      const formula = game.i18n.localize(`ECHOES.PassiveCompetencies.items.${id}.formula`);
+      const purpose = game.i18n.localize(`ECHOES.PassiveCompetencies.items.${id}.purpose`);
+      const tierLabel = game.i18n.localize(entry.tierLabelKey);
+      const tooltip = game.i18n.format("ECHOES.PassiveCompetencies.rowTooltip", {
+        label,
+        formula,
+        value: entry.value,
+        purpose,
+        scale: scaleSummary
+      });
+      return {
+        ...entry,
+        label,
+        formula,
+        purpose,
+        tierLabel,
+        tooltip
+      };
+    });
+
+    context.initiativeTooltip = game.i18n.format("ECHOES.Header.initiativeBreakdown", {
+      base: derived.initiativeBase ?? 0,
+      gift: derived.initiativeManifestation ?? 0
+    });
+
+    // Vantagem Tática & Análise Tática (v3.0 M7 — CMP-STS-06)
+    const tacticalAdvantage = Math.max(0, Math.trunc(Number(system.tacticalAdvantage ?? 0) || 0));
+    const tacTurn = isTacticalAnalysisAvailableThisTurn({
+      actor: this.document,
+      combat: globalThis.game?.combat ?? null
+    });
+    const pdCurrent = Math.max(0, Math.trunc(Number(system.determination?.value ?? 0) || 0));
+    let tacticalAnalysisStatusLabel = game.i18n.localize("ECHOES.TacticalAnalysis.statusAvailable");
+    if (pdCurrent < RULES.tacticalAnalysisPdCost) {
+      tacticalAnalysisStatusLabel = game.i18n.localize("ECHOES.TacticalAnalysis.statusNoPd");
+    } else if (tacTurn.inCombat && tacTurn.usedThisTurn) {
+      tacticalAnalysisStatusLabel = game.i18n.localize("ECHOES.TacticalAnalysis.statusUsedTurn");
+    } else if (!tacTurn.inCombat) {
+      tacticalAnalysisStatusLabel = game.i18n.localize("ECHOES.TacticalAnalysis.statusOutOfCombat");
+    }
+    context.tacticalAdvantage = tacticalAdvantage;
+    context.hasTacticalAdvantage = tacticalAdvantage > 0;
+    context.tacticalAnalysisStatusLabel = tacticalAnalysisStatusLabel;
+    context.canOpenTacticalAnalysis = this.isEditable
+      && !this.document.limited
+      && pdCurrent >= RULES.tacticalAnalysisPdCost
+      && !(tacTurn.inCombat && tacTurn.usedThisTurn);
 
     return context;
   }
@@ -878,6 +967,31 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       value = el.value;
     }
 
+    if (item.type === "gift" && field === "system.degree") {
+      const isGM = Boolean(game.user?.isGM);
+      const otherGiftsSpent = Array.from(this.document.items ?? [])
+        .filter((i) => i?.type === "gift" && i.id !== item.id)
+        .reduce((sum, g) => sum + Math.max(0, Math.trunc(Number(g.system?.degree ?? RULES.giftDegreeMin) || 0)), 0);
+      const res = enforceGiftDegreePolicy({
+        currentDegree: item._source?.system?.degree ?? item.system?.degree ?? RULES.giftDegreeMin,
+        nextDegree: value,
+        isGM,
+        actorGiftDegreeBudget: this.document.system?.giftDegreeBudget ?? null,
+        otherGiftsSpent
+      });
+      if (!res.allowed) {
+        ui.notifications.warn(
+          game.i18n.format(`ECHOES.Gifts.errors.${res.code}`, {
+            max: RULES.giftDegreeMax,
+            budget: res.budget ?? 0
+          })
+        );
+        el.value = String(res.sanitizedValue);
+        return;
+      }
+      value = res.sanitizedValue;
+    }
+
     await item.update({ [field]: value });
   }
 
@@ -969,27 +1083,73 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       }
     }
 
-    // Política de Nível de Agente: não-GM limitado a 1..10 (preserva >10 do GM se inalterado); GM livre (>= 1)
+    // Política de Orçamento de Graus de Dom (v3.0 M5): exclusivo do GM
+    if ("giftDegreeBudget" in submitData.system) {
+      const sourceBudget = this.document._source.system.giftDegreeBudget;
+      if (!isGM) {
+        submitData.system.giftDegreeBudget = sourceBudget;
+        const parsedBudget = Number(submitData.system.giftDegreeBudget);
+        if (Number.isFinite(parsedBudget) && parsedBudget !== sourceBudget) {
+          ui.notifications.warn(game.i18n.localize("ECHOES.Gifts.errors.degreeBudgetGmOnly"));
+        }
+      } else {
+        const rawBudget = submitData.system.giftDegreeBudget;
+        const parsedBudget = rawBudget === "" || rawBudget === null ? 0 : Number(rawBudget);
+        submitData.system.giftDegreeBudget = Number.isSafeInteger(parsedBudget) && parsedBudget >= 0
+          ? parsedBudget
+          : sourceBudget;
+      }
+    }
+
+    // Política de Nível de Agente (v3.0 M4): exclusivo do GM; não-GM preserva o nível atual
     if ("level" in submitData.system) {
       const parsedLevel = Number(submitData.system.level);
-      if (!Number.isSafeInteger(parsedLevel) || parsedLevel < RULES.agentLevelMin) {
+      if (!isGM) {
         submitData.system.level = sourceLevel;
-      } else if (!isGM && parsedLevel > RULES.agentLevelMax && parsedLevel > sourceLevel) {
+        if (Number.isFinite(parsedLevel) && parsedLevel !== sourceLevel) {
+          ui.notifications.warn(game.i18n.localize("ECHOES.PhaseH.levelGmOnly"));
+        }
+      } else if (!Number.isSafeInteger(parsedLevel) || parsedLevel < RULES.agentLevelMin) {
         submitData.system.level = sourceLevel;
-        ui.notifications.warn(
-          game.i18n.format("ECHOES.PhaseH.levelConventionalCap", { max: RULES.agentLevelMax })
-        );
       } else {
         submitData.system.level = parsedLevel;
       }
     }
 
+    // Política de Vantagem Tática & Chave de Turno (v3.0 M7):
+    // Não-GM não pode elevar Vantagem Tática nem limpar a chave de turno 1/turno.
+    if ("tacticalAnalysisLastTurnKey" in submitData.system && !isGM) {
+      delete submitData.system.tacticalAnalysisLastTurnKey;
+    }
+    if ("tacticalAdvantage" in submitData.system) {
+      const currentTacAdv = Math.max(0, Math.trunc(Number(this.document._source.system.tacticalAdvantage ?? 0) || 0));
+      if (!isGM) {
+        const parsedTac = Number(submitData.system.tacticalAdvantage);
+        if (!Number.isSafeInteger(parsedTac) || parsedTac < 0 || parsedTac > currentTacAdv) {
+          submitData.system.tacticalAdvantage = currentTacAdv;
+          if (Number.isFinite(parsedTac) && parsedTac > currentTacAdv) {
+            ui.notifications.warn(game.i18n.localize("ECHOES.TacticalAnalysis.errors.tacticalAdvantageGmOnly"));
+          }
+        } else {
+          submitData.system.tacticalAdvantage = parsedTac;
+        }
+      } else {
+        const parsedTac = Number(submitData.system.tacticalAdvantage);
+        submitData.system.tacticalAdvantage = Number.isSafeInteger(parsedTac) && parsedTac >= 0
+          ? parsedTac
+          : currentTacAdv;
+      }
+    }
+
     const effectiveLevel = Number(submitData.system.level ?? sourceLevel) || RULES.agentLevelMin;
-    const prog = this.document.system.derived?.progression;
+    const effectiveProg = getAgentLevelBudgets(effectiveLevel, {
+      attributeBudgetOverride: this.document.system.characterCreation.attributeBudgetOverride ?? null,
+      skillBudgetOverride: this.document.system.characterCreation.skillBudgetOverride ?? null
+    });
     const budgets = {
       level: effectiveLevel,
-      attributeBudget: prog?.attributeBudget ?? this.document.system.characterCreation.attributeBudget,
-      skillBudget: prog?.skillBudget ?? this.document.system.characterCreation.skillBudget
+      attributeBudget: effectiveProg.attributeBudget,
+      skillBudget: effectiveProg.skillBudget
     };
 
     const sourceAttrs = this.document._source.system.attributes;
@@ -1085,6 +1245,35 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     openDuelArena();
   }
 
+  static async #onOpenTacticalAnalysis() {
+    if (this.document.limited || !this.isEditable) return;
+    try {
+      await openTacticalAnalysisDialog(this.document);
+    } catch (err) {
+      console.error("Echoes | Erro ao abrir Análise Tática:", err);
+      ui.notifications.error(err.message);
+    }
+  }
+
+  static async #onStepTacticalAdvantage(event, target) {
+    if (!this.isEditable) return;
+    if (!game.user?.isGM) {
+      ui.notifications.warn(game.i18n.localize("ECHOES.TacticalAnalysis.errors.tacticalAdvantageGmOnly"));
+      return;
+    }
+    const delta = Math.trunc(Number(target.dataset.delta) || 0);
+    if (delta === 0) return;
+    const current = Math.max(0, Math.trunc(Number(this.document.system.tacticalAdvantage ?? 0) || 0));
+    const proposed = Math.max(0, current + delta);
+    if (proposed === current) return;
+    await setActorTacticalAdvantageGM(this.document, proposed);
+  }
+
+  static async #onClearTacticalAdvantage() {
+    if (!this.isEditable || !game.user?.isGM) return;
+    await setActorTacticalAdvantageGM(this.document, 0);
+  }
+
   static async #onRollAttribute(event, target) {
     if (this.document.limited) return;
     const attributeId = target.dataset.attribute;
@@ -1149,7 +1338,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
         : `ECHOES.Creation.errors.${res.code}`;
       ui.notifications.warn(
         game.i18n.format(key, {
-          max: isAttr ? RULES.attributeMax : RULES.skillMax,
+          max: res.conventionalMax ?? (isAttr ? RULES.attributeMax : RULES.skillMax),
           budget: isAttr ? attrBudget : skillBudget
         })
       );
@@ -1161,23 +1350,36 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
 
   static async #onStepLevel(event, target) {
     if (!this.isEditable) return;
+    if (!game.user?.isGM) {
+      ui.notifications.warn(game.i18n.localize("ECHOES.PhaseH.levelGmOnly"));
+      return;
+    }
     const delta = Math.trunc(Number(target.dataset.delta) || 0);
     if (delta === 0) return;
 
-    const isGM = Boolean(game.user.isGM);
     const current = Math.max(RULES.agentLevelMin, Math.trunc(Number(this.document.system.level) || RULES.agentLevelMin));
     const proposed = Math.max(RULES.agentLevelMin, current + delta);
     if (proposed === current) return;
 
-    if (!isGM && proposed > RULES.agentLevelMax && proposed > current) {
-      ui.notifications.warn(
-        game.i18n.format("ECHOES.PhaseH.levelConventionalCap", { max: RULES.agentLevelMax })
-      );
+    // Alterar nível NUNCA modifica atributos, skills, PV, PD, Guarda, Sequelas ou Dons já comprados
+    await this.document.update({ "system.level": proposed });
+  }
+
+  static async #onStepGiftDegreeBudget(event, target) {
+    if (!this.isEditable) return;
+    if (!game.user?.isGM) {
+      ui.notifications.warn(game.i18n.localize("ECHOES.Gifts.errors.degreeBudgetGmOnly"));
       return;
     }
+    const delta = Math.trunc(Number(target.dataset.delta) || 0);
+    if (delta === 0) return;
 
-    // Alterar nível NUNCA modifica atributos, skills ou Dons já comprados
-    await this.document.update({ "system.level": proposed });
+    const current = this.document.system?.derived?.giftDegrees?.budget
+      ?? Math.max(0, Math.trunc(Number(this.document.system?.giftDegreeBudget ?? 0) || 0));
+    const proposed = Math.max(0, current + delta);
+    if (proposed === current && this.document.system?.giftDegreeBudget !== null) return;
+
+    await this.document.update({ "system.giftDegreeBudget": proposed });
   }
 
   static async #onSetDetermination(event, target) {

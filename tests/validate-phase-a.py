@@ -95,10 +95,10 @@ def check_system_manifest() -> dict | None:
     else:
         ok("system.json socket === true")
 
-    if manifest.get("initiative") != "2d6 + @initiativeBonus":
+    if manifest.get("initiative") != "2d10 + @initiativeBonus":
         fail(f"Fórmula de iniciativa inesperada: {manifest.get('initiative')!r}")
     else:
-        ok("system.json initiative === '2d6 + @initiativeBonus'")
+        ok("system.json initiative === '2d10 + @initiativeBonus'")
 
     doc_types = manifest.get("documentTypes", {})
     actor_types = set(doc_types.get("Actor", {}).keys())

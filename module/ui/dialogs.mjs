@@ -1,5 +1,10 @@
-import { ATTRIBUTE_IDS, SKILL_IDS, RANGE_BANDS } from "../constants.mjs";
+import { ATTRIBUTE_IDS, SKILL_IDS, RANGE_BANDS, RULES } from "../constants.mjs";
 import { ECHOES_CONFIG } from "../config.mjs";
+import { resolveTacticalAdvantageForRoll } from "../services/calculations.mjs";
+import {
+  isTacticalAnalysisAvailableThisTurn,
+  performTacticalAnalysis
+} from "../services/tactical-analysis.mjs";
 import {
   collectActiveManifestationModifiers,
   evaluateExtraAttackAvailability,
@@ -33,7 +38,7 @@ import {
   sortLocalizedEntries
 } from "../services/rename-sync.mjs";
 
-function getDifficultyOptions(defaultDifficulty = 10) {
+function getDifficultyOptions(defaultDifficulty = RULES.defaultDifficulty) {
   return [
     ...ECHOES_CONFIG.difficulties.map((d) => ({
       value: String(d.value),
@@ -57,19 +62,19 @@ function parseDifficultyFromForm(presetValue, customRaw) {
   if (presetValue === "none") return null;
   if (presetValue === "custom") {
     const parsed = Number(customRaw);
-    return Number.isFinite(parsed) ? Math.trunc(parsed) : 10;
+    return Number.isFinite(parsed) ? Math.trunc(parsed) : RULES.defaultDifficulty;
   }
   const parsed = Number(presetValue);
-  return Number.isFinite(parsed) ? Math.trunc(parsed) : 10;
+  return Number.isFinite(parsed) ? Math.trunc(parsed) : RULES.defaultDifficulty;
 }
 
 /**
- * Abre dialog v14 (DialogV2) para teste 2d6 de Personagem Jogador,
+ * Abre dialog v14 (DialogV2) para teste 2d10 de Personagem Jogador,
  * com prévia ao vivo da fórmula e inspeção de Manifestações aplicáveis.
  */
 export async function openCharacterCheckDialog(
   actor,
-  { attributeId = null, skillId = null, difficulty = 10 } = {}
+  { attributeId = null, skillId = null, difficulty = RULES.defaultDifficulty } = {}
 ) {
   if (!actor || actor.type !== "character") return null;
 
@@ -109,6 +114,10 @@ export async function openCharacterCheckDialog(
     })
   );
 
+  const tacticalAdvantageBonus = resolveTacticalAdvantageForRoll({
+    requested: true,
+    available: actor.system?.tacticalAdvantage ?? 0
+  }).bonus;
   const content = await foundry.applications.handlebars.renderTemplate(
     "systems/echoes/templates/dialogs/roll-test.hbs",
     {
@@ -117,11 +126,13 @@ export async function openCharacterCheckDialog(
       attributeOptions,
       skillOptions,
       difficultyOptions: getDifficultyOptions(difficulty),
-      customDifficulty: 10,
+      customDifficulty: RULES.defaultDifficulty,
       hasConsequencePenalty: woundData.penalty < 0,
       consequencePenalty: woundData.penalty,
       consequenceAutoChecked: woundData.autoRecommended,
       consequenceSources: woundData.sources,
+      hasTacticalAdvantage: tacticalAdvantageBonus > 0,
+      tacticalAdvantageBonus,
       appliedModifiers: initialMods.applied,
       suppressedModifiers: initialMods.suppressed,
       initialPreview: buildCheckFormula([
@@ -153,6 +164,7 @@ export async function openCharacterCheckDialog(
       const sitEl = root.querySelector('[name="situationalBonus"]');
       const woundEl = root.querySelector('[name="applyConsequencePenalty"]');
       const includeManEl = root.querySelector('[name="includeManifestations"]');
+      const tacAdvEl = root.querySelector('[name="useTacticalAdvantage"]');
       const previewEl = root.querySelector("[data-roll-preview]");
       const totalModEl = root.querySelector("[data-roll-total-mod]");
       const modsListEl = root.querySelector("[data-manifestations-list]");
@@ -178,6 +190,7 @@ export async function openCharacterCheckDialog(
           woundEl.checked = Boolean(curWound.autoRecommended);
         }
         const woundPen = woundEl?.checked ? curWound.penalty : 0;
+        const tacAdvApplied = tacAdvEl?.checked ? tacticalAdvantageBonus : 0;
 
         const useMan = includeManEl ? includeManEl.checked : true;
         const stacked = useMan
@@ -211,16 +224,16 @@ export async function openCharacterCheckDialog(
           }
         }
 
-        const totalBonus = attrVal + skillVal + stacked.total + woundPen + sitVal;
+        const totalBonus = attrVal + skillVal + stacked.total + woundPen + tacAdvApplied + sitVal;
         if (previewEl) {
-          previewEl.textContent = buildCheckFormula([attrVal, skillVal, stacked.total, woundPen, sitVal]);
+          previewEl.textContent = buildCheckFormula([attrVal, skillVal, stacked.total, woundPen, tacAdvApplied, sitVal]);
         }
         if (totalModEl) {
-          totalModEl.textContent = `2d6 ${formatSigned(totalBonus)}`;
+          totalModEl.textContent = `${RULES.resolutionDice} ${formatSigned(totalBonus)}`;
         }
       };
 
-      for (const el of [attrEl, skillEl, diffEl, sitEl, woundEl, includeManEl]) {
+      for (const el of [attrEl, skillEl, diffEl, sitEl, woundEl, includeManEl, tacAdvEl]) {
         el?.addEventListener("change", updatePreview);
         el?.addEventListener("input", updatePreview);
       }
@@ -253,6 +266,7 @@ export async function openCharacterCheckDialog(
             situationalBonus: Number.isFinite(rawSit) ? Math.max(-20, Math.min(20, Math.trunc(rawSit))) : 0,
             applyConsequencePenalty: fd.get("applyConsequencePenalty") === "on",
             includeManifestations: fd.get("includeManifestations") === "on",
+            useTacticalAdvantage: fd.get("useTacticalAdvantage") === "on",
             messageMode: getCurrentMessageMode()
           };
         }
@@ -270,11 +284,11 @@ export async function openCharacterCheckDialog(
 }
 
 /**
- * Abre dialog v14 (DialogV2) para teste notável de NPC (`2d6 + bonusPronto + mods`).
+ * Abre dialog v14 (DialogV2) para teste notável de NPC (`2d10 + bonusPronto + mods`).
  */
 export async function openNpcCheckDialog(
   actor,
-  { label = "", bonus = 0, difficulty = 10 } = {}
+  { label = "", bonus = 0, difficulty = RULES.defaultDifficulty } = {}
 ) {
   if (!actor || actor.type !== "npc") return null;
 
@@ -288,7 +302,7 @@ export async function openNpcCheckDialog(
       npcFlatBonus: flatBonus,
       npcFlatBonusSigned: formatSigned(flatBonus),
       difficultyOptions: getDifficultyOptions(difficulty),
-      customDifficulty: 10,
+      customDifficulty: RULES.defaultDifficulty,
       initialPreview: buildCheckFormula([flatBonus])
     }
   );
@@ -321,7 +335,7 @@ export async function openNpcCheckDialog(
           previewEl.textContent = buildCheckFormula([flatBonus, sitVal]);
         }
         if (totalModEl) {
-          totalModEl.textContent = `2d6 ${formatSigned(flatBonus + sitVal)}`;
+          totalModEl.textContent = `${RULES.resolutionDice} ${formatSigned(flatBonus + sitVal)}`;
         }
       };
 
@@ -499,6 +513,12 @@ export async function openAttackDialog(
     gmAllowStack: Boolean(mod.gmAllowStack)
   }));
 
+  const tacticalAdvantageBonus = actor.type === "character"
+    ? resolveTacticalAdvantageForRoll({
+        requested: true,
+        available: actor.system?.tacticalAdvantage ?? 0
+      }).bonus
+    : 0;
   const content = await foundry.applications.handlebars.renderTemplate(
     "systems/echoes/templates/dialogs/attack.hbs",
     {
@@ -515,6 +535,8 @@ export async function openAttackDialog(
       canUseExtraAttack: extraAttackEval.available,
       extraAttackStatusLabel,
       extraAttackContextBlocked: extraAttackEval.reason === "blockedContext",
+      hasTacticalAdvantage: tacticalAdvantageBonus > 0,
+      tacticalAdvantageBonus,
       attackManifestations,
       targetOptions,
       rangeOptions,
@@ -559,6 +581,7 @@ export async function openAttackDialog(
       const surpriseEl = root.querySelector('[name="surprise"]');
       const sitAtkEl = root.querySelector('[name="situationalAttackBonus"]');
       const sitDmgEl = root.querySelector('[name="situationalDamageBonus"]');
+      const tacAdvEl = root.querySelector('[name="useTacticalAdvantage"]');
       const manCheckEls = Array.from(root.querySelectorAll('input[name="attackManifestationIds"]'));
       const manStackNoteEl = root.querySelector("[data-attack-man-stack-note]");
       const warningWrap = root.querySelector("[data-range-warning]");
@@ -585,6 +608,7 @@ export async function openAttackDialog(
         const sitAtk = Math.trunc(Number(sitAtkEl?.value) || 0);
         const sitDmg = Math.trunc(Number(sitDmgEl?.value) || 0);
         const surpriseAtkBonus = surpriseEl?.checked ? 4 : 0;
+        const tacAdvApplied = tacAdvEl?.checked ? tacticalAdvantageBonus : 0;
         const selectedManIds = manCheckEls.filter((el) => el.checked).map((el) => el.value);
         const resolvedManMods = resolveWeaponAttackManifestationModifiers(actor, weapon, {
           selectedManifestationIds: selectedManIds
@@ -614,6 +638,7 @@ export async function openAttackDialog(
               flank,
               surpriseAtkBonus,
               recklessAtkBonus,
+              tacAdvApplied,
               resolvedManMods.total,
               sitAtk
             ]);
@@ -680,7 +705,7 @@ export async function openAttackDialog(
         }
       });
 
-      for (const el of [targetEl, rangeEl, gmOverrideEl, engagedEl, recklessEl, extraAttackEl, gmExtraOverrideEl, armorAppEl, flankEl, surpriseEl, sitAtkEl, sitDmgEl, ...manCheckEls]) {
+      for (const el of [targetEl, rangeEl, gmOverrideEl, engagedEl, recklessEl, extraAttackEl, gmExtraOverrideEl, armorAppEl, flankEl, surpriseEl, sitAtkEl, sitDmgEl, tacAdvEl, ...manCheckEls]) {
         el?.addEventListener("change", updatePreview);
         el?.addEventListener("input", updatePreview);
       }
@@ -736,6 +761,7 @@ export async function openAttackDialog(
             situationalAttackBonus: Math.trunc(Number(fd.get("situationalAttackBonus") ?? 0)),
             situationalDamageBonus: Math.trunc(Number(fd.get("situationalDamageBonus") ?? 0)),
             selectedManifestationIds: fd.getAll("attackManifestationIds").map(String).filter(Boolean),
+            useTacticalAdvantage: fd.get("useTacticalAdvantage") === "on",
             messageMode: getCurrentMessageMode()
           };
         }
@@ -824,4 +850,257 @@ export async function openManualDamageDialog(actor, weapon) {
 
   if (!result) return null;
   return rollWeaponDamageManual(actor, weapon, result);
+}
+
+/**
+ * Abre dialog v14 (DialogV2) para realizar Análise Tática (Echoes v3.0 M7).
+ * Ação Livre · 1 PD · 1x por turno em combate (fora de combate requer GM).
+ * Vantagem Tática nunca é incluída na fórmula da Análise Tática.
+ */
+export async function openTacticalAnalysisDialog(
+  actor,
+  { skillId = "investigation", difficulty = RULES.defaultDifficulty } = {}
+) {
+  if (!actor || actor.type !== "character") return null;
+
+  const defaultSkill = SKILL_IDS.includes(skillId) ? skillId : "investigation";
+  const items = Array.from(actor.items ?? []);
+  const intellectValue = Number(actor.system?.attributes?.intellect) || 0;
+
+  const skillOptions = sortLocalizedEntries(
+    SKILL_IDS.map((id) => ({
+      id,
+      label: game.i18n.localize(`ECHOES.Skills.${id}`),
+      value: Number(actor.system?.skills?.[id]) || 0,
+      selected: id === defaultSkill
+    }))
+  );
+
+  // Beneficiários elegíveis: próprio analista + aliados PCs da cena / pasta
+  const beneficiaryLookup = new Map();
+  const selfUuid = String(actor.uuid || actor.id);
+  beneficiaryLookup.set(selfUuid, actor);
+
+  const allyEntries = [];
+  const registerAlly = (candidate) => {
+    if (!candidate || candidate.type !== "character") return;
+    const key = String(candidate.uuid || candidate.id);
+    if (!key || key === selfUuid || beneficiaryLookup.has(key)) return;
+    beneficiaryLookup.set(key, candidate);
+    allyEntries.push({
+      uuid: key,
+      label: resolveLiveDisplayName({ actor: candidate, token: candidate.token }),
+      selected: false
+    });
+  };
+
+  for (const tok of globalThis.canvas?.tokens?.placeables ?? []) {
+    if (tok?.actor) registerAlly(tok.actor);
+  }
+  for (const act of globalThis.game?.actors?.contents ?? globalThis.game?.actors ?? []) {
+    registerAlly(act);
+  }
+
+  const beneficiaryOptions = [
+    {
+      uuid: selfUuid,
+      label: `${resolveLiveDisplayName({ actor, token: actor.token })} (${game.i18n.localize("ECHOES.TacticalAnalysis.selfLabel")})`,
+      selected: true
+    },
+    ...sortLocalizedEntries(allyEntries)
+  ];
+
+  const activeSequelas = Array.isArray(actor.system?.sequelas)
+    ? actor.system.sequelas.filter((s) => s && s.active !== false)
+    : [];
+  const woundData = activeSequelas.length > 0
+    ? getConsequencePenalty(activeSequelas, defaultSkill, { attributeId: "intellect" })
+    : getConsequencePenalty(actor.system?.wounds, defaultSkill, { attributeId: "intellect" });
+
+  const initialMods = resolveStackedModifiers(
+    collectActiveManifestationModifiers(items, {
+      effectTypes: ["testBonus", "effectiveAttribute"],
+      attributeId: "intellect",
+      skillId: defaultSkill
+    })
+  );
+
+  const pdCurrent = Math.max(0, Math.trunc(Number(actor.system?.determination?.value ?? 0)));
+  const pdMax = Math.max(1, Math.trunc(Number(actor.system?.determination?.max ?? RULES.determinationMax)));
+  const turnState = isTacticalAnalysisAvailableThisTurn({
+    actor,
+    combat: globalThis.game?.combat ?? null
+  });
+
+  let statusWarning = "";
+  if (pdCurrent < RULES.tacticalAnalysisPdCost) {
+    statusWarning = game.i18n.localize("ECHOES.TacticalAnalysis.errors.insufficientPd");
+  } else if (turnState.inCombat && turnState.usedThisTurn) {
+    statusWarning = game.i18n.localize("ECHOES.TacticalAnalysis.errors.alreadyUsedThisTurn");
+  } else if (!turnState.inCombat && !game.user?.isGM) {
+    statusWarning = game.i18n.localize("ECHOES.TacticalAnalysis.outOfCombatGmNotice");
+  }
+
+  const initialSkillVal = Number(actor.system?.skills?.[defaultSkill]) || 0;
+  const initialWoundPen = woundData.autoRecommended ? woundData.penalty : 0;
+  const initialTotal = intellectValue + initialSkillVal + initialMods.total + initialWoundPen;
+
+  const content = await foundry.applications.handlebars.renderTemplate(
+    "systems/echoes/templates/dialogs/tactical-analysis.hbs",
+    {
+      actorName: resolveLiveDisplayName({ actor, token: actor.token }),
+      intellectLabel: game.i18n.localize("ECHOES.Attributes.intellect.short"),
+      intellectValue,
+      pdCost: RULES.tacticalAnalysisPdCost,
+      pdCurrent,
+      pdMax,
+      statusWarning,
+      skillOptions,
+      beneficiaryOptions,
+      difficultyOptions: getDifficultyOptions(difficulty),
+      customDifficulty: RULES.defaultDifficulty,
+      hasConsequencePenalty: woundData.penalty < 0,
+      consequencePenalty: woundData.penalty,
+      consequenceAutoChecked: woundData.autoRecommended,
+      appliedModifiers: initialMods.applied,
+      initialPreview: buildCheckFormula([
+        intellectValue,
+        initialSkillVal,
+        initialMods.total,
+        initialWoundPen
+      ]),
+      initialTotalLabel: `${RULES.resolutionDice} ${formatSigned(initialTotal)}`
+    }
+  );
+
+  const formResult = await foundry.applications.api.DialogV2.wait({
+    classes: ["echoes-sheet", "echoes-dialog"],
+    window: {
+      title: `${game.i18n.localize("ECHOES.TacticalAnalysis.dialogTitle")} — ${resolveLiveDisplayName({ actor, token: actor.token })}`
+    },
+    position: { width: 470 },
+    content,
+    rejectClose: false,
+    render: (event, dialog) => {
+      const root = dialog?.element ?? dialog;
+      if (!root?.querySelector) return;
+
+      const skillEl = root.querySelector('[name="skillId"]');
+      const diffEl = root.querySelector('[name="difficultyPreset"]');
+      const customWrap = root.querySelector("[data-custom-difficulty-wrap]");
+      const sitEl = root.querySelector('[name="situationalBonus"]');
+      const woundEl = root.querySelector('[name="applyConsequencePenalty"]');
+      const includeManEl = root.querySelector('[name="includeManifestations"]');
+      const previewEl = root.querySelector("[data-tactical-preview]");
+      const totalModEl = root.querySelector("[data-tactical-total-mod]");
+      const modsListEl = root.querySelector("[data-manifestations-list]");
+
+      let userToggledWound = false;
+      woundEl?.addEventListener("change", () => {
+        userToggledWound = true;
+      });
+
+      const updatePreview = () => {
+        const curSkill = skillEl?.value || defaultSkill;
+        const skillVal = Number(actor.system?.skills?.[curSkill]) || 0;
+        const sitVal = Math.max(-20, Math.min(20, Math.trunc(Number(sitEl?.value) || 0)));
+
+        const curWound = getConsequencePenalty(
+          activeSequelas.length > 0 ? activeSequelas : actor.system?.wounds,
+          curSkill,
+          { attributeId: "intellect" }
+        );
+        if (woundEl && !userToggledWound) {
+          woundEl.checked = Boolean(curWound.autoRecommended);
+        }
+        const woundPen = woundEl?.checked ? curWound.penalty : 0;
+
+        const useMan = includeManEl ? includeManEl.checked : true;
+        const stacked = useMan
+          ? resolveStackedModifiers(
+              collectActiveManifestationModifiers(items, {
+                effectTypes: ["testBonus", "effectiveAttribute"],
+                attributeId: "intellect",
+                skillId: curSkill
+              })
+            )
+          : { total: 0, applied: [], suppressed: [] };
+
+        if (customWrap && diffEl) {
+          customWrap.hidden = diffEl.value !== "custom";
+        }
+
+        if (modsListEl) {
+          modsListEl.replaceChildren();
+          if (stacked.applied.length === 0) {
+            const emptyNote = document.createElement("span");
+            emptyNote.className = "echoes-muted-note";
+            emptyNote.textContent = game.i18n.localize("ECHOES.Rolls.noActiveManifestations");
+            modsListEl.append(emptyNote);
+          } else {
+            for (const m of stacked.applied) {
+              const badge = document.createElement("span");
+              badge.className = "echoes-badge";
+              badge.textContent = `${m.label} (${formatSigned(m.value)})`;
+              modsListEl.append(badge);
+            }
+          }
+        }
+
+        const totalBonus = intellectValue + skillVal + stacked.total + woundPen + sitVal;
+        if (previewEl) {
+          previewEl.textContent = buildCheckFormula([intellectValue, skillVal, stacked.total, woundPen, sitVal]);
+        }
+        if (totalModEl) {
+          totalModEl.textContent = `${RULES.resolutionDice} ${formatSigned(totalBonus)}`;
+        }
+      };
+
+      for (const el of [skillEl, diffEl, sitEl, woundEl, includeManEl]) {
+        el?.addEventListener("change", updatePreview);
+        el?.addEventListener("input", updatePreview);
+      }
+      updatePreview();
+
+      bindDialogRenameHooks(dialog, ({ actor: changedActor, token: changedToken }) => {
+        if (changedActor?.id !== actor.id && changedToken?.actorId !== actor.id) return;
+        const titleEl = root.querySelector(".window-title");
+        if (titleEl) {
+          titleEl.textContent = `${game.i18n.localize("ECHOES.TacticalAnalysis.dialogTitle")} — ${resolveLiveDisplayName({ actor, token: actor.token })}`;
+        }
+      });
+    },
+    buttons: [
+      {
+        action: "analyze",
+        label: game.i18n.localize("ECHOES.TacticalAnalysis.confirmButton"),
+        icon: "fa-solid fa-crosshairs",
+        default: true,
+        callback: (event, button, dialog) => {
+          const form = button.form ?? dialog.element.querySelector("form");
+          if (!form) return null;
+          const fd = new FormData(form);
+          const rawSit = Number(fd.get("situationalBonus") ?? 0);
+          const benKey = String(fd.get("beneficiaryActorUuid") || selfUuid);
+          return {
+            beneficiaryActor: beneficiaryLookup.get(benKey) ?? actor,
+            skillId: String(fd.get("skillId") || defaultSkill),
+            difficulty: parseDifficultyFromForm(fd.get("difficultyPreset"), fd.get("customDifficulty")),
+            situationalBonus: Number.isFinite(rawSit) ? Math.max(-20, Math.min(20, Math.trunc(rawSit))) : 0,
+            applyConsequencePenalty: fd.get("applyConsequencePenalty") === "on",
+            includeManifestations: fd.get("includeManifestations") === "on",
+            messageMode: getCurrentMessageMode()
+          };
+        }
+      },
+      {
+        action: "cancel",
+        label: game.i18n.localize("ECHOES.Common.cancel"),
+        callback: () => null
+      }
+    ]
+  });
+
+  if (!formResult) return null;
+  return performTacticalAnalysis(actor, formResult);
 }

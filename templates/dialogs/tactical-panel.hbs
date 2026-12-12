@@ -1,4 +1,19 @@
 <div class="echoes-tactical-scroll" data-testid="tactical-panel-body">
+  {{#if isGM}}
+    <div class="echoes-card echoes-tactical-summary-bar" data-testid="tactical-gm-scene-bar">
+      <span class="echoes-item-meta">{{localize "ECHOES.TacticalAnalysis.sceneEndHint"}}</span>
+      <button
+        type="button"
+        class="echoes-btn echoes-btn-ghost echoes-btn-xs"
+        data-action="clearSceneTacticalAdvantages"
+        data-testid="tactical-clear-scene-vt"
+      >
+        <i class="fa-solid fa-eraser" aria-hidden="true"></i>
+        {{localize "ECHOES.TacticalAnalysis.clearSceneButton"}}
+      </button>
+    </div>
+  {{/if}}
+
   {{#unless hasCombat}}
     <div class="echoes-card echoes-empty-card">
       <p>{{localize "ECHOES.PhaseF.noActiveCombat"}}</p>

@@ -225,7 +225,7 @@ describe("Bloco A — Amplificar Teste em Armas e Bônus de Ataque Individual", 
     expect(computeWeaponPreview(pc, baseWeapon)).toMatchObject({
       weaponAttackBonus: 0,
       attackBonus: 5,
-      attackFormula: "2d6 + 5",
+      attackFormula: "2d10 + 5",
       damagePreview: "2d6 + 1",
       effectiveLethality: 4
     });
@@ -234,7 +234,7 @@ describe("Bloco A — Amplificar Teste em Armas e Bônus de Ataque Individual", 
     expect(computeWeaponPreview(pc, posWeapon)).toMatchObject({
       weaponAttackBonus: 2,
       attackBonus: 7,
-      attackFormula: "2d6 + 7",
+      attackFormula: "2d10 + 7",
       damagePreview: "2d6 + 1",
       effectiveLethality: 4
     });
@@ -243,7 +243,7 @@ describe("Bloco A — Amplificar Teste em Armas e Bônus de Ataque Individual", 
     expect(computeWeaponPreview(pc, negWeapon)).toMatchObject({
       weaponAttackBonus: -2,
       attackBonus: 3,
-      attackFormula: "2d6 + 3",
+      attackFormula: "2d10 + 3",
       damagePreview: "2d6 + 1",
       effectiveLethality: 4
     });
@@ -256,7 +256,7 @@ describe("Bloco A — Amplificar Teste em Armas e Bônus de Ataque Individual", 
     expect(computeWeaponPreview(npc, { type: "weapon", system: { attackBonus: 4, damageFormula: "1d8", flatDamageBonus: 0, lethality: 5 } })).toMatchObject({
       weaponAttackBonus: 4,
       attackBonus: 4,
-      attackFormula: "2d6 + 4"
+      attackFormula: "2d10 + 4"
     });
 
     // Rerrolagem de ataque (PD) preserva fórmula e breakdown originais (com Bônus de Ataque e Amplificar Teste)

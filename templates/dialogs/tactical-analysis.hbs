@@ -1,0 +1,97 @@
+<div class="echoes-dialog-form echoes-tactical-analysis-dialog" data-testid="tactical-analysis-dialog">
+  <div class="echoes-dialog-actor-banner">
+    <span class="echoes-dossier-tag">{{localize "ECHOES.TacticalAnalysis.dialogTag"}}</span>
+    <strong>{{actorName}}</strong>
+    <span class="echoes-badge">{{intellectLabel}}: {{intellectValue}}</span>
+    <span class="echoes-badge">{{localize "ECHOES.TacticalAnalysis.pdCostBadge" cost=pdCost current=pdCurrent max=pdMax}}</span>
+  </div>
+
+  {{#if statusWarning}}
+    <div class="echoes-card echoes-drift-alert" data-testid="tactical-analysis-warning">
+      <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+      <span>{{statusWarning}}</span>
+    </div>
+  {{/if}}
+
+  <div class="echoes-form-grid echoes-cols-2">
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.TacticalAnalysis.skillLabel"}}</span>
+      <select name="skillId" data-testid="tactical-analysis-skill">
+        {{#each skillOptions as |sk|}}
+          <option value="{{sk.id}}" {{#if sk.selected}}selected{{/if}}>{{sk.label}} ({{sk.value}})</option>
+        {{/each}}
+      </select>
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.TacticalAnalysis.beneficiaryLabel"}}</span>
+      <select name="beneficiaryActorUuid" data-testid="tactical-analysis-beneficiary">
+        {{#each beneficiaryOptions as |ben|}}
+          <option value="{{ben.uuid}}" {{#if ben.selected}}selected{{/if}}>{{ben.label}}</option>
+        {{/each}}
+      </select>
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Rolls.difficulty"}}</span>
+      <select name="difficultyPreset" data-testid="tactical-analysis-difficulty">
+        {{#each difficultyOptions as |diff|}}
+          <option value="{{diff.value}}" {{#if diff.selected}}selected{{/if}}>{{diff.label}}</option>
+        {{/each}}
+      </select>
+    </label>
+
+    <label class="echoes-field">
+      <span>{{localize "ECHOES.Rolls.situationalBonus"}}</span>
+      <input type="number" name="situationalBonus" value="0" min="-20" max="20" step="1" />
+    </label>
+  </div>
+
+  <div class="echoes-field" data-custom-difficulty-wrap hidden>
+    <span>{{localize "ECHOES.Rolls.customDifficultyValue"}}</span>
+    <input type="number" name="customDifficulty" value="{{customDifficulty}}" min="1" max="40" step="1" />
+  </div>
+
+  <div class="echoes-card echoes-dialog-mods">
+    <div class="echoes-subsection-head">
+      <span class="echoes-label-caps">{{localize "ECHOES.Rolls.applicableManifestations"}}</span>
+      <label class="echoes-checkbox-inline">
+        <input type="checkbox" name="includeManifestations" checked />
+        <span>{{localize "ECHOES.Rolls.apply"}}</span>
+      </label>
+    </div>
+    <div class="echoes-mods-badges" data-manifestations-list>
+      {{#if appliedModifiers.length}}
+        {{#each appliedModifiers as |mod|}}
+          <span class="echoes-badge">{{mod.label}} ({{echoesSigned mod.value}})</span>
+        {{/each}}
+      {{else}}
+        <span class="echoes-muted-note">{{localize "ECHOES.Rolls.noActiveManifestations"}}</span>
+      {{/if}}
+    </div>
+  </div>
+
+  {{#if hasConsequencePenalty}}
+    <div class="echoes-card echoes-dialog-consequence">
+      <label class="echoes-checkbox-inline">
+        <input type="checkbox" name="applyConsequencePenalty" {{#if consequenceAutoChecked}}checked{{/if}} />
+        <span>
+          {{localize "ECHOES.Rolls.applyConsequencePenalty"}}
+          <strong>({{consequencePenalty}})</strong>
+        </span>
+      </label>
+    </div>
+  {{/if}}
+
+  <div class="echoes-roll-preview-box">
+    <div class="echoes-roll-preview-meta">
+      <span class="echoes-label-caps">{{localize "ECHOES.Rolls.formulaPreview"}}</span>
+      <code data-tactical-preview>{{initialPreview}}</code>
+    </div>
+    <strong class="echoes-roll-preview-total" data-tactical-total-mod>{{initialTotalLabel}}</strong>
+  </div>
+
+  <p class="echoes-muted-note" data-testid="tactical-analysis-rules-hint">
+    {{localize "ECHOES.TacticalAnalysis.dialogRulesHint"}}
+  </p>
+</div>

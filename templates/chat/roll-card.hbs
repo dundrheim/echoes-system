@@ -32,7 +32,7 @@
           {{/each}}
         {{/if}}
       </div>
-      <div class="echoes-chat-total-box {{#if isNaturalFumble}}is-failure{{else if hasDifficulty}}{{#if success}}is-success{{else}}is-failure{{/if}}{{/if}}">
+      <div class="echoes-chat-total-box {{#if isNaturalFumble}}is-failure{{else if isNaturalCrit}}is-success{{else if hasDifficulty}}{{#if success}}is-success{{else}}is-failure{{/if}}{{/if}}">
         <span class="echoes-chat-total-label">{{localize "ECHOES.Rolls.total"}}</span>
         <strong class="echoes-chat-total-value">{{total}}</strong>
       </div>
@@ -41,7 +41,13 @@
     {{#if isNaturalCrit}}
       <div class="echoes-chat-crit-banner is-crit" data-testid="chat-natural-crit-banner">
         <strong>{{localize "ECHOES.V1.naturalCritBadge"}}</strong>
-        <span>+{{critBonusFormula}} (+{{critBonusTotal}})</span>
+        {{#if critBonusFormula}}
+          <span>+{{critBonusFormula}} (+{{critBonusTotal}})</span>
+        {{else if autoSuccessBelowDifficulty}}
+          <span>{{localize "ECHOES.V3.naturalCritBelowDiffHint"}}</span>
+        {{else}}
+          <span>{{localize "ECHOES.V3.naturalCritAutoSuccessHint"}}</span>
+        {{/if}}
       </div>
     {{else if isNaturalFumble}}
       <div class="echoes-chat-crit-banner is-fumble" data-testid="chat-natural-fumble-banner">
@@ -68,6 +74,10 @@
           <span>{{sup.label}} ({{echoesSigned sup.value}})</span>
         {{/each}}
       </p>
+    {{/if}}
+
+    {{#if tacticalAnalysisNote}}
+      <p class="echoes-chat-tactical-note" data-testid="chat-tactical-analysis-note">{{tacticalAnalysisNote}}</p>
     {{/if}}
   </div>
 

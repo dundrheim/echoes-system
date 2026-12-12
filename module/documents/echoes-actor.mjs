@@ -37,6 +37,9 @@ export class EchoesActor extends foundry.documents.Actor {
       if (data.system?.hp?.base === undefined) {
         updates["system.hp.base"] = pvModel.baseAuto;
       }
+      if (data.system?.giftDegreeBudget === undefined) {
+        updates["system.giftDegreeBudget"] = RULES.giftDegreeBudgetDefault;
+      }
     }
 
     if (Object.keys(updates).length > 0) {
@@ -83,13 +86,58 @@ export class EchoesActor extends foundry.documents.Actor {
       }
     }
 
-    // 1. Valida/sanitiza Atributos e Skills ANTES do cálculo/clamp de PV (evita perda colateral em edições rejeitadas)
+    // 1. Valida/sanitiza Nível (exclusivo do GM), Atributos e Skills ANTES do cálculo/clamp de PV
     if (this.type === "character" && changed?.system) {
       const isGM = Boolean(user?.isGM);
+      if ("level" in changed.system) {
+        if (!isGM) {
+          delete changed.system.level;
+        } else {
+          const parsedLvl = Number(changed.system.level);
+          if (!Number.isSafeInteger(parsedLvl) || parsedLvl < RULES.agentLevelMin) {
+            delete changed.system.level;
+          }
+        }
+      }
+
+      if ("giftDegreeBudget" in changed.system) {
+        if (!isGM) {
+          delete changed.system.giftDegreeBudget;
+        } else {
+          const rawBudget = changed.system.giftDegreeBudget;
+          if (rawBudget === "" || rawBudget === null) {
+            changed.system.giftDegreeBudget = RULES.giftDegreeBudgetDefault;
+          } else {
+            const parsedBudget = Number(rawBudget);
+            if (!Number.isSafeInteger(parsedBudget) || parsedBudget < 0) {
+              delete changed.system.giftDegreeBudget;
+            } else {
+              changed.system.giftDegreeBudget = parsedBudget;
+            }
+          }
+        }
+      }
+
+      // Política de Vantagem Tática (v3.0 M7): GM edita qualquer inteiro >= 0; jogador só pode consumir/reduzir
+      if ("tacticalAdvantage" in changed.system) {
+        const curAdv = Math.max(0, Math.trunc(Number(this._source.system?.tacticalAdvantage ?? 0) || 0));
+        const parsedAdv = Number(changed.system.tacticalAdvantage);
+        if (!Number.isSafeInteger(parsedAdv) || parsedAdv < 0) {
+          delete changed.system.tacticalAdvantage;
+        } else if (!isGM && parsedAdv > curAdv) {
+          delete changed.system.tacticalAdvantage;
+        }
+      }
+
+      // Jogador não pode limpar manualmente o registro de turno para burlar o limite 1/turno
+      if ("tacticalAnalysisLastTurnKey" in changed.system && !isGM && !changed.system.tacticalAnalysisLastTurnKey) {
+        delete changed.system.tacticalAnalysisLastTurnKey;
+      }
+
       const creationMode = Boolean(this.system?.characterCreation?.creationMode);
       const prog = this.system?.derived?.progression;
       const budgets = {
-        level: Number(changed.system.level ?? this.system?.level ?? 1) || 1,
+        level: Number(changed.system.level ?? this._source.system?.level ?? RULES.agentLevelMin) || RULES.agentLevelMin,
         attributeBudget: prog?.attributeBudget ?? this.system?.characterCreation?.attributeBudget,
         skillBudget: prog?.skillBudget ?? this.system?.characterCreation?.skillBudget
       };

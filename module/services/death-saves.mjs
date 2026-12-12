@@ -1,7 +1,7 @@
 import { RULES } from "../constants.mjs";
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
 import { serializeRollsForChatUpdate } from "./combat.mjs";
-import { buildCheckFormula, evaluateCheckResult, formatSigned } from "./rolls.mjs";
+import { buildCheckFormula, evaluateCheckResult, evaluateNatural2d10Faces, formatSigned } from "./rolls.mjs";
 import { bindDialogRenameHooks, resolveLiveDisplayName } from "./rename-sync.mjs";
 import { spendDeterminationPoints } from "./determination.mjs";
 import { authorizeQuerySender } from "./query-auth.mjs";
@@ -17,7 +17,7 @@ import { authorizeQuerySender } from "./query-auth.mjs";
  *   - 20 natural: +2 sucessos
  * - 3 falhas -> morto; 3 sucessos -> estabilizado (clamp em 3).
  * - Determinação (1 PD): permite rerrolar o Death Save substituindo o resultado ANTES de gravar marcas.
- * - Medicina para estabilizar: 2d6 + Intelecto + Medicina (ou bônus pronto NPC) contra Dificuldade 13;
+ * - Medicina para estabilizar: 2d10 + Intelecto + Medicina (ou bônus pronto NPC) contra CD 18;
  *   sucesso estabiliza, falha não gera marca automática.
  */
 
@@ -75,9 +75,11 @@ export function applyDeathSaveOutcome(currentSaves = {}, dieResult) {
 
 export function evaluateMedicineStabilize({
   total,
-  difficulty = RULES.medicineStabilizeDifficulty
+  difficulty = RULES.medicineStabilizeDifficulty,
+  isNaturalCrit = false,
+  isNaturalFumble = false
 } = {}) {
-  const check = evaluateCheckResult(total, difficulty);
+  const check = evaluateCheckResult(total, difficulty, { isNaturalCrit, isNaturalFumble });
   return {
     ...check,
     stabilized: Boolean(check.success),
@@ -573,7 +575,7 @@ export function registerDeathSaveCardQuery() {
 }
 
 /**
- * Abre diálogo de Medicina para estabilizar um ator Downed (2d6 + Intelecto + Medicina vs Dif. 13).
+ * Abre diálogo de Medicina para estabilizar um ator Incapacitado (2d10 + Intelecto + Medicina vs CD 18).
  */
 export async function openMedicineStabilizeDialog(patientActor) {
   if (!patientActor) return null;
@@ -630,7 +632,7 @@ export async function openMedicineStabilizeDialog(patientActor) {
 
       <div class="echoes-roll-preview-box">
         <span class="echoes-label-caps">${game.i18n.localize("ECHOES.Rolls.formulaPreview")} (Dif. ${RULES.medicineStabilizeDifficulty})</span>
-        <code data-med-preview>2d6</code>
+        <code data-med-preview>2d10</code>
       </div>
     </div>
   `;
@@ -730,19 +732,24 @@ export async function openMedicineStabilizeDialog(patientActor) {
   const roll = new foundry.dice.Roll(formula);
   await roll.evaluate();
 
-  const evalRes = evaluateMedicineStabilize({ total: roll.total });
-  if (evalRes.stabilized && !patientActor.system?.deathSaves?.dead && (game.user.isGM || patientActor.isOwner)) {
-    await patientActor.update({
-      "system.deathSaves.stabilized": true,
-      "system.downed.active": true
-    });
-  }
-
   const faces = [];
   for (const die of roll.dice ?? []) {
     for (const r of die.results ?? []) {
       if (r.active !== false) faces.push(r.result);
     }
+  }
+
+  const natEval = evaluateNatural2d10Faces(faces);
+  const evalRes = evaluateMedicineStabilize({
+    total: roll.total,
+    isNaturalCrit: natEval.isNaturalCrit,
+    isNaturalFumble: natEval.isNaturalFumble
+  });
+  if (evalRes.stabilized && !patientActor.system?.deathSaves?.dead && (game.user.isGM || patientActor.isOwner)) {
+    await patientActor.update({
+      "system.deathSaves.stabilized": true,
+      "system.downed.active": true
+    });
   }
 
   const contentHtml = await foundry.applications.handlebars.renderTemplate(
@@ -754,6 +761,10 @@ export async function openMedicineStabilizeDialog(patientActor) {
       subtitle: game.i18n.localize("ECHOES.PhaseD.medicineSubtitle"),
       formula,
       faces,
+      naturalSum: natEval.naturalSum,
+      isNaturalCrit: natEval.isNaturalCrit,
+      isNaturalFumble: natEval.isNaturalFumble,
+      autoSuccessBelowDifficulty: evalRes.autoSuccessBelowDifficulty,
       total: roll.total,
       breakdown: [
         { label: game.i18n.localize("ECHOES.Skills.medicine"), signed: formatSigned(result.flatBonus) },
@@ -765,7 +776,8 @@ export async function openMedicineStabilizeDialog(patientActor) {
       difficulty: RULES.medicineStabilizeDifficulty,
       difficultyLabel: game.i18n.localize("ECHOES.Difficulties.hard"),
       success: evalRes.stabilized,
-      shifts: evalRes.shifts
+      shifts: evalRes.shifts,
+      resolutionEngine: RULES.resolutionDice
     }
   );
 
@@ -777,8 +789,14 @@ export async function openMedicineStabilizeDialog(patientActor) {
       flags: {
         echoes: {
           cardType: "medicineStabilize",
+          resolutionEngine: RULES.resolutionDice,
+          rulesVersion: "3.0",
           patientActorId: patientActor.id,
           medicActorId: medicActor?.id ?? null,
+          naturalFaces: natEval.naturalFaces,
+          naturalSum: natEval.naturalSum,
+          isNaturalCrit: natEval.isNaturalCrit,
+          isNaturalFumble: natEval.isNaturalFumble,
           stabilized: evalRes.stabilized,
           total: roll.total
         }

@@ -23,6 +23,7 @@
 | **Echoes v1.0.0-rc.1** | Núcleo de regras Echoes 1.0 (3 PV unificados físico/mental, Limiares Maior/Severa/Ruptura, Sequelas contextuais máx. −2, 31º efeito `increaseMaxHP`, migração não destrutiva + Wizard GM), Guarda Alta universal, Ataque Inconsequente, Críticos Naturais 2d6 (`6,6` / `1,1`), Rerrolar (GM) no chat, Ataque sem alvo com `Rolar dano` diferido, Drag-to-Hotbar de armas, Duelo 10 Momentum (`+1` em 3–4 / `+2` em 5–9) + Tensão `6`/`9` configurável e correção visual do botão Death Save | **Concluída (`v1.0.0-rc.1`)** |
 | **Echoes v1.1.0** | Balanceamento 1.1: Atributos `0–5` (criação N1: 12 pts até rank 4; N10: 18 pts), dificuldades **8 / 11 / 14 / 17 / 20 / 23** e Medicina **Dif. 14**, Defesas fixas (`9 + Atributo`), Limiares com **Resistência derivada `round(Atributo × 0,6)`**, cap de dano por Shifts **+5**, 32º efeito `Ataque Adicional` + 33º efeito `Potencial Ofensivo` (`+1/+2/+3` no cap), Escopeta `3d6+1` com migração segura, Radar Chart pentagonal (`Perfil de Capacidades`), PV Base livre pelo GM, aplicação direta de dano + engrenagem + janela de Sequela e melhorias de Duelos (estilo de ataque e Guia Rápido) | **Release v1.1.0 (Foundry VTT `14.371`)** |
 | **Echoes v2.0.0** | Motor de Dano v2.0: **Limiar de Resistência (LR)** único (`9 + RF/RM + armadura + mods`) com degrau de 3 pontos por PV, **Golpe Debilitante (`2×LR`)** e **Resiliência Sobrenatural** para chefes/criaturas, **5 PV base** para novos PCs (custos `Ampliar Pontos de Vida` `2/5/9 PM`), **Letalidade** individual por arma/ataque + efeito **Ampliar Letalidade** (`+1/+2/+3`), **Arsenal v2.0 (15 armas)** no compêndio oficial e migração idempotente não destrutiva | **Release v2.0.0 (Foundry VTT `14.371`)** |
+| **Echoes v3.0.0** | **Evolution Update (`2d10`)**: motor `2d10` (`19–20` crítico / `2–3` falha crítica), 11 CDs (`8..30`), Defesas `13 + REF/ESP`, dano crítico dobrando apenas dados elegíveis, Duelos `2d10` (Tensão `9`, desempate em 10 Momentum), progressão Níveis `1–10` sem XP, Graus de Dom `1–10` + orçamento compartilhado + `Treinamento Extraordinário` (CBQ), Iniciativa `REF + INT`, Competências Passivas (`Traquejo`/`Erudição`/`Atenção`), Análise Tática & Vantagem Tática (`+2`/`+3`) e migração idempotente `v2 → v3` (`SCHEMA_VERSION = 6`) | **Checkpoint local v3.0.0 (Foundry VTT `14.371`)** |
 
 ---
 
@@ -46,7 +47,7 @@
 https://github.com/dundrheim/echoes-system/releases/latest/download/system.json
 ```
 
-3. Clique em **Install** *(baixa automaticamente a release mais recente publicada com `system.json` e `echoes-v1.1.0.zip`)*.
+3. Clique em **Install** para instalar a versão publicada indicada pelo manifesto.
 4. Em **Game Worlds → Create World**, selecione **Echoes** como sistema e inicie o mundo.
 
 ### Opção 2 — Link simbólico (recomendado para desenvolvimento no Linux/macOS)

@@ -28,19 +28,20 @@ function makeMissedAttackCard(overrides = {}) {
     targetActorId: "npc1",
     targetActorUuid: "Actor.npc1",
     targetTokenUuid: null,
-    attackFormula: "2d6 + 2 + 3",
+    attackFormula: "2d10 + 2 + 3",
+    resolutionEngine: "2d10",
     attackFaces: [1, 2],
     attackTotal: 8,
     hitInfo: {
       hasTarget: true,
       hit: false,
-      targetDefense: 11,
+      targetDefense: 15,
       shifts: 0,
       shiftDamageBonus: 0,
       effectiveLethality: 3,
       isNaturalFumble: false
     },
-    targetDefenseInfo: { total: 11, base: 11, armorBonus: 0, manifestationBonus: 0, isOverridden: false },
+    targetDefenseInfo: { total: 15, base: 15, armorBonus: 0, manifestationBonus: 0, isOverridden: false },
     isNaturalCrit: false,
     isNaturalFumble: false,
     critBonusFormula: null,
@@ -107,42 +108,44 @@ describe("Hotfix — Botão 'Rerrolar (1 PD)' em Card de Ataque Errado", () => {
     expect(evaluateAttackPdRerollEligibility({ attackerActor: pcWithPd, hitInfo: landedHit }).reason).toBe("notMissed");
   });
 
-  it("2. consome 1 PD via determination.mjs, marca pdUsed=true e recalcula transição Erro -> Acerto (Shifts, Letalidade, Crítico 6,6 e dano)", () => {
+  it("2. consome 1 PD via determination.mjs, marca pdUsed=true e recalcula transição Erro -> Acerto (Shifts, Letalidade, Crítico 19–20 e dano dobrado)", () => {
     const spend = spendDeterminationPoints(2, 1);
     expect(spend).toEqual({ allowed: true, previous: 2, next: 1, spent: 1, reason: null });
 
     const card = makeMissedAttackCard({ effectiveLethality: 3, weaponFlatDamageBonus: 1, damageModsTotal: 1 });
-    const target = makeTargetActor({ guardHigh: true, lr: 10, defense: 11, hp: 5 });
+    const target = makeTargetActor({ guardHigh: true, lr: 10, defense: 15, hp: 5 });
 
-    // Nova rolagem 6,6 (+5 mods = 17 vs Defesa 11 => 6 Shifts reais, limitados pela Letalidade 3 => +3 no dano; +4 do dado crítico)
+    // Nova rolagem 9,10 (soma 19 + 5 mods = 24 vs Defesa 15 => 9 Shifts reais, limitados pela Letalidade 3 => +3 no dano; dados dobrados 4d6 = 12)
     const res = computeAttackPdRerollCardState({
       card,
-      newAttackTotal: 17,
-      newAttackFaces: [6, 6],
+      newAttackTotal: 24,
+      newAttackFaces: [9, 10],
       targetActor: target,
-      damageRollTotal: 8,
-      damageFaces: [5, 3],
-      critDamageTotal: 4,
-      critDamageFaces: [4],
-      bonusDice: 1
+      damageRollTotal: 12,
+      damageFaces: [4, 3, 2, 3],
+      damageFormulaUsed: "4d6",
+      isCriticalDamage: true
     });
 
     expect(res.card.pdUsed).toBe(true);
     expect(res.card.pdRerolled).toBe(true);
     expect(res.hitInfo.hit).toBe(true);
-    expect(res.hitInfo.shifts).toBe(6);
+    expect(res.hitInfo.shifts).toBe(9);
     expect(res.hitInfo.shiftDamageBonus).toBe(3); // limitado pela Letalidade 3
     expect(res.natEval.isNaturalCrit).toBe(true);
+    expect(res.card.isCriticalDamage).toBe(true);
+    expect(res.card.damageFormula).toBe("4d6");
+    expect(res.card.weaponDamageFormula).toBe("2d6");
     expect(res.card.hasDamage).toBe(true);
     expect(res.card.damageState).toBe("damageRolled");
-    // Dano = 8 (dados) + 1 (flat) + 1 (Dom) + 3 (shifts capped) + 4 (crit) = 17 (LR 10 -> 1 + floor(7/3) = 3 PV)
+    // Dano = 12 (dados dobrados) + 1 (flat não dobra) + 1 (Dom não dobra) + 3 (shifts capped) = 17 (LR 10 -> 1 + floor(7/3) = 3 PV)
     expect(res.damageCalc.total).toBe(17);
     expect(res.consequencePreview.pvLossPreview).toBe(3);
     expect(res.resolvedSummary.showApplyButton).toBe(true);
     expect(res.card.canApplyConsequence).toBe(true);
     expect(res.targetGuardOpenOnMiss).toBe(false);
     // Preserva contexto original da arma e alvo
-    expect(res.card.attackFormula).toBe("2d6 + 2 + 3");
+    expect(res.card.attackFormula).toBe("2d10 + 2 + 3");
     expect(res.card.targetActorUuid).toBe("Actor.npc1");
   });
 

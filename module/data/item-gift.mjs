@@ -28,8 +28,7 @@ export class GiftData extends foundry.abstract.TypeDataModel {
         nullable: false,
         integer: true,
         initial: 1,
-        min: RULES.giftDegreeMin,
-        max: RULES.giftDegreeMax
+        min: RULES.giftDegreeMin
       }),
       notes: new fields.StringField({ required: false, blank: true, initial: "" }),
       active: new fields.BooleanField({ required: true, initial: true })

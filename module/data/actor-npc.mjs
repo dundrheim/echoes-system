@@ -54,8 +54,8 @@ export class NpcData extends foundry.abstract.TypeDataModel {
       }),
 
       defenses: new fields.SchemaField({
-        physical: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 9, min: 0 }),
-        mental: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 9, min: 0 })
+        physical: new fields.NumberField({ required: true, nullable: false, integer: true, initial: RULES.defenseBase, min: 0 }),
+        mental: new fields.NumberField({ required: true, nullable: false, integer: true, initial: RULES.defenseBase, min: 0 })
       }),
 
       thresholds: new fields.SchemaField({

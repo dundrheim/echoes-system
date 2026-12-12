@@ -67,8 +67,8 @@ describe("Fase H3 — Duelos: Configurações GM, ExchangeId Idempotente e Hist�
     expect(text).toContain("3+ Momentum (+1 a partir da próxima Troca)");
   });
 
-  it("gera narrativa determinística para empate resolvido por Prioridade e empate puro sem Prioridade", () => {
-    // Empate numérico com Prioridade A
+  it("gera narrativa determinística para empate (+1 ambos), crítico mútuo (+1 ambos) e dupla falha crítica (0 Momentum)", () => {
+    // Empate convencional em 2d10 (mesmo com Prioridade A definida): ambos ganham +1 Momentum!
     const withPrio = createDuelSessionState({
       id: "duel_narr_prio",
       actorAName: "Kira",
@@ -76,45 +76,58 @@ describe("Fase H3 — Duelos: Configurações GM, ExchangeId Idempotente e Hist�
       baseInitiativeA: 12,
       baseInitiativeB: 8
     });
-    const rPrio = resolveDuelExchange(withPrio, {
+    const rTie = resolveDuelExchange(withPrio, {
       stanceA: "defensive",
       bidA: 0,
-      roll2d6A: 7,
-      competencyBonusA: 3, // +1 prio R1 = 11
+      roll2d10A: 9,
+      competencyBonusA: 3, // +1 prio R1 = 13
       stanceB: "defensive",
       bidB: 0,
-      roll2d6B: 8,
-      competencyBonusB: 3 // 11
+      roll2d10B: 10,
+      competencyBonusB: 3 // 13
     });
-    const textPrio = buildExchangeNarrativeSummary(rPrio.result, { nameA: "Kira", nameB: "Nox" });
-    expect(textPrio).toContain("Empate numérico (11 vs 11)");
-    expect(textPrio).toContain("Kira prevalece pela Prioridade");
-    expect(textPrio).toContain("+1 Momentum");
+    const textTie = buildExchangeNarrativeSummary(rTie.result, { nameA: "Kira", nameB: "Nox" });
+    expect(textTie).toContain("Troca 1 empatada (13 vs 13)");
+    expect(textTie).toContain("ambos conquistam +1 Momentum");
+    expect(rTie.state.momentumA).toBe(1);
+    expect(rTie.state.momentumB).toBe(1);
 
-    // Empate puro sem Prioridade
-    const noPrio = createDuelSessionState({
-      id: "duel_narr_tie",
-      actorAName: "Kira",
-      actorBName: "Nox",
-      baseInitiativeA: 10,
-      baseInitiativeB: 10
-    });
-    const rTie = resolveDuelExchange(noPrio, {
+    // Duplo Crítico Natural (19–20 vs 19–20): +1 Momentum para ambos
+    const rDoubleCrit = resolveDuelExchange(withPrio, {
       stanceA: "technical",
       bidA: 0,
-      roll2d6A: 7,
+      roll2d10A: 19,
+      facesA: [10, 9],
       competencyBonusA: 4,
       stanceB: "technical",
       bidB: 0,
-      roll2d6B: 7,
+      roll2d10B: 20,
+      facesB: [10, 10],
       competencyBonusB: 4
     });
-    const textTie = buildExchangeNarrativeSummary(rTie.result, { nameA: "Kira", nameB: "Nox" });
-    expect(textTie).toContain("Troca 1 empatada (11 vs 11)");
-    expect(textTie).toContain("ninguém conquista Momentum");
+    const textDoubleCrit = buildExchangeNarrativeSummary(rDoubleCrit.result, { nameA: "Kira", nameB: "Nox" });
+    expect(textDoubleCrit).toContain("Crítico Natural simultâneo (19–20 vs 19–20");
+    expect(textDoubleCrit).toContain("ambos conquistam +1 Momentum");
+
+    // Dupla Falha Crítica (2–3 vs 2–3, Decisão D4): 0 Momentum concedido
+    const rDoubleFumble = resolveDuelExchange(withPrio, {
+      stanceA: "technical",
+      bidA: 0,
+      roll2d10A: 2,
+      facesA: [1, 1],
+      competencyBonusA: 4,
+      stanceB: "technical",
+      bidB: 0,
+      roll2d10B: 3,
+      facesB: [1, 2],
+      competencyBonusB: 4
+    });
+    const textDoubleFumble = buildExchangeNarrativeSummary(rDoubleFumble.result, { nameA: "Kira", nameB: "Nox" });
+    expect(textDoubleFumble).toContain("Falha Crítica simultânea (2–3 vs 2–3");
+    expect(textDoubleFumble).toContain("0 Momentum concedido");
   });
 
-  it("gera narrativa determinística para Exposição por Tensão 6 e Dupla Exposição", () => {
+  it("gera narrativa determinística para Exposição por Tensão 9 (padrão D8) e Dupla Exposição", () => {
     const base = {
       ...createDuelSessionState({
         id: "duel_narr_exp",
@@ -123,34 +136,34 @@ describe("Fase H3 — Duelos: Configurações GM, ExchangeId Idempotente e Hist�
         baseInitiativeA: 10,
         baseInitiativeB: 9
       }),
-      round: 2,
-      tensionA: 4,
+      round: 5,
+      tensionA: 7,
       tensionB: 2
     };
 
     const singleExp = resolveDuelExchange(base, {
       stanceA: "aggressive",
-      bidA: 1, // 4 + 1 + 1 = 6 (exposto)
-      roll2d6A: 7,
+      bidA: 1, // 7 + 1 + 1 = 9 (exposto)
+      roll2d10A: 11,
       competencyBonusA: 3,
       stanceB: "aggressive",
       bidB: 0, // 2 + 1 = 3
-      roll2d6B: 6,
+      roll2d10B: 9,
       competencyBonusB: 3
     });
     const textExp = buildExchangeNarrativeSummary(singleExp.result, { nameA: "Agente A", nameB: "Agente B" });
-    expect(textExp).toContain("Agente A atingiu Tensão 6 e ficou Exposto");
+    expect(textExp).toContain("Agente A atingiu Tensão 9 e ficou Exposto");
     expect(textExp).toContain("Agente B conquista o Golpe Decisivo");
 
-    const doubleBase = { ...base, tensionA: 4, tensionB: 4 };
+    const doubleBase = { ...base, tensionA: 7, tensionB: 7 };
     const doubleExp = resolveDuelExchange(doubleBase, {
       stanceA: "aggressive",
       bidA: 1,
-      roll2d6A: 9,
+      roll2d10A: 14,
       competencyBonusA: 3,
       stanceB: "defensive",
       bidB: 1,
-      roll2d6B: 6,
+      roll2d10B: 9,
       competencyBonusB: 2
     });
     const textDouble = buildExchangeNarrativeSummary(doubleExp.result, { nameA: "Agente A", nameB: "Agente B" });

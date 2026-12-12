@@ -12,6 +12,12 @@
     <span>{{localize "ECHOES.Gifts.pmSpent"}}: <strong>{{pmSummary.spent}}</strong></span>
     <span>{{localize "ECHOES.Gifts.pmFree"}}: <strong>{{pmSummary.remaining}}</strong></span>
   </div>
+  {{#if pmSummary.overBudget}}
+    <p class="echoes-creation-alerts is-warning" data-testid="gift-sheet-pm-over-alert">
+      <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+      {{localize "ECHOES.Gifts.pmOverBudgetNotice"}}
+    </p>
+  {{/if}}
 
   <div class="echoes-card echoes-form-grid echoes-cols-2">
     <label class="echoes-field">
@@ -24,8 +30,15 @@
     </label>
 
     <label class="echoes-field">
-      <span>{{localize "ECHOES.Gifts.degree"}} (1–5)</span>
-      <input type="number" name="system.degree" value="{{system.degree}}" min="1" max="5" step="1" />
+      <span>{{localize "ECHOES.Gifts.degree"}} (1–{{giftDegreeMax}})</span>
+      <input
+        type="number"
+        name="system.degree"
+        value="{{system.degree}}"
+        min="1"
+        {{#unless isGM}}max="{{degreeInputMax}}"{{/unless}}
+        step="1"
+      />
     </label>
 
     <div class="echoes-field echoes-checkbox-stack echoes-span-2">

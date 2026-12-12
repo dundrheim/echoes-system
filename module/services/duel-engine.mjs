@@ -1,18 +1,215 @@
 import { ATTRIBUTE_IDS, SKILL_IDS, DUEL_STANCES, DUEL_BIDS, RULES } from "../constants.mjs";
 
 /**
- * Engine Pura de Duelos 1.0 (SPEC §16 — sem dependência de API Foundry).
+ * Engine Pura de Duelos 2.0 (v3.0 M3 + D3–D5 + D8 — sem dependência de API Foundry).
  *
  * Invariantes confirmadas:
- * - Momentum 0..5 (5 = vitória; marco 3 concede +2 uma única vez na Troca SEGUINTE).
- * - Tensão 0..6 (+1 natural no início de cada Troca + aposta 0/1/2).
+ * - Rolagens de Duelo em 2d10 (Crítico Natural 19–20; Falha Crítica Natural 2–3).
+ * - Precedência antes da comparação numérica:
+ *   1. Ambos Crítico Natural => +1 Momentum para cada (sem vencedor da troca).
+ *   2. Ambas Falha Crítica => 0 Momentum para ambos (D4).
+ *   3. Crítico Natural unilateral vence convencional ou Falha Crítica (margem >= 1 via D3).
+ *   4. Falha Crítica unilateral perde para convencional (margem >= 1 via D3).
+ *   5. Empate convencional => +1 Momentum para ambos (sem desempate por Prioridade).
+ *   6. Margem convencional: 1..2 => +1 Momentum, 3..4 => +2, 5+ => +3.
+ * - Momentum 0..10 (marcos: 3..4 => +1, 5..9 => +2; nunca acumula para +3).
+ * - 10 Momentum simultâneos iniciam Troca de Desempate em 2d10 (D5), com precedência
+ *   sobre Prioridade e Tensão; repete sem alterar Momentum/Tensão até vitória unilateral.
+ * - Tensão 0..9 por padrão (D8; opção curta 6 ou inteiro positivo customizado pelo Mestre).
  * - Jokenpô: aggressive > technical > defensive > aggressive (+2 vencedor, +0 empate).
  * - Apostas: 0 (+0T/+0Init/+0Roll), 1 (+1T/+1Init/+2Roll), 2 (+2T/+2Init/+4Roll).
- * - Prioridade dá +1 APENAS na 1ª Troca; nas demais serve para desempates.
- * - Margem: 1..2 => +1 Momentum, 3..4 => +2, 5+ => +3; empate => +1 para quem tem Prioridade.
- * - Vitória por 5 Momentum é verificada ANTES de punir Tensão >= 6.
+ * - Prioridade dá +1 APENAS na 1ª Troca; mantém critério de dupla exposição fora do 10 Momentum.
  * - Sem rolagem de dano em Trocas intermediárias; Golpe Decisivo Letal (+2 acerto / +4 dano) ou Não Letal.
  */
+
+export function normalizeDuelTensionLimit(tensionLimit = RULES.duelTensionDefault) {
+  const numeric = Math.trunc(Number(tensionLimit));
+  if (!Number.isFinite(numeric) || numeric < 1) {
+    return RULES.duelTensionDefault;
+  }
+  return numeric;
+}
+
+export function isLegacy2d6DuelState(state) {
+  if (!state || typeof state !== "object") return false;
+  if (state.resolutionEngine === "2d10") return false;
+  if (state.resolutionEngine === "2d6") return true;
+  if (typeof state.rulesVersion === "string" && state.rulesVersion.startsWith("3.")) return false;
+  return Boolean(
+    state.id ||
+    state.actorAUuid ||
+    state.actorBUuid ||
+    (Array.isArray(state.history) && state.history.length > 0)
+  );
+}
+
+function resolveDuelNaturalFlags(faces = [], explicitCrit, explicitFumble) {
+  const validFaces = Array.isArray(faces) && faces.length >= 2
+    ? faces.slice(0, 2).map((n) => Number(n))
+    : [];
+  const hasNumericFaces = validFaces.length === 2
+    && validFaces.every((n) => Number.isInteger(n) && n >= 1 && n <= RULES.resolutionDieFaces);
+  const naturalSum = hasNumericFaces ? validFaces[0] + validFaces[1] : null;
+
+  const isCrit = explicitCrit !== undefined
+    ? Boolean(explicitCrit)
+    : (naturalSum !== null && naturalSum >= RULES.naturalCritMinSum);
+  const isFumble = !isCrit && (explicitFumble !== undefined
+    ? Boolean(explicitFumble)
+    : (naturalSum !== null && naturalSum <= RULES.naturalFumbleMaxSum));
+
+  return { isCrit, isFumble };
+}
+
+/**
+ * Avalia os 9 cruzamentos canônicos 2d10 entre Duelista A e Duelista B (compartilhado por
+ * resolveDuelExchange e resolveDuelTiebreaker).
+ */
+export function evaluateDuelOutcome2d10({
+  totalA = 0,
+  isNaturalCritA = false,
+  isNaturalFumbleA = false,
+  totalB = 0,
+  isNaturalCritB = false,
+  isNaturalFumbleB = false
+} = {}) {
+  const numA = Number(totalA) || 0;
+  const numB = Number(totalB) || 0;
+  const critA = Boolean(isNaturalCritA);
+  const critB = Boolean(isNaturalCritB);
+  const fumbleA = !critA && Boolean(isNaturalFumbleA);
+  const fumbleB = !critB && Boolean(isNaturalFumbleB);
+
+  if (critA && critB) {
+    return {
+      outcome: "doubleCrit",
+      winnerSide: null,
+      margin: 0,
+      momentumGainA: 1,
+      momentumGainB: 1,
+      decidedByCrit: false,
+      decidedByFumble: false,
+      bothGainMomentum: true,
+      isTie: true
+    };
+  }
+
+  if (fumbleA && fumbleB) {
+    return {
+      outcome: "doubleFumble",
+      winnerSide: null,
+      margin: 0,
+      momentumGainA: 0,
+      momentumGainB: 0,
+      decidedByCrit: false,
+      decidedByFumble: false,
+      bothGainMomentum: false,
+      isTie: true
+    };
+  }
+
+  if (critA && !critB) {
+    const margin = Math.max(1, numA - numB);
+    return {
+      outcome: fumbleB ? "critVsFumble" : "critWin",
+      winnerSide: "A",
+      margin,
+      momentumGainA: calculateMomentumGain(margin),
+      momentumGainB: 0,
+      decidedByCrit: true,
+      decidedByFumble: fumbleB,
+      bothGainMomentum: false,
+      isTie: false
+    };
+  }
+
+  if (critB && !critA) {
+    const margin = Math.max(1, numB - numA);
+    return {
+      outcome: fumbleA ? "critVsFumble" : "critWin",
+      winnerSide: "B",
+      margin,
+      momentumGainA: 0,
+      momentumGainB: calculateMomentumGain(margin),
+      decidedByCrit: true,
+      decidedByFumble: fumbleA,
+      bothGainMomentum: false,
+      isTie: false
+    };
+  }
+
+  if (fumbleB && !fumbleA) {
+    const margin = Math.max(1, numA - numB);
+    return {
+      outcome: "fumbleLoss",
+      winnerSide: "A",
+      margin,
+      momentumGainA: calculateMomentumGain(margin),
+      momentumGainB: 0,
+      decidedByCrit: false,
+      decidedByFumble: true,
+      bothGainMomentum: false,
+      isTie: false
+    };
+  }
+
+  if (fumbleA && !fumbleB) {
+    const margin = Math.max(1, numB - numA);
+    return {
+      outcome: "fumbleLoss",
+      winnerSide: "B",
+      margin,
+      momentumGainA: 0,
+      momentumGainB: calculateMomentumGain(margin),
+      decidedByCrit: false,
+      decidedByFumble: true,
+      bothGainMomentum: false,
+      isTie: false
+    };
+  }
+
+  if (numA > numB) {
+    const margin = numA - numB;
+    return {
+      outcome: "marginWin",
+      winnerSide: "A",
+      margin,
+      momentumGainA: calculateMomentumGain(margin),
+      momentumGainB: 0,
+      decidedByCrit: false,
+      decidedByFumble: false,
+      bothGainMomentum: false,
+      isTie: false
+    };
+  }
+
+  if (numB > numA) {
+    const margin = numB - numA;
+    return {
+      outcome: "marginWin",
+      winnerSide: "B",
+      margin,
+      momentumGainA: 0,
+      momentumGainB: calculateMomentumGain(margin),
+      decidedByCrit: false,
+      decidedByFumble: false,
+      bothGainMomentum: false,
+      isTie: false
+    };
+  }
+
+  return {
+    outcome: "tie",
+    winnerSide: null,
+    margin: 0,
+    momentumGainA: 1,
+    momentumGainB: 1,
+    decidedByCrit: false,
+    decidedByFumble: false,
+    bothGainMomentum: true,
+    isTie: true
+  };
+}
 
 export const BID_CONFIG = Object.freeze({
   0: Object.freeze({ id: "prudent", tensionDelta: 0, initBonus: 0, rollBonus: 0 }),
@@ -104,13 +301,13 @@ export function createDuelSessionState({
   const initA = Number(baseInitiativeA) || 0;
   const initB = Number(baseInitiativeB) || 0;
   const initialPriority = initA > initB ? "A" : initB > initA ? "B" : null;
-  const safeTensionLimit = Number(tensionLimit) === RULES.duelTensionExperimental
-    ? RULES.duelTensionExperimental
-    : RULES.duelTensionDefault;
+  const safeTensionLimit = normalizeDuelTensionLimit(tensionLimit);
   const safeMomentumMax = Math.max(1, Math.trunc(Number(momentumMax) || RULES.duelMomentumMax));
 
   return {
     id: id || `duel_${Date.now().toString(36)}`,
+    resolutionEngine: "2d10",
+    rulesVersion: "3.0",
     status: "waiting", // waiting | decisiveStrike | tiebreaker | finished | cancelled
     round: 1,
     momentumMax: safeMomentumMax,
@@ -148,6 +345,9 @@ export function createDuelSessionState({
     winnerSide: null,
     victoryReason: null,
     decisiveMode: null,
+    tiebreakerRound: 0,
+    tiebreakerHistory: [],
+    lastTiebreakerResult: null,
     lastResult: null,
     history: []
   };
@@ -188,7 +388,7 @@ export function validateChoiceSubmission(state, { duelId, round, stateVersion, s
 }
 
 /**
- * Resolve uma Troca completa de Duelo 1.0 de forma 100% pura e determinística (SPEC §16.5).
+ * Resolve uma Troca completa de Duelo 2.0 (2d10, M3 + D3–D5 + D8) de forma 100% pura e determinística.
  * Nunca muta o objeto `state` de entrada.
  */
 export function resolveDuelExchange(
@@ -196,20 +396,20 @@ export function resolveDuelExchange(
   {
     stanceA,
     bidA,
-    roll2d6A,
+    roll2d10A,
+    rollA,
     facesA = [],
     competencyBonusA = 0,
-    critBonusA = 0,
-    isNaturalCritA = false,
-    isNaturalFumbleA = false,
+    isNaturalCritA,
+    isNaturalFumbleA,
     stanceB,
     bidB,
-    roll2d6B,
+    roll2d10B,
+    rollB,
     facesB = [],
     competencyBonusB = 0,
-    critBonusB = 0,
-    isNaturalCritB = false,
-    isNaturalFumbleB = false
+    isNaturalCritB,
+    isNaturalFumbleB
   }
 ) {
   if (!state || state.status !== "waiting") {
@@ -217,14 +417,12 @@ export function resolveDuelExchange(
   }
 
   const momentumMax = Math.max(1, Math.trunc(Number(state.momentumMax) || RULES.duelMomentumMax));
-  const tensionLimit = Number(state.tensionLimit) === RULES.duelTensionExperimental
-    ? RULES.duelTensionExperimental
-    : RULES.duelTensionDefault;
+  const tensionLimit = normalizeDuelTensionLimit(state.tensionLimit);
 
   const bidInfoA = getBidBonuses(bidA);
   const bidInfoB = getBidBonuses(bidB);
 
-  // 1 & 3. Tensão natural (+1 por troca) + Tensão da aposta (respeita snapshot tensionLimit 6 ou 9)
+  // 1 & 3. Tensão natural (+1 por troca) + Tensão da aposta (respeita tensionLimit)
   const rawTensionA = (Number(state.tensionA) || 0) + 1 + bidInfoA.tensionDelta;
   const rawTensionB = (Number(state.tensionB) || 0) + 1 + bidInfoB.tensionDelta;
   const tensionA = Math.min(tensionLimit, rawTensionA);
@@ -243,21 +441,22 @@ export function resolveDuelExchange(
   // 4. Jokenpô
   const jokenpo = evaluateJokenpo(stanceA, stanceB);
 
-  // 5. Rolagem da Troca (Echoes v1.0 — Seção 13):
-  // Bônus progressivo avaliado ANTES da Troca (0..2 => +0, 3..4 => +1, 5..9 => +2; nunca +3!)
-  // + Crítico Natural 6,6 (+1d6/+2d6 na Troca) + Prioridade 1ª Troca (+1)
+  // 5. Rolagem da Troca em 2d10 (críticos naturais não concedem dados adicionais em Duelos)
   const prevMomA = Number(state.momentumA) || 0;
   const prevMomB = Number(state.momentumB) || 0;
   const stageBonusA = getDuelMomentumStageBonus(prevMomA);
   const stageBonusB = getDuelMomentumStageBonus(prevMomB);
   const firstRoundPrioA = state.round === 1 && priority === "A" ? 1 : 0;
   const firstRoundPrioB = state.round === 1 && priority === "B" ? 1 : 0;
-  const safeCritBonusA = isNaturalCritA ? Math.max(0, Number(critBonusA) || 0) : 0;
-  const safeCritBonusB = isNaturalCritB ? Math.max(0, Number(critBonusB) || 0) : 0;
+
+  const diceRollA = Number(roll2d10A ?? rollA) || 0;
+  const diceRollB = Number(roll2d10B ?? rollB) || 0;
+
+  const naturalA = resolveDuelNaturalFlags(facesA, isNaturalCritA, isNaturalFumbleA);
+  const naturalB = resolveDuelNaturalFlags(facesB, isNaturalCritB, isNaturalFumbleB);
 
   const totalA =
-    (Number(roll2d6A) || 0) +
-    safeCritBonusA +
+    diceRollA +
     (Number(competencyBonusA) || 0) +
     bidInfoA.rollBonus +
     jokenpo.bonusA +
@@ -265,49 +464,30 @@ export function resolveDuelExchange(
     firstRoundPrioA;
 
   const totalB =
-    (Number(roll2d6B) || 0) +
-    safeCritBonusB +
+    diceRollB +
     (Number(competencyBonusB) || 0) +
     bidInfoB.rollBonus +
     jokenpo.bonusB +
     stageBonusB +
     firstRoundPrioB;
 
-  // 6 & 7. Comparação e ganho de Momentum (1,1 natural perde automaticamente a Troca, salvo duplo 1,1)
-  let exchangeWinner = null;
-  let margin = 0;
-  let momentumGainA = 0;
-  let momentumGainB = 0;
-  let wonByPriorityTie = false;
-  let decidedByFumble = false;
+  // 6 & 7. Precedência de Críticos 2d10, D3 e D4
+  const resolution = evaluateDuelOutcome2d10({
+    totalA,
+    isNaturalCritA: naturalA.isCrit,
+    isNaturalFumbleA: naturalA.isFumble,
+    totalB,
+    isNaturalCritB: naturalB.isCrit,
+    isNaturalFumbleB: naturalB.isFumble
+  });
 
-  if (isNaturalFumbleA && !isNaturalFumbleB) {
-    exchangeWinner = "B";
-    margin = Math.max(1, totalB - totalA);
-    momentumGainB = calculateMomentumGain(margin);
-    decidedByFumble = true;
-  } else if (isNaturalFumbleB && !isNaturalFumbleA) {
-    exchangeWinner = "A";
-    margin = Math.max(1, totalA - totalB);
-    momentumGainA = calculateMomentumGain(margin);
-    decidedByFumble = true;
-  } else if (totalA > totalB) {
-    exchangeWinner = "A";
-    margin = totalA - totalB;
-    momentumGainA = calculateMomentumGain(margin);
-  } else if (totalB > totalA) {
-    exchangeWinner = "B";
-    margin = totalB - totalA;
-    momentumGainB = calculateMomentumGain(margin);
-  } else if (priority === "A") {
-    exchangeWinner = "A";
-    momentumGainA = 1;
-    wonByPriorityTie = true;
-  } else if (priority === "B") {
-    exchangeWinner = "B";
-    momentumGainB = 1;
-    wonByPriorityTie = true;
-  }
+  const exchangeWinner = resolution.winnerSide;
+  const margin = resolution.margin;
+  const momentumGainA = resolution.momentumGainA;
+  const momentumGainB = resolution.momentumGainB;
+  const wonByPriorityTie = false;
+  const decidedByFumble = resolution.decidedByFumble;
+  const decidedByCrit = resolution.decidedByCrit;
 
   const momentumA = Math.min(momentumMax, prevMomA + momentumGainA);
   const momentumB = Math.min(momentumMax, prevMomB + momentumGainB);
@@ -320,20 +500,15 @@ export function resolveDuelExchange(
   const enteredStage2A = prevMomA < RULES.duelMomentumStage2Threshold && momentumA >= RULES.duelMomentumStage2Threshold;
   const enteredStage2B = prevMomB < RULES.duelMomentumStage2Threshold && momentumB >= RULES.duelMomentumStage2Threshold;
 
-  // 9. Verificar vitória por 10 Momentum ANTES de punir Exposição por Tensão >= tensionLimit
+  // 9. Verificar vitória por 10 Momentum ANTES de punir Exposição por Tensão >= tensionLimit.
+  // D5: 10 Momentum simultâneos entram SEMPRE em Troca de Desempate 2d10 (precedência sobre Prioridade e Tensão).
   let status = "waiting";
   let winnerSide = null;
   let victoryReason = null;
 
   if (momentumA >= momentumMax && momentumB >= momentumMax) {
-    if (priority) {
-      status = "decisiveStrike";
-      winnerSide = priority;
-      victoryReason = "momentum10";
-    } else {
-      status = "tiebreaker";
-      victoryReason = "simultaneousMomentum10";
-    }
+    status = "tiebreaker";
+    victoryReason = "simultaneousMomentum10";
   } else if (momentumA >= momentumMax) {
     status = "decisiveStrike";
     winnerSide = "A";
@@ -343,7 +518,7 @@ export function resolveDuelExchange(
     winnerSide = "B";
     victoryReason = "momentum10";
   } else {
-    // 10 & 11. Verificar Exposição por Tensão >= tensionLimit (6 padrão ou 9 experimental)
+    // 10 & 11. Verificar Exposição por Tensão >= tensionLimit (9 padrão ou variante)
     const exposedA = rawTensionA >= tensionLimit;
     const exposedB = rawTensionB >= tensionLimit;
 
@@ -373,6 +548,8 @@ export function resolveDuelExchange(
 
   const exchangeResult = {
     exchangeId: `${state.id}:r${state.round}`,
+    resolutionEngine: "2d10",
+    rulesVersion: "3.0",
     round: state.round,
     momentumMax,
     tensionLimit,
@@ -383,22 +560,22 @@ export function resolveDuelExchange(
     jokenpoWinner: jokenpo.winner,
     jokenpoBonusA: jokenpo.bonusA,
     jokenpoBonusB: jokenpo.bonusB,
-    roll2d6A: Number(roll2d6A) || 0,
+    roll2d10A: diceRollA,
     facesA: [...facesA],
-    critBonusA: safeCritBonusA,
-    isNaturalCritA: Boolean(isNaturalCritA),
-    isNaturalFumbleA: Boolean(isNaturalFumbleA),
+    critBonusA: 0,
+    isNaturalCritA: naturalA.isCrit,
+    isNaturalFumbleA: naturalA.isFumble,
     competencyBonusA: Number(competencyBonusA) || 0,
     bidRollBonusA: bidInfoA.rollBonus,
     stageBonusA,
     advBonusA: stageBonusA,
     firstRoundPrioA,
     totalA,
-    roll2d6B: Number(roll2d6B) || 0,
+    roll2d10B: diceRollB,
     facesB: [...facesB],
-    critBonusB: safeCritBonusB,
-    isNaturalCritB: Boolean(isNaturalCritB),
-    isNaturalFumbleB: Boolean(isNaturalFumbleB),
+    critBonusB: 0,
+    isNaturalCritB: naturalB.isCrit,
+    isNaturalFumbleB: naturalB.isFumble,
     competencyBonusB: Number(competencyBonusB) || 0,
     bidRollBonusB: bidInfoB.rollBonus,
     stageBonusB,
@@ -408,9 +585,12 @@ export function resolveDuelExchange(
     priority,
     effInitA: prioInfo.effInitA,
     effInitB: prioInfo.effInitB,
+    outcome: resolution.outcome,
     exchangeWinner,
     wonByPriorityTie,
+    decidedByCrit,
     decidedByFumble,
+    bothGainMomentum: resolution.bothGainMomentum,
     margin,
     momentumGainA,
     momentumGainB,
@@ -458,29 +638,107 @@ export function resolveDuelExchange(
 }
 
 /**
- * Resolve rolagem final de desempate em caso de dupla exposição sem prioridade definida.
+ * Resolve Troca de Desempate em 2d10 (D5 — 10 Momentum simultâneos ou dupla exposição empatada).
+ * Repete em caso de empate convencional, duplo crítico (19–20) ou dupla falha crítica (2–3),
+ * sem acumular Momentum ou Tensão adicionais.
  */
-export function resolveDuelTiebreaker(state, { totalA, totalB }) {
+export function resolveDuelTiebreaker(
+  state,
+  {
+    totalA,
+    roll2d10A,
+    competencyBonusA = 0,
+    facesA = [],
+    isNaturalCritA,
+    isNaturalFumbleA,
+    totalB,
+    roll2d10B,
+    competencyBonusB = 0,
+    facesB = [],
+    isNaturalCritB,
+    isNaturalFumbleB
+  } = {}
+) {
   if (!state || state.status !== "tiebreaker") {
     throw new Error("resolveDuelTiebreaker requer duelo em estado 'tiebreaker'.");
   }
-  const tA = Number(totalA) || 0;
-  const tB = Number(totalB) || 0;
-  if (tA === tB) {
+
+  const diceA = roll2d10A !== undefined ? Number(roll2d10A) || 0 : null;
+  const diceB = roll2d10B !== undefined ? Number(roll2d10B) || 0 : null;
+  const compA = Number(competencyBonusA) || 0;
+  const compB = Number(competencyBonusB) || 0;
+
+  const tA = totalA !== undefined ? Number(totalA) || 0 : (diceA ?? 0) + compA;
+  const tB = totalB !== undefined ? Number(totalB) || 0 : (diceB ?? 0) + compB;
+
+  const naturalA = resolveDuelNaturalFlags(facesA, isNaturalCritA, isNaturalFumbleA);
+  const naturalB = resolveDuelNaturalFlags(facesB, isNaturalCritB, isNaturalFumbleB);
+
+  const resolution = evaluateDuelOutcome2d10({
+    totalA: tA,
+    isNaturalCritA: naturalA.isCrit,
+    isNaturalFumbleA: naturalA.isFumble,
+    totalB: tB,
+    isNaturalCritB: naturalB.isCrit,
+    isNaturalFumbleB: naturalB.isFumble
+  });
+
+  const tiebreakerRound = (Number(state.tiebreakerRound) || 0) + 1;
+  const tiebreakerEntry = {
+    round: tiebreakerRound,
+    resolutionEngine: "2d10",
+    totalA: tA,
+    totalB: tB,
+    roll2d10A: diceA,
+    roll2d10B: diceB,
+    competencyBonusA: compA,
+    competencyBonusB: compB,
+    facesA: [...facesA],
+    facesB: [...facesB],
+    isNaturalCritA: naturalA.isCrit,
+    isNaturalFumbleA: naturalA.isFumble,
+    isNaturalCritB: naturalB.isCrit,
+    isNaturalFumbleB: naturalB.isFumble,
+    outcome: resolution.outcome,
+    winnerSide: resolution.winnerSide,
+    decidedByCrit: resolution.decidedByCrit,
+    decidedByFumble: resolution.decidedByFumble,
+    margin: resolution.margin
+  };
+
+  const tiebreakerHistory = [...(state.tiebreakerHistory ?? []), tiebreakerEntry];
+  const nextStateVersion = (Number(state.stateVersion) || 0) + 1;
+
+  if (!resolution.winnerSide) {
     return {
       resolved: false,
-      state: { ...state, stateVersion: state.stateVersion + 1 }
+      outcome: resolution.outcome,
+      entry: tiebreakerEntry,
+      state: {
+        ...state,
+        status: "tiebreaker",
+        tiebreakerRound,
+        tiebreakerHistory,
+        lastTiebreakerResult: tiebreakerEntry,
+        stateVersion: nextStateVersion
+      }
     };
   }
-  const winnerSide = tA > tB ? "A" : "B";
+
   return {
     resolved: true,
+    outcome: resolution.outcome,
+    winnerSide: resolution.winnerSide,
+    entry: tiebreakerEntry,
     state: {
       ...state,
       status: "decisiveStrike",
-      winnerSide,
+      winnerSide: resolution.winnerSide,
       victoryReason: "tiebreakerWin",
-      stateVersion: state.stateVersion + 1
+      tiebreakerRound,
+      tiebreakerHistory,
+      lastTiebreakerResult: tiebreakerEntry,
+      stateVersion: nextStateVersion
     }
   };
 }
@@ -509,7 +767,15 @@ export function buildExchangeNarrativeSummary(
   const stanceB = stanceLabels[result.stanceB] ?? result.stanceB;
   const parts = [];
 
-  if (result.exchangeWinner === "A" || result.exchangeWinner === "B") {
+  if (result.outcome === "doubleCrit") {
+    parts.push(
+      `Troca ${result.round}: Crítico Natural simultâneo (19–20 vs 19–20, ${result.totalA} vs ${result.totalB}) entre ${nameA} (${stanceA}) e ${nameB} (${stanceB}); ambos conquistam +1 Momentum.`
+    );
+  } else if (result.outcome === "doubleFumble") {
+    parts.push(
+      `Troca ${result.round}: Falha Crítica simultânea (2–3 vs 2–3, ${result.totalA} vs ${result.totalB}) entre ${nameA} (${stanceA}) e ${nameB} (${stanceB}); 0 Momentum concedido.`
+    );
+  } else if (result.exchangeWinner === "A" || result.exchangeWinner === "B") {
     const isA = result.exchangeWinner === "A";
     const winnerName = isA ? nameA : nameB;
     const loserName = isA ? nameB : nameA;
@@ -523,6 +789,10 @@ export function buildExchangeNarrativeSummary(
       parts.push(
         `Empate numérico (${result.totalA} vs ${result.totalB}) na Troca ${result.round}: ${winnerName} prevalece pela Prioridade e garante +${momGain} Momentum.`
       );
+    } else if (result.decidedByCrit || result.decidedByFumble) {
+      parts.push(
+        `${winnerName} vence automaticamente a Troca ${result.round} (${winnerTotal} vs ${loserTotal}) com postura ${winnerStance} diante da postura ${loserStance} de ${loserName}, conquistando +${momGain} Momentum.`
+      );
     } else {
       parts.push(
         `${winnerName} vence a Troca ${result.round} (${winnerTotal} vs ${loserTotal}, margem +${result.margin}) com postura ${winnerStance} diante da postura ${loserStance} de ${loserName}, conquistando +${momGain} Momentum.`
@@ -530,7 +800,7 @@ export function buildExchangeNarrativeSummary(
     }
   } else {
     parts.push(
-      `Troca ${result.round} empatada (${result.totalA} vs ${result.totalB}) entre ${nameA} (${stanceA}) e ${nameB} (${stanceB}); ninguém conquista Momentum.`
+      `Troca ${result.round} empatada (${result.totalA} vs ${result.totalB}) entre ${nameA} (${stanceA}) e ${nameB} (${stanceB}); ambos conquistam +1 Momentum.`
     );
   }
 
@@ -540,20 +810,20 @@ export function buildExchangeNarrativeSummary(
     parts.push(`${nameB} obteve leitura tática superior (+${result.jokenpoBonusB || 2}).`);
   }
 
-  const tLim = Number(result.tensionLimit) || RULES.duelTensionDefault;
+  const tLim = normalizeDuelTensionLimit(result.tensionLimit);
   const mMax = Number(result.momentumMax) || RULES.duelMomentumMax;
 
   if (result.isNaturalCritA) {
-    parts.push(`${nameA} obteve Crítico Natural (6,6: +${result.critBonusA || 0}).`);
+    parts.push(`${nameA} obteve Crítico Natural (19–20).`);
   }
   if (result.isNaturalCritB) {
-    parts.push(`${nameB} obteve Crítico Natural (6,6: +${result.critBonusB || 0}).`);
+    parts.push(`${nameB} obteve Crítico Natural (19–20).`);
   }
   if (result.isNaturalFumbleA) {
-    parts.push(`${nameA} sofreu Falha Crítica (1,1 — complicação narrativa do Mestre).`);
+    parts.push(`${nameA} sofreu Falha Crítica (2–3 — complicação narrativa do Mestre).`);
   }
   if (result.isNaturalFumbleB) {
-    parts.push(`${nameB} sofreu Falha Crítica (1,1 — complicação narrativa do Mestre).`);
+    parts.push(`${nameB} sofreu Falha Crítica (2–3 — complicação narrativa do Mestre).`);
   }
 
   if (result.enteredStage2A) {
@@ -570,6 +840,8 @@ export function buildExchangeNarrativeSummary(
   if ((result.victoryReason === "momentum10" || result.victoryReason === "momentum5") && result.winnerSide) {
     const champ = result.winnerSide === "A" ? nameA : nameB;
     parts.push(`${champ} alcançou ${mMax} Momentum e conquistou o Golpe Decisivo!`);
+  } else if (result.victoryReason === "simultaneousMomentum10") {
+    parts.push(`Ambos alcançaram ${mMax} Momentum simultaneamente: Troca de Desempate em 2d10 necessária!`);
   } else if (result.victoryReason === "tensionExposureA") {
     parts.push(`${nameA} atingiu Tensão ${tLim} e ficou Exposto — ${nameB} conquista o Golpe Decisivo!`);
   } else if (result.victoryReason === "tensionExposureB") {
@@ -581,7 +853,7 @@ export function buildExchangeNarrativeSummary(
     const champ = result.winnerSide === "A" ? nameA : nameB;
     parts.push(`Dupla Exposição (ambos em Tensão ${tLim}): ${champ} conquista o Golpe Decisivo!`);
   } else if (result.victoryReason === "doubleExposureTiebreaker") {
-    parts.push("Dupla Exposição empatada sem Prioridade: rolagem final de desempate necessária!");
+    parts.push("Dupla Exposição empatada sem Prioridade: Troca de Desempate em 2d10 necessária!");
   }
 
   return parts.join(" ");
@@ -619,9 +891,7 @@ export function buildDuelQuickGuideData({
   tensionLimit = RULES.duelTensionDefault,
   momentumMax = RULES.duelMomentumMax
 } = {}) {
-  const safeTensionLimit = Number(tensionLimit) === RULES.duelTensionExperimental
-    ? RULES.duelTensionExperimental
-    : RULES.duelTensionDefault;
+  const safeTensionLimit = normalizeDuelTensionLimit(tensionLimit);
   const safeMomentumMax = Math.max(1, Math.trunc(Number(momentumMax) || RULES.duelMomentumMax));
 
   return {
@@ -649,7 +919,11 @@ export function buildDuelQuickGuideData({
     tension: {
       naturalPerExchange: 1,
       limit: safeTensionLimit,
-      isExperimental: safeTensionLimit === RULES.duelTensionExperimental,
+      defaultLimit: RULES.duelTensionDefault,
+      shortLimit: RULES.duelTensionShort,
+      isShort: safeTensionLimit < RULES.duelTensionDefault,
+      isNonDefault: safeTensionLimit !== RULES.duelTensionDefault,
+      isExperimental: false,
       decisiveAttackBonus: RULES.duelDecisiveAttackBonus,
       decisiveDamageBonus: RULES.duelDecisiveDamageBonus
     }

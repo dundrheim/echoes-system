@@ -10,6 +10,69 @@
     </button>
   </div>
 
+  <div class="echoes-creation-bar" data-testid="pc-gift-degree-budget-bar">
+    <div class="echoes-creation-top">
+      <div class="echoes-level-strip">
+        <span class="echoes-label-caps">{{localize "ECHOES.Gifts.degreeBudgetLabel"}}</span>
+        {{#if isGM}}
+          <div class="echoes-stepper">
+            <button
+              type="button"
+              class="echoes-step-btn"
+              data-action="stepGiftDegreeBudget"
+              data-delta="-1"
+              data-testid="pc-gift-degree-budget-dec"
+              {{#if (echoesEq giftDegrees.budget 0)}}disabled{{/if}}
+              aria-label="{{localize 'ECHOES.Common.decrease'}}"
+            >−</button>
+            <input
+              type="number"
+              name="system.giftDegreeBudget"
+              value="{{giftDegrees.budget}}"
+              min="0"
+              step="1"
+              class="echoes-num-input"
+              data-testid="pc-gift-degree-budget-input"
+              title="{{localize 'ECHOES.Gifts.degreeBudgetGmLabel'}}"
+            />
+            <button
+              type="button"
+              class="echoes-step-btn"
+              data-action="stepGiftDegreeBudget"
+              data-delta="1"
+              data-testid="pc-gift-degree-budget-inc"
+              aria-label="{{localize 'ECHOES.Common.increase'}}"
+            >+</button>
+          </div>
+        {{else}}
+          <span class="echoes-muted-note" data-testid="pc-gift-degree-budget-readonly">
+            {{localize "ECHOES.Gifts.degreeBudgetPlayerHint"}}
+          </span>
+        {{/if}}
+      </div>
+      <div class="echoes-budget-pills">
+        <span
+          class="echoes-pill {{#if giftDegrees.overBudget}}is-over{{else if (echoesEq giftDegrees.remaining 0)}}is-good{{/if}}"
+          data-testid="pc-gift-degree-budget-pill"
+        >
+          {{localize "ECHOES.Gifts.degreeBudgetSpent"}}:
+          <strong>{{giftDegrees.spent}} / {{giftDegrees.budget}}</strong>
+          {{#if giftDegrees.overBudget}}
+            <em class="echoes-budget-delta is-over" data-testid="pc-gift-degree-budget-over">({{localize "ECHOES.PhaseH.budgetExceededShort"}} +{{giftDegrees.exceeded}})</em>
+          {{else}}
+            <em class="echoes-budget-delta">({{giftDegrees.remaining}} {{localize "ECHOES.Gifts.degreeBudgetAvailable"}})</em>
+          {{/if}}
+        </span>
+      </div>
+    </div>
+    {{#if giftDegrees.overBudget}}
+      <p class="echoes-creation-alerts is-warning" data-testid="pc-gift-degree-over-alert">
+        <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+        {{localize "ECHOES.Gifts.degreeBudgetOverNotice"}}
+      </p>
+    {{/if}}
+  </div>
+
   {{#if giftModifiersSummary.hasAny}}
     <div class="echoes-card echoes-gifts-summary-bar" data-testid="gifts-active-summary">
       <div class="echoes-gifts-summary-row">
@@ -136,18 +199,26 @@
                 </label>
 
                 <label class="echoes-field">
-                  <span>{{localize "ECHOES.Gifts.degree"}} (1–5)</span>
+                  <span>{{localize "ECHOES.Gifts.degree"}} (1–{{../giftDegreeMax}})</span>
                   <input
                     type="number"
                     min="1"
-                    max="5"
+                    {{#unless ../isGM}}max="{{gift.degreeInputMax}}"{{/unless}}
                     step="1"
                     value="{{gift.system.degree}}"
                     data-embedded-item-id="{{gift.id}}"
                     data-embedded-field="system.degree"
+                    data-testid="gift-degree-input-{{gift.id}}"
                   />
                 </label>
               </div>
+
+              {{#if gift.pm.overBudget}}
+                <p class="echoes-creation-alerts is-warning" data-testid="gift-pm-over-alert-{{gift.id}}">
+                  <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                  {{localize "ECHOES.Gifts.pmOverBudgetNotice"}}
+                </p>
+              {{/if}}
 
               <div class="echoes-form-grid echoes-cols-2">
                 <label class="echoes-field">

@@ -36,8 +36,8 @@ describe("Echoes v1.0 — Gate G1: PV Unificados (3), Limiares M/S/R, Sequelas, 
     expect(derived.hp.max).toBe(5);
     expect(derived.hp.value).toBe(3);
 
-    // Defesa Física não recebe armadura (9 + Reflexos 1 = 10)
-    expect(derived.defenses.physical.total).toBe(10);
+    // Defesa Física não recebe armadura (v3.0: 13 + Reflexos 1 = 14)
+    expect(derived.defenses.physical.total).toBe(14);
     expect(derived.defenses.physical.armor).toBe(0);
 
     // v2.0: Físico 2 -> RF = round(2 * 0.6) = 1; LR = 9 + 1 + armadura 2 = 12; Debilitante = 24

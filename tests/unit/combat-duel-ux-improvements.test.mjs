@@ -198,13 +198,13 @@ describe("Melhorias incrementais — PV Base livre, Aplicação direta + Sequela
     ).toEqual({ valid: false, reason: "invalidAttribute" });
   });
 
-  it("gera dados do Guia Rápido de Duelos a partir das constantes e da configuração ativa (Tensão 6 vs 9)", () => {
-    const std = buildDuelQuickGuideData({ tensionLimit: 6 });
-    expect(std.stanceWinBonus).toBe(2);
-    expect(std.bids).toHaveLength(3);
-    expect(std.bids[1]).toMatchObject({ value: 1, tensionDelta: 1, initBonus: 1, rollBonus: 2 });
-    expect(std.bids[2]).toMatchObject({ value: 2, tensionDelta: 2, initBonus: 2, rollBonus: 4 });
-    expect(std.momentum).toMatchObject({
+  it("gera dados do Guia Rápido de Duelos a partir das constantes e da configuração ativa (Tensão 9 padrão D8 vs 6 curta)", () => {
+    const shortGuide = buildDuelQuickGuideData({ tensionLimit: 6 });
+    expect(shortGuide.stanceWinBonus).toBe(2);
+    expect(shortGuide.bids).toHaveLength(3);
+    expect(shortGuide.bids[1]).toMatchObject({ value: 1, tensionDelta: 1, initBonus: 1, rollBonus: 2 });
+    expect(shortGuide.bids[2]).toMatchObject({ value: 2, tensionDelta: 2, initBonus: 2, rollBonus: 4 });
+    expect(shortGuide.momentum).toMatchObject({
       margin1to2: 1,
       margin3to4: 2,
       margin5Plus: 3,
@@ -214,16 +214,22 @@ describe("Melhorias incrementais — PV Base livre, Aplicação direta + Sequela
       stage2Bonus: 2,
       victoryTarget: 10
     });
-    expect(std.tension).toMatchObject({
+    expect(shortGuide.tension).toMatchObject({
       naturalPerExchange: 1,
       limit: 6,
+      defaultLimit: 9,
+      shortLimit: 6,
+      isShort: true,
+      isNonDefault: true,
       isExperimental: false,
       decisiveAttackBonus: 2,
       decisiveDamageBonus: 4
     });
 
-    const exp = buildDuelQuickGuideData({ tensionLimit: 9 });
-    expect(exp.tension.limit).toBe(9);
-    expect(exp.tension.isExperimental).toBe(true);
+    const stdGuide = buildDuelQuickGuideData({ tensionLimit: 9 });
+    expect(stdGuide.tension.limit).toBe(9);
+    expect(stdGuide.tension.isShort).toBe(false);
+    expect(stdGuide.tension.isNonDefault).toBe(false);
+    expect(stdGuide.tension.isExperimental).toBe(false);
   });
 });

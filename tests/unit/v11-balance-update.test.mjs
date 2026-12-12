@@ -52,7 +52,7 @@ const ROOT = path.resolve(import.meta.dirname, "..", "..");
 
 describe("Echoes v1.1.0 — 12.1 Escala de Atributos 0–5, Progressão 1–10 e Radar Chart", () => {
   it("expande escala convencional para 0–5, permite GM 6+ e valida tabela de níveis 1–10", () => {
-    expect(SYSTEM_VERSION).toBe("2.1.0");
+    expect(SYSTEM_VERSION).toBe("3.0.0");
     expect(RULES.attributeMax).toBe(5);
     expect(RULES.creationAttributeBudget).toBe(12);
     expect(RULES.creationMaxAttribute).toBe(4);
@@ -76,18 +76,18 @@ describe("Echoes v1.1.0 — 12.1 Escala de Atributos 0–5, Progressão 1–10 e
       sanitizedValue: 5
     });
 
-    // Tabela completa de progressão Níveis 1–10 (Atributos 12..18, Skills 18..36 inalteradas)
+    // Tabela completa de progressão Níveis 1–10 (v3.0 M4: Atributos 12..17, Skills 18..36, L4 Skill 5, L6 Atributo 5)
     const table = [
       [1, 12, 18, false, false],
-      [2, 12, 20, true, true],
-      [3, 13, 22, true, true],
-      [4, 13, 24, true, true],
-      [5, 14, 26, true, true],
+      [2, 13, 20, false, false],
+      [3, 13, 22, false, false],
+      [4, 14, 24, false, true],
+      [5, 14, 26, false, true],
       [6, 15, 28, true, true],
       [7, 15, 30, true, true],
       [8, 16, 32, true, true],
-      [9, 17, 34, true, true],
-      [10, 18, 36, true, true]
+      [9, 16, 34, true, true],
+      [10, 17, 36, true, true]
     ];
     for (const [lvl, expectedAttr, expectedSkill, allowAttr5, allowSkill5] of table) {
       expect(AGENT_LEVEL_TABLE[lvl]).toMatchObject({
@@ -104,16 +104,16 @@ describe("Echoes v1.1.0 — 12.1 Escala de Atributos 0–5, Progressão 1–10 e
     }
   });
 
-  it("criação Nível 1 limita Atributos a rank 4 (budget 12), Nível 2+ libera rank 5", () => {
+  it("criação Nível 1–5 limita Atributos a rank 4, Nível 6+ libera Atributo rank 5", () => {
     const validL1 = { physical: 4, reflexes: 3, intellect: 2, presence: 2, spirit: 1 };
     const validSkills = { ranged: 4, perception: 3, melee: 3, athletics: 2, stealth: 2, investigation: 2, technology: 2 };
     expect(validateCreationRules(validL1, validSkills, { level: 1 }).isValid).toBe(true);
 
-    // Atributo 5 bloqueado no Nível 1 mesmo dentro dos 12 pontos
-    const attr5L1 = { physical: 5, reflexes: 3, intellect: 2, presence: 1, spirit: 1 };
-    const resL1 = validateCreationRules(attr5L1, validSkills, { level: 1 });
-    expect(resL1.isValid).toBe(false);
-    expect(resL1.errors.some((e) => e.code === "attributeFiveNotAllowed")).toBe(true);
+    // Atributo 5 bloqueado até o Nível 5
+    const attr5 = { physical: 5, reflexes: 3, intellect: 2, presence: 1, spirit: 1 };
+    const resL5 = validateCreationRules(attr5, validSkills, { attributeBudget: 14, skillBudget: 26, level: 5 });
+    expect(resL5.isValid).toBe(false);
+    expect(resL5.errors.some((e) => e.code === "attributeFiveNotAllowed")).toBe(true);
 
     expect(
       canChangeStatInCreation(
@@ -122,13 +122,13 @@ describe("Echoes v1.1.0 — 12.1 Escala de Atributos 0–5, Progressão 1–10 e
         "attribute",
         "physical",
         5,
-        { level: 1 }
+        { level: 5 }
       )
     ).toMatchObject({ allowed: false, code: "attributeFiveNotAllowed" });
 
-    // Nível 2 libera Atributo 5 normalmente
-    const resL2 = validateCreationRules(attr5L1, validSkills, { level: 2 });
-    expect(resL2.isValid).toBe(true);
+    // Nível 6 libera Atributo 5 normalmente
+    const resL6 = validateCreationRules(attr5, validSkills, { attributeBudget: 15, skillBudget: 28, level: 6 });
+    expect(resL6.isValid).toBe(true);
     expect(
       canChangeStatInCreation(
         { physical: 4, reflexes: 2, intellect: 2, presence: 1, spirit: 1 },
@@ -136,7 +136,7 @@ describe("Echoes v1.1.0 — 12.1 Escala de Atributos 0–5, Progressão 1–10 e
         "attribute",
         "physical",
         5,
-        { level: 2 }
+        { level: 6 }
       )
     ).toMatchObject({ allowed: true, code: null });
   });
@@ -157,40 +157,50 @@ describe("Echoes v1.1.0 — 12.1 Escala de Atributos 0–5, Progressão 1–10 e
   });
 });
 
-describe("Echoes v1.1.0 — 12.2 Tabela de Dificuldades (+1) e Medicina Dif. 14", () => {
-  it("atualiza dificuldades para 8 / 11 / 14 / 17 / 20 / 23 e preserva dificuldades customizadas", () => {
-    expect(RULES.difficulties).toEqual([8, 11, 14, 17, 20, 23]);
+describe("Echoes v3.0 (M1) — Tabela de Dificuldades (8..30) e Medicina Dif. 18", () => {
+  it("atualiza dificuldades para 11 faixas (8..30) e preserva dificuldades customizadas", () => {
+    expect(RULES.difficulties).toEqual([8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 30]);
     expect(ECHOES_CONFIG.difficulties.map((d) => [d.id, d.value])).toEqual([
-      ["easy", 8],
-      ["standard", 11],
-      ["hard", 14],
-      ["extreme", 17],
-      ["legendary", 20],
-      ["supernatural", 23]
+      ["trivial", 8],
+      ["easy", 10],
+      ["simple", 12],
+      ["moderate", 14],
+      ["challenging", 16],
+      ["hard", 18],
+      ["veryHard", 20],
+      ["extreme", 22],
+      ["extraordinary", 24],
+      ["supernatural", 26],
+      ["legendary", 30]
     ]);
 
-    expect(getDifficultyMeta(8).id).toBe("easy");
-    expect(getDifficultyMeta(11).id).toBe("standard");
-    expect(getDifficultyMeta(14).id).toBe("hard");
-    expect(getDifficultyMeta(17).id).toBe("extreme");
-    expect(getDifficultyMeta(20).id).toBe("legendary");
-    expect(getDifficultyMeta(23).id).toBe("supernatural");
+    expect(getDifficultyMeta(8).id).toBe("trivial");
+    expect(getDifficultyMeta(10).id).toBe("easy");
+    expect(getDifficultyMeta(12).id).toBe("simple");
+    expect(getDifficultyMeta(14).id).toBe("moderate");
+    expect(getDifficultyMeta(16).id).toBe("challenging");
+    expect(getDifficultyMeta(18).id).toBe("hard");
+    expect(getDifficultyMeta(20).id).toBe("veryHard");
+    expect(getDifficultyMeta(22).id).toBe("extreme");
+    expect(getDifficultyMeta(24).id).toBe("extraordinary");
+    expect(getDifficultyMeta(26).id).toBe("supernatural");
+    expect(getDifficultyMeta(30).id).toBe("legendary");
     expect(getDifficultyMeta(15).id).toBe("custom");
     expect(getDifficultyMeta(13).id).toBe("custom");
 
-    // Medicina (Difícil) agora estabiliza em >= 14
-    expect(RULES.medicineStabilizeDifficulty).toBe(14);
-    expect(evaluateMedicineStabilize({ total: 13 }).stabilized).toBe(false);
-    expect(evaluateMedicineStabilize({ total: 14 }).stabilized).toBe(true);
+    // Medicina (Difícil) estabiliza em >= 18 (Decisão D1)
+    expect(RULES.medicineStabilizeDifficulty).toBe(18);
+    expect(evaluateMedicineStabilize({ total: 17 }).stabilized).toBe(false);
+    expect(evaluateMedicineStabilize({ total: 18 }).stabilized).toBe(true);
   });
 });
 
-describe("Echoes v1.1.0 — 12.3 Defesas Fixas Preservadas (NUNCA multiplicadas por 0.6)", () => {
-  it("mantém Defesa Física = 9 + Reflexos e Defesa Mental = 9 + Espírito sem fator 0.6", () => {
-    expect(calculateDefenseBase(0)).toBe(9);
-    expect(calculateDefenseBase(3)).toBe(12);
-    expect(calculateDefenseBase(5)).toBe(14);
-    expect(calculateDefenseBase(8)).toBe(17);
+describe("Echoes v3.0 (M2) — Defesas Fixas (13 + Reflexos/Espírito, NUNCA multiplicadas por 0.6)", () => {
+  it("mantém Defesa Física = 13 + Reflexos e Defesa Mental = 13 + Espírito sem fator 0.6", () => {
+    expect(calculateDefenseBase(0)).toBe(13);
+    expect(calculateDefenseBase(3)).toBe(16);
+    expect(calculateDefenseBase(5)).toBe(18);
+    expect(calculateDefenseBase(8)).toBe(21);
 
     const derived = calculateCharacterDerived(
       { attributes: { physical: 5, reflexes: 5, intellect: 2, presence: 2, spirit: 5 }, skills: {} },
@@ -210,10 +220,10 @@ describe("Echoes v1.1.0 — 12.3 Defesas Fixas Preservadas (NUNCA multiplicadas 
         }
       ]
     );
-    expect(derived.defenses.physical.base).toBe(14);
-    expect(derived.defenses.physical.total).toBe(16);
-    expect(derived.defenses.mental.base).toBe(14);
-    expect(derived.defenses.mental.total).toBe(14);
+    expect(derived.defenses.physical.base).toBe(18);
+    expect(derived.defenses.physical.total).toBe(20);
+    expect(derived.defenses.mental.base).toBe(18);
+    expect(derived.defenses.mental.total).toBe(18);
   });
 });
 

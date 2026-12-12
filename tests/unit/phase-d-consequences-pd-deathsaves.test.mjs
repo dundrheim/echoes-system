@@ -301,13 +301,13 @@ describe("Fase D — Death Saves (1d20), Medicina (Dif. 14) e Pontos de Determin
     expect(rAfterDead.next.dead).toBe(true);
   });
 
-  it("Medicina estabiliza em >= 14 e falha nunca adiciona marca automática de falha", () => {
-    const ok = evaluateMedicineStabilize({ total: 14 });
+  it("Medicina estabiliza em >= 18 (v3.0 D1) e falha nunca adiciona marca automática de falha", () => {
+    const ok = evaluateMedicineStabilize({ total: 18 });
     expect(ok.stabilized).toBe(true);
     expect(ok.shifts).toBe(0);
     expect(ok.addsFailureOnMiss).toBe(false);
 
-    const fail = evaluateMedicineStabilize({ total: 13 });
+    const fail = evaluateMedicineStabilize({ total: 17 });
     expect(fail.stabilized).toBe(false);
     expect(fail.addsFailureOnMiss).toBe(false);
   });

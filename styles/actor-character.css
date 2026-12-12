@@ -1501,3 +1501,101 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Competências Passivas (M6 — indicadores derivados compactos) */
+.echoes-passive-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.echoes-passive-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 5px 10px;
+  border-radius: var(--e-radius);
+  background: var(--e-surface-raised);
+  border: 1px solid var(--e-line);
+}
+
+.echoes-passive-row.is-superhuman {
+  border-color: var(--e-warning);
+}
+
+.echoes-passive-name {
+  font-weight: 600;
+  color: var(--e-text);
+}
+
+.echoes-passive-val {
+  font-family: var(--e-font-mono);
+  font-weight: 700;
+  font-size: 13px;
+  min-width: 24px;
+  text-align: right;
+}
+
+.echoes-passive-tier.is-extraordinary {
+  border-color: var(--e-warning);
+  color: var(--e-warning);
+}
+
+/* Vantagem Tática & Análise Tática (M7 — CMP-STS-06) */
+.echoes-tac-adv-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.echoes-tac-adv-readout {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.echoes-tac-adv-val {
+  font-family: var(--e-font-mono);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--e-text-dim);
+}
+
+.echoes-tac-adv-val.is-active {
+  color: var(--e-success);
+}
+
+.echoes-tac-adv-gm-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.echoes-tac-adv-input {
+  width: 48px;
+  text-align: center;
+  font-family: var(--e-font-mono);
+}
+
+.echoes-tac-adv-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.echoes-dialog-tactical-advantage {
+  margin-top: 6px;
+  padding: 6px 10px;
+}
+
+.echoes-chat-tactical-note {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--e-text-dim);
+}

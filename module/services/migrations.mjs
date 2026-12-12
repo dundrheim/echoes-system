@@ -197,7 +197,7 @@ export function buildV2WeaponMigrationUpdate(weaponDoc) {
     "flags.echoes.v2WeaponMigrated": true
   };
 
-  if (isUntouchedOfficial && DEFAULT_WEAPON_PRESETS[sig.preset]) {
+  if (!flags.v2WeaponMigrated && isUntouchedOfficial && DEFAULT_WEAPON_PRESETS[sig.preset]) {
     const v2Preset = DEFAULT_WEAPON_PRESETS[sig.preset];
     update["system.damageFormula"] = v2Preset.damageFormula;
     update["system.flatDamageBonus"] = v2Preset.flatDamageBonus;
@@ -316,6 +316,25 @@ export function buildSequelasAttributeMigrationUpdate(actorDoc) {
   return { "system.sequelas": nextSequelas };
 }
 
+/**
+ * Calcula o orçamento inicial compartilhado de Graus de Dom para PCs legados sem `giftDegreeBudget`
+ * definido (`null`/`undefined`), preservando orçamento explicitamente configurado como `0` ou `> 0`.
+ */
+export function computeInitialGiftDegreeBudget(actorDoc) {
+  if (!actorDoc || actorDoc.type !== "character") return null;
+  const src = actorDoc._source?.system ?? actorDoc.system ?? {};
+  if (src.giftDegreeBudget !== undefined && src.giftDegreeBudget !== null) {
+    return null;
+  }
+  const items = Array.from(actorDoc.items ?? []);
+  return items
+    .filter((i) => i?.type === "gift")
+    .reduce((sum, gift) => {
+      const deg = Math.trunc(Number(gift?.system?.degree ?? RULES.giftDegreeMin));
+      return sum + (Number.isFinite(deg) && deg > 0 ? deg : 0);
+    }, 0);
+}
+
 export function buildV1ActorMigrationUpdate(actorDoc) {
   const type = actorDoc?.type ?? "character";
   const src = actorDoc?._source?.system ?? actorDoc?.system ?? {};
@@ -328,8 +347,19 @@ export function buildV1ActorMigrationUpdate(actorDoc) {
     || src.thresholds?.mental?.lr === undefined
     || src.npc?.supernaturalResilience === undefined
   );
+  const npcNeedsV3Defense = type === "npc"
+    && version < SCHEMA_VERSION
+    && flags?.echoes?.v3DefenseMigrated !== true;
 
-  if (version >= SCHEMA_VERSION && src.hp && src.guard && Array.isArray(src.sequelas) && !npcNeedsLr && !pcNeedsV201) {
+  if (
+    version >= SCHEMA_VERSION
+    && src.hp
+    && src.guard
+    && Array.isArray(src.sequelas)
+    && !npcNeedsLr
+    && !pcNeedsV201
+    && !npcNeedsV3Defense
+  ) {
     return null;
   }
 
@@ -350,11 +380,30 @@ export function buildV1ActorMigrationUpdate(actorDoc) {
     if (src.pvGmBonus === undefined || src.pvGmBonus === null) {
       update["system.pvGmBonus"] = 0;
     }
+    if (src.giftDegreeBudget === undefined || src.giftDegreeBudget === null) {
+      update["system.giftDegreeBudget"] = computeInitialGiftDegreeBudget(actorDoc);
+    }
+    if (src.tacticalAdvantage === undefined || src.tacticalAdvantage === null) {
+      update["system.tacticalAdvantage"] = 0;
+    }
+    if (src.tacticalAnalysisLastTurnKey === undefined || src.tacticalAnalysisLastTurnKey === null) {
+      update["system.tacticalAnalysisLastTurnKey"] = "";
+    }
   }
 
   if (type === "npc") {
     if (src.npc?.supernaturalResilience === undefined) {
       update["system.npc.supernaturalResilience"] = false;
+    }
+    if (npcNeedsV3Defense) {
+      const legacyDefaultDefense = Math.max(0, (RULES.defenseBase ?? 13) - 4);
+      const rawPhys = Number(src.defenses?.physical);
+      const rawMent = Number(src.defenses?.mental);
+      const oldPhys = Number.isFinite(rawPhys) ? Math.trunc(rawPhys) : legacyDefaultDefense;
+      const oldMent = Number.isFinite(rawMent) ? Math.trunc(rawMent) : legacyDefaultDefense;
+      update["system.defenses.physical"] = Math.max(0, oldPhys + 4);
+      update["system.defenses.mental"] = Math.max(0, oldMent + 4);
+      update["flags.echoes.v3DefenseMigrated"] = true;
     }
     for (const kind of ["physical", "mental"]) {
       const grp = src.thresholds?.[kind] ?? {};
@@ -764,13 +813,15 @@ export async function migrateWorldToV1({ force = false } = {}) {
     await game.settings.set(SYSTEM_ID, "systemMigrationVersion", SYSTEM_VERSION);
   }
 
-  console.info("Echoes | Relatório de migração v2.0:", report);
+  console.info(`Echoes | Relatório de migração v${SYSTEM_VERSION}:`, report);
   return report;
 }
 
 /** Aliases de compatibilidade preservados para scripts/macros existentes. */
 export const buildV2ActorMigrationUpdate = buildV1ActorMigrationUpdate;
+export const buildV3ActorMigrationUpdate = buildV1ActorMigrationUpdate;
 export const migrateWorldToV2 = migrateWorldToV1;
+export const migrateWorldToV3 = migrateWorldToV1;
 export const migrateWorldToV03 = migrateWorldToV1;
 
 /**

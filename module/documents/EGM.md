@@ -5,8 +5,8 @@
 ## Public Interface & Exports
 | Arquivo | Símbolos Públicos | Responsabilidade |
 |---|---|---|
-| `echoes-actor.mjs` | `EchoesActor` (`_preCreate`, `_preUpdate`, `getRollData`) | Subclasse `Actor` registrada em `CONFIG.Actor.documentClass`: define imagem padrão, `prototypeToken` amigável/vinculado e PV inicial pelo Modelo C (PCs); aplica governança GM-only sobre `pvGmBonus`/`hp.base`, valida atributos/skills antes de clamp não-curativo de PV, sincroniza `prototypeToken.name` e expõe `getRollData()`. |
-| `echoes-item.mjs` | `EchoesItem` (`_preCreate`, `getRollData`) | Subclasse `Item` registrada em `CONFIG.Item.documentClass`: aplica ícone padrão por tipo (`ECHOES_CONFIG.defaultImages[data.type]`) e anexa `data.actor = this.actor.getRollData()` quando o item pertence a um `Actor`. |
+| `echoes-actor.mjs` | `EchoesActor` (`_preCreate`, `_preUpdate`, `getRollData`) | Subclasse `Actor` registrada em `CONFIG.Actor.documentClass`: define imagem padrão, `prototypeToken` amigável/vinculado, `giftDegreeBudget` inicial (`0`) e PV inicial pelo Modelo C (PCs); aplica governança GM-only sobre `pvGmBonus`/`hp.base`/`level`/`giftDegreeBudget` e bloqueio de elevação não-GM de `tacticalAdvantage` / limpeza de `tacticalAnalysisLastTurnKey`, valida atributos/skills antes de clamp não-curativo de PV, sincroniza `prototypeToken.name` e expõe `getRollData()`. |
+| `echoes-item.mjs` | `EchoesItem` (`_preCreate`, `_preUpdate`, `getRollData`) | Subclasse `Item` registrada em `CONFIG.Item.documentClass`: aplica ícone padrão por tipo (`ECHOES_CONFIG.defaultImages[data.type]`), aplica `enforceGiftDegreePolicy` e proteção de orçamento de Graus em Dons (`_preCreate`/`_preUpdate`) e anexa `data.actor = this.actor.getRollData()`. |
 
 ## Invariants & Rules (Hay)
 - **Defaults de Criação (`EchoesActor._preCreate`):**
@@ -41,7 +41,7 @@
 ## Dependencies & System Boundaries
 - **Consumidores (Inbound):**
   - [`module/main.mjs`](../EGM.md) registra `CONFIG.Actor.documentClass = EchoesActor` e `CONFIG.Item.documentClass = EchoesItem` no hook `init`.
-  - Foundry VTT v14 core: ciclo CRUD de documentos, rolagem de iniciativa (`system.json`: `"2d6 + @initiativeBonus"`) e `Roll` com dados de Actor/Item.
+  - Foundry VTT v14 core: ciclo CRUD de documentos, rolagem de iniciativa (`system.json`: `"2d10 + @initiativeBonus"`) e `Roll` com dados de Actor/Item.
   - [`module/sheets/`](../sheets/EGM.md) e [`module/services/`](../services/EGM.md) via `actor.update(...)`, `item.update(...)`, `Actor.create(...)`, `Item.create(...)` e `getRollData()`.
 - **Dependências (Outbound):**
   - [`module/config.mjs`](../EGM.md): `ECHOES_CONFIG.defaultImages`.
@@ -62,7 +62,7 @@
 
 ## Verification & Tests
 - **Validação estrutural e unitários:**
-  - `npm run validate` ([`tests/validate-phase-a.py`](../../tests/validate-phase-a.py)) — valida manifest `system.json` (`initiative: "2d6 + @initiativeBonus"`).
+  - `npm run validate` ([`tests/validate-phase-a.py`](../../tests/validate-phase-a.py)) — valida manifest `system.json` (`initiative: "2d10 + @initiativeBonus"`).
   - `npm run test:unit` (Vitest) — cobertura direta e correlata em [`tests/unit/`](../../tests/unit/EGM.md):
     - [`tests/unit/phase-a-stabilization-regressions.test.mjs`](../../tests/unit/phase-a-stabilization-regressions.test.mjs) (seção A4: testa diretamente `EchoesActor._preUpdate` com mocks Foundry v14 para rejeição não-GM, preservação de PV, clamp não-curativo e `pvGmBonus`)
     - [`tests/unit/phase-h1-compendiums-sorting-chat-rename.test.mjs`](../../tests/unit/phase-h1-compendiums-sorting-chat-rename.test.mjs) (`syncPrototypeTokenNameOnRename`)
