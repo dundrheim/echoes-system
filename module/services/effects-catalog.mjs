@@ -166,7 +166,7 @@ export const EFFECT_CATALOG = Object.freeze([
     automationStatus: "partial",
     applicability: "attack",
     supportsMultipleInstances: true,
-    configFields: ["damageType", "damageFormula", "lethality", "skillId", "range", "lethal", "notes"],
+    configFields: ["damageType", "damageFormula", "lethality", "skillId", "range", "lethal", "notes", "attackModes"],
     defaultConfig: {
       damageType: "physical",
       damageFormula: "2d6",
@@ -174,6 +174,7 @@ export const EFFECT_CATALOG = Object.freeze([
       skillId: "channeling",
       range: "short",
       lethal: true,
+      attackModes: null,
       notes: ""
     }
   }),

@@ -1,6 +1,6 @@
 # `templates/dialogs` — EGM Contract
 
-> **Peanuts (Resumo):** 9 templates Handlebars v14 para janelas auxiliares: 2 `ApplicationV2` persistentes (`duel-arena.hbs`, `tactical-panel.hbs`), 6 diálogos `DialogV2` ativos (`roll-test.hbs`, `attack.hbs`, `effect-picker.hbs`, `apply-consequence.hbs`, `sequela-prompt.hbs`, `duel-guide.hbs`) e 1 painel secundário/API-only (`death-save-panel.hbs`).
+> **Peanuts (Resumo):** 9 templates Handlebars v14 para janelas auxiliares: 2 `ApplicationV2` persistentes (`duel-arena.hbs`, `tactical-panel.hbs`), 6 diálogos `DialogV2` ativos (`roll-test.hbs`, `attack.hbs`, `attack-mode.hbs`, `effect-picker.hbs`, `apply-consequence.hbs`, `sequela-prompt.hbs`, `duel-guide.hbs`) e 1 painel secundário/API-only (`death-save-panel.hbs`).
 
 ## Public Interface & Exports
 
@@ -18,10 +18,12 @@
 
 ## Invariants & Rules (Hay)
 
-- **Classificação ativo vs. secundário verificada:** todos os 9 templates possuem consumidor em `module/`, mas apenas 8 são alcançáveis diretamente pela UI; `death-save-panel.hbs` é alcançável somente via API `game.echoes.openDeathSavePanel(actor)` (testes E2E `11-phase-h2` e `21-v201` afirmam explicitamente que o botão da ficha **não** abre `[data-testid="death-save-panel"]`).
-- **Preload parcial em `module/main.mjs`:** 7 templates constam em `PARTIAL_TEMPLATES`; `sequela-prompt.hbs` e `duel-guide.hbs` são carregados sob demanda via `foundry.applications.handlebars.renderTemplate` (não causam erro porque não são incluídos como `{{> partial}}`).
+- `attack-mode.hbs` é pré-carregado e usado no ataque e no dano manual. Apresenta um modo por vez, com tipos e propriedades intrínsecas em texto e opções permitidas em caixas de seleção. `attack.hbs` mostra o resumo do modo escolhido.
+
+- **Classificação ativo vs. secundário:** os templates possuem consumidor em `module/` e `death-save-panel.hbs` é alcançável somente via API `game.echoes.openDeathSavePanel(actor)` (testes E2E `11-phase-h2` e `21-v201` afirmam explicitamente que o botão da ficha **não** abre `[data-testid="death-save-panel"]`).
+- **Preload parcial em `module/main.mjs`:** os diálogos de ataque e de seleção de modo constam em `PARTIAL_TEMPLATES`; `sequela-prompt.hbs` e `duel-guide.hbs` são carregados sob demanda via `foundry.applications.handlebars.renderTemplate` (não causam erro porque não são incluídos como `{{> partial}}`).
 - **Separação DialogV2 vs. ApplicationV2:**
-  - Templates de `DialogV2` (`roll-test.hbs`, `attack.hbs`, `effect-picker.hbs`, `apply-consequence.hbs`, `sequela-prompt.hbs`, `duel-guide.hbs`, `death-save-panel.hbs`) **não** possuem `data-action` internos nem botões de rodapé — os botões são declarados em `DialogV2.wait({ buttons })`, e a reatividade usa `data-*` hooks manipulados no callback `render`.
+  - Templates de `DialogV2` (`roll-test.hbs`, `attack.hbs`, `attack-mode.hbs`, `effect-picker.hbs`, `apply-consequence.hbs`, `sequela-prompt.hbs`, `duel-guide.hbs`, `death-save-panel.hbs`) **não** possuem `data-action` internos nem botões de rodapé — os botões são declarados em `DialogV2.wait({ buttons })`, e a reatividade usa `data-*` hooks manipulados no callback `render`.
   - Templates de `ApplicationV2` (`tactical-panel.hbs`, `duel-arena.hbs`) usam `data-action` mapeados em `DEFAULT_OPTIONS.actions` e contêineres roláveis (`.echoes-tactical-scroll`, `.echoes-duel-scroll`).
 - **Segredo de escolhas em Duelos:** `duel-arena.hbs` nunca renderiza a postura/aposta do oponente antes da revelação simultânea; exibe apenas `lockedA`/`lockedB` (`ECHOES.PhaseG.choiceLockedSecret`) ou `awaitingOpponentSecret`.
 - **Contratos de seletores DOM ao vivo:** `dialogs.mjs`, `effect-picker.mjs` e `consequences.mjs` dependem exatamente dos atributos `data-roll-preview`, `data-roll-total-mod`, `data-custom-difficulty-wrap`, `data-manifestations-list`, `data-target-thresholds-preview`, `data-target-thresholds-text`, `data-range-warning`, `data-range-warning-text`, `data-attack-preview`, `data-damage-preview`, `data-effect-search`, `data-effect-visible-total`, `data-effect-selected-count`, `data-category-filter`, `data-effect-category`, `data-effect-card`, `data-custom-effect-fields` e `data-consequence-preview`.

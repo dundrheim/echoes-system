@@ -54,7 +54,7 @@
     </label>
 
     <label class="echoes-field">
-      <span>{{localize "ECHOES.Items.damageType"}}</span>
+      <span>{{localize "ECHOES.AttackModes.nature"}}</span>
       <select name="system.damageType">
         {{#each damageTypeOptions as |opt|}}
           <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.damageType)}}selected{{/if}}>{{opt.label}}</option>
@@ -129,6 +129,25 @@
       <span>{{localize "ECHOES.Items.tags"}}</span>
       <input type="text" name="system.tagsText" value="{{tagsText}}" placeholder="{{localize 'ECHOES.Items.commaSeparated'}}" />
     </label>
+
+    {{#if editStandardMode}}
+      <label class="echoes-field">
+        <span>{{localize "ECHOES.AttackModes.damageTags"}}</span>
+        <select multiple size="4" name="standardDamageTags">
+          {{#each damageTagChoices}}
+            <option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+          {{/each}}
+        </select>
+      </label>
+      <label class="echoes-field">
+        <span>{{localize "ECHOES.AttackModes.propertyLabel"}}</span>
+        <select multiple size="4" name="standardAttackProperties">
+          {{#each attackPropertyChoices}}
+            <option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+          {{/each}}
+        </select>
+      </label>
+    {{/if}}
 
     <label class="echoes-field echoes-span-2">
       <span>{{localize "ECHOES.Common.description"}}</span>

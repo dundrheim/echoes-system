@@ -153,6 +153,7 @@ const PARTIAL_TEMPLATES = [
   "systems/echoes/templates/actor/parts/determination.hbs",
   "systems/echoes/templates/dialogs/roll-test.hbs",
   "systems/echoes/templates/dialogs/attack.hbs",
+  "systems/echoes/templates/dialogs/attack-mode.hbs",
   "systems/echoes/templates/dialogs/tactical-analysis.hbs",
   "systems/echoes/templates/dialogs/effect-picker.hbs",
   "systems/echoes/templates/dialogs/apply-consequence.hbs",

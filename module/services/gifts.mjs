@@ -367,7 +367,8 @@ export function buildSupernaturalAttackWeapon(manifestation, attackInstance, par
       attributeId: defaultAttr,
       skillId,
       damageFormula: (cfg.damageFormula || "2d6").trim(),
-      damageType: cfg.damageType === "mental" ? "mental" : "physical",
+      damageType: cfg.damageType ?? "physical",
+      attackModes: cfg.attackModes ?? null,
       flatDamageBonus: 0,
       lethality,
       usesAttributeInDamage: false,
@@ -517,7 +518,19 @@ export async function triggerManifestationUse(actor, manifestation, { consumeRes
   const atkInstance = findSupernaturalAttackInstance(manifestation);
   if (atkInstance) {
     const virtualWeapon = buildSupernaturalAttackWeapon(manifestation, atkInstance, parentGift);
-    return openAttackDialog(actor, virtualWeapon);
+    return openAttackDialog(actor, virtualWeapon, {
+      refreshWeapon: () => {
+        const liveManifestation = actor.items.get(manifestation.id);
+        if (liveManifestation?.type !== "manifestation") return null;
+        const giftId = liveManifestation.system.giftId;
+        const liveGift = giftId ? actor.items.get(giftId) : null;
+        if (giftId && liveGift?.type !== "gift") return null;
+        const usage = evaluateManifestationUsage(liveManifestation, liveGift, actor.system?.combatResources);
+        const liveAttack = findSupernaturalAttackInstance(liveManifestation);
+        if (!usage.allowed || !liveAttack || liveAttack.id !== atkInstance.id) return null;
+        return buildSupernaturalAttackWeapon(liveManifestation, liveAttack, liveGift);
+      }
+    });
   }
 
   // Consome recurso de combate quando aplicável (Passivo NUNCA consome ação!)

@@ -44,6 +44,14 @@ export const SKILL_IDS = Object.freeze([
 
 export const DAMAGE_TYPES = Object.freeze(["physical", "mental"]);
 
+export const DAMAGE_TAG_CODES = Object.freeze([
+  "CT", "CO", "PE", "BA", "IG", "CR", "EL", "AC", "TO", "SO", "PS", "ES", "RA", "NE", "EC"
+]);
+
+export const ATTACK_PROPERTIES = Object.freeze([
+  "silver", "coldIron", "consecrated", "supernatural", "antimagic"
+]);
+
 /**
  * Faixas canônicas de dano v1.0 (Maior / Severa / Ruptura).
  * CONSEQUENCE_SLOTS e CONSEQUENCE_DEGREES permanecem exportados exclusivamente

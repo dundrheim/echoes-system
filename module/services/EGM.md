@@ -62,6 +62,9 @@
 
 ## Invariants & Rules (Hay)
 
+- **Seleção de ataque:** `attack-modes.mjs` valida IDs, overrides e escolhas opcionais contra a arma atual, deduplica tipos e mantém propriedades intrínsecas. `rollWeaponAttack` e `rollWeaponDamageManual` validam a fórmula do modo antes de rolar. O acerto usa uma natureza e uma DEF, e o dano usa um LR. O card e o snapshot sem alvo guardam o modo selecionado, tipos e propriedades para ações posteriores. Cards com natureza removida permanecem como histórico.
+- **Ataque Sobrenatural:** `gifts.mjs` projeta `supernaturalAttack.config.attackModes` na arma virtual. Antes de confirmar, o diálogo busca de novo a Manifestação e o Dom na coleção do ator e confere a instância ativa e o uso. Escolher modo não cria outra ação nem altera orçamento de PM. Afinidades, efeitos condicionais adicionais e migração de catálogo pertencem aos módulos seguintes.
+
 ### 1. Cálculos Derivados, Atributos, Skills & Rolagens
 - **PV Modelo C (PCs, v2.0.1):** `baseAuto = 4 + Math.floor((fisicoBase + espiritoBase) / 3)`; `hpMax = Math.max(1, baseAuto + bonusDons + pvGmBonus + hp.modifier)`. Usa **exclusivamente** ranks base (`attributes.physical`, `attributes.spirit`); `effectiveAttribute` temporário nunca altera `hpMax`, e aumentar `hpMax` nunca cura `hp.value`.
 - **PV de NPCs:** `hpMax = Math.max(0, hp.base + maxHpMods.total + hp.modifier)` (`npcHpBaseDefault = 3`; referência de figurantes: `fragile: 2`, `common: 3`, `sturdy: 4`).

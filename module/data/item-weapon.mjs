@@ -5,6 +5,8 @@ import {
   FIREARM_SIZES,
   RANGE_BANDS,
   DAMAGE_TYPES,
+  DAMAGE_TAG_CODES,
+  ATTACK_PROPERTIES,
   RULES,
   SCHEMA_VERSION
 } from "../constants.mjs";
@@ -60,6 +62,24 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
         choices: DAMAGE_TYPES,
         initial: "physical"
       }),
+      attackModes: new fields.ArrayField(
+        new fields.SchemaField({
+          id: new fields.StringField({ required: true, blank: false }),
+          label: new fields.StringField({ required: true, blank: false }),
+          damageType: new fields.StringField({ nullable: true, choices: DAMAGE_TYPES, initial: null }),
+          damageFormula: new fields.StringField({ nullable: true, blank: false, initial: null }),
+          flatDamageBonus: new fields.NumberField({ nullable: true, integer: true, initial: null }),
+          lethality: new fields.NumberField({ nullable: true, integer: true, min: 0, initial: null }),
+          range: new fields.StringField({ nullable: true, choices: RANGE_BANDS, initial: null }),
+          attributeId: new fields.StringField({ nullable: true, choices: ATTRIBUTE_IDS, initial: null }),
+          skillId: new fields.StringField({ nullable: true, choices: SKILL_IDS, initial: null }),
+          damageTags: new fields.ArrayField(new fields.StringField({ choices: DAMAGE_TAG_CODES }), { initial: [] }),
+          optionalDamageTags: new fields.ArrayField(new fields.StringField({ choices: DAMAGE_TAG_CODES }), { initial: [] }),
+          properties: new fields.ArrayField(new fields.StringField({ choices: ATTACK_PROPERTIES }), { initial: [] }),
+          optionalProperties: new fields.ArrayField(new fields.StringField({ choices: ATTACK_PROPERTIES }), { initial: [] })
+        }),
+        { nullable: true, initial: null }
+      ),
       // Depreciado na v0.3.0: mantido no schema para compatibilidade de carga, NUNCA aplicado ao dano
       usesAttributeInDamage: new fields.BooleanField({ required: true, initial: false }),
       traits: new fields.ArrayField(new fields.StringField({ blank: false }), { initial: [] }),

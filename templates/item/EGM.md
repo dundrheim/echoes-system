@@ -14,6 +14,8 @@
 
 ## Invariants & Rules (Hay)
 
+- `weapon.hbs` distingue natureza, tipos de dano e propriedades. Os campos `standardDamageTags` e `standardAttackProperties` alimentam o modo padrão da arma.
+
 - **1:1 com `documentTypes.Item`:** existem exatamente 5 templates correspondentes aos 5 tipos canônicos (`weapon`, `armor`, `gear`, `gift`, `manifestation`), todos envoltos em `<div class="echoes-item-body">` com `.echoes-item-header` padrão.
 - **Campos obrigatórios de Dom:** `gift.hbs` deve preservar `name`, `system.origin`, `system.concept`, `system.domain`, `system.limitations`, `system.price`, `system.degree` (validado em `tests/validate-phase-a.py`). Ativação, Alcance e Duração foram removidos da UI do Dom (Etapa 6) e vivem exclusivamente em `manifestation.hbs`.
 - **Regras de combate refletidas na UI:**

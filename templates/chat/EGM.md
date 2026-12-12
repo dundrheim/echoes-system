@@ -19,6 +19,8 @@
 
 ## Invariants & Rules (Hay)
 
+- `attack-card.hbs` exibe o rótulo do modo registrado em `attackMode.label` quando disponível no card.
+
 - **Todos os 10 arquivos estão em `PARTIAL_TEMPLATES` (`module/main.mjs`):** pré-carregados no hook `init` via `foundry.applications.handlebars.loadTemplates`.
 - **Ciclo in-place sem duplicação de mensagens:**
   - `attack-card.hbs` evolui no **mesmo** `ChatMessage` (ataque sem alvo → `assignAttackTarget` / `rollDeferredDamage` → `applyAttackConsequence` / `configureAttackConsequence` ou `rerollAttackWithPD`, inclusive restauração de Guarda em erro sem criar segundo card).

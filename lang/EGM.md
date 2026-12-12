@@ -16,6 +16,8 @@
 
 ## Invariants & Rules (Hay)
 
+- `ECHOES.DamageTypes` rotula a natureza Física ou Mental. `ECHOES.AttackModes.tags` e `ECHOES.AttackModes.properties` rotulam os códigos e IDs canônicos do catálogo de ataque.
+
 - **Idioma único e fallback explícito:** toda a interface do sistema é em Português do Brasil. `system.json` aponta **ambos** `"pt-BR"` e `"en"` para `"lang/pt-BR.json"`, garantindo que clientes Foundry em inglês nunca exibam chaves cruas `ECHOES.*`.
 - **Garantia de carregamento em runtime:** `ensureEchoesTranslations()` (`module/main.mjs`, hooks `i18nInit` e `ready`) verifica `game.i18n?.translations?.ECHOES` e, caso ausente, faz `fetch("systems/echoes/lang/pt-BR.json")` + `foundry.utils.mergeObject(..., { inplace: true, overwrite: false })`.
 - **Paridade estrita de chaves (zero chaves órfãs em código):** todas as chaves literais `ECHOES.*` e `TYPES.*` referenciadas em qualquer `.hbs` ou `.mjs` devem existir em `lang/pt-BR.json` (verificado por `tests/validate-phase-a.py`).

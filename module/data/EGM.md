@@ -15,6 +15,8 @@
 | `item-manifestation.mjs` | `ManifestationData` | `TypeDataModel` de Manifestação (`manifestation`): vínculo `giftId` ao Dom irmão no mesmo `Actor`, `effectInstances`, 6 `dimensions`, `pmCalculator`, `pmCost`, usos por cena e `migrateData` v2.0.1. |
 
 ## Invariants & Rules (Hay)
+
+- **Modos de ataque:** `weapon.system.attackModes` é um array de modos com `id` e `label`. Cada modo pode sobrescrever `damageType`, `damageFormula`, `flatDamageBonus`, `lethality`, `range`, `attributeId` e `skillId`. Campos omitidos herdam a arma. `damageTags` e `properties` são intrínsecas. `optionalDamageTags` e `optionalProperties` oferecem escolhas já concedidas pela fonte. `null` mantém leitura legada. `[]` indica arma sem modo classificado, indisponível para rolagem. O campo `tags` preexistente continua descritivo.
 - **Versionamento e Paridade com Manifest (`v3.0.0`):** todos os 7 `TypeDataModel` definem `schemaVersion` (`integer: true`, `min: 1`, `initial: SCHEMA_VERSION = 6`), sem `template.json` legado; os tipos batem 1:1 com `system.json` (`documentTypes`).
 - **Atributos e Skills sem teto no Schema (`CharacterData`):** `attributes` (`ATTRIBUTE_IDS`: `physical`, `reflexes`, `intellect`, `presence`, `spirit`) e `skills` (`SKILL_IDS`: 15 chaves) impõem apenas `integer: true`, `min: 0` — **sem `max`** — para permitir valores excepcionais do GM sem clamp silencioso. Os limites convencionais (`0..5`, ou criação Nível 1: orçamento `12/18`, máx. Atributo `4`, máx. 1 Skill em `4`) são aplicados em [`EchoesActor._preUpdate`](../documents/EGM.md) e nas sheets.
 - **Progressão, Bio e Determinação (`CharacterData`):**

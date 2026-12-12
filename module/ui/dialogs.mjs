@@ -21,6 +21,11 @@ import {
 } from "../services/rolls.mjs";
 import { evaluateRange } from "../services/ranges.mjs";
 import {
+  getLiveAttackWeapon,
+  getWeaponAttackModes,
+  resolveWeaponAttackMode
+} from "../services/attack-modes.mjs";
+import {
   collectWeaponAttackManifestations,
   computeWeaponPreview,
   getEngagedFirearmPenalty,
@@ -423,11 +428,93 @@ function buildTargetOptions(attacker) {
   return { options, lookup };
 }
 
-/**
- * Abre dialog v14 (DialogV2) de Ataque v0.3.0:
- * alvo, distância abstrata, seleção manual de Engajamento (curta -1 / longa -2),
- * flanco, surpresa (+4 dano), aplicabilidade de armadura nos Limiares e prévia ao vivo.
- */
+async function chooseWeaponAttackMode(weapon) {
+  const modes = getWeaponAttackModes(weapon);
+  if (!modes) {
+    ui.notifications.warn(game.i18n.localize("ECHOES.AttackModes.invalid"));
+    return null;
+  }
+  let selection = {};
+  const labelChoices = (values, group) => values.map((value) => ({
+    value,
+    label: game.i18n.localize(`ECHOES.AttackModes.${group}.${value}`)
+  }));
+
+  if (modes.length > 1 || modes[0]?.optionalDamageTags.length || modes[0]?.optionalProperties.length) {
+    const content = await foundry.applications.handlebars.renderTemplate(
+      "systems/echoes/templates/dialogs/attack-mode.hbs",
+      {
+        modes: modes.map((mode, index) => ({
+          id: mode.id,
+          label: mode.label,
+          active: index === 0,
+          intrinsic: [...labelChoices(mode.damageTags, "tags"), ...labelChoices(mode.properties, "properties")]
+            .map(({ label }) => label).join(", "),
+          optionalDamageTags: labelChoices(mode.optionalDamageTags, "tags"),
+          optionalProperties: labelChoices(mode.optionalProperties, "properties")
+        }))
+      }
+    );
+    selection = await foundry.applications.api.DialogV2.wait({
+      classes: ["echoes-sheet", "echoes-dialog"],
+      window: { title: game.i18n.localize("ECHOES.AttackModes.choose") },
+      content,
+      rejectClose: false,
+      render: (event, dialog) => {
+        const root = dialog.element;
+        const picker = root.querySelector('select[name="modeId"]');
+        picker.addEventListener("change", () => {
+          for (const group of root.querySelectorAll("[data-attack-mode]")) {
+            const active = group.dataset.attackMode === picker.value;
+            group.hidden = !active;
+            group.disabled = !active;
+          }
+        });
+      },
+      buttons: [
+        {
+          action: "selectMode",
+          label: game.i18n.localize("ECHOES.AttackModes.confirm"),
+          default: true,
+          callback: (event, button, dialog) => {
+            const form = button.form ?? dialog.element.querySelector("form");
+            if (!form) return null;
+            const data = new FormData(form);
+            return {
+              modeId: data.get("modeId"),
+              optionalDamageTags: data.getAll("optionalDamageTags"),
+              optionalProperties: data.getAll("optionalProperties")
+            };
+          }
+        },
+        {
+          action: "cancel",
+          label: game.i18n.localize("ECHOES.Common.cancel"),
+          callback: () => null
+        }
+      ]
+    });
+    if (!selection) return null;
+  }
+
+  const resolved = resolveWeaponAttackMode(weapon, selection);
+  if (!resolved) {
+    ui.notifications.warn(game.i18n.localize("ECHOES.AttackModes.invalid"));
+    return null;
+  }
+  const snapshot = resolved.snapshot;
+  return {
+    weapon: resolved.weapon,
+    selection: { ...selection, modeId: snapshot?.id ?? null },
+    modeLabel: snapshot?.label ?? null,
+    modeTags: snapshot
+      ? [...labelChoices(snapshot.damageTags, "tags"), ...labelChoices(snapshot.properties, "properties")]
+        .map(({ label }) => label).join(", ")
+      : ""
+  };
+}
+
+/** Opens the attack dialog with the selected source mode and tactical preview. */
 export async function openAttackDialog(
   actor,
   weapon,
@@ -436,13 +523,17 @@ export async function openAttackDialog(
     defaultRange = null,
     defaultSituationalAttackBonus = 0,
     defaultSituationalDamageBonus = 0,
-    attackContext = "mainAttack"
+    attackContext = "mainAttack",
+    refreshWeapon = () => getLiveAttackWeapon(actor, weapon)
   } = {}
 ) {
   if (!actor || !weapon) return null;
 
-  const sys = weapon.system;
-  const preview = computeWeaponPreview(actor, weapon);
+  const mode = await chooseWeaponAttackMode(weapon);
+  if (!mode) return null;
+  const attackWeapon = mode.weapon;
+  const sys = attackWeapon.system;
+  const preview = computeWeaponPreview(actor, attackWeapon);
   const { options: targetOptions, lookup: targetLookup } = buildTargetOptions(actor);
 
   // Se houver alvo pré-selecionado (ex.: AoO ou Golpe Decisivo) fora do canvas, garante opção na lista
@@ -477,8 +568,8 @@ export async function openAttackDialog(
   const effectiveRange = sys.range || "immediate";
   const initialRange = defaultRange || initialTactical.declaredRange || effectiveRange;
   const isMeleeWeapon = ["unarmed", "melee"].includes(sys.category);
-  const firearmSize = resolveFirearmSize(weapon);
-  const firearmPenaltyIfEngaged = getEngagedFirearmPenalty(weapon, { engaged: true });
+  const firearmSize = resolveFirearmSize(attackWeapon);
+  const firearmPenaltyIfEngaged = getEngagedFirearmPenalty(attackWeapon, { engaged: true });
 
   const rangeOptions = RANGE_BANDS.map((band) => ({
     value: band,
@@ -503,7 +594,7 @@ export async function openAttackDialog(
         ? game.i18n.localize(`ECHOES.V1.extraAttackReasons.${extraAttackEval.reason}`)
         : "");
 
-  const attackManifestations = collectWeaponAttackManifestations(actor, weapon).map((mod) => ({
+  const attackManifestations = collectWeaponAttackManifestations(actor, attackWeapon).map((mod) => ({
     sourceId: mod.sourceId,
     label: mod.label,
     giftName: mod.giftName || "",
@@ -523,6 +614,8 @@ export async function openAttackDialog(
     "systems/echoes/templates/dialogs/attack.hbs",
     {
       weapon,
+      modeLabel: mode.modeLabel,
+      modeTags: mode.modeTags,
       isGM: game.user.isGM,
       isNpcMonsterGm,
       isMeleeWeapon,
@@ -603,14 +696,14 @@ export async function openAttackDialog(
         const extraAtkPenalty = extraAtkChecked ? -2 : 0;
         const armorApplicable = armorAppEl ? armorAppEl.checked : true;
         const rangeEval = evaluateRange(effectiveRange, chosenRange, { gmOverride });
-        const engPen = getEngagedFirearmPenalty(weapon, { engaged });
+        const engPen = getEngagedFirearmPenalty(attackWeapon, { engaged });
         const flank = isMeleeWeapon ? Math.trunc(Number(flankEl?.value) || 0) : 0;
         const sitAtk = Math.trunc(Number(sitAtkEl?.value) || 0);
         const sitDmg = Math.trunc(Number(sitDmgEl?.value) || 0);
         const surpriseAtkBonus = surpriseEl?.checked ? 4 : 0;
         const tacAdvApplied = tacAdvEl?.checked ? tacticalAdvantageBonus : 0;
         const selectedManIds = manCheckEls.filter((el) => el.checked).map((el) => el.value);
-        const resolvedManMods = resolveWeaponAttackManifestationModifiers(actor, weapon, {
+        const resolvedManMods = resolveWeaponAttackManifestationModifiers(actor, attackWeapon, {
           selectedManifestationIds: selectedManIds
         });
         if (manStackNoteEl) {
@@ -775,7 +868,12 @@ export async function openAttackDialog(
   });
 
   if (!formResult) return null;
-  return rollWeaponAttack(actor, weapon, formResult);
+  const liveWeapon = refreshWeapon();
+  if (!liveWeapon) {
+    ui.notifications.warn(game.i18n.localize("ECHOES.AttackModes.unavailable"));
+    return null;
+  }
+  return rollWeaponAttack(actor, liveWeapon, { ...formResult, attackSelection: mode.selection });
 }
 
 /**
@@ -784,7 +882,9 @@ export async function openAttackDialog(
 export async function openManualDamageDialog(actor, weapon) {
   if (!actor || !weapon) return null;
 
-  const preview = computeWeaponPreview(actor, weapon);
+  const mode = await chooseWeaponAttackMode(weapon);
+  if (!mode) return null;
+  const preview = computeWeaponPreview(actor, mode.weapon);
   const content = `
     <div class="echoes-dialog-form">
       <div class="echoes-card">
@@ -849,7 +949,7 @@ export async function openManualDamageDialog(actor, weapon) {
   });
 
   if (!result) return null;
-  return rollWeaponDamageManual(actor, weapon, result);
+  return rollWeaponDamageManual(actor, weapon, { ...result, attackSelection: mode.selection });
 }
 
 /**

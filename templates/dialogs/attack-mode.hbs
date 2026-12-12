@@ -1,0 +1,31 @@
+<div class="echoes-dialog-form">
+  <label class="echoes-field">
+    <span>{{localize "ECHOES.AttackModes.mode"}}</span>
+    <select name="modeId">
+      {{#each modes}}
+        <option value="{{id}}" {{#if active}}selected{{/if}}>{{label}}</option>
+      {{/each}}
+    </select>
+  </label>
+
+  {{#each modes}}
+    <fieldset data-attack-mode="{{id}}" {{#unless active}}hidden disabled{{/unless}}>
+      <legend>{{label}}</legend>
+      {{#if intrinsic}}
+        <p>{{localize "ECHOES.AttackModes.intrinsic"}} · {{intrinsic}}</p>
+      {{/if}}
+      {{#each optionalDamageTags}}
+        <label class="echoes-checkbox-inline">
+          <input type="checkbox" name="optionalDamageTags" value="{{value}}" />
+          <span>{{label}}</span>
+        </label>
+      {{/each}}
+      {{#each optionalProperties}}
+        <label class="echoes-checkbox-inline">
+          <input type="checkbox" name="optionalProperties" value="{{value}}" />
+          <span>{{label}}</span>
+        </label>
+      {{/each}}
+    </fieldset>
+  {{/each}}
+</div>

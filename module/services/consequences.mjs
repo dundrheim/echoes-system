@@ -1,6 +1,7 @@
 import { CONSEQUENCE_SLOTS, CONSEQUENCE_DEGREES, DAMAGE_TIERS, RULES, SEQUELA_AFFECTED_ATTRIBUTES } from "../constants.mjs";
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
 import { authorizeQuerySender } from "./query-auth.mjs";
+import { isAttackNatureSupported } from "./attack-modes.mjs";
 import { bindDialogRenameHooks, resolveLiveDisplayName } from "./rename-sync.mjs";
 import { openLegacyHpMigrationWizard } from "./migrations.mjs";
 import {
@@ -852,6 +853,11 @@ async function executeApplyConsequenceCore({
   attackId = "",
   createSequela = true
 } = {}) {
+  if (!isAttackNatureSupported(damageType)
+    || !isAttackNatureSupported(attackMessage?.flags?.echoes?.attackCard?.damageType)) {
+    ui.notifications.warn(game.i18n.localize("ECHOES.AttackModes.invalid"));
+    return null;
+  }
   if (attackMessage?.getFlag("echoes", "consequenceApplied") || attackMessage?.flags?.echoes?.attackCard?.damageState === "applied") {
     ui.notifications.info(game.i18n.localize("ECHOES.PhaseD.alreadyApplied"));
     return null;

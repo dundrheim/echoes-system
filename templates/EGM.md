@@ -8,7 +8,7 @@
 |---|---|---|---|
 | `./actor/` | [actor/EGM.md](./actor/EGM.md) · [actor/parts/EGM.md](./actor/parts/EGM.md) | 9 templates de `ActorSheetV2`: `npc.hbs` (`EchoesNpcSheet.PARTS.sheet`), 6 `PARTS` de `EchoesCharacterSheet` (cabeçalho + 4 abas) e 2 parciais `{{> ...}}` (`consequences.hbs`, `determination.hbs`). | Fichas PC/NPC, PV unificados + Guarda + Sequelas, LR/Debilitante, Dons/Manifestações, Inventário |
 | `./item/` | [item/EGM.md](./item/EGM.md) | 5 templates 1:1 com `documentTypes.Item` (`weapon.hbs`, `armor.hbs`, `gear.hbs`, `gift.hbs`, `manifestation.hbs`), cada um montado em `PARTS.body` das subclasses de `EchoesItemSheet` (`ItemSheetV2`). | Arsenal (Letalidade/Porte), Armaduras (Limiares), Dons (PM), Manifestações (6 Dimensões + Calculadora PM) |
-| `./dialogs/` | [dialogs/EGM.md](./dialogs/EGM.md) | 10 templates auxiliares: 2 `ApplicationV2` (`tactical-panel.hbs`, `duel-arena.hbs`), 7 `DialogV2` ativos (`roll-test.hbs`, `attack.hbs`, `tactical-analysis.hbs`, `effect-picker.hbs`, `apply-consequence.hbs`, `sequela-prompt.hbs`, `duel-guide.hbs`) e 1 painel API-only (`death-save-panel.hbs`). | Testes `2d10`, Ataque contextual, Análise Tática, Seletor de 33 Efeitos, Sequela pós-dano, Painel Tático, Arena de Duelos |
+| `./dialogs/` | [dialogs/EGM.md](./dialogs/EGM.md) | 11 templates auxiliares: 2 `ApplicationV2` (`tactical-panel.hbs`, `duel-arena.hbs`), 8 `DialogV2` ativos (`roll-test.hbs`, `attack.hbs`, `tactical-analysis.hbs`, `effect-picker.hbs`, `apply-consequence.hbs`, `sequela-prompt.hbs`, `duel-guide.hbs`) e 1 painel API-only (`death-save-panel.hbs`). | Testes `2d10`, Ataque contextual, Análise Tática, Seletor de 33 Efeitos, Sequela pós-dano, Painel Tático, Arena de Duelos |
 | `./chat/` | [chat/EGM.md](./chat/EGM.md) | 10 templates `.echoes-chat-card` para `ChatMessage`: 9 renderizados ativamente pelos serviços de domínio (com ciclos in-place) e 1 legado inativo (`gm-reroll-card.hbs`). | Cards de teste, ataque/dano, consequência, Death Save in-place, PD, Manifestações, Tática, Duelos |
 
 ## Local Files Contract
@@ -25,7 +25,7 @@
 |---|---|---|---|---|
 | `actor/` + `actor/parts/` | 9 | 2 (`consequences.hbs`, `determination.hbs`) | 7 (`npc.hbs`, `character-*.hbs`) | Os 2 parciais `{{> ...}}` são obrigatórios; os 7 `PARTS` são carregados por `ActorSheetV2`. |
 | `item/` | 5 | 0 | 5 (`weapon`, `armor`, `gear`, `gift`, `manifestation`) | Todos carregados via `PARTS.body` das subclasses de `ItemSheetV2`. |
-| `dialogs/` | 9 | 7 (`roll-test`, `attack`, `effect-picker`, `apply-consequence`, `death-save-panel`, `tactical-panel`, `duel-arena`) | 2 (`sequela-prompt.hbs`, `duel-guide.hbs`) | `sequela-prompt.hbs` e `duel-guide.hbs` são ativos sob demanda; `death-save-panel.hbs` é API-only; `tactical-panel`/`duel-arena` são `PARTS.body` de `ApplicationV2`. |
+| `dialogs/` | 11 | 9 (`roll-test`, `attack`, `attack-mode`, `tactical-analysis`, `effect-picker`, `apply-consequence`, `death-save-panel`, `tactical-panel`, `duel-arena`) | 2 (`sequela-prompt.hbs`, `duel-guide.hbs`) | `sequela-prompt.hbs` e `duel-guide.hbs` são ativos sob demanda; `death-save-panel.hbs` é API-only; `tactical-panel`/`duel-arena` são `PARTS.body` de `ApplicationV2`. |
 | `chat/` | 10 | 10 (todos) | 0 | 9 ativos + 1 legado nunca renderizado (`gm-reroll-card.hbs`, linha 150). |
 
 ## Cross-Cutting Invariants & Boundaries

@@ -1,4 +1,5 @@
 import { RULES, SYSTEM_ID } from "../constants.mjs";
+import { isAttackNatureSupported } from "./attack-modes.mjs";
 import { applyDeathSaveOutcome, evaluateDeathSaveDie, renderDeathSaveCardHtml } from "./death-saves.mjs";
 import {
   evaluateCheckResult,
@@ -246,6 +247,11 @@ export async function gmRerollChatMessage(
   try {
     const flags = foundry.utils.deepClone(message.flags?.[SYSTEM_ID] ?? {});
     const cardType = flags.cardType ?? "generic";
+    if ((cardType === "attack" || cardType === "damageManual")
+      && !isAttackNatureSupported(flags.attackCard?.damageType ?? flags.damageType)) {
+      ui.notifications.warn(game.i18n.localize("ECHOES.AttackModes.invalid"));
+      return null;
+    }
     const rolls = Array.from(message.rolls ?? []);
     const capability = inspectRerollReconciliationCapability(message);
     const visibility = extractMessageVisibility(message);

@@ -11,6 +11,9 @@
     </div>
     <div class="echoes-chat-meta-tags">
       <span class="echoes-chat-tag">{{damageTypeLabel}}</span>
+      {{#if attackMode.label}}
+        <span class="echoes-chat-tag">{{attackMode.label}}</span>
+      {{/if}}
       {{#if targetRangeLabel}}
         <span class="echoes-chat-tag">{{targetRangeLabel}}</span>
       {{/if}}

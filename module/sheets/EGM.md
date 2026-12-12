@@ -26,6 +26,8 @@
 
 ## Invariants & Rules (Hay)
 
+- **Armas:** as fichas de PC e NPC criam armas em branco para classificação. A ficha do item permite classificar tipos e propriedades intrínsecas no modo padrão. Perfis com múltiplos modos vêm dos dados da fonte e são selecionados no diálogo de ataque.
+
 - **API Foundry VTT v14 estrita:** Todas as folhas estendem `HandlebarsApplicationMixin(ActorSheetV2)` ou `HandlebarsApplicationMixin(ItemSheetV2)` com `form: { submitOnChange: true, closeOnSubmit: false }`, DOM nativo em `_onRender(context, options)`, `DEFAULT_OPTIONS.actions` e `foundry.applications.apps.FilePicker.implementation`. Zero jQuery, `ActorSheet` V1 ou `FormApplication`.
 - **Exatamente 4 abas no PC (`EchoesCharacterSheet.TABS.primary`):** Ordem fixa `bio` → `stats` → `gifts` → `inventory`. Em permissão `LIMITED` (`this.document.limited`), `_configureRenderParts` restringe a `{ header, tabs, bio }` e força `this.tabGroups.primary = "bio"`.
 - **Política de estatísticas, nível e PV (PC):**

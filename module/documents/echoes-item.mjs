@@ -14,6 +14,11 @@ export class EchoesItem extends foundry.documents.Item {
     const allowed = await super._preCreate(data, options, user);
     if (allowed === false) return false;
 
+    if (this.type === "weapon" && data.system?.attackModes == null
+      && !data.system?.schemaVersion && !data.system?.presetId && !data.system?.damageFormula) {
+      this.updateSource({ "system.attackModes": [] });
+    }
+
     if (this.type === "gift" && !user?.isGM) {
       const rawDeg = Number(data?.system?.degree ?? RULES.giftDegreeMin);
       const proposedDeg = Number.isSafeInteger(rawDeg) && rawDeg >= RULES.giftDegreeMin
@@ -47,6 +52,12 @@ export class EchoesItem extends foundry.documents.Item {
   async _preUpdate(changed, options, user) {
     const allowed = await super._preUpdate(changed, options, user);
     if (allowed === false) return false;
+
+    if (this.type === "weapon" && this.system.attackModes != null
+      && (changed?.system?.attackModes === null || Object.hasOwn(changed?.system ?? {}, "-=attackModes"))) {
+      ui.notifications.warn(game.i18n.localize("ECHOES.AttackModes.requiresDamageTag"));
+      return false;
+    }
 
     if (this.type === "gift" && changed?.system && "degree" in changed.system) {
       const isGM = Boolean(user?.isGM);

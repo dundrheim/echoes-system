@@ -1,6 +1,8 @@
 import { ECHOES_CONFIG } from "../config.mjs";
 import {
   ATTRIBUTE_IDS,
+  ATTACK_PROPERTIES,
+  DAMAGE_TAG_CODES,
   MANIFESTATION_CONTROL_TIERS,
   MANIFESTATION_LIMITATION_TIERS,
   MANIFESTATION_VERSATILITY_TIERS,
@@ -96,6 +98,25 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       value,
       label: game.i18n.localize(key)
     }));
+    if (item.type === "weapon") {
+      const modes = system.attackModes ?? [];
+      const standard = modes[0];
+      context.editStandardMode = modes.length === 0 || (
+        modes.length === 1 && standard.id === "standard"
+      );
+      if (context.editStandardMode) {
+        context.damageTagChoices = DAMAGE_TAG_CODES.map((value) => ({
+          value,
+          label: game.i18n.localize(`ECHOES.AttackModes.tags.${value}`),
+          selected: standard?.damageTags?.includes(value)
+        }));
+        context.attackPropertyChoices = ATTACK_PROPERTIES.map((value) => ({
+          value,
+          label: game.i18n.localize(`ECHOES.AttackModes.properties.${value}`),
+          selected: standard?.properties?.includes(value)
+        }));
+      }
+    }
     context.weaponCategoryOptions = Object.entries(ECHOES_CONFIG.weaponCategories).map(([value, key]) => ({
       value,
       label: game.i18n.localize(key)
@@ -456,6 +477,30 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
     if (this.document.type === "weapon" && "attackBonus" in sys) {
       const parsedAtk = sys.attackBonus === "" || sys.attackBonus === null ? 0 : Number(sys.attackBonus);
       sys.attackBonus = Number.isFinite(parsedAtk) ? Math.trunc(parsedAtk) : 0;
+    }
+    const tagPicker = form.querySelector('[name="standardDamageTags"]');
+    if (this.document.type === "weapon" && tagPicker) {
+      const modes = this.document.system.attackModes ?? [];
+      const mode = modes[0];
+      if (modes.length === 0 || (modes.length === 1 && mode.id === "standard")) {
+        const damageTags = Array.from(tagPicker.selectedOptions, ({ value }) => value);
+        const propertyPicker = form.querySelector('[name="standardAttackProperties"]');
+        const properties = Array.from(propertyPicker?.selectedOptions ?? [], ({ value }) => value);
+        if (damageTags.length > 0) {
+          sys.attackModes = [{
+            ...mode,
+            id: "standard",
+            label: game.i18n.localize("ECHOES.AttackModes.standard"),
+            damageTags,
+            properties
+          }];
+        } else if (mode) {
+          ui.notifications.warn(game.i18n.localize("ECHOES.AttackModes.requiresDamageTag"));
+          for (const option of tagPicker.options) option.selected = mode.damageTags.includes(option.value);
+        }
+      }
+      delete submitData.standardDamageTags;
+      delete submitData.standardAttackProperties;
     }
 
     // Normaliza campos opcionais nullable ("" -> null)

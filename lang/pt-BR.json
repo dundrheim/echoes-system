@@ -106,6 +106,43 @@
       "physical": "Físico",
       "mental": "Mental"
     },
+    "AttackModes": {
+      "choose": "Escolher modo de ataque",
+      "mode": "Modo",
+      "nature": "Natureza",
+      "confirm": "Usar modo",
+      "standard": "Padrão",
+      "damageTags": "Tipos de dano",
+      "propertyLabel": "Propriedades do ataque",
+      "intrinsic": "Intrínsecas",
+      "invalid": "O modo ou suas tags são inválidos. Confira a configuração da fonte.",
+      "unavailable": "A fonte do ataque não está mais disponível.",
+      "requiresDamageTag": "Mantenha pelo menos um tipo de dano no modo padrão.",
+      "tags": {
+        "CT": "Contundente",
+        "CO": "Cortante",
+        "PE": "Perfurante",
+        "BA": "Balístico",
+        "IG": "Ígneo",
+        "CR": "Criogênico",
+        "EL": "Elétrico",
+        "AC": "Corrosivo",
+        "TO": "Tóxico",
+        "SO": "Sônico",
+        "PS": "Psíquico",
+        "ES": "Espiritual",
+        "RA": "Radiante",
+        "NE": "Necrótico",
+        "EC": "Radiação Eco"
+      },
+      "properties": {
+        "silver": "Prata",
+        "coldIron": "Ferro Frio",
+        "consecrated": "Consagrado",
+        "supernatural": "Sobrenatural",
+        "antimagic": "Antimagia"
+      }
+    },
     "Ranges": {
       "immediate": "Imediata",
       "short": "Curta",

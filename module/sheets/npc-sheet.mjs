@@ -610,7 +610,7 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     if (!this.isEditable) return;
     const type = target.dataset.type || "weapon";
     const typeLabel = game.i18n.localize(`TYPES.Item.${type}`);
-    const system = type === "weapon" ? { usesAttributeInDamage: false, attackBonus: 3 } : {};
+    const system = type === "weapon" ? { usesAttributeInDamage: false, attackBonus: 3, attackModes: [] } : {};
     const created = await this.document.createEmbeddedDocuments("Item", [
       {
         name: game.i18n.format("ECHOES.Common.newItemName", { type: typeLabel }),

@@ -25,6 +25,8 @@
 
 ## Invariants & Rules (Hay)
 
+- **Modo de ataque:** armas e projeções configuradas usam `attack-mode.hbs` quando há uma escolha de modo ou de tipos/propriedades opcionais. O formulário só envia IDs. A prévia de ataque usa o perfil selecionado, e a confirmação valida a seleção contra a fonte atual.
+
 - **Foundry VTT v14 nativo:** Todos os modais usam `foundry.applications.api.DialogV2.wait` e `foundry.applications.handlebars.renderTemplate`; os painéis estendem `HandlebarsApplicationMixin(ApplicationV2)` como singletons (`activeTacticalPanelInstance`, `activeDuelAppInstance`). Todas as rolagens propagam `messageMode: getCurrentMessageMode()` (`core.messageMode`).
 - **Sincronização ao vivo de renomeação (H1.4):** `dialogs.mjs` registra `bindDialogRenameHooks` para atualizar título da janela e opções de alvo preservando campos preenchidos. `duel-app.mjs` e `tactical-panel.mjs` usam `resolveLiveDisplayName`.
 - **Prévias ao vivo e invariantes em `openAttackDialog`:**

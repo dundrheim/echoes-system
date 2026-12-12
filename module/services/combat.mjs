@@ -24,6 +24,7 @@ import {
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
 import { spendDeterminationPoints } from "./determination.mjs";
 import { authorizeQuerySender } from "./query-auth.mjs";
+import { getLiveAttackWeapon, isAttackNatureSupported, resolveWeaponAttackMode } from "./attack-modes.mjs";
 
 /**
  * Serviços puros de combate Echoes v0.3.0 (Foundry VTT v14):
@@ -1027,16 +1028,19 @@ function extractDieFaces(roll) {
   return faces;
 }
 
-/**
- * Executa o fluxo completo de ataque v0.3.0 no Foundry v14:
- * 1. Valida alcance abstrato;
- * 2. Aplica penalidade de tiro Engajado (curta -1 / longa -2) apenas quando marcado `engaged`;
- * 3. Resolve Defesa do alvo (SEM armadura) e Limiares contextuais (COM armadura aplicável + Crítico);
- * 4. Rola ataque 2d10 e, se acertou, rola dados de dano sem Atributo no dano (dobrando dados elegíveis em crítico);
- * 5. Classifica consequência prevista (inclusive `critical`) e publica card adaptado ao chat.
- */
 const extraAttackLocks = new Set();
 
+function resolveAttackForRoll(actor, weapon, selection) {
+  const resolved = resolveWeaponAttackMode(getLiveAttackWeapon(actor, weapon), selection);
+  const formula = resolved?.weapon.system.damageFormula;
+  if (resolved && (!resolved.snapshot || (typeof formula === "string" && foundry.dice.Roll.validate(formula)))) {
+    return resolved;
+  }
+  ui.notifications.warn(game.i18n.localize("ECHOES.AttackModes.invalid"));
+  return null;
+}
+
+/** Valida o modo e resolve alcance, acerto, dano e card pelo fluxo compartilhado. */
 export async function rollWeaponAttack(
   actor,
   weapon,
@@ -1058,6 +1062,7 @@ export async function rollWeaponAttack(
     situationalDamageBonus = 0,
     useTacticalAdvantage = false,
     selectedManifestationIds = null,
+    attackSelection = null,
     rollDamageOnNoTarget = false,
     messageMode = null,
     rollMode = null
@@ -1067,6 +1072,10 @@ export async function rollWeaponAttack(
     throw new Error("rollWeaponAttack requer Actor e Item weapon válidos.");
   }
 
+  const resolvedAttack = resolveAttackForRoll(actor, weapon, attackSelection);
+  if (!resolvedAttack) return null;
+  weapon = resolvedAttack.weapon;
+  const attackMode = resolvedAttack.snapshot;
   targetActor = targetActor ?? targetToken?.actor ?? null;
 
   const actorLockKey = actor.uuid || actor.id;
@@ -1458,6 +1467,7 @@ export async function rollWeaponAttack(
     ? buildUntargetedAttackSnapshot({
         actor,
         weapon,
+        attackMode,
         preview,
         damageModsTotal: damageMods.total,
         situationalDamageBonus: sitDmg,
@@ -1477,6 +1487,7 @@ export async function rollWeaponAttack(
     weaponId: weapon.id,
     weaponName: weapon.name,
     weaponImg: weapon.img,
+    attackMode,
     weaponCategory: sys.category || "firearm",
     weaponDamageFormula: (sys.damageFormula || "1d6").trim(),
     weaponFlatDamageBonus: preview.damageFlat,
@@ -1760,12 +1771,16 @@ export async function rollWeaponDamageManual(
     shifts = 0,
     surprise = false,
     situationalDamageBonus = 0,
+    attackSelection = null,
     messageMode = null,
     rollMode = null
   } = {}
 ) {
   if (!actor || !weapon) return null;
 
+  const resolvedAttack = resolveAttackForRoll(actor, weapon, attackSelection);
+  if (!resolvedAttack) return null;
+  weapon = resolvedAttack.weapon;
   const sys = weapon.system;
   const diceFormula = (sys.damageFormula || "1d6").trim();
   const damageRoll = new foundry.dice.Roll(diceFormula);
@@ -1847,6 +1862,7 @@ export async function rollWeaponDamageManual(
           rulesVersion: "2.0",
           actorId: actor.id,
           weaponId: weapon.id,
+          attackMode: resolvedAttack.snapshot,
           damageTotal: damageCalc.total,
           damageType: sys.damageType,
           shifts: damageCalc.shifts,
@@ -2254,6 +2270,7 @@ export function buildDamageBreakdownEntries({
 export function buildUntargetedAttackSnapshot({
   actor,
   weapon,
+  attackMode = null,
   preview,
   damageModsTotal = 0,
   situationalDamageBonus = 0,
@@ -2271,9 +2288,10 @@ export function buildUntargetedAttackSnapshot({
     weaponId: weapon?.id ?? null,
     weaponName: weapon?.name ?? "Arma",
     weaponImg: weapon?.img ?? "",
+    attackMode,
     damageFormula: String(sys.damageFormula || preview?.damageDice || "1d6").trim(),
     flatDamageBonus: Number(preview?.damageFlat ?? sys.flatDamageBonus ?? 0) || 0,
-    damageType: sys.damageType === "mental" ? "mental" : "physical",
+    damageType: sys.damageType ?? "physical",
     surprise: Boolean(surprise),
     manifestationDamageBonus: Number(damageModsTotal) || 0,
     situationalDamageBonus: Number(situationalDamageBonus) || 0,
@@ -2319,6 +2337,10 @@ export async function rollAttackCardDamageInPlace(attackMessage) {
   const snap = flags.untargetedAttackSnapshot ?? null;
 
   if (!card && !snap) return null;
+  if (!isAttackNatureSupported(card?.damageType ?? snap?.damageType ?? flags.damageType)) {
+    ui.notifications.warn(game.i18n.localize("ECHOES.AttackModes.invalid"));
+    return null;
+  }
 
   const isFumble = Boolean(card?.isNaturalFumble ?? snap?.isNaturalFumble);
   if (isFumble) {
@@ -2372,6 +2394,7 @@ export async function rollAttackCardDamageInPlace(attackMessage) {
     // Revalida estado vivo após adquirir trava (concorrência/duplo clique)
     const liveCard = attackMessage.getFlag(SYSTEM_ID, "attackCard");
     const liveSnap = attackMessage.getFlag(SYSTEM_ID, "untargetedAttackSnapshot");
+    if (!isAttackNatureSupported(liveCard?.damageType ?? liveSnap?.damageType ?? flags.damageType)) return null;
     const liveState = liveCard?.damageState ?? (liveSnap?.state === "ATTACK_ROLLED_UNTARGETED" ? "notRolled" : "damageRolled");
     if (liveState !== "notRolled") return null;
 
@@ -2383,6 +2406,7 @@ export async function rollAttackCardDamageInPlace(attackMessage) {
           actorName: actor?.name || attackMessage.speaker?.alias || "",
           actorImg: actor?.img || "",
           weaponId: liveSnap.weaponId,
+          attackMode: liveSnap.attackMode ?? null,
           weaponName: liveSnap.weaponName,
           weaponImg: liveSnap.weaponImg,
           weaponCategory: "firearm",
@@ -2588,6 +2612,10 @@ export async function assignTargetToAttackCard(
   }
   const card = flags.attackCard ? foundry.utils.deepClone(flags.attackCard) : null;
   if (!card) return null;
+  if (!isAttackNatureSupported(card.damageType ?? flags.damageType)) {
+    ui.notifications.warn(game.i18n.localize("ECHOES.AttackModes.invalid"));
+    return null;
+  }
 
   let attacker = null;
   if (card.actorUuid) {
@@ -3111,6 +3139,10 @@ export async function rerollMissedAttackWithDetermination(chatMessage) {
   if (!chatMessage) return null;
   const flags = chatMessage.flags?.[SYSTEM_ID];
   if (!flags || flags.cardType !== "attack" || !flags.attackCard) return null;
+  if (!isAttackNatureSupported(flags.attackCard.damageType ?? flags.damageType)) {
+    ui.notifications.warn(game.i18n.localize("ECHOES.AttackModes.invalid"));
+    return null;
+  }
 
   // Decisão D2 (M2): bloquear rerrolagem de cards históricos 2d6 antes de consumir PD
   if (isLegacy2d6ChatMessage(chatMessage)) {
@@ -3184,6 +3216,7 @@ export async function rerollMissedAttackWithDetermination(chatMessage) {
     const freshCard = freshFlags.attackCard;
     if (
       !freshCard
+      || !isAttackNatureSupported(freshCard.damageType ?? freshFlags.damageType)
       || isLegacy2d6ChatMessage(chatMessage)
       || freshFlags.pdUsed
       || freshFlags.pdRerolled

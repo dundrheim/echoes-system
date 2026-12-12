@@ -9,6 +9,8 @@
 | `echoes-item.mjs` | `EchoesItem` (`_preCreate`, `_preUpdate`, `getRollData`) | Subclasse `Item` registrada em `CONFIG.Item.documentClass`: aplica ícone padrão por tipo (`ECHOES_CONFIG.defaultImages[data.type]`), aplica `enforceGiftDegreePolicy` e proteção de orçamento de Graus em Dons (`_preCreate`/`_preUpdate`) e anexa `data.actor = this.actor.getRollData()`. |
 
 ## Invariants & Rules (Hay)
+
+- **Criação de arma avulsa:** `EchoesItem._preCreate` inicializa `system.attackModes` para classificação em armas novas sem perfil. Presets, cópias e dados legados mantêm a classificação de origem. Uma atualização não pode remover o campo ou devolver a arma classificada ao estado legado.
 - **Defaults de Criação (`EchoesActor._preCreate`):**
   - Respeita cancelamento de `await super._preCreate(...)` (`if (allowed === false) return false`).
   - Substitui `img` ausente ou `"icons/svg/mystery-man.svg"` por `ECHOES_CONFIG.defaultImages.actor`.

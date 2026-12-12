@@ -1687,7 +1687,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     const itemData = {
       name: game.i18n.format("ECHOES.Common.newItemName", { type: typeLabel }),
       type,
-      system: {}
+      system: type === "weapon" ? { attackModes: [] } : {}
     };
 
     if (type === "manifestation" && target.dataset.giftId) {
