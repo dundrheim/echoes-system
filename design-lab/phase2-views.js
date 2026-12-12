@@ -94,17 +94,60 @@ window.ECHOES_LAB_VIEWS = (function () {
   }
 
   // ---- PC ABA 3: DONS ----
-  function renderPcGifts(actor, ICONS) {
+  // ---- PC ABA 3: DONS ----
+  function renderPcGifts(actor, ICONS, opts = {}) {
+    const isProposal = opts.isProposal !== false;
+    const isGM = opts.isGM !== false;
+    const DATA = opts.DATA || window.ECHOES_LAB_DATA;
+    const maxDegree = isProposal ? 10 : 5;
+    const spentDegrees = actor.gifts.reduce((s, g) => s + (Number(g.degree) || 0), 0);
+    const degreeBudget = Math.max(0, Number(actor.giftDegreeBudget) || 0);
+    const remainingDegrees = degreeBudget - spentDegrees;
+    const overDegrees = remainingDegrees < 0;
+
+    const origins = isProposal
+      ? DATA.GIFT_ORIGINS
+      : DATA.GIFT_ORIGINS.filter((o) => o.id !== "cbq");
+
+    const degreeBudgetBar = isProposal
+      ? `
+        <div class="ec-degree-budget-bar" data-component-id="CMP-GFT-00">
+          <div class="ec-tags-row">
+            <span class="ec-label">Orçamento de Graus</span>
+            <span class="ec-badge ${overDegrees ? "is-soft-danger" : remainingDegrees === 0 ? "is-good" : ""}">
+              Utilizados: <strong>${spentDegrees} / ${degreeBudget}</strong>
+              (${overDegrees ? `Excedido +${Math.abs(remainingDegrees)}` : remainingDegrees === 0 ? "Totalmente utilizado" : `${remainingDegrees} disponíveis`})
+            </span>
+          </div>
+          ${
+            isGM
+              ? `<div class="ec-degree-budget-ctrl">
+                  <span>Orçamento global (GM):</span>
+                  <div class="ec-stepper">
+                    <button type="button" class="ec-step-btn" data-act="stepDegreeBudget" data-delta="-1" ${degreeBudget <= 0 ? "disabled" : ""} aria-label="Reduzir orçamento de graus">−</button>
+                    <span class="ec-num-val">${degreeBudget}</span>
+                    <button type="button" class="ec-step-btn" data-act="stepDegreeBudget" data-delta="1" aria-label="Aumentar orçamento de graus">+</button>
+                  </div>
+                </div>`
+              : `<span class="ec-item-meta">Independente do nível · Configurado pelo GM</span>`
+          }
+        </div>
+        ${overDegrees ? `<div class="ec-alert-box is-warn">${ICONS.alert}<span>Orçamento global de Graus excedido (+${Math.abs(remainingDegrees)}). Valores preservados sem bloqueio.</span></div>` : ""}
+      `
+      : "";
+
     return `
       <div class="ec-toolbar-row">
         <div>
           <h2 class="ec-panel-title">Dons Sobrenaturais</h2>
-          <p class="ec-muted-text">Orçamento independente por Dom (3 × Grau PM).</p>
+          <p class="ec-muted-text">${isProposal ? "Escala de Graus 1–10 (PM = Grau × 3) · Orçamento compartilhado de Graus." : "Orçamento independente por Dom (3 × Grau PM)."}</p>
         </div>
-        <button type="button" class="ec-btn ec-btn-primary" data-act="demoAction" data-msg="Criar novo Dom Sobrenatural (3 × Grau PM)">
+        <button type="button" class="ec-btn ec-btn-primary" data-act="${isProposal ? "addGift" : "demoAction"}" ${isProposal ? "" : 'data-msg="Criar novo Dom Sobrenatural (3 × Grau PM)"'}>
           ${ICONS.plus}<span>Adicionar Dom</span>
         </button>
       </div>
+
+      ${degreeBudgetBar}
 
       <div class="ec-summary-strip" data-component-id="CMP-GFT-01">
         <div class="ec-tags-row">
@@ -117,7 +160,7 @@ window.ECHOES_LAB_VIEWS = (function () {
 
       ${actor.gifts
         .map((gift) => {
-          const pmMax = gift.degree * 3;
+          const pmMax = (Number(gift.degree) || 1) * 3;
           const pmSpent = gift.manifestations.reduce((s, m) => s + (m.active ? m.pmCost : 0), 0);
           const pmFree = pmMax - pmSpent;
           return `
@@ -135,10 +178,10 @@ window.ECHOES_LAB_VIEWS = (function () {
                   <button type="button" class="ec-icon-btn is-sm ${gift.active ? "is-active" : ""}" data-act="toggleGiftActive" data-id="${gift.id}" title="Ativar / Desativar Dom">${ICONS.power}</button>
                   <button type="button" class="ec-icon-btn is-sm" data-act="toggleGiftExpand" data-id="${gift.id}" title="Expandir / Recolher">${gift.expanded ? ICONS.chevronUp : ICONS.chevronDown}</button>
                   <span class="ec-action-sep" aria-hidden="true"></span>
-                  <button type="button" class="ec-icon-btn is-sm" data-act="demoAction" data-msg="Duplicar Dom '${gift.name}'" title="Duplicar">${ICONS.copy}</button>
-                  <button type="button" class="ec-icon-btn is-sm" data-act="demoAction" data-msg="Abrir folha do Dom '${gift.name}'" title="Editar">${ICONS.edit}</button>
+                  <button type="button" class="ec-icon-btn is-sm" data-act="demoAction" data-msg="Duplicar Dom '${escapeHtml(gift.name)}'" title="Duplicar">${ICONS.copy}</button>
+                  <button type="button" class="ec-icon-btn is-sm" data-act="demoAction" data-msg="Abrir folha do Dom '${escapeHtml(gift.name)}'" title="Editar">${ICONS.edit}</button>
                   <span class="ec-action-sep" aria-hidden="true"></span>
-                  <button type="button" class="ec-icon-btn is-sm is-danger" data-act="demoAction" data-msg="Excluir Dom '${gift.name}'" title="Excluir">${ICONS.trash}</button>
+                  <button type="button" class="ec-icon-btn is-sm is-danger" data-act="${isProposal ? "deleteGift" : "demoAction"}" ${isProposal ? `data-id="${gift.id}"` : `data-msg="Excluir Dom '${escapeHtml(gift.name)}'"`} title="Excluir">${ICONS.trash}</button>
                 </div>
               </header>
 
@@ -147,17 +190,13 @@ window.ECHOES_LAB_VIEWS = (function () {
                   ? `
                 <div class="ec-gift-details">
                   <div class="ec-form-grid ec-cols-3">
-                    <label class="ec-field"><span>Nome</span><input class="ec-input" type="text" value="${escapeHtml(gift.name)}" /></label>
+                    <label class="ec-field"><span>Nome</span><input class="ec-input" type="text" value="${escapeHtml(gift.name)}" data-gift-field="name" data-id="${gift.id}" /></label>
                     <label class="ec-field"><span>Origem</span>
-                      <select class="ec-select">
-                        <option ${gift.origin === "innate" ? "selected" : ""}>Inato</option>
-                        <option ${gift.origin === "relic" ? "selected" : ""}>Relíquia</option>
-                        <option>Pacto</option>
-                        <option>Magia</option>
-                        <option>Tecnologia Anômala</option>
+                      <select class="ec-select" data-act="setGiftOrigin" data-id="${gift.id}">
+                        ${origins.map((o) => `<option value="${o.id}" ${gift.origin === o.id ? "selected" : ""}>${escapeHtml(o.label)}</option>`).join("")}
                       </select>
                     </label>
-                    <label class="ec-field"><span>Grau (1–5)</span><input class="ec-input" type="number" min="1" max="5" value="${gift.degree}" data-act="setGiftDegree" data-id="${gift.id}" /></label>
+                    <label class="ec-field"><span>Grau (1–${maxDegree})</span><input class="ec-input" type="number" min="1" max="${maxDegree}" value="${gift.degree}" data-act="setGiftDegree" data-id="${gift.id}" /></label>
                   </div>
                   <div class="ec-form-grid ec-cols-2">
                     <label class="ec-field"><span>Conceito</span><textarea class="ec-textarea" rows="2">${escapeHtml(gift.concept)}</textarea></label>
@@ -169,7 +208,7 @@ window.ECHOES_LAB_VIEWS = (function () {
                   <div class="ec-man-block" data-component-id="CMP-GFT-03">
                     <div class="ec-toolbar-row">
                       <span class="ec-label">Manifestações (${gift.manifestations.length})</span>
-                      <button type="button" class="ec-btn ec-btn-xs" data-act="demoAction" data-msg="Criar Manifestação vinculada a '${gift.name}'">
+                      <button type="button" class="ec-btn ec-btn-xs" data-act="demoAction" data-msg="Criar Manifestação vinculada a '${escapeHtml(gift.name)}'">
                         ${ICONS.plus}<span>Adicionar Manifestação</span>
                       </button>
                     </div>
@@ -183,7 +222,6 @@ window.ECHOES_LAB_VIEWS = (function () {
                               <span class="ec-item-title">${escapeHtml(m.name)}</span>
                               <span class="ec-badge">${m.pmCost} PM</span>
                               <span class="ec-badge ${m.activationCat === "passive" ? "is-good" : m.activationCat === "reactive" ? "is-warn" : "is-soft-danger"}">${escapeHtml(m.activationLabel)}</span>
-                              ${m.usesPerScene ? `<span class="ec-badge">Usos: ${m.usesRemaining}/${m.usesPerScene}</span>` : ""}
                             </div>
                             <span class="ec-item-meta">${escapeHtml(m.description)}</span>
                             <div class="ec-tags-row">
@@ -192,7 +230,7 @@ window.ECHOES_LAB_VIEWS = (function () {
                             </div>
                           </div>
                           <div class="ec-row-actions">
-                            <button type="button" class="ec-btn ${m.isSupernaturalAttack ? "ec-btn-primary" : ""} ec-btn-xs" data-act="demoAction" data-msg="Usar Manifestação '${m.name}'">
+                            <button type="button" class="ec-btn ${m.isSupernaturalAttack ? "ec-btn-primary" : ""} ec-btn-xs" data-act="demoAction" data-msg="Usar Manifestação '${escapeHtml(m.name)}'">
                               ${m.isSupernaturalAttack ? ICONS.crosshair : ICONS.sparkles}
                               <span>${m.isSupernaturalAttack ? "Atacar" : "Usar"}</span>
                             </button>
@@ -253,7 +291,7 @@ window.ECHOES_LAB_VIEWS = (function () {
                 <span class="ec-item-meta">${escapeHtml(w.damage)} · Alcance: ${escapeHtml(w.range)}${w.sizeNote ? ` · ${escapeHtml(w.sizeNote)}` : ""}</span>
               </div>
               <div class="ec-row-actions">
-                <button type="button" class="ec-btn ec-btn-primary ec-btn-xs" data-act="openSurface" data-surface="dialogs" title="Abrir Diálogo de Ataque">
+                <button type="button" class="ec-btn ec-btn-primary ec-btn-xs" data-act="openModal" data-dlg="attack" title="Abrir Diálogo de Ataque">
                   ${ICONS.crosshair}<span>Atacar</span>
                 </button>
                 <button type="button" class="ec-icon-btn is-sm is-roll" data-act="demoAction" data-msg="Dano direto de ${w.name}: ${w.damage}" title="Rolar Dano">${ICONS.bolt}</button>
@@ -638,6 +676,8 @@ window.ECHOES_LAB_VIEWS = (function () {
   // ---- SUPERFÍCIE 4: CARDS DE CHAT & COMBATE ----
   function renderChatLog(chat, themeId, helpers) {
     const { ICONS, wrapWindow } = helpers;
+    const isProposal = helpers.specMode === "proposal";
+    const defTarget = isProposal ? 16 : 12;
     const body = `
       <div class="ec-chat-stream" data-scroll-key="chat-stream">
         <!-- Card 1: Ataque e Dano Completo -->
@@ -645,67 +685,68 @@ window.ECHOES_LAB_VIEWS = (function () {
           <div class="ec-chat-msg-meta"><strong>Helena Vance</strong><span>agora</span></div>
           <article class="ec-chat-card">
             <header class="ec-chat-card-head">
-              <span class="ec-chat-subtitle">ATAQUE E DANO</span>
-              <span class="ec-chat-title">Pistola Tática 9mm</span>
+              <span class="ec-chat-subtitle">ATAQUE E DANO · ${isProposal ? "2D10" : "2D6"}</span>
+              <span class="ec-chat-title">Pistola de Serviço (9mm)</span>
               <div class="ec-tags-row">
                 <span class="ec-badge">Físico</span>
                 <span class="ec-badge">Média</span>
                 <span class="ec-badge ${chat.attackApplied ? "is-good" : "is-warn"}">${chat.attackApplied ? "Aplicado" : "Dano rolado"}</span>
-                <span class="ec-badge is-soft-danger">Ataque Adicional −2</span>
+                ${isProposal ? `<span class="ec-badge is-good">CRÍTICO 19–20</span>` : `<span class="ec-badge is-soft-danger">Ataque Adicional −2</span>`}
               </div>
             </header>
 
             <div class="ec-chat-target">
-              <span>Alvo: <strong>Sentinela do Eco</strong> · Def. Física: <strong>12</strong></span>
-              <span>LR Alvo: <strong>11</strong> · <strong style="color:var(--s-accent-bright)">Debil. 22</strong></span>
+              <span>Alvo: <strong>Sentinela do Eco</strong> · Def. Física: <strong>${defTarget}</strong></span>
+              <span>LR Alvo: <strong>12</strong> · <strong style="color:var(--s-accent-bright)">Debil. 24</strong></span>
             </div>
 
             <div class="ec-chat-dice-row">
               <div class="ec-chat-faces">
-                <span class="ec-die">5</span>
-                <span class="ec-die">6</span>
+                <span class="ec-die ${isProposal ? "is-crit" : ""}">${isProposal ? "9" : "5"}</span>
+                <span class="ec-die ${isProposal ? "is-crit" : ""}">${isProposal ? "10" : "6"}</span>
               </div>
               <div class="ec-chat-total is-hit">
                 <span>ATAQUE</span>
-                <strong>14</strong>
+                <strong>${isProposal ? "24" : "14"}</strong>
               </div>
             </div>
 
             <ul class="ec-chat-breakdown">
               <li><span>Reflexos</span><strong>+3</strong></li>
               <li><span>Pontaria</span><strong>+2</strong></li>
-              <li class="is-pen"><span>Ataque Adicional</span><strong>−2</strong></li>
+              ${isProposal ? "" : `<li class="is-pen"><span>Ataque Adicional</span><strong>−2</strong></li>`}
             </ul>
 
             <div class="ec-tags-row">
-              <span class="ec-badge is-good">ACERTO</span>
-              <span class="ec-badge">Shifts: +2 · Let. 5 (+2)</span>
+              <span class="ec-badge is-good">${isProposal ? "ACERTO CRÍTICO (19)" : "ACERTO"}</span>
+              <span class="ec-badge">${isProposal ? "Shifts: +8 · Let. 5 (+5)" : "Shifts: +2 · Let. 5 (+2)"}</span>
             </div>
 
             <div class="ec-chat-dmg-sep">
               <div class="ec-chat-dice-row">
                 <div class="ec-chat-faces">
-                  <span class="ec-die is-damage">4</span>
-                  <span class="ec-die is-damage">5</span>
+                  ${isProposal
+                    ? `<span class="ec-die is-damage">6</span><span class="ec-die is-damage">4</span><span class="ec-die is-damage">7</span><span class="ec-die is-damage">5</span>`
+                    : `<span class="ec-die is-damage">4</span><span class="ec-die is-damage">5</span>`}
                 </div>
                 <div class="ec-chat-total is-damage">
                   <span>DANO</span>
-                  <strong>12</strong>
+                  <strong>${isProposal ? "28" : "12"}</strong>
                 </div>
               </div>
               <ul class="ec-chat-breakdown">
-                <li><span>Dados da Arma (2d6)</span><strong>9</strong></li>
-                <li><span>Dano Fixo</span><strong>+1</strong></li>
-                <li><span>Shifts (2 · Let. 5)</span><strong>+2</strong></li>
+                <li><span>${isProposal ? "Dados da Arma (4d8 — Crítico 2×)" : "Dados da Arma (2d8)"}</span><strong>${isProposal ? "22" : "9"}</strong></li>
+                <li><span>Dano Fixo ${isProposal ? "(não dobra)" : ""}</span><strong>+1</strong></li>
+                <li><span>${isProposal ? "Shifts (5 · Let. 5)" : "Shifts (2 · Let. 5)"}</span><strong>${isProposal ? "+5" : "+2"}</strong></li>
               </ul>
               <div class="ec-chat-resolved">
-                <strong>Dano 12 · Acima do LR (11) · −1 PV</strong>
+                <strong>${isProposal ? "Dano 28 · GOLPE DEBILITANTE (≥ 24) · Incapacitado" : "Dano 12 · Acima do LR (12) · −1 PV"}</strong>
               </div>
               ${
                 chat.attackApplied
-                  ? `<div class="ec-alert-box is-good">${ICONS.check}<span>Aplicado: −1 PV em Sentinela do Eco</span></div>`
+                  ? `<div class="ec-alert-box is-good">${ICONS.check}<span>Aplicado em Sentinela do Eco</span></div>`
                   : `<div class="ec-chat-split">
-                      <button type="button" class="ec-btn ec-btn-primary" data-act="chatApplyAttack">${ICONS.shield}<span>Aplicar −1 PV</span></button>
+                      <button type="button" class="ec-btn ec-btn-primary" data-act="chatApplyAttack">${ICONS.shield}<span>${isProposal ? "Aplicar Debilitante" : "Aplicar −1 PV"}</span></button>
                       <button type="button" class="ec-icon-btn" data-act="demoAction" data-msg="Configurar aplicação manual de consequência/dano" title="Configurar aplicação">${ICONS.sliders}</button>
                     </div>`
               }
@@ -713,25 +754,25 @@ window.ECHOES_LAB_VIEWS = (function () {
           </article>
         </div>
 
-        <!-- Card 2: Teste 2d6 com Crítico Natural -->
+        <!-- Card 2: Teste com Crítico Natural -->
         <div class="ec-chat-msg" data-component-id="CMP-CHT-02">
           <div class="ec-chat-msg-meta"><strong>Helena Vance</strong><span>2m atrás</span></div>
           <article class="ec-chat-card">
             <header class="ec-chat-card-head">
-              <span class="ec-chat-subtitle">TESTE 2D6</span>
-              <span class="ec-chat-title">Investigação (INT)</span>
+              <span class="ec-chat-subtitle">TESTE ${isProposal ? "2D10" : "2D6"}</span>
+              <span class="ec-chat-title">Investigação (INT) · CD ${isProposal ? "18" : "14"}</span>
             </header>
             <div class="ec-chat-dice-row">
               <div class="ec-chat-faces">
-                <span class="ec-die is-crit">6</span>
-                <span class="ec-die is-crit">6</span>
+                <span class="ec-die is-crit">${isProposal ? "10" : "6"}</span>
+                <span class="ec-die is-crit">${isProposal ? "9" : "6"}</span>
               </div>
               <div class="ec-chat-total is-hit">
                 <span>TOTAL</span>
-                <strong>17</strong>
+                <strong>${isProposal ? "24" : "17"}</strong>
               </div>
             </div>
-            <div class="ec-alert-box is-good">${ICONS.sparkles}<span><strong>CRÍTICO (6, 6)</strong> · Sucesso com +5 Shifts</span></div>
+            <div class="ec-alert-box is-good">${ICONS.sparkles}<span><strong>${isProposal ? "CRÍTICO NATURAL (19)" : "CRÍTICO (6, 6)"}</strong> · ${isProposal ? "Sucesso Automático (+6 Shifts · sem dado extra)" : "Sucesso com +3 Shifts"}</span></div>
             <ul class="ec-chat-breakdown">
               <li><span>Intelecto</span><strong>+2</strong></li>
               <li><span>Investigação</span><strong>+3</strong></li>
@@ -802,15 +843,17 @@ window.ECHOES_LAB_VIEWS = (function () {
   // ---- SUPERFÍCIE 5: ARENA DE DUELOS (10 MOMENTUM) ----
   function renderDuelArena(duel, themeId, helpers) {
     const { ICONS, wrapWindow } = helpers;
+    const isProposal = helpers.specMode === "proposal";
+    const tensionLimit = isProposal ? 9 : 6;
 
     function renderDuelistPanel(side, d) {
       const momPips = Array.from({ length: 10 }, (_, i) => {
         const n = i + 1;
         return `<span class="ec-m-pip is-mom ${n <= d.momentum ? "is-filled" : ""} ${n === 3 ? "is-m3" : ""} ${n === 5 ? "is-m5" : ""}" title="${n}/10${n === 3 ? " (Marco +1)" : n === 5 ? " (Marco +2)" : ""}"></span>`;
       }).join("");
-      const tensPips = Array.from({ length: 6 }, (_, i) => {
+      const tensPips = Array.from({ length: tensionLimit }, (_, i) => {
         const n = i + 1;
-        return `<span class="ec-m-pip is-tens ${n <= d.tension ? "is-filled" : ""}" title="Tensão ${n}/6"></span>`;
+        return `<span class="ec-m-pip is-tens ${n <= d.tension ? "is-filled" : ""}" title="Tensão ${n}/${tensionLimit}"></span>`;
       }).join("");
       const stageBonus = d.momentum >= 5 ? 2 : d.momentum >= 3 ? 1 : 0;
 
@@ -834,7 +877,7 @@ window.ECHOES_LAB_VIEWS = (function () {
               <div class="ec-track-pips">${momPips}</div>
             </div>
             <div class="ec-track-box">
-              <div class="ec-track-head"><span>Tensão ${d.tension}/6</span></div>
+              <div class="ec-track-head"><span>Tensão ${d.tension}/${tensionLimit}</span></div>
               <div class="ec-track-pips">${tensPips}</div>
             </div>
           </div>
@@ -882,8 +925,9 @@ window.ECHOES_LAB_VIEWS = (function () {
       <div class="ec-scroll-body" data-scroll-key="duel-body">
         <header class="ec-duel-bar" data-component-id="CMP-DUE-01">
           <div class="ec-tags-row">
-            <span class="ec-dossier-tag"><span class="ec-tag-accent">DUELO 10M</span> · TROCA ${duel.round}</span>
+            <span class="ec-dossier-tag"><span class="ec-tag-accent">${isProposal ? "2D10 · TENSÃO 9" : "2D6 · TENSÃO 6"}</span> · TROCA ${duel.round}</span>
             <span class="ec-badge">Aguardando Escolhas</span>
+            ${isProposal ? `<span class="ec-badge is-good" title="Regras v3.0 (D3–D5, D8): Empates e Críticos simultâneos (19–20) concedem +1 ambos; 10M simultâneos vão para Troca de Desempate 2d10.">Empate / Crítico Duplo: +1 · D8: T9</span>` : ""}
           </div>
           <div class="ec-duel-actions">
             <button type="button" class="ec-btn ec-btn-xs ${duel.mode === "active" ? "is-active" : ""}" data-act="duelToggleMode">
@@ -988,7 +1032,24 @@ window.ECHOES_LAB_VIEWS = (function () {
 
   // ---- SUPERFÍCIE 6: PAINEL TÁTICO ----
   function renderTacticalPanel(tac, themeId, helpers) {
-    const { ICONS, wrapWindow } = helpers;
+    const { ICONS, wrapWindow, actor, isProposal } = helpers;
+    const vt = actor ? Number(actor.tacticalAdvantage) || 0 : 0;
+    const vtStrip = isProposal && actor
+      ? `
+        <div class="ec-panel" data-component-id="CMP-STS-06">
+          <div class="ec-tac-adv-row">
+            <div class="ec-tac-adv-status">
+              <span class="ec-label">Vantagem Tática (${escapeHtml(actor.name)})</span>
+              <span class="ec-tac-adv-val ${vt > 0 ? "is-active" : ""}">${vt > 0 ? `+${vt}` : "0"}</span>
+            </div>
+            <div class="ec-tac-adv-actions">
+              <button type="button" class="ec-btn ec-btn-xs ec-btn-primary" data-act="openModal" data-dlg="tacticalAnalysis">${ICONS.crosshair}<span>Realizar Análise</span></button>
+              ${vt > 0 ? `<button type="button" class="ec-btn ec-btn-xs ec-btn-ghost" data-act="clearTacticalAdv" title="Remover vantagem ou encerrar cena">Remover</button>` : ""}
+            </div>
+          </div>
+        </div>`
+      : "";
+
     const body = `
       <div class="ec-scroll-body" data-scroll-key="tac-body">
         <div class="ec-summary-strip">
@@ -998,6 +1059,8 @@ window.ECHOES_LAB_VIEWS = (function () {
           </div>
           <span class="ec-item-meta">Regras explícitas · Flanco e Engajamento sincronizados</span>
         </div>
+
+        ${vtStrip}
 
         <section class="ec-panel" data-component-id="CMP-TAC-01">
           <div class="ec-panel-head">
@@ -1081,79 +1144,159 @@ window.ECHOES_LAB_VIEWS = (function () {
   }
 
   // ---- SUPERFÍCIE 7: DIÁLOGOS AUXILIARES (DialogV2) ----
-  function renderDialogs(dlgs, DATA, themeId, helpers) {
-    const { ICONS, wrapWindow } = helpers;
-    const active = dlgs.activeDialog;
-    let inner = "";
-    let footerBtns = "";
-    let title = "Diálogo Auxiliar";
+  // ---- SUPERFÍCIE 7 + MODAL COMPARTILHADO: DIÁLOGOS AUXILIARES ----
+  function renderRollResultCard(res, ICONS, kind) {
+    if (!res) return "";
+    const isCrit = res.d1 === 6 && res.d2 === 6;
+    const isFumble = res.d1 === 1 && res.d2 === 1;
+    return `
+      <article class="ec-chat-card" style="margin-top:4px">
+        <header class="ec-chat-card-head">
+          <span class="ec-chat-subtitle">${escapeHtml(res.subtitle)}</span>
+          <span class="ec-chat-title">${escapeHtml(res.title)}</span>
+          <div class="ec-tags-row">
+            <span class="ec-badge ${res.success ? "is-good" : "is-danger"}">${res.outcomeLabel}</span>
+            ${res.rerolled ? `<span class="ec-badge is-warn">Rerrolado (1 PD)</span>` : ""}
+          </div>
+        </header>
+        <div class="ec-chat-dice-row">
+          <div class="ec-chat-faces">
+            <span class="ec-die ${isCrit ? "is-crit" : ""}">${res.d1}</span>
+            <span class="ec-die ${isCrit ? "is-crit" : ""}">${res.d2}</span>
+          </div>
+          <div class="ec-chat-total ${res.success ? "is-hit" : ""}">
+            <span>TOTAL</span>
+            <strong>${res.total}</strong>
+          </div>
+        </div>
+        ${isCrit ? `<div class="ec-alert-box is-good">${ICONS.sparkles}<span><strong>CRÍTICO (6, 6)</strong> · Sucesso automático (+5 Shifts)</span></div>` : ""}
+        ${isFumble ? `<div class="ec-alert-box is-error">${ICONS.alert}<span><strong>FALHA CRÍTICA (1, 1)</strong></span></div>` : ""}
+        <ul class="ec-chat-breakdown">
+          ${res.breakdown.map((b) => `<li class="${b.val < 0 ? "is-pen" : ""}"><span>${escapeHtml(b.label)}</span><strong>${signed(b.val)}</strong></li>`).join("")}
+        </ul>
+        ${res.extraNote ? `<div class="ec-chat-resolved">${escapeHtml(res.extraNote)}</div>` : ""}
+        ${
+          !res.rerolled
+            ? `<button type="button" class="ec-btn ec-btn-xs" data-act="rerollDialogResult" data-kind="${kind}">
+                ${ICONS.bolt}<span>Rerrolar com 1 PD${res.advantageBonus ? ` (preserva +${res.advantageBonus} VT)` : ""}</span>
+              </button>`
+            : ""
+        }
+      </article>
+    `;
+  }
+
+  function renderDialogContent(active, dlgs, DATA, ICONS, opts = {}) {
+    const actor = opts.actor;
+    const ally = opts.ally;
+    const isProposal = opts.isProposal !== false;
+    const vt = actor ? Number(actor.tacticalAdvantage) || 0 : 0;
 
     if (active === "roll") {
-      title = "Rolagem de Teste 2d6 (DialogV2)";
       const r = dlgs.roll;
-      const totalMod = 3 + 3 + Number(r.situational) + (r.includeMan ? 1 : 0) + (r.applySeq ? -2 : 0);
-      inner = `
-        <div class="ec-scroll-body" data-scroll-key="dlg-body" data-component-id="CMP-DLG-01">
+      const attrObj = DATA.ATTRIBUTES.find((a) => a.id === r.attr) || DATA.ATTRIBUTES[1];
+      const skillObj = DATA.SKILLS.find((s) => s.id === r.skill) || DATA.SKILLS[9];
+      const attrVal = actor ? (actor.attributes[attrObj.id] || 0) : 3;
+      const skillVal = actor ? (actor.skills[skillObj.id] || 0) : 3;
+      const useAdv = isProposal && vt > 0 && Boolean(r.useAdvantage);
+      const totalMod = attrVal + skillVal + Number(r.situational) + (r.includeMan ? 1 : 0) + (r.applySeq ? -2 : 0) + (useAdv ? vt : 0);
+      const diceLabel = isProposal ? "2d10" : "2d6";
+      const diffOptions = isProposal ? DATA.DIFFICULTIES_V3 : DATA.DIFFICULTIES_V2;
+      const curDiff = diffOptions.some((d) => String(d.value) === String(r.diff)) ? Number(r.diff) : (isProposal ? 16 : 11);
+
+      return {
+        title: `Rolagem de Teste ${diceLabel} (DialogV2)`,
+        inner: `
           <div class="ec-form-grid ec-cols-2">
             <label class="ec-field"><span>Atributo</span>
-              <select class="ec-select"><option selected>Reflexos (+3)</option><option>Físico (+3)</option><option>Intelecto (+2)</option></select>
+              <select class="ec-select" data-dlg-roll-str="attr">
+                ${DATA.ATTRIBUTES.map((at) => `<option value="${at.id}" ${r.attr === at.id ? "selected" : ""}>${at.label} (${signed(actor ? actor.attributes[at.id] : 3)})</option>`).join("")}
+              </select>
             </label>
             <label class="ec-field"><span>Skill</span>
-              <select class="ec-select"><option selected>Percepção (+3)</option><option>Pontaria (+2)</option><option>Investigação (+3)</option></select>
+              <select class="ec-select" data-dlg-roll-str="skill">
+                ${DATA.SKILLS.map((sk) => `<option value="${sk.id}" ${r.skill === sk.id ? "selected" : ""}>${sk.label} (${signed(actor ? actor.skills[sk.id] : 2)})</option>`).join("")}
+              </select>
             </label>
-            <label class="ec-field"><span>Dificuldade</span>
-              <select class="ec-select"><option>Fácil (9)</option><option selected>Padrão (12)</option><option>Difícil (15)</option><option>Extrema (18)</option></select>
+            <label class="ec-field"><span>Dificuldade (CD)</span>
+              <select class="ec-select" data-dlg-roll-str="diff">
+                ${diffOptions.map((d) => `<option value="${d.value}" ${curDiff === d.value ? "selected" : ""}>${d.label}</option>`).join("")}
+              </select>
             </label>
             <label class="ec-field"><span>Bônus Situacional</span>
               <input class="ec-input" type="number" value="${r.situational}" data-dlg-roll="situational" />
             </label>
           </div>
+          ${
+            isProposal && vt > 0
+              ? `<div class="ec-panel" style="border-color:rgba(61,168,106,0.45)">
+                  <label class="ec-checkbox">
+                    <input type="checkbox" data-dlg-roll-bool="useAdvantage" ${useAdv ? "checked" : ""} />
+                    <span>Utilizar <strong>Vantagem Tática (+${vt})</strong> — consumida ao rolar</span>
+                  </label>
+                </div>`
+              : ""
+          }
           <div class="ec-panel">
             <div class="ec-toolbar-row">
               <span class="ec-label">Manifestações Aplicáveis</span>
-              <label class="ec-checkbox"><input type="checkbox" data-dlg-roll-bool="includeMan" ${r.includeMan ? "checked" : ""} /><span>Aplicar</span></label>
+              <label class="ec-checkbox"><input type="checkbox" data-dlg-roll-bool="includeMan" ${r.includeMan ? "checked" : ""} /><span>Aplicar (+1)</span></label>
             </div>
-            <div class="ec-tags-row">
-              <span class="ec-badge is-good">Reflexos Cronais (+1)</span>
-            </div>
-          </div>
-          <div class="ec-panel">
             <label class="ec-checkbox"><input type="checkbox" data-dlg-roll-bool="applySeq" ${r.applySeq ? "checked" : ""} /><span>Aplicar penalidade de Sequela ativa (<strong>−2</strong>)</span></label>
+            ${isProposal ? `<span class="ec-item-meta">Críticos 2d10: <strong>2–3</strong> falha automática · <strong>19–20</strong> sucesso automático (0 Shifts se abaixo da CD).</span>` : ""}
           </div>
           <div class="ec-preview-strip">
-            <span class="ec-label">Prévia da Fórmula</span>
-            <span class="ec-preview-formula">2d6 ${signed(totalMod)} · Dif. 12</span>
+            <div>
+              <span class="ec-label">Prévia da Fórmula</span>
+              <div class="ec-item-meta">${attrObj.short} ${signed(attrVal)} · ${skillObj.label} ${signed(skillVal)}${useAdv ? ` · Vantagem Tática +${vt}` : ""}</div>
+            </div>
+            <span class="ec-preview-formula">${diceLabel} ${signed(totalMod)} · CD ${curDiff}</span>
           </div>
-        </div>
-      `;
-      footerBtns = `
-        <button type="button" class="ec-btn ec-btn-ghost" data-act="demoAction" data-msg="Diálogo cancelado">Cancelar</button>
-        <button type="button" class="ec-btn ec-btn-primary" data-act="demoAction" data-msg="Rolagem executada: 2d6 ${signed(totalMod)}">${ICONS.dice}<span>Rolar Teste</span></button>
-      `;
-    } else if (active === "attack") {
-      title = "Ataque Contextual (DialogV2)";
+          ${renderRollResultCard(r.lastResult, ICONS, "roll")}
+        `,
+        footer: `
+          <button type="button" class="ec-btn ec-btn-ghost" data-act="cancelDialog">Cancelar</button>
+          <button type="button" class="ec-btn ec-btn-primary" data-act="execRollDialog">${ICONS.dice}<span>Rolar Teste (${diceLabel})</span></button>
+        `
+      };
+    }
+
+    if (active === "attack") {
       const a = dlgs.attack;
-      const atkBonus = 5 + (a.reckless ? 2 : 0) + (a.extraAttack ? -2 : 0) + (a.engaged ? -1 : 0) + (a.surprise ? 4 : 0) + Number(a.sitAtk);
-      inner = `
-        <div class="ec-scroll-body" data-scroll-key="dlg-body" data-component-id="CMP-DLG-02">
+      const useAdv = isProposal && vt > 0 && Boolean(a.useAdvantage);
+      const baseAtk = actor ? ((actor.attributes.reflexes || 0) + (actor.skills.ranged || 0)) : 5;
+      const atkBonus = baseAtk + (a.reckless ? 2 : 0) + (a.extraAttack ? -2 : 0) + (a.engaged ? -1 : 0) + (a.surprise ? 4 : 0) + Number(a.sitAtk) + (useAdv ? vt : 0);
+      const diceLabel = isProposal ? "2d10" : "2d6";
+      const targetDef = isProposal ? 16 : 12;
+
+      return {
+        title: `Ataque Contextual · ${diceLabel.toUpperCase()} (DialogV2)`,
+        inner: `
           <div class="ec-summary-strip">
             <div>
-              <strong>Pistola Tática 9mm</strong>
-              <div class="ec-item-meta">2d6 + 1 · Letalidade 5 · Físico · Alcance: Média · Arma Curta</div>
+              <strong>Pistola de Serviço (9mm)</strong>
+              <div class="ec-item-meta">2d8 + 1 · Letalidade 5 · Físico · Alcance: Média · Arma Curta</div>
             </div>
-            <span class="ec-badge">LR Alvo: 11 · Debil. 22</span>
+            <span class="ec-badge">LR Alvo: 12 · Debil. 24</span>
           </div>
-
           <div class="ec-form-grid ec-cols-2">
-            <label class="ec-field"><span>Alvo</span><select class="ec-select"><option selected>Sentinela do Eco (Def. 12)</option><option>— Sem alvo —</option></select></label>
+            <label class="ec-field"><span>Alvo</span><select class="ec-select"><option selected>Sentinela do Eco (Def. ${targetDef})</option><option>— Sem alvo —</option></select></label>
             <label class="ec-field"><span>Distância do Alvo</span><select class="ec-select"><option>Imediata</option><option selected>Curta</option><option>Média</option><option>Longa (−2)</option></select></label>
           </div>
-
+          ${
+            isProposal && vt > 0
+              ? `<div class="ec-panel" style="border-color:rgba(61,168,106,0.45)">
+                  <label class="ec-checkbox">
+                    <input type="checkbox" data-dlg-atk-bool="useAdvantage" ${useAdv ? "checked" : ""} />
+                    <span>Utilizar <strong>Vantagem Tática (+${vt})</strong> — consumida ao atacar</span>
+                  </label>
+                </div>`
+              : ""
+          }
           <div class="ec-risk-box">
             <span class="ec-label" style="color:var(--s-accent-bright)">Risco Tático Elevado (Abre Guarda Alta)</span>
             <label class="ec-checkbox"><input type="checkbox" data-dlg-atk-bool="reckless" ${a.reckless ? "checked" : ""} /><span><strong>Ataque Inconsequente (+2 no acerto)</strong> — consome sua Guarda Alta imediatamente</span></label>
           </div>
-
           <div class="ec-panel">
             <span class="ec-label">Modificadores Situacionais</span>
             <label class="ec-checkbox"><input type="checkbox" data-dlg-atk-bool="extraAttack" ${a.extraAttack ? "checked" : ""} /><span>Ataque Adicional (−2 no acerto)</span></label>
@@ -1161,91 +1304,178 @@ window.ECHOES_LAB_VIEWS = (function () {
             <label class="ec-checkbox"><input type="checkbox" data-dlg-atk-bool="surprise" ${a.surprise ? "checked" : ""} /><span>Surpresa (+4 somente no acerto)</span></label>
             <label class="ec-checkbox"><input type="checkbox" data-dlg-atk-bool="armorApplicable" ${a.armorApplicable ? "checked" : ""} /><span>Armadura do alvo aplicável no LR</span></label>
           </div>
-
           <div class="ec-preview-strip">
             <div>
-              <span class="ec-label">Ataque</span>
-              <div class="ec-preview-formula">2d6 ${signed(atkBonus)}</div>
+              <span class="ec-label">Ataque (${diceLabel})</span>
+              <div class="ec-preview-formula">${diceLabel} ${signed(atkBonus)}</div>
+              ${useAdv ? `<div class="ec-item-meta">Inclui Vantagem Tática (+${vt})</div>` : ""}
             </div>
             <div style="text-align:right">
               <span class="ec-label">Dano Base · Letalidade 5</span>
-              <div class="ec-preview-formula">2d6 + 1</div>
+              <div class="ec-preview-formula">2d8 + 1</div>
+              ${isProposal ? `<div class="ec-item-meta">Crítico (19–20): <strong>4d8 + 1</strong></div>` : ""}
             </div>
           </div>
-        </div>
-      `;
-      footerBtns = `
-        <button type="button" class="ec-btn ec-btn-ghost" data-act="demoAction" data-msg="Ataque cancelado">Cancelar</button>
-        <button type="button" class="ec-btn ec-btn-primary" data-act="demoAction" data-msg="Ataque rolado: 2d6 ${signed(atkBonus)}">${ICONS.crosshair}<span>Executar Ataque</span></button>
-      `;
-    } else {
-      title = "Biblioteca de 33 Efeitos (DialogV2)";
-      const p = dlgs.picker;
-      const q = p.query.trim().toLowerCase();
-      const filtered = DATA.EFFECT_CATALOG_SAMPLE.filter((item) => {
-        const matchCat = p.category === "all" || item.cat === p.category;
-        const matchQ = !q || item.label.toLowerCase().includes(q) || item.desc.toLowerCase().includes(q);
-        return matchCat && matchQ;
-      });
-      inner = `
-        <div class="ec-scroll-body" data-scroll-key="dlg-body" data-component-id="CMP-DLG-03">
-          <div class="ec-toolbar-row">
-            <input class="ec-input" type="search" value="${escapeHtml(p.query)}" data-dlg-picker-search placeholder="Pesquisar efeitos (ex.: Defesa, Letalidade, Ataque)..." style="flex:1;min-width:200px" />
-            <div class="ec-tags-row">
-              <span class="ec-badge">Visíveis: ${filtered.length}/${DATA.EFFECT_CATALOG_SAMPLE.length}</span>
-              <span class="ec-badge is-soft-danger">Selecionados: ${p.selected.length}</span>
-            </div>
-          </div>
-          <div class="ec-tags-row">
-            ${[
-              { id: "all", label: "Todos" },
-              { id: "amp", label: "Amplificação & Resistência" },
-              { id: "off", label: "Ofensiva & Combate" },
-              { id: "ctrl", label: "Controle & Utilidade" }
-            ]
-              .map(
-                (c) => `<button type="button" class="ec-btn ec-btn-xs ${p.category === c.id ? "ec-btn-primary" : ""}" data-act="pickerCat" data-val="${c.id}">${c.label}</button>`
-              )
-              .join("")}
-          </div>
-          <div class="ec-picker-grid">
-            ${filtered
-              .map((ef) => {
-                const sel = p.selected.includes(ef.id);
-                return `
-                <label class="ec-picker-opt ${sel ? "is-selected" : ""}">
-                  <input type="checkbox" data-act="pickerToggle" data-id="${ef.id}" ${sel ? "checked" : ""} />
-                  <div class="ec-item-main">
-                    <div class="ec-item-title-row">
-                      <span class="ec-item-title">${escapeHtml(ef.label)}</span>
-                      <span class="ec-auto-badge is-${ef.status}">${escapeHtml(ef.statusLabel)}</span>
-                    </div>
-                    <span class="ec-item-meta">${escapeHtml(ef.desc)}</span>
-                  </div>
-                </label>
-              `;
-              })
-              .join("")}
-          </div>
-        </div>
-      `;
-      footerBtns = `
-        <button type="button" class="ec-btn ec-btn-ghost" data-act="demoAction" data-msg="Seleção cancelada">Cancelar</button>
-        <button type="button" class="ec-btn ec-btn-primary" data-act="demoAction" data-msg="${p.selected.length} efeito(s) adicionado(s) à Manifestação">${ICONS.plus}<span>Adicionar Selecionados (${p.selected.length})</span></button>
-      `;
+          ${renderRollResultCard(a.lastResult, ICONS, "attack")}
+        `,
+        footer: `
+          <button type="button" class="ec-btn ec-btn-ghost" data-act="cancelDialog">Cancelar</button>
+          <button type="button" class="ec-btn ec-btn-primary" data-act="execAttackDialog">${ICONS.crosshair}<span>Executar Ataque</span></button>
+        `
+      };
     }
+
+    if (active === "tacticalAnalysis") {
+      const ta = dlgs.tacticalAnalysis;
+      const intVal = actor ? (actor.attributes.intellect || 0) : 3;
+      const skillObj = DATA.SKILLS.find((s) => s.id === ta.skill) || DATA.SKILLS[7];
+      const skillVal = actor ? (actor.skills[skillObj.id] || 0) : 3;
+      const totalMod = intVal + skillVal + (Number(ta.situational) || 0) + (ta.applySeq ? -2 : 0);
+      const allyName = ally ? ally.name : "Marcus Cole";
+      const selfName = actor ? actor.name : "Helena Vance";
+      const pdNow = actor ? Number(actor.pd) || 0 : 3;
+      const usedThisTurn = Boolean(actor && actor.tacticalAnalysisUsedThisTurn);
+
+      return {
+        title: "Análise Tática · 2d10 (DialogV2)",
+        inner: `
+          <div class="ec-summary-strip" data-component-id="CMP-DLG-04">
+            <div>
+              <strong>Criar Vantagem Tática</strong>
+              <div class="ec-item-meta">Ação Livre · Custo: <strong>1 PD</strong> · Limite: <strong>1/turno</strong> em combate (fora de combate com autorização do GM)</div>
+            </div>
+            <span class="ec-badge ${pdNow > 0 ? "is-good" : "is-soft-danger"}">PD: ${pdNow}/3</span>
+          </div>
+          ${usedThisTurn ? `<div class="ec-alert-box is-warn">${ICONS.alert}<span>Análise Tática já utilizada neste turno. <button type="button" class="ec-btn ec-btn-xs" data-act="resetTacticalTurn">Simular Novo Turno</button></span></div>` : ""}
+          <div class="ec-form-grid ec-cols-2">
+            <label class="ec-field"><span>Skill Escolhida</span>
+              <select class="ec-select" data-dlg-ta-str="skill">
+                ${DATA.SKILLS.map((sk) => `<option value="${sk.id}" ${ta.skill === sk.id ? "selected" : ""}>${sk.label} (${signed(actor ? actor.skills[sk.id] : 2)})</option>`).join("")}
+              </select>
+            </label>
+            <label class="ec-field"><span>Dificuldade (CD)</span>
+              <select class="ec-select" data-dlg-ta-num="diff">
+                ${DATA.DIFFICULTIES_V3.map((d) => `<option value="${d.value}" ${Number(ta.diff) === d.value ? "selected" : ""}>${d.label}</option>`).join("")}
+              </select>
+            </label>
+            <label class="ec-field"><span>Beneficiário</span>
+              <select class="ec-select" data-dlg-ta-str="beneficiary">
+                <option value="self" ${ta.beneficiary === "self" ? "selected" : ""}>Próprio (${escapeHtml(selfName)})</option>
+                <option value="ally" ${ta.beneficiary === "ally" ? "selected" : ""}>Aliado (${escapeHtml(allyName)})</option>
+              </select>
+            </label>
+            <label class="ec-field"><span>Bônus Situacional</span>
+              <input class="ec-input" type="number" value="${ta.situational}" data-dlg-ta-num="situational" />
+            </label>
+          </div>
+          <div class="ec-panel">
+            <label class="ec-checkbox"><input type="checkbox" data-dlg-ta-bool="applySeq" ${ta.applySeq ? "checked" : ""} /><span>Aplicar penalidade de Sequela ativa (<strong>−2</strong>)</span></label>
+            <span class="ec-item-meta">Sucesso: <strong>+2</strong> · 4+ Shifts: <strong>+3</strong> · Crítico abaixo da CD: 0 Shifts (+2) · Falha consome 1 PD e preserva vantagem anterior · Não usa Vantagem Tática.</span>
+          </div>
+          <div class="ec-preview-strip">
+            <div>
+              <span class="ec-label">Prévia da Fórmula</span>
+              <div class="ec-item-meta">INT ${signed(intVal)} · ${skillObj.label} ${signed(skillVal)}${ta.applySeq ? " · Sequela −2" : ""}</div>
+            </div>
+            <span class="ec-preview-formula">2d10 ${signed(totalMod)} · CD ${ta.diff}</span>
+          </div>
+          ${renderRollResultCard(ta.lastResult, ICONS, "tacticalAnalysis")}
+        `,
+        footer: `
+          <button type="button" class="ec-btn ec-btn-ghost" data-act="cancelDialog">Cancelar</button>
+          <button type="button" class="ec-btn ec-btn-primary" data-act="execTacticalAnalysis" ${pdNow <= 0 || usedThisTurn ? "disabled" : ""}>${ICONS.crosshair}<span>Rolar Análise Tática (−1 PD)</span></button>
+        `
+      };
+    }
+
+    // picker
+    const p = dlgs.picker;
+    const q = p.query.trim().toLowerCase();
+    const filtered = DATA.EFFECT_CATALOG_SAMPLE.filter((item) => {
+      const matchCat = p.category === "all" || item.cat === p.category;
+      const matchQ = !q || item.label.toLowerCase().includes(q) || item.desc.toLowerCase().includes(q);
+      return matchCat && matchQ;
+    });
+    return {
+      title: "Biblioteca de 33 Efeitos (DialogV2)",
+      inner: `
+        <div class="ec-toolbar-row">
+          <input class="ec-input" type="search" value="${escapeHtml(p.query)}" data-dlg-picker-search placeholder="Pesquisar efeitos (ex.: Defesa, Letalidade, Ataque)..." style="flex:1;min-width:200px" />
+          <div class="ec-tags-row">
+            <span class="ec-badge">Visíveis: ${filtered.length}/${DATA.EFFECT_CATALOG_SAMPLE.length}</span>
+            <span class="ec-badge is-soft-danger">Selecionados: ${p.selected.length}</span>
+          </div>
+        </div>
+        <div class="ec-tags-row">
+          ${[
+            { id: "all", label: "Todos" },
+            { id: "amp", label: "Amplificação & Resistência" },
+            { id: "off", label: "Ofensiva & Combate" },
+            { id: "ctrl", label: "Controle & Utilidade" }
+          ]
+            .map((c) => `<button type="button" class="ec-btn ec-btn-xs ${p.category === c.id ? "ec-btn-primary" : ""}" data-act="pickerCat" data-val="${c.id}">${c.label}</button>`)
+            .join("")}
+        </div>
+        <div class="ec-picker-grid">
+          ${filtered
+            .map((ef) => {
+              const sel = p.selected.includes(ef.id);
+              return `
+              <label class="ec-picker-opt ${sel ? "is-selected" : ""}">
+                <input type="checkbox" data-act="pickerToggle" data-id="${ef.id}" ${sel ? "checked" : ""} />
+                <div class="ec-item-main">
+                  <div class="ec-item-title-row">
+                    <span class="ec-item-title">${escapeHtml(ef.label)}</span>
+                    <span class="ec-auto-badge is-${ef.status}">${escapeHtml(ef.statusLabel)}</span>
+                  </div>
+                  <span class="ec-item-meta">${escapeHtml(ef.desc)}</span>
+                </div>
+              </label>
+            `;
+            })
+            .join("")}
+        </div>
+      `,
+      footer: `
+        <button type="button" class="ec-btn ec-btn-ghost" data-act="cancelDialog">Cancelar</button>
+        <button type="button" class="ec-btn ec-btn-primary" data-act="demoAction" data-msg="${p.selected.length} efeito(s) adicionado(s) à Manifestação">${ICONS.plus}<span>Adicionar Selecionados (${p.selected.length})</span></button>
+      `
+    };
+  }
+
+  function renderDialogs(dlgs, DATA, themeId, helpers) {
+    const { ICONS, wrapWindow, actor, ally, isProposal } = helpers;
+    const active = dlgs.activeDialog;
+    const { title, inner, footer } = renderDialogContent(active, dlgs, DATA, ICONS, { actor, ally, isProposal });
 
     const body = `
       <div class="ec-subtabs">
         <button type="button" class="ec-btn ec-btn-xs ${active === "attack" ? "ec-btn-primary" : ""}" data-act="openDialogTab" data-dlg="attack">Ataque Contextual</button>
         <button type="button" class="ec-btn ec-btn-xs ${active === "roll" ? "ec-btn-primary" : ""}" data-act="openDialogTab" data-dlg="roll">Rolagem 2d6</button>
+        ${isProposal ? `<button type="button" class="ec-btn ec-btn-xs ${active === "tacticalAnalysis" ? "ec-btn-primary" : ""}" data-act="openDialogTab" data-dlg="tacticalAnalysis">Análise Tática</button>` : ""}
         <button type="button" class="ec-btn ec-btn-xs ${active === "picker" ? "ec-btn-primary" : ""}" data-act="openDialogTab" data-dlg="picker">Seletor de 33 Efeitos</button>
       </div>
-      ${inner}
-      <footer class="ec-dialog-footer">${footerBtns}</footer>
+      <div class="ec-scroll-body" data-scroll-key="dlg-body" data-component-id="CMP-DLG-01">${inner}</div>
+      <footer class="ec-dialog-footer">${footer}</footer>
     `;
 
     return wrapWindow(themeId, title, "DIALOG-V2", body);
+  }
+
+  function renderModalOverlay(active, dlgs, DATA, ICONS, opts) {
+    const { title, inner, footer } = renderDialogContent(active, dlgs, DATA, ICONS, opts);
+    return `
+      <div class="ec-modal-backdrop" data-act="closeModalBackdrop">
+        <div class="ec-modal-dialog" role="dialog" aria-modal="true" aria-label="${escapeHtml(title)}">
+          <header class="ec-modal-head">
+            <span>${escapeHtml(title)}</span>
+            <button type="button" class="ec-icon-btn is-sm" data-act="cancelDialog" aria-label="Fechar">✕</button>
+          </header>
+          <div class="ec-modal-body">${inner}</div>
+          <footer class="ec-modal-footer">${footer}</footer>
+        </div>
+      </div>
+    `;
   }
 
   return {
@@ -1257,6 +1487,7 @@ window.ECHOES_LAB_VIEWS = (function () {
     renderChatLog,
     renderDuelArena,
     renderTacticalPanel,
-    renderDialogs
+    renderDialogs,
+    renderModalOverlay
   };
 })();

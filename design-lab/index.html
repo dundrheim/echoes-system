@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Echoes Design Lab — Fase 2 · Tactical Intelligence</title>
+  <title>Echoes Design Lab — v3.0 Evolution · Tactical Intelligence</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -20,8 +20,8 @@
       <div class="lab-brand">
         <span class="lab-brand-mark" aria-hidden="true"></span>
         <div>
-          <h1 class="lab-brand-title">Echoes Design Lab · Fase 2</h1>
-          <p class="lab-brand-sub">Direção aprovada: Tactical Intelligence · Radar no Topo · Densidade Padrão · Ambiente isolado</p>
+          <h1 class="lab-brand-title">Echoes Design Lab · v3.0 Evolution</h1>
+          <p class="lab-brand-sub">Comparativo interativo: Baseline v2.1.0 (2d6) vs Proposta v3.0.0 (2d10) · Tactical Intelligence · Ambiente isolado</p>
         </div>
       </div>
 
@@ -30,7 +30,7 @@
           Visualização Única
         </button>
         <button type="button" class="lab-seg-btn" data-lab-view="compare" role="tab" aria-selected="false">
-          Comparar (Atual vs Tactical)
+          Comparar (Atual vs Proposta)
         </button>
         <button type="button" class="lab-seg-btn" data-lab-view="gallery" role="tab" aria-selected="false">
           Componentes &amp; Estados
@@ -57,10 +57,34 @@
     <!-- Barra de Controles de Prototipagem -->
     <section class="lab-controls" aria-label="Controles de aparência, cenário, layout e janela simulada">
       <div class="lab-control-group">
+        <span class="lab-control-label">Versão da Ficha</span>
+        <div class="lab-theme-pills" id="specModeSelector" role="radiogroup" aria-label="Versão da Ficha">
+          <button type="button" class="lab-pill-btn is-active" data-spec-mode="proposal">Proposta (v3.0 · 2d10) ★</button>
+          <button type="button" class="lab-pill-btn" data-spec-mode="baseline">Baseline Atual (v2.1.0 · 2d6)</button>
+        </div>
+      </div>
+
+      <div class="lab-control-group">
+        <span class="lab-control-label">Visão</span>
+        <div class="lab-theme-pills" id="roleSelector" role="radiogroup" aria-label="Papel do usuário">
+          <button type="button" class="lab-pill-btn is-active" data-role-choice="gm">GM</button>
+          <button type="button" class="lab-pill-btn" data-role-choice="player">Jogador</button>
+        </div>
+      </div>
+
+      <div class="lab-control-group" id="agentControlGroup">
+        <label class="lab-control-label" for="agentSelect">Agente Ativo</label>
+        <select id="agentSelect" class="lab-select">
+          <option value="primary" selected>Helena Vance</option>
+          <option value="ally">Marcus Cole (Aliado)</option>
+        </select>
+      </div>
+
+      <div class="lab-control-group">
         <span class="lab-control-label">Direção Artística</span>
         <div class="lab-theme-pills" id="themeSelector" role="radiogroup" aria-label="Direção Artística">
           <button type="button" class="lab-pill-btn is-active" data-theme-choice="tactical">Tactical Intelligence ★</button>
-          <button type="button" class="lab-pill-btn" data-theme-choice="current">Atual v2.0.1</button>
+          <button type="button" class="lab-pill-btn" data-theme-choice="current">Atual (v2.1.0)</button>
           <button type="button" class="lab-pill-btn" data-theme-choice="archive">Classified Archive</button>
           <button type="button" class="lab-pill-btn" data-theme-choice="modern">Modern Operations</button>
         </div>
@@ -69,10 +93,11 @@
       <div class="lab-control-group" id="scenarioControlGroup">
         <label class="lab-control-label" for="scenarioSelect">Cenário PC</label>
         <select id="scenarioSelect" class="lab-select">
-          <option value="standard">Operação Padrão (Nível 3)</option>
-          <option value="critical">Sob Fogo / Crítico (Downed)</option>
-          <option value="creation">Modo Criação (Nível 1 · Alertas)</option>
-          <option value="extraordinary">Extraordinário GM (Escala 0–7)</option>
+          <option value="veteran" selected>Veterano (Nível 5 · CBQ + Dons)</option>
+          <option value="rookie">Iniciante (Nível 1 · Criação)</option>
+          <option value="extraordinary">Extraordinário (GM · Escala 0–7)</option>
+          <option value="overbudget">Orçamento Excedido (Nível 3)</option>
+          <option value="critical">Sob Fogo (Incapacitado)</option>
         </select>
       </div>
 

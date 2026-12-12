@@ -32,17 +32,79 @@ window.ECHOES_LAB_DATA = (function () {
   ];
 
   const LEVEL_BUDGETS = {
-    1: { attr: 12, skill: 18, maxCreationAttr: 4, allowSkillFive: false, maxSkillsAtFour: 1 },
-    2: { attr: 12, skill: 20, allowSkillFive: true },
-    3: { attr: 13, skill: 22, allowSkillFive: true },
-    4: { attr: 13, skill: 24, allowSkillFive: true },
-    5: { attr: 14, skill: 26, allowSkillFive: true },
-    6: { attr: 15, skill: 28, allowSkillFive: true },
-    7: { attr: 15, skill: 30, allowSkillFive: true },
-    8: { attr: 16, skill: 32, allowSkillFive: true },
-    9: { attr: 17, skill: 34, allowSkillFive: true },
-    10: { attr: 18, skill: 36, allowSkillFive: true }
+    1: { attr: 12, skill: 18, maxAttr: 4, maxSkill: 4, maxCreationAttr: 4, allowSkillFive: false, maxSkillsAtFour: 1 },
+    2: { attr: 13, skill: 20, maxAttr: 4, maxSkill: 4, allowSkillFive: false },
+    3: { attr: 13, skill: 22, maxAttr: 4, maxSkill: 4, allowSkillFive: false },
+    4: { attr: 14, skill: 24, maxAttr: 4, maxSkill: 5, allowSkillFive: true },
+    5: { attr: 14, skill: 26, maxAttr: 4, maxSkill: 5, allowSkillFive: true },
+    6: { attr: 15, skill: 28, maxAttr: 5, maxSkill: 5, allowSkillFive: true },
+    7: { attr: 15, skill: 30, maxAttr: 5, maxSkill: 5, allowSkillFive: true },
+    8: { attr: 16, skill: 32, maxAttr: 5, maxSkill: 5, allowSkillFive: true },
+    9: { attr: 16, skill: 34, maxAttr: 5, maxSkill: 5, allowSkillFive: true },
+    10: { attr: 17, skill: 36, maxAttr: 5, maxSkill: 5, allowSkillFive: true }
   };
+
+  // Baseline v2.1.0 (tabela anterior: L10 = 18 ATR, rank 5 liberado no Nível 2)
+  const LEVEL_BUDGETS_V2 = {
+    1: { attr: 12, skill: 18, maxAttr: 4, maxSkill: 4, maxCreationAttr: 4, allowSkillFive: false, maxSkillsAtFour: 1 },
+    2: { attr: 12, skill: 20, maxAttr: 5, maxSkill: 5, allowSkillFive: true },
+    3: { attr: 13, skill: 22, maxAttr: 5, maxSkill: 5, allowSkillFive: true },
+    4: { attr: 13, skill: 24, maxAttr: 5, maxSkill: 5, allowSkillFive: true },
+    5: { attr: 14, skill: 26, maxAttr: 5, maxSkill: 5, allowSkillFive: true },
+    6: { attr: 15, skill: 28, maxAttr: 5, maxSkill: 5, allowSkillFive: true },
+    7: { attr: 15, skill: 30, maxAttr: 5, maxSkill: 5, allowSkillFive: true },
+    8: { attr: 16, skill: 32, maxAttr: 5, maxSkill: 5, allowSkillFive: true },
+    9: { attr: 17, skill: 34, maxAttr: 5, maxSkill: 5, allowSkillFive: true },
+    10: { attr: 18, skill: 36, maxAttr: 5, maxSkill: 5, allowSkillFive: true }
+  };
+
+  const DIFFICULTIES_V2 = [
+    { value: 8, label: "Fácil (8)" },
+    { value: 11, label: "Padrão (11)" },
+    { value: 14, label: "Difícil (14)" },
+    { value: 17, label: "Extrema (17)" },
+    { value: 20, label: "Lendária (20)" },
+    { value: 23, label: "Sobrenatural (23)" }
+  ];
+
+  const DIFFICULTIES_V3 = [
+    { value: 8, label: "Trivial (8)" },
+    { value: 10, label: "Fácil (10)" },
+    { value: 12, label: "Simples (12)" },
+    { value: 14, label: "Moderada (14)" },
+    { value: 16, label: "Desafiadora (16)" },
+    { value: 18, label: "Difícil (18)" },
+    { value: 20, label: "Muito difícil (20)" },
+    { value: 22, label: "Extrema (22)" },
+    { value: 24, label: "Extraordinária (24)" },
+    { value: 26, label: "Sobrenatural (26)" },
+    { value: 30, label: "Lendária (30+)" }
+  ];
+
+  const PASSIVE_COMPETENCIES = [
+    { id: "poise", label: "Traquejo", attr: "presence", skill: "influence", formula: "Presença + Influência", purpose: "Desenvoltura e competência social." },
+    { id: "erudition", label: "Erudição", attr: "intellect", skill: "knowledge", formula: "Intelecto + Conhecimento", purpose: "Cultura geral e repertório intelectual." },
+    { id: "awareness", label: "Atenção", attr: "reflexes", skill: "perception", formula: "Reflexos + Percepção", purpose: "Percepção passiva do ambiente." }
+  ];
+
+  const PASSIVE_SCALE = [
+    { min: 0, max: 0, range: "0", label: "Inexistente" },
+    { min: 1, max: 2, range: "1–2", label: "Rudimentar" },
+    { min: 3, max: 4, range: "3–4", label: "Básica" },
+    { min: 5, max: 6, range: "5–6", label: "Competente" },
+    { min: 7, max: 8, range: "7–8", label: "Excepcional" },
+    { min: 9, max: 10, range: "9–10", label: "Magistral" },
+    { min: 11, max: Infinity, range: "11+", label: "Extra-humana" }
+  ];
+
+  const GIFT_ORIGINS = [
+    { id: "innate", label: "Inato" },
+    { id: "pact", label: "Pacto" },
+    { id: "relic", label: "Relíquia" },
+    { id: "magic", label: "Magia" },
+    { id: "cbq", label: "CBQ — Treinamento Extraordinário" },
+    { id: "tech", label: "Tecnologia Anômala" }
+  ];
 
   const SURFACES = [
     { id: "pc", label: "Ficha PC (4 Abas)", code: "ACTOR-PC", defaultW: 960, defaultH: 780 },
@@ -65,11 +127,11 @@ window.ECHOES_LAB_DATA = (function () {
     },
     current: {
       id: "current",
-      name: "Atual (v2.0.1)",
-      shortName: "Atual v2.0.1",
+      name: "Atual (v2.1.0)",
+      shortName: "Atual v2.1.0",
       tag: "Baseline de produção",
       defaultAccent: "#b51f30",
-      summary: "Reprodução fiel da interface atual do Echoes v2.0.1 para comparação direta."
+      summary: "Reprodução fiel da interface atual do Echoes v2.1.0 para comparação direta."
     },
     archive: {
       id: "archive",
@@ -112,13 +174,16 @@ window.ECHOES_LAB_DATA = (function () {
     "CMP-HDR-04": { name: "Métricas de Combate (Defesas & LR)", zone: "Cabeçalho PC", notes: "Defesa Física/Mental e Limiar de Resistência (LR + Golpe Debilitante 2×LR)." },
     "CMP-RES-01": { name: "Reserva de Pontos de Vida (PV)", zone: "Resistência", notes: "PV unificados Modelo C com células táticas (≤10) ou barra compacta (>10), −/+ e recuperar." },
     "CMP-RES-02": { name: "Guarda Alta / Guarda Aberta", zone: "Resistência", notes: "Alternador tático da Guarda com contraste semântico imediato." },
-    "CMP-RES-03": { name: "Status Downed & Death Save", zone: "Resistência", notes: "Indicador Downed/Estabilizado/Morto e gatilho de rolagem 1d20 com contador 0S/0F." },
+    "CMP-RES-03": { name: "Status & Death Save (2 Linhas)", zone: "Resistência", notes: "Botão de Status (Ativo/Incapacitado/Morto) e Death Save com contadores inline em Incapacitado." },
     "CMP-RES-04": { name: "Faixa de Sequelas Ativas", zone: "Resistência", notes: "Lista de sequelas (−2 não cumulativo) com origem, atributo, descrição, recuperar e excluir." },
     "CMP-NAV-01": { name: "Barra de 4 Abas Principais", zone: "Navegação PC", notes: "Exatamente 4 abas (Bio, Atributos e Skills, Dons, Inventário); LIMITED restringe à Bio." },
-    "CMP-STS-01": { name: "Barra de Nível, Criação e Orçamentos", zone: "Atributos e Skills", notes: "Stepper de Nível (1–10), Modo Criação, orçamentos de Atributos/Skills e alertas." },
+    "CMP-STS-01": { name: "Barra de Nível, Criação e Orçamentos", zone: "Atributos e Skills", notes: "Stepper de Nível (1–10), tetos de rank, Modo Criação, orçamentos de Atributos/Skills e alertas." },
     "CMP-STS-02": { name: "Painel dos 5 Atributos", zone: "Atributos e Skills", notes: "Físico, Reflexos, Intelecto, Presença e Espírito com stepper e gatilho de teste 2d6." },
     "CMP-STS-03": { name: "Radar Pentagonal (Topo)", zone: "Atributos e Skills", notes: "Radar SVG no topo da coluna esquerda (escala 0–5 ou expandida com anel tracejado)." },
     "CMP-STS-04": { name: "Lista das 15 Skills", zone: "Atributos e Skills", notes: "15 Skills ordenadas em pt-BR com barras de nível 0–5, bônus total, stepper e rolagem." },
+    "CMP-STS-05": { name: "Competências Passivas (Traquejo / Erudição / Atenção)", zone: "Atributos e Skills", notes: "Indicadores narrativos derivados (valor + classificação) com tooltip de fórmula e escala." },
+    "CMP-STS-06": { name: "Vantagem Tática & Análise Tática", zone: "Atributos e Skills", notes: "Bônus ativo (+0/+2/+3), botão Realizar Análise, remoção e controle manual do GM." },
+    "CMP-GFT-00": { name: "Orçamento Compartilhado de Graus", zone: "Aba Dons", notes: "Orçamento global de Graus configurável pelo GM, independente do nível do personagem." },
     "CMP-BIO-01": { name: "Identificação Operacional (Bio)", zone: "Aba Bio", notes: "Codinome, idade, afiliação, divisão, patente, origem, ocupação e nota de retrato." },
     "CMP-BIO-02": { name: "Perfil Comportamental & Cicatrizes", zone: "Aba Bio", notes: "Aparência, personalidade e campo dedicado de Cicatrizes Permanentes." },
     "CMP-BIO-03": { name: "Histórico e Notas de Campo", zone: "Aba Bio", notes: "Narrativa longa e anotações de investigação de sessão." },
@@ -145,7 +210,8 @@ window.ECHOES_LAB_DATA = (function () {
     "CMP-TAC-02": { name: "Engajamentos, AoO & Faixas Abstratas", zone: "Painel Tático", notes: "Controles explícitos de engajamento A⇄B, Ataque de Oportunidade e distâncias abstratas." },
     "CMP-DLG-01": { name: "Diálogo de Rolagem de Teste 2d6", zone: "Diálogos", notes: "Seleção de Atributo/Skill/Dificuldade, Manifestações, Sequela e prévia única de fórmula." },
     "CMP-DLG-02": { name: "Diálogo de Ataque Contextual", zone: "Diálogos", notes: "Hierarquia separando Risco Alto (Inconsequente) de flags situacionais + prévia Ataque/Dano." },
-    "CMP-DLG-03": { name: "Biblioteca de 33 Efeitos (Picker)", zone: "Diálogos", notes: "Busca instantânea, filtros por categoria, seleção múltipla e badges de automação coerentes." }
+    "CMP-DLG-03": { name: "Biblioteca de 33 Efeitos (Picker)", zone: "Diálogos", notes: "Busca instantânea, filtros por categoria, seleção múltipla e badges de automação coerentes." },
+    "CMP-DLG-04": { name: "Diálogo de Análise Tática", zone: "Diálogos", notes: "Teste 2d6 + Intelecto + Skill, dificuldade, beneficiário (próprio/aliado) e prévia da fórmula." }
   };
 
   function createScenarios() {
@@ -164,21 +230,21 @@ window.ECHOES_LAB_DATA = (function () {
 
     const baseGifts = [
       {
-        id: "gift-1",
-        name: "Reflexos Cronais",
-        origin: "innate",
-        originLabel: "Inato",
+        id: "gift-cbq",
+        name: "Doutrina CBQ — Passo Zero",
+        origin: "cbq",
+        originLabel: "CBQ — Treinamento Extraordinário",
         degree: 2,
         active: true,
         expanded: true,
-        concept: "Distorção temporal curta ao redor do próprio sistema nervoso.",
-        domain: "Tempo e percepção cinética em frações de segundo.",
-        limitations: "Exige linha de visão limpa; não altera objetos de grande massa.",
-        price: "Enxaqueca fria e leve zumbido auditivo após uso prolongado em cena.",
+        concept: "Arte marcial operativa da MI13 que extrai feitos extra-humanos por disciplina, respiração e domínio corporal.",
+        domain: "Pilares: Potência · Velocidade · Fortificação · Percepção · Controle.",
+        limitations: "Exige postura desimpedida; anulada sob imobilização total.",
+        price: "Exaustão muscular severa ao encerrar combates prolongados.",
         manifestations: [
           {
-            id: "man-1",
-            name: "Disparo Duplo",
+            id: "man-cbq-1",
+            name: "Cadência Cinética",
             pmCost: 3,
             active: true,
             activation: "passive",
@@ -187,35 +253,24 @@ window.ECHOES_LAB_DATA = (function () {
             usesRemaining: 0,
             usesPerScene: 0,
             isSupernaturalAttack: false,
-            description: "Encadeia um segundo disparo em fração de segundo durante a mesma ação de ataque.",
-            effects: [
-              { id: "e1", label: "Ataque Adicional · −2 no acerto", status: "automated" }
-            ],
-            dimensions: [
-              { key: "Alcance", val: "Pessoal" },
-              { key: "Duração", val: "Instantânea" }
-            ]
+            description: "Pilares Velocidade + Controle: encadeia golpe ou disparo adicional com −2 no acerto.",
+            effects: [{ id: "ecbq1", label: "Ataque Adicional · −2 no acerto", status: "automated" }],
+            dimensions: [{ key: "Alcance", val: "Pessoal" }, { key: "Duração", val: "Instantânea" }]
           },
           {
-            id: "man-2",
-            name: "Leitura de Trajetória",
-            pmCost: 2,
+            id: "man-cbq-2",
+            name: "Impacto de Ruptura",
+            pmCost: 3,
             active: true,
-            activation: "reactive",
-            activationLabel: "Reação",
-            activationCat: "reactive",
-            usesRemaining: 2,
-            usesPerScene: 2,
-            isSupernaturalAttack: false,
-            description: "Antecipa o ângulo de impacto ou golpe mental iminente (+1 Defesa Mental e +1 LR Mental).",
-            effects: [
-              { id: "e2", label: "Ampliar Defesa · Menor (+1)", status: "automated" },
-              { id: "e3", label: "Fortalecer Limiares · Menor (+1)", status: "automated" }
-            ],
-            dimensions: [
-              { key: "Ativação", val: "Reação" },
-              { key: "Duração", val: "Rodada" }
-            ]
+            activation: "action",
+            activationLabel: "Ação Principal",
+            activationCat: "active",
+            usesRemaining: 0,
+            usesPerScene: 0,
+            isSupernaturalAttack: true,
+            description: "Pilares Potência + Percepção: golpe concentrado em ponto estrutural (2d6+2 Físico, Letalidade 5).",
+            effects: [{ id: "ecbq2", label: "Ataque Sobrenatural · Físico", status: "automated" }],
+            dimensions: [{ key: "Alcance", val: "Imediata" }, { key: "Área", val: "Alvo Único" }]
           }
         ]
       },
@@ -254,6 +309,69 @@ window.ECHOES_LAB_DATA = (function () {
             ]
           }
         ]
+      },
+      {
+        id: "gift-3",
+        name: "Juramento da Lanterna Cinza",
+        origin: "pact",
+        originLabel: "Pacto",
+        degree: 2,
+        active: true,
+        expanded: false,
+        concept: "Acordo selado com o Vigia do Umbral em troca de percepção liminar.",
+        domain: "Vigilância mental e leitura de intenções hostis.",
+        limitations: "Nunca pode mentir diretamente a quem conhece seu nome verdadeiro.",
+        price: "Insônia recorrente e sombras que se alongam na periferia da visão.",
+        manifestations: [
+          {
+            id: "man-4",
+            name: "Voz do Limiar",
+            pmCost: 4,
+            active: true,
+            activation: "passive",
+            activationLabel: "Passiva",
+            activationCat: "passive",
+            usesRemaining: 0,
+            usesPerScene: 0,
+            isSupernaturalAttack: false,
+            description: "Reforça Defesa Mental (+1) e LR Mental (+1) contra intrusões psíquicas.",
+            effects: [
+              { id: "e6", label: "Ampliar Defesa · Menor (+1)", status: "automated" },
+              { id: "e7", label: "Fortalecer Limiares · Menor (+1)", status: "automated" }
+            ],
+            dimensions: [{ key: "Alcance", val: "Pessoal" }, { key: "Duração", val: "Contínua" }]
+          }
+        ]
+      },
+      {
+        id: "gift-4",
+        name: "Liturgia Geométrica",
+        origin: "magic",
+        originLabel: "Magia",
+        degree: 1,
+        active: true,
+        expanded: false,
+        concept: "Traçado rápido de sigilos herméticos da Tradição de Londres.",
+        domain: "Selamento de passagens e estabilização de anomalias locais.",
+        limitations: "Requer giz ritualístico ou superfície metálica riscável.",
+        price: "Calafrio súbito e cheiro de ozônio por alguns minutos.",
+        manifestations: [
+          {
+            id: "man-5",
+            name: "Círculo de Estase",
+            pmCost: 3,
+            active: true,
+            activation: "action",
+            activationLabel: "Ação Principal",
+            activationCat: "active",
+            usesRemaining: 0,
+            usesPerScene: 0,
+            isSupernaturalAttack: false,
+            description: "Cria barreira discreta contra manifestações menores até o fim da cena.",
+            effects: [{ id: "e8", label: "Impor Condição · Contenção", status: "partial" }],
+            dimensions: [{ key: "Alcance", val: "Curta" }, { key: "Área", val: "Zona" }]
+          }
+        ]
       }
     ];
 
@@ -274,50 +392,222 @@ window.ECHOES_LAB_DATA = (function () {
       ]
     };
 
+    const baseAlly = {
+      id: "ally",
+      name: "Marcus Cole",
+      dossierCode: "COPS-0512-MC",
+      affiliation: "C.O.P.S.",
+      division: "Operações de Campo",
+      rank: "Especialista Tático",
+      level: 4,
+      creationMode: false,
+      limitedPreview: false,
+      pd: 2,
+      pdMax: 3,
+      resources: { mainActionUsed: false, movementUsed: false, reactionUsed: false },
+      attributes: { physical: 3, reflexes: 3, intellect: 2, presence: 3, spirit: 2 },
+      skills: {
+        melee: 2, athletics: 2, channeling: 0, unarmed: 2, knowledge: 1,
+        stealth: 2, influence: 3, investigation: 2, medicine: 1, perception: 3,
+        piloting: 1, ranged: 3, survival: 1, deception: 1, technology: 0
+      },
+      bonuses: {
+        defPhysGift: 0, defMentGift: 0, lrPhysArmor: 2, lrPhysGift: 0,
+        lrMentArmor: 0, lrMentGift: 0, initBonusExtra: 0, hpGiftBonus: 0, hpGmBonus: 0
+      },
+      hpValue: 5,
+      guardHigh: true,
+      status: "active",
+      downed: false,
+      deathSaves: { successes: 0, failures: 0, stabilized: false, dead: false },
+      tacticalAdvantage: 0,
+      giftDegreeBudget: 5,
+      sequelas: [],
+      pendingInjuries: [],
+      bio: { ...structuredClone(baseBio), alias: "Vanguarda-05", age: "34", occupation: "Especialista de Incursão" },
+      gifts: [structuredClone(baseGifts[0])],
+      inventory: structuredClone(baseInventory)
+    };
+
     return {
-      standard: {
-        id: "standard",
-        label: "Operação Padrão (Nível 3)",
-        description: "Agente em serviço ativo: Guarda Alta, PV cheios, bônus de armadura/Dom em LR e Defesa.",
+      veteran: {
+        id: "veteran",
+        label: "Veterano (Nível 5 · CBQ + Dons)",
+        description: "Agente veterana Nível 5 com CBQ, Pacto, Relíquia e Magia, Guarda Alta e Vantagem Tática pronta para teste.",
+        ally: structuredClone(baseAlly),
         actor: {
+          id: "primary",
           name: "Helena Vance",
           dossierCode: "MI13-0419-HV",
           affiliation: "MI13",
           division: "Seção IV — Ocultismo",
           rank: "Agente de Campo Sênior",
+          level: 5,
+          creationMode: false,
+          limitedPreview: false,
+          pd: 2,
+          pdMax: 3,
+          resources: { mainActionUsed: false, movementUsed: false, reactionUsed: false },
+          attributes: { physical: 3, reflexes: 3, intellect: 3, presence: 2, spirit: 3 },
+          skills: {
+            melee: 2, athletics: 2, channeling: 2, unarmed: 2, knowledge: 3,
+            stealth: 2, influence: 2, investigation: 3, medicine: 1, perception: 3,
+            piloting: 0, ranged: 2, survival: 1, deception: 1, technology: 0
+          },
+          bonuses: {
+            defPhysGift: 0, defMentGift: 1, lrPhysArmor: 2, lrPhysGift: 0,
+            lrMentArmor: 0, lrMentGift: 1, initBonusExtra: 0, hpGiftBonus: 0, hpGmBonus: 0
+          },
+          hpValue: 6,
+          guardHigh: true,
+          status: "active",
+          downed: false,
+          deathSaves: { successes: 0, failures: 0, stabilized: false, dead: false },
+          tacticalAdvantage: 2,
+          giftDegreeBudget: 7,
+          sequelas: [],
+          pendingInjuries: [],
+          bio: structuredClone(baseBio),
+          gifts: structuredClone(baseGifts),
+          inventory: structuredClone(baseInventory)
+        }
+      },
+      rookie: {
+        id: "rookie",
+        label: "Iniciante (Nível 1 · Criação)",
+        description: "Recruta Nível 1 com teto 4/4, 12 Atributos / 18 Skills e 1 Dom Grau 1.",
+        ally: structuredClone(baseAlly),
+        actor: {
+          id: "primary",
+          name: "Clara Neves",
+          dossierCode: "MI13-1104-CN",
+          affiliation: "MI13",
+          division: "Análise Forense",
+          rank: "Recruta Probatória",
+          level: 1,
+          creationMode: true,
+          limitedPreview: false,
+          pd: 3,
+          pdMax: 3,
+          resources: { mainActionUsed: false, movementUsed: false, reactionUsed: false },
+          attributes: { physical: 2, reflexes: 3, intellect: 3, presence: 2, spirit: 2 },
+          skills: {
+            melee: 0, athletics: 1, channeling: 1, unarmed: 0, knowledge: 3,
+            stealth: 1, influence: 2, investigation: 4, medicine: 2, perception: 2,
+            piloting: 0, ranged: 1, survival: 0, deception: 0, technology: 1
+          },
+          bonuses: {
+            defPhysGift: 0, defMentGift: 0, lrPhysArmor: 0, lrPhysGift: 0,
+            lrMentArmor: 0, lrMentGift: 0, initBonusExtra: 0, hpGiftBonus: 0, hpGmBonus: 0
+          },
+          hpValue: 5,
+          guardHigh: true,
+          status: "active",
+          downed: false,
+          deathSaves: { successes: 0, failures: 0, stabilized: false, dead: false },
+          tacticalAdvantage: 0,
+          giftDegreeBudget: 2,
+          sequelas: [],
+          pendingInjuries: [],
+          bio: { ...structuredClone(baseBio), alias: "Arquivo-11", age: "24", occupation: "Perita Forense" },
+          gifts: [structuredClone(baseGifts[1])],
+          inventory: structuredClone(baseInventory)
+        }
+      },
+      extraordinary: {
+        id: "extraordinary",
+        label: "Extraordinário (GM · Escala 0–7)",
+        description: "Operativo Nível 8 com valores acima do teto convencional, Competência Extra-humana (11+) e Dom Grau 6.",
+        ally: structuredClone(baseAlly),
+        actor: {
+          id: "primary",
+          name: "Viktor Cross",
+          dossierCode: "MI13-0007-VC",
+          affiliation: "MI13",
+          division: "Diretoria de Contenção",
+          rank: "Operativo Classe-A",
+          level: 8,
+          creationMode: false,
+          limitedPreview: false,
+          pd: 3,
+          pdMax: 3,
+          resources: { mainActionUsed: false, movementUsed: true, reactionUsed: false },
+          attributes: { physical: 7, reflexes: 6, intellect: 3, presence: 2, spirit: 4 },
+          skills: {
+            melee: 5, athletics: 4, channeling: 3, unarmed: 4, knowledge: 2,
+            stealth: 2, influence: 1, investigation: 2, medicine: 0, perception: 5,
+            piloting: 1, ranged: 3, survival: 2, deception: 0, technology: 0
+          },
+          bonuses: {
+            defPhysGift: 2, defMentGift: 1, lrPhysArmor: 3, lrPhysGift: 1,
+            lrMentArmor: 0, lrMentGift: 1, initBonusExtra: 0, hpGiftBonus: 2, hpGmBonus: 4
+          },
+          hpValue: 11,
+          guardHigh: true,
+          status: "active",
+          downed: false,
+          deathSaves: { successes: 0, failures: 0, stabilized: false, dead: false },
+          tacticalAdvantage: 3,
+          giftDegreeBudget: 10,
+          sequelas: [{ id: "seq-ex-1", kind: "mental", affectedAttribute: "presence", description: "Ressonância anômala em olhos e voz" }],
+          pendingInjuries: [],
+          bio: { ...structuredClone(baseBio), alias: "Diretor-Zero", age: "46", occupation: "Diretor de Contenção" },
+          gifts: [
+            { ...structuredClone(baseGifts[0]), degree: 6 },
+            { ...structuredClone(baseGifts[2]), degree: 2 }
+          ],
+          inventory: structuredClone(baseInventory)
+        }
+      },
+      overbudget: {
+        id: "overbudget",
+        label: "Orçamento Excedido (Nível 3)",
+        description: "Cenário com Atributos, Skills e Graus de Dons acima do orçamento para validar avisos sem bloqueio.",
+        ally: structuredClone(baseAlly),
+        actor: {
+          id: "primary",
+          name: "Arthur Pendelton",
+          dossierCode: "COPS-0882-AP",
+          affiliation: "C.O.P.S.",
+          division: "Resposta Tática",
+          rank: "Inspetor Especial",
           level: 3,
           creationMode: false,
           limitedPreview: false,
           pd: 2,
           pdMax: 3,
           resources: { mainActionUsed: false, movementUsed: false, reactionUsed: false },
-          attributes: { physical: 3, reflexes: 3, intellect: 2, presence: 2, spirit: 3 },
+          attributes: { physical: 4, reflexes: 3, intellect: 3, presence: 2, spirit: 3 },
           skills: {
-            melee: 2, athletics: 2, channeling: 2, unarmed: 1, knowledge: 2,
-            stealth: 2, influence: 1, investigation: 3, medicine: 0, perception: 3,
-            piloting: 0, ranged: 2, survival: 1, deception: 1, technology: 0
+            melee: 3, athletics: 2, channeling: 1, unarmed: 2, knowledge: 2,
+            stealth: 1, influence: 2, investigation: 3, medicine: 2, perception: 3,
+            piloting: 1, ranged: 2, survival: 1, deception: 0, technology: 1
           },
           bonuses: {
             defPhysGift: 0, defMentGift: 1, lrPhysArmor: 2, lrPhysGift: 0,
-            lrMentArmor: 0, lrMentGift: 1, initBonusExtra: 1, hpGiftBonus: 0, hpGmBonus: 0
+            lrMentArmor: 0, lrMentGift: 1, initBonusExtra: 0, hpGiftBonus: 0, hpGmBonus: 0
           },
           hpValue: 6,
           guardHigh: true,
+          status: "active",
           downed: false,
           deathSaves: { successes: 0, failures: 0, stabilized: false, dead: false },
+          tacticalAdvantage: 0,
+          giftDegreeBudget: 4,
           sequelas: [],
           pendingInjuries: [],
-          bio: structuredClone(baseBio),
-          extraAttack: { tierLabel: "Menor · 1/cena", remaining: 1, cap: 1 },
+          bio: { ...structuredClone(baseBio), alias: "Bastião-02", age: "39", occupation: "Inspetor de Resposta Tática" },
           gifts: structuredClone(baseGifts),
           inventory: structuredClone(baseInventory)
         }
       },
       critical: {
         id: "critical",
-        label: "Sob Fogo / Crítico (Downed)",
-        description: "Estado extremo de combate: 0 PV, Guarda Aberta, Downed com 1S/2F, 2 Sequelas ativas e ferimento pendente.",
+        label: "Sob Fogo (Incapacitado)",
+        description: "Estado extremo de combate: 0 PV, Guarda Aberta, Incapacitado com 1S/2F, 2 Sequelas e ferimento pendente.",
+        ally: structuredClone(baseAlly),
         actor: {
+          id: "primary",
           name: "Arthur Pendelton",
           dossierCode: "COPS-0882-AP",
           affiliation: "C.O.P.S.",
@@ -341,92 +631,18 @@ window.ECHOES_LAB_DATA = (function () {
           },
           hpValue: 0,
           guardHigh: false,
+          status: "incapacitated",
           downed: true,
           deathSaves: { successes: 1, failures: 2, stabilized: false, dead: false },
+          tacticalAdvantage: 2,
+          giftDegreeBudget: 5,
           sequelas: [
             { id: "seq-1", kind: "physical", affectedAttribute: "reflexes", description: "Luxação aguda no ombro esquerdo" },
             { id: "seq-2", kind: "mental", affectedAttribute: "intellect", description: "Vertigem cronal persistente" }
           ],
           pendingInjuries: [{ id: "inj-1", source: "Lâmina Etérea", damage: 22 }],
           bio: { ...structuredClone(baseBio), alias: "Bastião-02", age: "39", occupation: "Inspetor de Resposta Tática" },
-          extraAttack: { tierLabel: "Menor · 1/cena", remaining: 0, cap: 1 },
-          gifts: structuredClone(baseGifts),
-          inventory: structuredClone(baseInventory)
-        }
-      },
-      creation: {
-        id: "creation",
-        label: "Modo Criação (Nível 1 · Alertas)",
-        description: "Criação inicial ativa exibindo saldo livre de Atributos, orçamento de Skills excedido (+1) e aviso de regra.",
-        actor: {
-          name: "Clara Neves",
-          dossierCode: "MI13-1104-CN",
-          affiliation: "MI13",
-          division: "Análise Forense",
-          rank: "Recruta Probatória",
-          level: 1,
-          creationMode: true,
-          limitedPreview: false,
-          pd: 3,
-          pdMax: 3,
-          resources: { mainActionUsed: false, movementUsed: false, reactionUsed: false },
-          attributes: { physical: 2, reflexes: 2, intellect: 3, presence: 1, spirit: 2 },
-          skills: {
-            melee: 0, athletics: 1, channeling: 1, unarmed: 0, knowledge: 4,
-            stealth: 1, influence: 1, investigation: 4, medicine: 2, perception: 2,
-            piloting: 0, ranged: 1, survival: 0, deception: 0, technology: 2
-          },
-          bonuses: {
-            defPhysGift: 0, defMentGift: 0, lrPhysArmor: 0, lrPhysGift: 0,
-            lrMentArmor: 0, lrMentGift: 0, initBonusExtra: 0, hpGiftBonus: 0, hpGmBonus: 0
-          },
-          hpValue: 5,
-          guardHigh: true,
-          downed: false,
-          deathSaves: { successes: 0, failures: 0, stabilized: false, dead: false },
-          sequelas: [],
-          pendingInjuries: [],
-          bio: { ...structuredClone(baseBio), alias: "Arquivo-11", age: "24", occupation: "Perita Forense" },
-          extraAttack: { tierLabel: "Menor · 1/cena", remaining: 1, cap: 1 },
-          gifts: [structuredClone(baseGifts[0])],
-          inventory: structuredClone(baseInventory)
-        }
-      },
-      extraordinary: {
-        id: "extraordinary",
-        label: "Extraordinário GM (Escala 0–7)",
-        description: "Valores acima do teto convencional (Físico 7, Reflexos 6), Radar expandido com anel tracejado e PV compacto (>10).",
-        actor: {
-          name: "Viktor Cross",
-          dossierCode: "MI13-0007-VC",
-          affiliation: "MI13",
-          division: "Diretoria de Contenção",
-          rank: "Operativo Classe-A",
-          level: 8,
-          creationMode: false,
-          limitedPreview: false,
-          pd: 3,
-          pdMax: 3,
-          resources: { mainActionUsed: false, movementUsed: true, reactionUsed: false },
-          attributes: { physical: 7, reflexes: 6, intellect: 3, presence: 2, spirit: 4 },
-          skills: {
-            melee: 5, athletics: 4, channeling: 3, unarmed: 4, knowledge: 2,
-            stealth: 2, influence: 1, investigation: 2, medicine: 0, perception: 3,
-            piloting: 1, ranged: 3, survival: 2, deception: 0, technology: 0
-          },
-          bonuses: {
-            defPhysGift: 2, defMentGift: 1, lrPhysArmor: 3, lrPhysGift: 1,
-            lrMentArmor: 0, lrMentGift: 1, initBonusExtra: 2, hpGiftBonus: 2, hpGmBonus: 4
-          },
-          hpValue: 11,
-          guardHigh: true,
-          downed: false,
-          deathSaves: { successes: 0, failures: 0, stabilized: false, dead: false },
-          sequelas: [{ id: "seq-ex-1", kind: "mental", affectedAttribute: "presence", description: "Ressonância anômala em olhos e voz" }],
-          pendingInjuries: [],
-          bio: { ...structuredClone(baseBio), alias: "Diretor-Zero", age: "46", occupation: "Diretor de Contenção" },
-          extraAttack: { tierLabel: "Maior · 2/cena", remaining: 2, cap: 2 },
-          gifts: structuredClone(baseGifts),
+          gifts: [structuredClone(baseGifts[0]), structuredClone(baseGifts[1])],
           inventory: structuredClone(baseInventory)
         }
       }
@@ -599,9 +815,10 @@ window.ECHOES_LAB_DATA = (function () {
         ]
       },
       dialogs: {
-        activeDialog: "attack", // roll | attack | picker
-        roll: { attr: "reflexes", skill: "perception", diff: "12", situational: 1, includeMan: true, applySeq: true },
-        attack: { target: "Sentinela do Eco", range: "short", flank: "0", reckless: false, extraAttack: true, engaged: false, surprise: false, armorApplicable: true, sitAtk: 0, sitDmg: 0 },
+        activeDialog: "attack", // roll | attack | tacticalAnalysis | picker
+        roll: { attr: "reflexes", skill: "perception", diff: "16", situational: 1, includeMan: true, applySeq: false, useAdvantage: false, lastResult: null },
+        attack: { target: "Sentinela do Eco", range: "short", flank: "0", reckless: false, extraAttack: false, engaged: false, surprise: false, armorApplicable: true, sitAtk: 0, sitDmg: 0, useAdvantage: false, lastResult: null },
+        tacticalAnalysis: { skill: "investigation", diff: 16, beneficiary: "self", situational: 0, applySeq: false, lastResult: null },
         picker: {
           query: "",
           category: "all",
@@ -627,6 +844,12 @@ window.ECHOES_LAB_DATA = (function () {
     ATTRIBUTES,
     SKILLS,
     LEVEL_BUDGETS,
+    LEVEL_BUDGETS_V2,
+    DIFFICULTIES_V2,
+    DIFFICULTIES_V3,
+    PASSIVE_COMPETENCIES,
+    PASSIVE_SCALE,
+    GIFT_ORIGINS,
     SURFACES,
     THEMES,
     ACCENT_PRESETS,

@@ -45,15 +45,19 @@
   const state = {
     surface: "pc", // pc | npc | manifestation | chat | duel | tactical | dialogs
     view: "single", // single | compare | gallery
+    specMode: "proposal", // proposal | baseline
+    role: "gm", // gm | player
+    agentKey: "actor", // actor (Helena/principal) | ally (Marcus Cole)
     theme: "tactical", // tactical (aprovada) | current | archive | modern
     lastProposalTheme: "tactical",
-    scenarioId: "standard",
+    scenarioId: "veteran",
     layout: "radar-top", // radar-top (aprovado) | default | compact-header
     density: "default", // compact | default (aprovada) | comfortable
     customAccent: null,
     winWidth: 960,
     winHeight: 780,
     activeTab: "stats", // bio | stats | gifts | inventory
+    activeModal: null, // null | roll | attack | tacticalAnalysis | picker
     inspectorActive: false,
     inspectedComponentId: null,
     scenarios: DATA.createScenarios(),
@@ -111,8 +115,34 @@
     }, 3000);
   }
 
+  function getScenario() {
+    return state.scenarios[state.scenarioId] || state.scenarios.veteran;
+  }
+
   function getActor() {
-    return state.scenarios[state.scenarioId].actor;
+    const sc = getScenario();
+    return sc[state.agentKey] || sc.actor;
+  }
+
+  function getAlly() {
+    const sc = getScenario();
+    return sc[state.agentKey === "actor" ? "ally" : "actor"] || sc.ally;
+  }
+
+  function classifyPassive(val) {
+    const found = DATA.PASSIVE_SCALE.find((s) => val >= s.min && val <= s.max) || DATA.PASSIVE_SCALE[0];
+    return { label: found.label, isExtra: val >= 11 };
+  }
+
+  function rollResolutionDice(specMode = state.specMode) {
+    const isV3 = specMode === "proposal";
+    const sides = isV3 ? 10 : 6;
+    const d1 = Math.floor(Math.random() * sides) + 1;
+    const d2 = Math.floor(Math.random() * sides) + 1;
+    const sum = d1 + d2;
+    const isCrit = isV3 ? sum >= 19 : (d1 === 6 && d2 === 6);
+    const isFumble = isV3 ? sum <= 3 : (d1 === 1 && d2 === 1);
+    return { d1, d2, sum, isCrit, isFumble, diceLabel: isV3 ? "2d10" : "2d6", isV3 };
   }
 
   // ---- Preservação de Scroll (evita scroll-up ao alterar atributos/skills ou controles) ----
@@ -143,24 +173,35 @@
   }
 
   // ---- Derivados demonstrativos da Ficha PC ----
-  function computeDerived(actor) {
+  function computeDerived(actor, specMode = state.specMode) {
+    const isProposal = specMode === "proposal";
     const a = actor.attributes;
     const b = actor.bonuses;
     const rf = Math.round(a.physical * 0.6);
     const rm = Math.round(a.spirit * 0.6);
-    const defPhys = 9 + a.reflexes + b.defPhysGift;
-    const defMent = 9 + a.spirit + b.defMentGift;
+    const defBase = isProposal ? 13 : 9;
+    const defPhys = defBase + a.reflexes + b.defPhysGift;
+    const defMent = defBase + a.spirit + b.defMentGift;
     const lrPhys = 9 + rf + b.lrPhysArmor + b.lrPhysGift;
     const lrMent = 9 + rm + b.lrMentArmor + b.lrMentGift;
     const hpMax = Math.max(1, 4 + Math.floor((a.physical + a.spirit) / 3) + b.hpGiftBonus + b.hpGmBonus);
     const hpVal = Math.max(0, Math.min(actor.hpValue, hpMax));
-    const initBonus = a.reflexes + b.initBonusExtra;
+    const initBonus = isProposal
+      ? a.reflexes + a.intellect + (b.initBonusExtra || 0)
+      : a.reflexes + (actor.skills.perception || 0) + (b.initBonusExtra || 0);
 
     const lvl = Math.max(1, Math.min(10, actor.level));
-    const budget = DATA.LEVEL_BUDGETS[lvl] || DATA.LEVEL_BUDGETS[1];
+    const budgetTable = isProposal ? DATA.LEVEL_BUDGETS : DATA.LEVEL_BUDGETS_V2;
+    const budget = budgetTable[lvl] || budgetTable[1];
     const spentAttr = Object.values(a).reduce((sum, v) => sum + v, 0);
     const spentSkill = Object.values(actor.skills).reduce((sum, v) => sum + v, 0);
     const skillsAtFour = Object.values(actor.skills).filter((v) => v >= 4).length;
+
+    const passiveCompetencies = DATA.PASSIVE_COMPETENCIES.map((pc) => {
+      const value = (a[pc.attr] || 0) + (actor.skills[pc.skill] || 0);
+      const cls = classifyPassive(value);
+      return { ...pc, value, tierLabel: cls.label, isExtra: cls.isExtra };
+    });
 
     const creationErrors = [];
     if (actor.creationMode) {
@@ -177,6 +218,7 @@
       initBonus, budget, spentAttr, spentSkill,
       remainingAttr: budget.attr - spentAttr,
       remainingSkill: budget.skill - spentSkill,
+      passiveCompetencies,
       skillsAtFour, creationErrors
     };
   }
@@ -245,7 +287,7 @@
     return `<svg class="ec-radar-svg" viewBox="0 0 240 226" role="img" aria-label="Perfil de Capacidades (0 a ${maxVal})">${ringsHtml.join("")}${convRingHtml}${spokesHtml}<circle cx="${cx}" cy="${cy}" r="2" fill="var(--s-line-strong)" />${scaleLabelsHtml.join("")}<polygon class="ec-radar-poly" points="${polyPoints}" />${axesAndDotsHtml}</svg>`;
   }
 
-  function wrapWindowFactory(width, height) {
+  function wrapWindowFactory(width, height, modalHtml = "") {
     return function wrapWindow(themeId, title, code, innerHtml) {
       const layout = themeId === "current" ? "default" : state.layout;
       const density = themeId === "current" ? "default" : state.density;
@@ -260,18 +302,27 @@
             <div class="ec-win-controls" aria-hidden="true"><span>⋮</span><span>❐</span><span>✕</span></div>
           </div>
           <div class="ec-win-content">${innerHtml}</div>
+          ${modalHtml}
         </div>
       `;
     };
   }
 
   // ---- Ficha Completa de Personagem (Cabeçalho + 4 Abas Reais) ----
-  function renderCharacterSheetHtml(themeId, width, height) {
+  function renderCharacterSheetHtml(themeId, width, height, modeOverride = state.specMode) {
+    const isProposal = modeOverride === "proposal";
+    const isGM = state.role === "gm";
     const actor = getActor();
-    const d = computeDerived(actor);
-    const wrapWindow = wrapWindowFactory(width, height);
+    const ally = getAlly();
+    const d = computeDerived(actor, modeOverride);
+    const modalHtml = state.activeModal
+      ? VIEWS.renderModalOverlay(state.activeModal, state.phase2.dialogs, DATA, ICONS, { actor, ally, isProposal })
+      : "";
+    const wrapWindow = wrapWindowFactory(width, height, modalHtml);
     const isLimited = Boolean(actor.limitedPreview);
     const effectiveTab = isLimited ? "bio" : state.activeTab;
+    const actorStatus = actor.status || (actor.deathSaves.dead ? "dead" : actor.downed ? "incapacitated" : "active");
+    const statusLabels = { active: "Ativo", incapacitated: "Incapacitado", dead: "Morto" };
 
     const pdPipsHtml = [1, 2, 3]
       .map((idx) => `<button type="button" class="ec-pd-pip ${idx <= actor.pd ? "is-filled" : ""}" data-act="setPd" data-val="${idx}" title="Ajustar PD (${idx}/${actor.pdMax})" aria-label="PD ${idx}"></button>`)
@@ -324,25 +375,87 @@
     if (effectiveTab === "bio") {
       tabBodyHtml = VIEWS.renderPcBio(actor, ICONS);
     } else if (effectiveTab === "gifts") {
-      tabBodyHtml = VIEWS.renderPcGifts(actor, ICONS);
+      tabBodyHtml = VIEWS.renderPcGifts(actor, ICONS, { isProposal, isGM, DATA });
     } else if (effectiveTab === "inventory") {
       tabBodyHtml = VIEWS.renderPcInventory(actor, ICONS);
     } else {
       const overAttr = d.spentAttr > d.budget.attr;
       const overSkill = d.spentSkill > d.budget.skill;
       const maxAttr = Math.max(...Object.values(actor.attributes));
+      const attrCap = isProposal ? d.budget.maxAttr : 5;
+      const skillCap = isProposal ? d.budget.maxSkill : 5;
+      const scaleTooltip = DATA.PASSIVE_SCALE.map((s) => `${s.range}: ${s.label}`).join(" · ");
+
+      const passiveHtml = isProposal
+        ? `
+          <section class="ec-panel" data-component-id="CMP-STS-05">
+            <div class="ec-panel-head">
+              <h2 class="ec-panel-title">Competências Passivas</h2>
+              <span class="ec-panel-code" title="Referência narrativa para consulta do GM · ${escapeHtml(scaleTooltip)}">PASSIVE-03</span>
+            </div>
+            <div class="ec-passive-list">
+              ${d.passiveCompetencies
+                .map(
+                  (pc) => `
+                <div class="ec-passive-row" title="${escapeHtml(pc.label)} = ${escapeHtml(pc.formula)} (${pc.value}) · ${escapeHtml(pc.purpose)}&#10;Escala: ${escapeHtml(scaleTooltip)}">
+                  <span class="ec-passive-name">${escapeHtml(pc.label)}</span>
+                  <span class="ec-passive-val">${pc.value}</span>
+                  <span class="ec-passive-tier ${pc.isExtra ? "is-extra" : ""}">${escapeHtml(pc.tierLabel)}</span>
+                </div>`
+                )
+                .join("")}
+            </div>
+          </section>
+        `
+        : "";
+
+      const vt = Number(actor.tacticalAdvantage) || 0;
+      const tacAdvHtml = isProposal
+        ? `
+          <section class="ec-panel" data-component-id="CMP-STS-06">
+            <div class="ec-panel-head">
+              <h2 class="ec-panel-title">Vantagem Tática</h2>
+              <span class="ec-panel-code">1 PD · AÇÃO LIVRE · 1/TURNO</span>
+            </div>
+            <div class="ec-tac-adv-row">
+              <div class="ec-tac-adv-status">
+                <span class="ec-tac-adv-val ${vt > 0 ? "is-active" : ""}" data-testid="tac-adv-val">${vt > 0 ? `+${vt}` : "0"}</span>
+                <span class="ec-item-meta">${vt > 0 ? "Bônus pronto para uso (até fim da cena)" : actor.tacticalAnalysisUsedThisTurn ? "Análise já usada neste turno" : "Sem vantagem ativa"}</span>
+              </div>
+              <div class="ec-tac-adv-actions">
+                <button type="button" class="ec-btn ec-btn-xs ec-btn-primary" data-act="openModal" data-dlg="tacticalAnalysis">${ICONS.crosshair}<span>Analisar (1 PD)</span></button>
+                ${actor.tacticalAnalysisUsedThisTurn ? `<button type="button" class="ec-btn ec-btn-xs" data-act="resetTacticalTurn" title="Simular início de novo turno">Novo Turno</button>` : ""}
+                ${
+                  isGM
+                    ? `<div class="ec-stepper" title="Ajuste manual do GM (0–3)">
+                        <button type="button" class="ec-step-btn" data-act="stepTacticalAdv" data-delta="-1" ${vt <= 0 ? "disabled" : ""} aria-label="Reduzir Vantagem">−</button>
+                        <button type="button" class="ec-step-btn" data-act="stepTacticalAdv" data-delta="1" ${vt >= 3 ? "disabled" : ""} aria-label="Aumentar Vantagem">+</button>
+                      </div>`
+                    : ""
+                }
+                ${vt > 0 ? `<button type="button" class="ec-btn ec-btn-xs ec-btn-ghost" data-act="clearTacticalAdv" title="Remover vantagem / fim de cena">Remover</button>` : ""}
+              </div>
+            </div>
+          </section>
+        `
+        : "";
 
       tabBodyHtml = `
         <div class="ec-level-bar ${actor.creationMode ? "is-creation" : ""}" data-component-id="CMP-STS-01">
           <div class="ec-level-top">
             <div class="ec-level-left">
               <span class="ec-label">Nível de Agente</span>
-              <div class="ec-stepper">
-                <button type="button" class="ec-step-btn" data-act="stepLevel" data-delta="-1" ${actor.level <= 1 ? "disabled" : ""} aria-label="Diminuir nível">−</button>
-                <span class="ec-num-val">${actor.level}</span>
-                <button type="button" class="ec-step-btn" data-act="stepLevel" data-delta="1" ${actor.level >= 10 ? "disabled" : ""} aria-label="Aumentar nível">+</button>
-              </div>
-              <label class="ec-checkbox"><input type="checkbox" data-act="toggleCreationMode" ${actor.creationMode ? "checked" : ""} /><span>Modo Criação</span></label>
+              ${
+                isGM
+                  ? `<div class="ec-stepper">
+                      <button type="button" class="ec-step-btn" data-act="stepLevel" data-delta="-1" ${actor.level <= 1 ? "disabled" : ""} aria-label="Diminuir nível">−</button>
+                      <span class="ec-num-val">${actor.level}</span>
+                      <button type="button" class="ec-step-btn" data-act="stepLevel" data-delta="1" ${actor.level >= 10 ? "disabled" : ""} aria-label="Aumentar nível">+</button>
+                    </div>
+                    <label class="ec-checkbox"><input type="checkbox" data-act="toggleCreationMode" ${actor.creationMode ? "checked" : ""} /><span>Modo Criação</span></label>`
+                  : `<span class="ec-badge">Nível ${actor.level}</span>`
+              }
+              ${isProposal ? `<span class="ec-badge" title="Tetos convencionais do Nível ${actor.level}">Teto Atr ${attrCap} · Skl ${skillCap}</span>` : ""}
             </div>
             <div class="ec-budget-group">
               <span class="ec-badge ${overAttr ? "is-soft-danger" : d.remainingAttr === 0 ? "is-good" : ""}">Atributos: <strong>${d.spentAttr} / ${d.budget.attr}</strong> (${overAttr ? `Excedido +${Math.abs(d.remainingAttr)}` : `${d.remainingAttr} livres`})</span>
@@ -361,7 +474,8 @@
               <div class="ec-attr-list">
                 ${DATA.ATTRIBUTES.map((attr) => {
                   const val = actor.attributes[attr.id] || 0;
-                  const isExtra = val > 5;
+                  const isExtra = val > attrCap || val > 5;
+                  const plusDisabled = !isGM && val >= attrCap;
                   return `
                     <div class="ec-attr-row ${isExtra ? "is-extraordinary" : ""}">
                       <div class="ec-attr-info">
@@ -374,9 +488,9 @@
                       <div class="ec-stepper">
                         <button type="button" class="ec-step-btn" data-act="stepAttr" data-id="${attr.id}" data-delta="-1" ${val <= 0 ? "disabled" : ""} aria-label="Diminuir ${attr.label}">−</button>
                         <span class="ec-num-val">${val}</span>
-                        <button type="button" class="ec-step-btn" data-act="stepAttr" data-id="${attr.id}" data-delta="1" aria-label="Aumentar ${attr.label}">+</button>
+                        <button type="button" class="ec-step-btn" data-act="stepAttr" data-id="${attr.id}" data-delta="1" ${plusDisabled ? "disabled" : ""} aria-label="Aumentar ${attr.label}">+</button>
                       </div>
-                      <button type="button" class="ec-icon-btn is-roll" data-act="rollAttr" data-id="${attr.id}" title="Rolar ${attr.label} (2d6 + ${val})">${ICONS.dice}</button>
+                      <button type="button" class="ec-icon-btn is-roll" data-act="openRollWithAttr" data-id="${attr.id}" title="Rolar ${attr.label} (2d6 + ${val})">${ICONS.dice}</button>
                     </div>`;
                 }).join("")}
               </div>
@@ -389,6 +503,9 @@
               </div>
               <div class="ec-radar-box">${renderRadarSvg(actor)}</div>
             </section>
+
+            ${passiveHtml}
+            ${tacAdvHtml}
           </div>
 
           <section class="ec-panel" data-component-id="CMP-STS-04">
@@ -397,7 +514,8 @@
               ${DATA.SKILLS.map((skill) => {
                 const val = actor.skills[skill.id] || 0;
                 const total = val + (actor.attributes[skill.attr] || 0);
-                const isExtra = val > 5;
+                const isExtra = val > skillCap || val > 5;
+                const plusDisabled = !isGM && val >= skillCap;
                 const pips = [1, 2, 3, 4, 5].map((n) => `<span class="ec-skill-pip ${n <= val ? (isExtra ? "is-extra" : "is-filled") : ""}"></span>`).join("");
                 return `
                   <div class="ec-skill-row ${isExtra ? "is-extraordinary" : ""}">
@@ -411,9 +529,9 @@
                     <div class="ec-stepper">
                       <button type="button" class="ec-step-btn" data-act="stepSkill" data-id="${skill.id}" data-delta="-1" ${val <= 0 ? "disabled" : ""} aria-label="Diminuir ${skill.label}">−</button>
                       <span class="ec-num-val">${val}</span>
-                      <button type="button" class="ec-step-btn" data-act="stepSkill" data-id="${skill.id}" data-delta="1" aria-label="Aumentar ${skill.label}">+</button>
+                      <button type="button" class="ec-step-btn" data-act="stepSkill" data-id="${skill.id}" data-delta="1" ${plusDisabled ? "disabled" : ""} aria-label="Aumentar ${skill.label}">+</button>
                     </div>
-                    <button type="button" class="ec-icon-btn is-roll" data-act="rollSkill" data-id="${skill.id}" title="Rolar ${skill.label} (2d6 ${signed(total)})">${ICONS.dice}</button>
+                    <button type="button" class="ec-icon-btn is-roll" data-act="openRollWithSkill" data-id="${skill.id}" title="Rolar ${skill.label} (2d6 ${signed(total)})">${ICONS.dice}</button>
                   </div>`;
               }).join("")}
             </div>
@@ -489,10 +607,10 @@
                       <button type="button" class="ec-res-toggle ${actor.resources.reactionUsed ? "is-used" : ""}" data-act="toggleRes" data-res="reactionUsed"><span class="ec-res-dot"></span><span>Reação</span></button>
                     </div>
                     <div class="ec-quick-actions">
-                      <button type="button" class="ec-btn" data-act="openDialogTab" data-dlg="roll">${ICONS.dice}<span>Rolagem Rápida</span></button>
+                      <button type="button" class="ec-btn" data-act="openModal" data-dlg="roll">${ICONS.dice}<span>Rolagem Rápida</span></button>
                       <button type="button" class="ec-btn" data-act="openSurface" data-surface="tactical">${ICONS.tactical}<span>Tática</span></button>
                       <button type="button" class="ec-btn" data-act="openSurface" data-surface="duel">${ICONS.swords}<span>Duelo</span></button>
-                      <div class="ec-init-group">
+                      <div class="ec-init-group" title="${isProposal ? `Iniciativa = Reflexos (${actor.attributes.reflexes}) + Intelecto (${actor.attributes.intellect})` : `Iniciativa = Reflexos (${actor.attributes.reflexes})`}">
                         <span class="ec-label">Inic.</span>
                         <span class="ec-init-val">${signed(d.initBonus)}</span>
                         <button type="button" class="ec-btn ec-btn-primary" data-act="demoAction" data-msg="Iniciativa rolada: 2d6 ${signed(d.initBonus)}"><span>Rolar</span></button>
@@ -508,10 +626,10 @@
             ? ""
             : `<div class="ec-combat-strip">
                 <div class="ec-metrics-grid" data-component-id="CMP-HDR-04">
-                  <div class="ec-metric"><span class="ec-label">Defesa Física</span><div class="ec-metric-val-row"><span class="ec-metric-val">${d.defPhys}</span>${actor.bonuses.defPhysGift ? `<span class="ec-metric-sub">+${actor.bonuses.defPhysGift} Dom</span>` : ""}</div></div>
-                  <div class="ec-metric"><span class="ec-label">Defesa Mental</span><div class="ec-metric-val-row"><span class="ec-metric-val">${d.defMent}</span>${actor.bonuses.defMentGift ? `<span class="ec-metric-sub">+${actor.bonuses.defMentGift} Dom</span>` : ""}</div></div>
-                  <div class="ec-metric is-lr"><span class="ec-label">LR Físico</span><div class="ec-metric-val-row"><span class="ec-metric-val">${d.lrPhys}</span><span class="ec-debil-tag" title="Golpe Debilitante">${d.debilPhys}</span></div>${actor.bonuses.lrPhysArmor || actor.bonuses.lrPhysGift ? `<span class="ec-metric-sub">${actor.bonuses.lrPhysArmor ? `+${actor.bonuses.lrPhysArmor} Arm.` : ""}${actor.bonuses.lrPhysArmor && actor.bonuses.lrPhysGift ? " · " : ""}${actor.bonuses.lrPhysGift ? `+${actor.bonuses.lrPhysGift} Dom` : ""}</span>` : ""}</div>
-                  <div class="ec-metric is-lr"><span class="ec-label">LR Mental</span><div class="ec-metric-val-row"><span class="ec-metric-val">${d.lrMent}</span><span class="ec-debil-tag" title="Golpe Debilitante">${d.debilMent}</span></div>${actor.bonuses.lrMentArmor || actor.bonuses.lrMentGift ? `<span class="ec-metric-sub">${actor.bonuses.lrMentArmor ? `+${actor.bonuses.lrMentArmor} Arm.` : ""}${actor.bonuses.lrMentArmor && actor.bonuses.lrMentGift ? " · " : ""}${actor.bonuses.lrMentGift ? `+${actor.bonuses.lrMentGift} Dom` : ""}</span>` : ""}</div>
+                  <div class="ec-metric"><div class="ec-metric-head"><span class="ec-label">Defesa Física</span></div><div class="ec-metric-val-row"><span class="ec-metric-val">${d.defPhys}</span>${actor.bonuses.defPhysGift ? `<span class="ec-metric-sub">+${actor.bonuses.defPhysGift} Dom</span>` : ""}</div></div>
+                  <div class="ec-metric"><div class="ec-metric-head"><span class="ec-label">Defesa Mental</span></div><div class="ec-metric-val-row"><span class="ec-metric-val">${d.defMent}</span>${actor.bonuses.defMentGift ? `<span class="ec-metric-sub">+${actor.bonuses.defMentGift} Dom</span>` : ""}</div></div>
+                  <div class="ec-metric is-lr"><div class="ec-metric-head"><span class="ec-label">LR Físico</span>${actor.bonuses.lrPhysArmor || actor.bonuses.lrPhysGift ? `<span class="ec-metric-sub">${actor.bonuses.lrPhysArmor ? `+${actor.bonuses.lrPhysArmor} Arm.` : ""}${actor.bonuses.lrPhysArmor && actor.bonuses.lrPhysGift ? " · " : ""}${actor.bonuses.lrPhysGift ? `+${actor.bonuses.lrPhysGift} Dom` : ""}</span>` : ""}</div><div class="ec-metric-val-row"><span class="ec-metric-val">${d.lrPhys}</span><span class="ec-debil-tag" title="Golpe Debilitante">${d.debilPhys}</span></div></div>
+                  <div class="ec-metric is-lr"><div class="ec-metric-head"><span class="ec-label">LR Mental</span>${actor.bonuses.lrMentArmor || actor.bonuses.lrMentGift ? `<span class="ec-metric-sub">${actor.bonuses.lrMentArmor ? `+${actor.bonuses.lrMentArmor} Arm.` : ""}${actor.bonuses.lrMentArmor && actor.bonuses.lrMentGift ? " · " : ""}${actor.bonuses.lrMentGift ? `+${actor.bonuses.lrMentGift} Dom` : ""}</span>` : ""}</div><div class="ec-metric-val-row"><span class="ec-metric-val">${d.lrMent}</span><span class="ec-debil-tag" title="Golpe Debilitante">${d.debilMent}</span></div></div>
                 </div>
                 <div class="ec-vitality-grid">
                   <div class="ec-hp-panel" data-component-id="CMP-RES-01">
@@ -533,11 +651,46 @@
                     <button type="button" class="ec-guard-btn ${actor.guardHigh ? "is-high" : "is-open"}" data-act="toggleGuard">${actor.guardHigh ? ICONS.shield : ICONS.shieldOff}<span>${actor.guardHigh ? "Guarda Alta" : "Guarda Aberta"}</span></button>
                   </div>
                   <div class="ec-ds-panel" data-component-id="CMP-RES-03">
-                    ${dsStatusBadge}
-                    <button type="button" class="ec-btn ${actor.downed ? "ec-btn-primary" : ""} ec-ds-btn" data-act="openSurface" data-surface="chat" title="Ver card de Death Save no Chat">
-                      <span class="ec-ds-btn-main">${ICONS.heartPulse}<span>Death Save</span></span>
+                    ${
+                      isGM
+                        ? `<details class="ec-status-menu">
+                            <summary class="ec-status-btn is-${actorStatus}" title="Alterar status manualmente (GM)">
+                              <span class="ec-status-dot" aria-hidden="true"></span>
+                              <span>${statusLabels[actorStatus]}</span>
+                              <span style="font-size:10px;opacity:0.75">▾</span>
+                            </summary>
+                            <div class="ec-status-popover" role="menu">
+                              ${["active", "incapacitated", "dead"]
+                                .map(
+                                  (st) => `<button type="button" role="menuitem" class="ec-status-option is-${st} ${actorStatus === st ? "is-selected" : ""}" data-act="setActorStatus" data-status="${st}"><span class="ec-status-dot" aria-hidden="true"></span><span>${statusLabels[st]}</span></button>`
+                                )
+                                .join("")}
+                            </div>
+                          </details>`
+                        : `<span class="ec-status-btn is-${actorStatus} is-readonly" title="Status atual do personagem (alterável pelo GM)">
+                            <span class="ec-status-dot" aria-hidden="true"></span>
+                            <span>${statusLabels[actorStatus]}</span>
+                          </span>`
+                    }
+                    <button
+                      type="button"
+                      class="ec-btn ${actorStatus === "incapacitated" ? "ec-btn-primary" : ""} ec-ds-btn"
+                      data-act="openSurface"
+                      data-surface="chat"
+                      title="${actorStatus === "incapacitated" ? `Death Save — Sucessos: ${actor.deathSaves.successes}/3 · Falhas: ${actor.deathSaves.failures}/3 — Clique para ver card no Chat` : "Ver card de Death Save no Chat"}"
+                    >
+                      <span class="ec-ds-btn-main">
+                        ${ICONS.heartPulse}
+                        ${
+                          actorStatus === "incapacitated"
+                            ? `<span class="ec-ds-inline-counters">
+                                <span class="ec-ds-inline-count is-suc">✓ <span>${actor.deathSaves.successes}/3</span></span>
+                                <span class="ec-ds-inline-count is-fail">✕ <span>${actor.deathSaves.failures}/3</span></span>
+                              </span>`
+                            : `<span>Death Save</span>`
+                        }
+                      </span>
                     </button>
-                    ${dsMiniTrackerHtml}
                   </div>
                 </div>
               </div>
@@ -572,8 +725,14 @@
   }
 
   // ---- Dispatcher por Superfície ----
-  function renderSurface(surfaceId, themeId, width, height) {
-    const helpers = { ICONS, wrapWindow: wrapWindowFactory(width, height) };
+  function renderSurface(surfaceId, themeId, width, height, modeOverride = state.specMode) {
+    const actor = getActor();
+    const ally = getAlly();
+    const isProposal = modeOverride === "proposal";
+    const modalHtml = state.activeModal
+      ? VIEWS.renderModalOverlay(state.activeModal, state.phase2.dialogs, DATA, ICONS, { actor, ally, isProposal })
+      : "";
+    const helpers = { ICONS, wrapWindow: wrapWindowFactory(width, height, modalHtml), actor, ally, isProposal, specMode: modeOverride };
     switch (surfaceId) {
       case "npc":
         return VIEWS.renderNpcSheet(state.phase2.npc, themeId, helpers);
@@ -589,7 +748,7 @@
         return VIEWS.renderDialogs(state.phase2.dialogs, DATA, themeId, helpers);
       case "pc":
       default:
-        return renderCharacterSheetHtml(themeId, width, height);
+        return renderCharacterSheetHtml(themeId, width, height, modeOverride);
     }
   }
 
@@ -703,17 +862,17 @@
         <div class="lab-compare-grid">
           <div class="lab-window-slot">
             <div class="lab-slot-caption">
-              <strong>Atual (Produção v2.0.1)</strong>
+              <strong>Baseline Atual (v2.0.5)</strong>
               <span class="lab-slot-dims">${compareWidth}×${state.winHeight}px</span>
             </div>
-            ${renderSurface(state.surface, "current", compareWidth, state.winHeight)}
+            ${renderSurface(state.surface, proposalId, compareWidth, state.winHeight, "baseline")}
           </div>
           <div class="lab-window-slot">
             <div class="lab-slot-caption">
-              <strong>Proposta: ${escapeHtml(DATA.THEMES[proposalId].shortName)}</strong>
-              <span class="lab-slot-dims">${compareWidth}×${state.winHeight}px · ${state.layout} · ${state.density}</span>
+              <strong>Proposta (v2.1 · Novas Mecânicas)</strong>
+              <span class="lab-slot-dims">${compareWidth}×${state.winHeight}px · ${state.role.toUpperCase()}</span>
             </div>
-            ${renderSurface(state.surface, proposalId, compareWidth, state.winHeight)}
+            ${renderSurface(state.surface, proposalId, compareWidth, state.winHeight, "proposal")}
           </div>
         </div>
       `;
@@ -721,10 +880,10 @@
       stage.innerHTML = `
         <div class="lab-window-slot">
           <div class="lab-slot-caption">
-            <strong>${escapeHtml(surf.label)} — ${escapeHtml(theme.shortName)}</strong>
+            <strong>${escapeHtml(surf.label)} — ${state.specMode === "proposal" ? "Proposta (v3.0 · 2d10)" : "Baseline Atual (v2.1.0 · 2d6)"} · Visão ${state.role === "gm" ? "GM" : "Jogador"}</strong>
             <span class="lab-slot-dims">${state.winWidth}×${state.winHeight}px · ${state.layout} · ${state.density}</span>
           </div>
-          ${renderSurface(state.surface, state.theme, state.winWidth, state.winHeight)}
+          ${renderSurface(state.surface, state.theme, state.winWidth, state.winHeight, state.specMode)}
         </div>
       `;
     }
@@ -749,6 +908,14 @@
     document.querySelectorAll("[data-theme-choice]").forEach((btn) => {
       btn.classList.toggle("is-active", btn.dataset.themeChoice === state.theme);
     });
+    document.querySelectorAll("[data-spec-mode]").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.specMode === state.specMode);
+    });
+    document.querySelectorAll("[data-role-choice]").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.roleChoice === state.role);
+    });
+    const agentSel = document.getElementById("agentSelect");
+    if (agentSel) agentSel.value = state.agentKey;
 
     const isPc = state.surface === "pc";
     document.getElementById("scenarioControlGroup").style.opacity = isPc ? "1" : "0.45";
@@ -836,6 +1003,24 @@
         if (state.theme !== "current") state.lastProposalTheme = state.theme;
         render();
       });
+    });
+    document.querySelectorAll("[data-spec-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.specMode = btn.dataset.specMode;
+        state.activeModal = null;
+        render();
+      });
+    });
+    document.querySelectorAll("[data-role-choice]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.role = btn.dataset.roleChoice;
+        render();
+      });
+    });
+    document.getElementById("agentSelect").addEventListener("change", (e) => {
+      state.agentKey = e.target.value;
+      state.activeModal = null;
+      render();
     });
 
     document.getElementById("scenarioSelect").addEventListener("change", (e) => {
@@ -949,17 +1134,81 @@
 
       switch (act) {
         case "switchTab": state.activeTab = btn.dataset.tab; render({ resetScroll: true }); break;
-        case "openSurface": switchSurface(btn.dataset.surface); break;
+        case "openSurface": state.activeModal = null; switchSurface(btn.dataset.surface); break;
         case "openDialogTab":
           p2.dialogs.activeDialog = btn.dataset.dlg;
           if (state.surface !== "dialogs") switchSurface("dialogs");
           else render();
           break;
+        case "openModal":
+          state.activeModal = btn.dataset.dlg;
+          render();
+          break;
+        case "openRollWithAttr":
+          p2.dialogs.roll.attr = btn.dataset.id;
+          p2.dialogs.roll.useAdvantage = false;
+          p2.dialogs.roll.lastResult = null;
+          state.activeModal = "roll";
+          render();
+          break;
+        case "openRollWithSkill": {
+          const sk = DATA.SKILLS.find((s) => s.id === btn.dataset.id);
+          if (sk) {
+            p2.dialogs.roll.attr = sk.attr;
+            p2.dialogs.roll.skill = sk.id;
+          }
+          p2.dialogs.roll.useAdvantage = false;
+          p2.dialogs.roll.lastResult = null;
+          state.activeModal = "roll";
+          render();
+          break;
+        }
+        case "cancelDialog":
+          state.activeModal = null;
+          render();
+          showToast("Diálogo cancelado (nenhuma vantagem consumida).");
+          break;
+        case "closeModalBackdrop":
+          if (e.target === btn) {
+            state.activeModal = null;
+            render();
+          }
+          break;
+        case "setActorStatus": {
+          const st = btn.dataset.status;
+          actor.status = st;
+          actor.downed = st === "incapacitated";
+          actor.deathSaves.dead = st === "dead";
+          render();
+          break;
+        }
         case "setPd": { const v = Number(btn.dataset.val); actor.pd = actor.pd === v ? v - 1 : v; render(); break; }
         case "toggleRes": actor.resources[btn.dataset.res] = !actor.resources[btn.dataset.res]; render(); break;
-        case "setHp": { const v = Number(btn.dataset.val); actor.hpValue = actor.hpValue === v ? Math.max(0, v - 1) : v; actor.downed = actor.hpValue === 0; render(); break; }
-        case "stepHp": actor.hpValue = Math.max(0, Math.min(d.hpMax, actor.hpValue + Number(btn.dataset.delta))); actor.downed = actor.hpValue === 0; render(); break;
-        case "recoverHp": actor.hpValue = d.hpMax; actor.downed = false; render(); showToast("PV restaurados ao máximo."); break;
+        case "setHp": {
+          const v = Number(btn.dataset.val);
+          actor.hpValue = actor.hpValue === v ? Math.max(0, v - 1) : v;
+          if (actor.status !== "dead") {
+            actor.status = actor.hpValue === 0 ? "incapacitated" : "active";
+            actor.downed = actor.status === "incapacitated";
+          }
+          render();
+          break;
+        }
+        case "stepHp": {
+          actor.hpValue = Math.max(0, Math.min(d.hpMax, actor.hpValue + Number(btn.dataset.delta)));
+          if (actor.status !== "dead") {
+            actor.status = actor.hpValue === 0 ? "incapacitated" : "active";
+            actor.downed = actor.status === "incapacitated";
+          }
+          render();
+          break;
+        }
+        case "recoverHp":
+          actor.hpValue = d.hpMax;
+          if (actor.status !== "dead") { actor.status = "active"; actor.downed = false; }
+          render();
+          showToast("PV restaurados ao máximo.");
+          break;
         case "toggleGuard": actor.guardHigh = !actor.guardHigh; render(); break;
         case "addSequela": actor.sequelas.push({ id: `seq-${Date.now()}`, kind: "physical", affectedAttribute: "physical", description: "" }); render(); break;
         case "recoverSequela":
@@ -968,7 +1217,8 @@
         case "stepLevel": actor.level = Math.max(1, Math.min(10, actor.level + Number(btn.dataset.delta))); render(); break;
         case "stepAttr": {
           const id = btn.dataset.id;
-          actor.attributes[id] = Math.max(0, Math.min(10, (actor.attributes[id] || 0) + Number(btn.dataset.delta)));
+          const cap = state.role === "gm" ? 10 : d.budget.maxAttr;
+          actor.attributes[id] = Math.max(0, Math.min(cap, (actor.attributes[id] || 0) + Number(btn.dataset.delta)));
           const newMax = computeDerived(actor).hpMax;
           if (actor.hpValue > newMax) actor.hpValue = newMax;
           render();
@@ -976,19 +1226,207 @@
         }
         case "stepSkill": {
           const id = btn.dataset.id;
-          actor.skills[id] = Math.max(0, Math.min(10, (actor.skills[id] || 0) + Number(btn.dataset.delta)));
+          const cap = state.role === "gm" ? 10 : d.budget.maxSkill;
+          actor.skills[id] = Math.max(0, Math.min(cap, (actor.skills[id] || 0) + Number(btn.dataset.delta)));
           render();
           break;
         }
-        case "rollAttr": {
-          const attr = DATA.ATTRIBUTES.find((a) => a.id === btn.dataset.id);
-          showToast(`Demonstração · Teste de ${attr.label}: 2d6 ${signed(actor.attributes[attr.id])}`);
+        case "stepTacticalAdv": {
+          actor.tacticalAdvantage = Math.max(0, Math.min(3, (actor.tacticalAdvantage || 0) + Number(btn.dataset.delta)));
+          render();
           break;
         }
-        case "rollSkill": {
-          const sk = DATA.SKILLS.find((s) => s.id === btn.dataset.id);
-          const tot = (actor.skills[sk.id] || 0) + (actor.attributes[sk.attr] || 0);
-          showToast(`Demonstração · ${sk.label} (${sk.attrShort}): 2d6 ${signed(tot)}`);
+        case "clearTacticalAdv":
+          actor.tacticalAdvantage = 0;
+          render();
+          showToast("Vantagem Tática removida.");
+          break;
+        case "stepDegreeBudget":
+          actor.giftDegreeBudget = Math.max(0, (actor.giftDegreeBudget || 0) + Number(btn.dataset.delta));
+          render();
+          break;
+        case "addGift": {
+          const n = actor.gifts.length + 1;
+          actor.gifts.push({
+            id: `gift-${Date.now()}`,
+            name: `Novo Dom ${n}`,
+            origin: "cbq",
+            originLabel: "CBQ — Treinamento Extraordinário",
+            degree: 1,
+            active: true,
+            expanded: true,
+            concept: "Treinamento operativo especializado.",
+            domain: "Potência e controle corporal.",
+            limitations: "Requer concentração tática.",
+            price: "Fadiga muscular após o uso.",
+            manifestations: []
+          });
+          render();
+          showToast("Dom adicionado ao orçamento compartilhado.");
+          break;
+        }
+        case "deleteGift":
+          actor.gifts = actor.gifts.filter((g) => g.id !== btn.dataset.id);
+          render();
+          showToast("Dom removido.");
+          break;
+        case "resetTacticalTurn": {
+          actor.tacticalAnalysisUsedThisTurn = false;
+          render();
+          showToast("Novo turno iniciado: Análise Tática liberada (1/turno).");
+          break;
+        }
+        case "execRollDialog": {
+          const r = p2.dialogs.roll;
+          const attrObj = DATA.ATTRIBUTES.find((a) => a.id === r.attr) || DATA.ATTRIBUTES[1];
+          const skillObj = DATA.SKILLS.find((s) => s.id === r.skill) || DATA.SKILLS[9];
+          const attrVal = actor.attributes[attrObj.id] || 0;
+          const skillVal = actor.skills[skillObj.id] || 0;
+          const vt = Number(actor.tacticalAdvantage) || 0;
+          const useAdv = state.specMode === "proposal" && vt > 0 && Boolean(r.useAdvantage);
+          const advBonus = useAdv ? vt : 0;
+          if (useAdv) { actor.tacticalAdvantage = 0; r.useAdvantage = false; }
+
+          const { d1, d2, sum, isCrit, isFumble, diceLabel, isV3 } = rollResolutionDice(state.specMode);
+          const mod = attrVal + skillVal + Number(r.situational) + (r.includeMan ? 1 : 0) + (r.applySeq ? -2 : 0) + advBonus;
+          const total = sum + mod;
+          const diff = Number(r.diff) || (isV3 ? 16 : 11);
+          const success = isCrit || (!isFumble && total >= diff);
+          const shifts = success ? Math.max(0, total - diff) : 0;
+          const breakdown = [
+            { label: attrObj.label, val: attrVal },
+            { label: skillObj.label, val: skillVal },
+            ...(Number(r.situational) ? [{ label: "Situacional", val: Number(r.situational) }] : []),
+            ...(r.includeMan ? [{ label: "Manifestação", val: 1 }] : []),
+            ...(r.applySeq ? [{ label: "Sequela", val: -2 }] : []),
+            ...(advBonus ? [{ label: "Vantagem Tática", val: advBonus }] : [])
+          ];
+          const critTag = isCrit ? (isV3 ? " · CRÍTICO 19–20 (Auto)" : " · CRÍTICO (6,6)") : isFumble ? (isV3 ? " · FALHA CRÍTICA 2–3" : " · FALHA CRÍTICA (1,1)") : "";
+          r.lastResult = {
+            subtitle: `TESTE ${diceLabel.toUpperCase()}`,
+            title: `${skillObj.label} (${attrObj.short}) · CD ${diff}`,
+            d1, d2, mod, diff, total, success,
+            outcomeLabel: success ? `Sucesso (+${shifts} Shifts)${critTag}` : `Falha${critTag}`,
+            breakdown,
+            advantageBonus: advBonus,
+            rerolled: false,
+            extraNote: [
+              isCrit && isV3 && total < diff ? "Sucesso automático abaixo da CD: 0 Shifts." : "",
+              advBonus ? `Vantagem Tática (+${advBonus}) consumida.` : ""
+            ].filter(Boolean).join(" ")
+          };
+          render();
+          break;
+        }
+        case "execAttackDialog": {
+          const a = p2.dialogs.attack;
+          const baseAtk = (actor.attributes.reflexes || 0) + (actor.skills.ranged || 0);
+          const vt = Number(actor.tacticalAdvantage) || 0;
+          const useAdv = state.specMode === "proposal" && vt > 0 && Boolean(a.useAdvantage);
+          const advBonus = useAdv ? vt : 0;
+          if (useAdv) { actor.tacticalAdvantage = 0; a.useAdvantage = false; }
+
+          const { d1, d2, sum, isCrit, isFumble, diceLabel, isV3 } = rollResolutionDice(state.specMode);
+          const mod = baseAtk + (a.reckless ? 2 : 0) + (a.extraAttack ? -2 : 0) + (a.engaged ? -1 : 0) + (a.surprise ? 4 : 0) + Number(a.sitAtk) + advBonus;
+          const total = sum + mod;
+          const diff = isV3 ? 16 : 12;
+          const success = isCrit || (!isFumble && total >= diff);
+          const shifts = success ? Math.min(5, Math.max(0, total - diff)) : 0;
+          const breakdown = [
+            { label: "Reflexos + Pontaria", val: baseAtk },
+            ...(a.reckless ? [{ label: "Ataque Inconsequente", val: 2 }] : []),
+            ...(a.extraAttack ? [{ label: "Ataque Adicional", val: -2 }] : []),
+            ...(a.engaged ? [{ label: "Engajado", val: -1 }] : []),
+            ...(a.surprise ? [{ label: "Surpresa", val: 4 }] : []),
+            ...(advBonus ? [{ label: "Vantagem Tática", val: advBonus }] : [])
+          ];
+          const dmgNote = isCrit
+            ? (isV3 ? `Dano Crítico: dados dobrados (4d8 + 1 + ${shifts} Shifts — fixo e Shifts não dobram).` : `Dano Crítico v2: 2d8 + 1d6 extra + 1 + ${shifts} Shifts.`)
+            : success ? `Dano: 2d8 + 1 + ${shifts} Shifts (Letalidade 5).` : "";
+          a.lastResult = {
+            subtitle: `ATAQUE CONTEXTUAL · ${diceLabel.toUpperCase()}`,
+            title: `Pistola de Serviço vs Sentinela (Def. ${diff})`,
+            d1, d2, mod, diff, total, success,
+            outcomeLabel: success ? `Acerto (+${shifts} Shifts)${isCrit ? " · CRÍTICO" : ""}` : `Erro${isFumble ? " · FALHA CRÍTICA" : ""}`,
+            breakdown,
+            advantageBonus: advBonus,
+            rerolled: false,
+            extraNote: [dmgNote, advBonus ? `Vantagem Tática (+${advBonus}) consumida.` : ""].filter(Boolean).join(" ")
+          };
+          render();
+          break;
+        }
+        case "execTacticalAnalysis": {
+          const ta = p2.dialogs.tacticalAnalysis;
+          if (actor.pd <= 0) {
+            showToast("Sem PD disponível: Análise Tática custa 1 PD por tentativa.");
+            break;
+          }
+          if (actor.tacticalAnalysisUsedThisTurn) {
+            showToast("Limite atingido: 1 Análise Tática por turno em combate (clique em 'Novo Turno' para testar novamente).");
+            break;
+          }
+          actor.pd -= 1;
+          actor.tacticalAnalysisUsedThisTurn = true;
+
+          const intVal = actor.attributes.intellect || 0;
+          const skillObj = DATA.SKILLS.find((s) => s.id === ta.skill) || DATA.SKILLS[7];
+          const skillVal = actor.skills[skillObj.id] || 0;
+          const mod = intVal + skillVal + (Number(ta.situational) || 0) + (ta.applySeq ? -2 : 0);
+          const diff = Number(ta.diff) || 16;
+          const { d1, d2, sum, isCrit, isFumble, diceLabel, isV3 } = rollResolutionDice(state.specMode);
+          const total = sum + mod;
+          const success = isCrit || (!isFumble && total >= diff);
+          const shifts = success ? Math.max(0, total - diff) : 0;
+          const gained = !success ? 0 : shifts >= 4 ? 3 : 2;
+          const targetActor = ta.beneficiary === "ally" ? getAlly() : actor;
+          const prev = Number(targetActor.tacticalAdvantage) || 0;
+          if (gained > 0) targetActor.tacticalAdvantage = Math.max(prev, gained);
+
+          ta.lastResult = {
+            subtitle: `ANÁLISE TÁTICA · ${diceLabel.toUpperCase()} · −1 PD`,
+            title: `${skillObj.label} (INT) → ${targetActor.name} · CD ${diff}`,
+            d1, d2, mod, diff, total, success,
+            outcomeLabel: !success
+              ? `Falha (1 PD consumido)${isFumble ? " · FALHA CRÍTICA" : ""}`
+              : gained === 3
+                ? `Vantagem Tática +3 (${shifts} Shifts)`
+                : `Vantagem Tática +2${isCrit && isV3 && total < diff ? " (Crítico 0 Shifts)" : ""}`,
+            breakdown: [
+              { label: "Intelecto", val: intVal },
+              { label: skillObj.label, val: skillVal },
+              ...(Number(ta.situational) ? [{ label: "Situacional", val: Number(ta.situational) }] : []),
+              ...(ta.applySeq ? [{ label: "Sequela", val: -2 }] : [])
+            ],
+            advantageBonus: 0,
+            rerolled: false,
+            extraNote: gained > 0
+              ? `−1 PD. ${targetActor.name} agora possui Vantagem Tática +${targetActor.tacticalAdvantage} (mantido o maior valor).`
+              : `−1 PD consumido na falha. Vantagem anterior de ${targetActor.name} (+${prev}) preservada.`
+          };
+          render();
+          break;
+        }
+        case "rerollDialogResult": {
+          const kind = btn.dataset.kind;
+          const res = p2.dialogs[kind] && p2.dialogs[kind].lastResult;
+          if (!res || res.rerolled) break;
+          if (actor.pd <= 0) { showToast("Sem PD suficiente para rerrolar."); break; }
+          actor.pd -= 1;
+          const { d1, d2, sum, isCrit, isFumble } = rollResolutionDice(state.specMode);
+          const total = sum + res.mod;
+          const success = isCrit || (!isFumble && total >= res.diff);
+          const shifts = success ? Math.max(0, total - res.diff) : 0;
+          res.d1 = d1;
+          res.d2 = d2;
+          res.total = total;
+          res.success = success;
+          res.rerolled = true;
+          res.outcomeLabel = success ? `Sucesso (+${shifts} Shifts)${isCrit ? " · CRÍTICO" : ""}` : `Falha${isFumble ? " · FALHA CRÍTICA" : ""}`;
+          res.extraNote = res.advantageBonus
+            ? `Rerrolado com 1 PD preservando Vantagem Tática (+${res.advantageBonus}) sem novo consumo.`
+            : "Rerrolado com 1 PD.";
+          render();
           break;
         }
         // PC Dons & Inventário
@@ -1084,7 +1522,15 @@
       }
       if (el.dataset.act === "setGiftDegree") {
         const g = actor.gifts.find((x) => x.id === el.dataset.id);
-        if (g) g.degree = Math.max(1, Math.min(5, Number(el.value) || 1));
+        const maxDeg = state.specMode === "proposal" ? 10 : 5;
+        if (g) g.degree = Math.max(1, Math.min(maxDeg, Number(el.value) || 1));
+        render();
+        return;
+      }
+      if (el.dataset.act === "setGiftOrigin") {
+        const g = actor.gifts.find((x) => x.id === el.dataset.id);
+        const orig = DATA.GIFT_ORIGINS.find((o) => o.id === el.value);
+        if (g && orig) { g.origin = orig.id; g.originLabel = orig.label; }
         render();
         return;
       }
@@ -1099,8 +1545,12 @@
       if (el.dataset.npcNum) { p2.npc[el.dataset.npcNum] = Math.max(0, Number(el.value) || 0); render(); return; }
       if (el.dataset.npcField === "category") { p2.npc.category = el.value; render(); return; }
       if (el.dataset.dlgRoll) { p2.dialogs.roll[el.dataset.dlgRoll] = Number(el.value) || 0; render(); return; }
+      if (el.dataset.dlgRollStr) { p2.dialogs.roll[el.dataset.dlgRollStr] = el.value; render(); return; }
       if (el.dataset.dlgRollBool) { p2.dialogs.roll[el.dataset.dlgRollBool] = el.checked; render(); return; }
       if (el.dataset.dlgAtkBool) { p2.dialogs.attack[el.dataset.dlgAtkBool] = el.checked; render(); return; }
+      if (el.dataset.dlgTaStr) { p2.dialogs.tacticalAnalysis[el.dataset.dlgTaStr] = el.value; render(); return; }
+      if (el.dataset.dlgTaNum) { p2.dialogs.tacticalAnalysis[el.dataset.dlgTaNum] = Number(el.value) || 0; render(); return; }
+      if (el.dataset.dlgTaBool) { p2.dialogs.tacticalAnalysis[el.dataset.dlgTaBool] = el.checked; render(); return; }
       if (el.dataset.seqId && el.dataset.seqField) {
         const seq = actor.sequelas.find((s) => s.id === el.dataset.seqId);
         if (seq) { seq[el.dataset.seqField] = el.value; if (el.tagName === "SELECT") render(); }
@@ -1113,6 +1563,11 @@
       if (el.dataset.act === "editName") {
         actor.name = el.value;
         stage.querySelectorAll(".ec-win-title span:first-child").forEach((sp) => { sp.textContent = `Personagem (Agente): ${actor.name}`; });
+        return;
+      }
+      if (el.dataset.giftField === "name") {
+        const g = actor.gifts.find((x) => x.id === el.dataset.id);
+        if (g) g.name = el.value;
         return;
       }
       if (el.dataset.bioField) { actor.bio[el.dataset.bioField] = el.value; return; }
