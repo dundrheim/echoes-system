@@ -1945,7 +1945,7 @@ export function formatResolvedDamageSummary({
 
   if (!hasTarget || !consequencePreview) {
     return {
-      headline: `Dano: ${dmg} • Perda de PV não determinada (sem alvo)`,
+      headline: `Dano: ${dmg} • Perda de VIT não determinada (sem alvo)`,
       tone: "neutral",
       pvLoss: null,
       requiresSequelaPrompt: false,
@@ -1978,24 +1978,24 @@ export function formatResolvedDamageSummary({
   if (isDebilitating && hasSupernaturalResilience) {
     const downedSuffix = consequencePreview.triggersImmediateDowned ? " • Incapacitado" : "";
     return {
-      headline: `Dano: ${dmg} • Golpe Debilitante (Resiliência Sobrenatural) • −${pvLoss} PV • Sequela${downedSuffix}`,
+      headline: `Dano: ${dmg} • Golpe Debilitante (Resiliência Sobrenatural) • −${pvLoss} VIT • Sequela${downedSuffix}`,
       tone: "severe",
       pvLoss,
       requiresSequelaPrompt: true,
       showApplyButton: true,
-      applyButtonLabel: `Aplicar dano (−${pvLoss} PV + Sequela)`,
+      applyButtonLabel: `Aplicar dano (−${pvLoss} VIT + Sequela)`,
       applyButtonIcon: "fa-solid fa-burst"
     };
   }
 
   if (consequencePreview.guardGuaranteedHit || consequencePreview.guardGuaranteedMajor) {
     return {
-      headline: `Dano: ${dmg} • Abaixo do LR (Guarda aberta) • −1 PV`,
+      headline: `Dano: ${dmg} • Abaixo do LR (Guarda aberta) • −1 VIT`,
       tone: "major",
       pvLoss: 1,
       requiresSequelaPrompt: Boolean(consequencePreview.triggersImmediateDowned),
       showApplyButton: true,
-      applyButtonLabel: "Aplicar dano (−1 PV)",
+      applyButtonLabel: "Aplicar dano (−1 VIT)",
       applyButtonIcon: "fa-solid fa-burst"
     };
   }
@@ -2004,30 +2004,30 @@ export function formatResolvedDamageSummary({
     const seqTag = triggersSequela ? " • Sequela" : "";
     const downedTag = consequencePreview.triggersImmediateDowned ? " • Incapacitado" : "";
     return {
-      headline: `Dano: ${dmg} • −${pvLoss} PV${seqTag}${downedTag}`,
+      headline: `Dano: ${dmg} • −${pvLoss} VIT${seqTag}${downedTag}`,
       tone: triggersSequela ? "severe" : "major",
       pvLoss,
       requiresSequelaPrompt: triggersSequela,
       showApplyButton: true,
-      applyButtonLabel: triggersSequela ? `Aplicar dano (−${pvLoss} PV + Sequela)` : `Aplicar dano (−${pvLoss} PV)`,
+      applyButtonLabel: triggersSequela ? `Aplicar dano (−${pvLoss} VIT + Sequela)` : `Aplicar dano (−${pvLoss} VIT)`,
       applyButtonIcon: "fa-solid fa-burst"
     };
   }
 
   if (consequencePreview.guardOpens) {
     return {
-      headline: `Dano: ${dmg} • Abaixo do LR • Abrir Guarda (−0 PV)`,
+      headline: `Dano: ${dmg} • Abaixo do LR • Abrir Guarda (−0 VIT)`,
       tone: "guard",
       pvLoss: 0,
       requiresSequelaPrompt: false,
       showApplyButton: true,
-      applyButtonLabel: "Abrir Guarda (−0 PV)",
+      applyButtonLabel: "Abrir Guarda (−0 VIT)",
       applyButtonIcon: "fa-solid fa-shield"
     };
   }
 
   return {
-    headline: `Dano: ${dmg} • Abaixo do LR • −0 PV`,
+    headline: `Dano: ${dmg} • Abaixo do LR • −0 VIT`,
     tone: "muted",
     pvLoss: 0,
     requiresSequelaPrompt: false,
@@ -2076,7 +2076,7 @@ export function detectTargetStateDrift({
     changes.push(`Guarda (${snapshot.guardHigh ? "Alta" : "Aberta"} → ${liveSnapshot.guardHigh ? "Alta" : "Aberta"})`);
   }
   if (Number(snapshot.hpValue) !== Number(liveSnapshot.hpValue)) {
-    changes.push(`PV (${snapshot.hpValue} → ${liveSnapshot.hpValue})`);
+    changes.push(`VIT (${snapshot.hpValue} → ${liveSnapshot.hpValue})`);
   }
   const snapLr = snapshot.thresholds?.lr ?? snapshot.thresholds?.major ?? null;
   const liveLr = liveSnapshot.thresholds?.lr ?? null;

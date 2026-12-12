@@ -26,6 +26,8 @@
 
 ## Invariants & Rules (Hay)
 
+- As duas fichas preparam a Lucidez apenas para visualização fora de `LIMITED`. O controle `configureLucidity` usa a mesma ação para PC e NPC e mantém a referência ao documento da ficha, inclusive para ator sintético.
+
 - **Armas:** as fichas de PC e NPC criam armas em branco para classificação. A ficha do item permite classificar tipos e propriedades intrínsecas no modo padrão. Perfis com múltiplos modos vêm dos dados da fonte e são selecionados no diálogo de ataque.
 
 - **API Foundry VTT v14 estrita:** Todas as folhas estendem `HandlebarsApplicationMixin(ActorSheetV2)` ou `HandlebarsApplicationMixin(ItemSheetV2)` com `form: { submitOnChange: true, closeOnSubmit: false }`, DOM nativo em `_onRender(context, options)`, `DEFAULT_OPTIONS.actions` e `foundry.applications.apps.FilePicker.implementation`. Zero jQuery, `ActorSheet` V1 ou `FormApplication`.

@@ -17,6 +17,8 @@
 
 ## Invariants & Rules (Hay)
 
+- O parcial `consequences.hbs` mostra Vitalidade e Lucidez em linhas distintas. O controle de configuração da Lucidez aparece apenas para GM em ficha editável. Ausência de configuração e saldo zero têm apresentações distintas.
+
 - **Exatamente 4 abas principais no PC:** `character-tabs.hbs` e as `PARTS` (`bio`, `stats`, `gifts`, `inventory`) nunca podem expor uma 5ª aba principal. `character-tabs.hbs` deve preservar `class="sheet-tabs tabs ..."` e `data-group="primary"` para o roteamento nativo de `ApplicationV2`.
 - **Parciais obrigatoriamente pré-carregados:** `consequences.hbs` e `determination.hbs` devem constar em `PARTIAL_TEMPLATES` (`module/main.mjs`) e ser carregados com `foundry.applications.handlebars.loadTemplates`.
 - **Campos obrigatórios de Dom:** `character-gifts.hbs` deve manter todos os campos canônicos editáveis (`name`, `system.origin`, `system.concept`, `system.domain`, `system.limitations`, `system.price`, `system.degree`) além do resumo de PM (`spent`/`max`/`remaining`). Ativação, Alcance e Duração pertencem às Manifestações.

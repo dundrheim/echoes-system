@@ -14,7 +14,7 @@ describe("Etapa 2 — Card Único de Ataque/Dano Resolvido e Detecção de Drift
       hit: true,
       consequencePreview: { isDebilitating: false, triggersSequela: true, guardOpens: false, pvLossPreview: 3 }
     });
-    expect(heavy.headline).toBe("Dano: 18 • −3 PV • Sequela");
+    expect(heavy.headline).toBe("Dano: 18 • −3 VIT • Sequela");
     expect(heavy.headline).not.toContain("Efeito previsto");
     expect(heavy.requiresSequelaPrompt).toBe(true);
     expect(heavy.pvLoss).toBe(3);
@@ -26,8 +26,8 @@ describe("Etapa 2 — Card Único de Ataque/Dano Resolvido e Detecção de Drift
       hit: true,
       consequencePreview: { isDebilitating: false, guardOpens: true, pvLossPreview: 0 }
     });
-    expect(guardOpen.headline).toBe("Dano: 8 • Abaixo do LR • Abrir Guarda (−0 PV)");
-    expect(guardOpen.applyButtonLabel).toBe("Abrir Guarda (−0 PV)");
+    expect(guardOpen.headline).toBe("Dano: 8 • Abaixo do LR • Abrir Guarda (−0 VIT)");
+    expect(guardOpen.applyButtonLabel).toBe("Abrir Guarda (−0 VIT)");
     expect(guardOpen.showApplyButton).toBe(true);
 
     const guardGuaranteedHit = formatResolvedDamageSummary({
@@ -36,7 +36,7 @@ describe("Etapa 2 — Card Único de Ataque/Dano Resolvido e Detecção de Drift
       hit: true,
       consequencePreview: { isDebilitating: false, guardGuaranteedHit: true, pvLossPreview: 1 }
     });
-    expect(guardGuaranteedHit.headline).toBe("Dano: 8 • Abaixo do LR (Guarda aberta) • −1 PV");
+    expect(guardGuaranteedHit.headline).toBe("Dano: 8 • Abaixo do LR (Guarda aberta) • −1 VIT");
     expect(guardGuaranteedHit.pvLoss).toBe(1);
 
     const debilitating = formatResolvedDamageSummary({
@@ -53,7 +53,7 @@ describe("Etapa 2 — Card Único de Ataque/Dano Resolvido e Detecção de Drift
       hit: null,
       consequencePreview: null
     });
-    expect(untargeted.headline).toBe("Dano: 12 • Perda de PV não determinada (sem alvo)");
+    expect(untargeted.headline).toBe("Dano: 12 • Perda de VIT não determinada (sem alvo)");
     expect(untargeted.showApplyButton).toBe(false);
 
     const missGuardOpen = formatResolvedDamageSummary({
@@ -95,7 +95,7 @@ describe("Etapa 2 — Card Único de Ataque/Dano Resolvido e Detecção de Drift
     const drift = detectTargetStateDrift({ snapshot: snap, liveTargetActor: target, damageType: "physical" });
     expect(drift.drifted).toBe(true);
     expect(drift.changes.join(" | ")).toContain("Guarda");
-    expect(drift.changes.join(" | ")).toContain("PV");
+    expect(drift.changes.join(" | ")).toContain("VIT");
   });
 
   it("serializeRollsForChatUpdate preserva objetos Roll e strings JSON para ChatMessage#update v14", () => {

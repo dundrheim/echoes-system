@@ -817,15 +817,15 @@ export function formatAppliedDamageSummary(plan, { sequelaRegistered = Boolean(p
     parts.push("Golpe Debilitante • Incapacitado");
   } else if (plan.pvLost > 0) {
     if (plan.isDebilitating) parts.push("Golpe Debilitante");
-    parts.push(`−${plan.pvLost} PV (${plan.hpBefore} → ${plan.hpAfter}/${plan.hpMax})`);
+    parts.push(`−${plan.pvLost} VIT (${plan.hpBefore} → ${plan.hpAfter}/${plan.hpMax})`);
     if (plan.guardRestored) parts.push("Guarda restaurada");
     if (plan.triggeredDowned) parts.push("Incapacitado");
   } else if (plan.guardOpened) {
-    parts.push("Guarda aberta • −0 PV");
+    parts.push("Guarda aberta • −0 VIT");
   } else if (plan.guardRestored) {
     parts.push("Guarda restaurada");
   } else {
-    parts.push("Sem perda de PV");
+    parts.push("Sem perda de VIT");
   }
   if (sequelaRegistered) {
     parts.push("Sequela registrada");

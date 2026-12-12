@@ -68,7 +68,7 @@ describe("Melhorias incrementais — PV Base livre, Aplicação direta + Sequela
     expect(severeDowned.createdSequela).toBeNull();
     expect(severeDowned.sequelas).toHaveLength(0);
     expect(shouldPromptPostDamageSequela(severeDowned)).toBe(true);
-    expect(formatAppliedDamageSummary(severeDowned)).toContain("−2 PV (2 → 0/3)");
+    expect(formatAppliedDamageSummary(severeDowned)).toContain("−2 VIT (2 → 0/3)");
     expect(formatAppliedDamageSummary(severeDowned)).toContain("Incapacitado");
     expect(formatAppliedDamageSummary(severeDowned, { sequelaRegistered: true })).toContain("Sequela registrada");
 

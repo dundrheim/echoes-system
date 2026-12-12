@@ -1,8 +1,9 @@
 import { ECHOES_CONFIG } from "../config.mjs";
 import { CONSEQUENCE_SLOTS, DAMAGE_TYPES, RULES, SEQUELA_AFFECTED_ATTRIBUTES } from "../constants.mjs";
-import { clampNumber } from "../services/calculations.mjs";
+import { clampNumber, normalizeLucidity } from "../services/calculations.mjs";
 import { rollActorInitiative } from "../services/rolls.mjs";
 import {
+  configureLucidity,
   openNpcCheckDialog,
   openAttackDialog,
   openManualDamageDialog
@@ -51,6 +52,7 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       setHp: EchoesNpcSheet.#onSetHp,
       stepHp: EchoesNpcSheet.#onStepHp,
       recoverAllHp: EchoesNpcSheet.#onRecoverAllHp,
+      configureLucidity,
       toggleGuard: EchoesNpcSheet.#onToggleGuard,
       addSequela: EchoesNpcSheet.#onAddSequela,
       recoverSequela: EchoesNpcSheet.#onRecoverSequela,
@@ -95,6 +97,7 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     context.isEditable = this.isEditable;
     context.isGM = game.user.isGM;
     context.isLimited = Boolean(actor.limited);
+    context.lucidity = context.isLimited ? null : normalizeLucidity(system.lucidity);
     context.isExtra = system.npc.category === "extra";
     context.derived = system.derived ?? {
       lr: {

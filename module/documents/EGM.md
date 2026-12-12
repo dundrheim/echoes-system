@@ -10,6 +10,8 @@
 
 ## Invariants & Rules (Hay)
 
+- **Lucidez:** `EchoesActor` autoriza configuração somente pelo GM. A primeira configuração em ficha existente exige máximo e saldo explícitos. Na criação nova sem versão de schema de origem, um máximo informado sem saldo inicia a reserva cheia. Dados importados com saldo explícito o preservam dentro dos limites. Aumentar o máximo conserva o saldo, reduzir o máximo ajusta o excesso e zerar a Lucidez por edição não altera `hp`, Guarda ou Downed.
+
 - **Criação de arma avulsa:** `EchoesItem._preCreate` inicializa `system.attackModes` para classificação em armas novas sem perfil. Presets, cópias e dados legados mantêm a classificação de origem. Uma atualização não pode remover o campo ou devolver a arma classificada ao estado legado.
 - **Defaults de Criação (`EchoesActor._preCreate`):**
   - Respeita cancelamento de `await super._preCreate(...)` (`if (allowed === false) return false`).

@@ -1,6 +1,6 @@
 import { ECHOES_CONFIG } from "../config.mjs";
 import { ATTRIBUTE_IDS, RULES, SKILL_IDS } from "../constants.mjs";
-import { calculateMaxPV } from "../services/calculations.mjs";
+import { calculateMaxPV, normalizeLucidity } from "../services/calculations.mjs";
 import { enforceStatChangePolicy } from "../services/rolls.mjs";
 import { syncPrototypeTokenNameOnRename } from "../services/rename-sync.mjs";
 
@@ -14,6 +14,17 @@ export class EchoesActor extends foundry.documents.Actor {
     if (allowed === false) return false;
 
     const updates = {};
+    const lucidity = data.system?.lucidity;
+    if (lucidity != null) {
+      if (user?.isGM !== true) return false;
+      const value = lucidity.value === undefined && data.system.schemaVersion === undefined
+        ? lucidity.max
+        : lucidity.value;
+      const configured = normalizeLucidity({ value, max: lucidity.max });
+      if (!configured) return false;
+      updates["system.lucidity"] = configured;
+    }
+
     if (!data.img || data.img === "icons/svg/mystery-man.svg") {
       updates.img = ECHOES_CONFIG.defaultImages.actor;
     }
@@ -55,6 +66,15 @@ export class EchoesActor extends foundry.documents.Actor {
   async _preUpdate(changed, options, user) {
     const allowed = await super._preUpdate(changed, options, user);
     if (allowed === false) return false;
+
+    if (Object.hasOwn(changed?.system ?? {}, "-=lucidity")) return false;
+    if (Object.hasOwn(changed?.system ?? {}, "lucidity")) {
+      const lucidity = changed.system.lucidity;
+      if (user?.isGM !== true || !lucidity || typeof lucidity !== "object" || Array.isArray(lucidity)) return false;
+      const configured = normalizeLucidity({ ...this._source.system?.lucidity, ...lucidity });
+      if (!configured) return false;
+      changed.system.lucidity = configured;
+    }
 
     // Ao renomear o Actor do mundo, atualiza prototypeToken.name para futuros tokens (sem mexer em tokens já na cena)
     syncPrototypeTokenNameOnRename(changed, {

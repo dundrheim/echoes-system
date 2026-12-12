@@ -140,9 +140,9 @@ export const EFFECT_CATALOG = Object.freeze([
   Object.freeze({
     id: "increaseMaxHP",
     category: "amplificationResistance",
-    label: "Ampliar Pontos de Vida",
+    label: "Ampliar Vitalidade",
     labelKey: "ECHOES.Effects.Items.increaseMaxHP.label",
-    description: "Passivo: aumenta PV máximos em +1 (Menor / 2 PM), +2 (Maior / 5 PM) ou +3 (Extremo / 9 PM — custos experimentais já com passivo embutido). Nunca cura automaticamente ao ativar.",
+    description: "Passivo: aumenta a Vitalidade máxima em +1 (Menor / 2 PM), +2 (Maior / 5 PM) ou +3 (Extremo / 9 PM — custos experimentais já com passivo embutido). Nunca cura automaticamente ao ativar.",
     descriptionKey: "ECHOES.Effects.Items.increaseMaxHP.description",
     automationStatus: "automated",
     applicability: "hp",

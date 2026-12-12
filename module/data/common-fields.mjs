@@ -13,6 +13,15 @@ export function createHealthSchemaField({ initialBase = RULES.hpBaseDefault } = 
   });
 }
 
+export function createLuciditySchemaField() {
+  const fields = foundry.data.fields;
+  const resourceOptions = { required: true, nullable: false, integer: true, min: 0 };
+  return new fields.SchemaField({
+    value: new fields.NumberField({ ...resourceOptions, required: false }),
+    max: new fields.NumberField(resourceOptions)
+  }, { nullable: true, initial: null });
+}
+
 export function createGuardSchemaField() {
   const fields = foundry.data.fields;
   return new fields.SchemaField({

@@ -2,6 +2,7 @@ import { ATTRIBUTE_IDS, SKILL_IDS, RULES, SCHEMA_VERSION } from "../constants.mj
 import { calculateCharacterDerived } from "../services/calculations.mjs";
 import {
   createHealthSchemaField,
+  createLuciditySchemaField,
   createGuardSchemaField,
   createSequelasField,
   createMigrationStateField,
@@ -143,6 +144,7 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
       }),
 
       hp: createHealthSchemaField({ initialBase: RULES.hpBaseDefault }),
+      lucidity: createLuciditySchemaField(),
       pvGmBonus: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0 }),
       guard: createGuardSchemaField(),
       sequelas: createSequelasField(),

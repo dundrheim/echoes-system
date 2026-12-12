@@ -2,6 +2,7 @@ import { NPC_CATEGORIES, CONSEQUENCE_SLOTS, RULES, SCHEMA_VERSION } from "../con
 import { calculateNpcDerived } from "../services/calculations.mjs";
 import {
   createHealthSchemaField,
+  createLuciditySchemaField,
   createGuardSchemaField,
   createSequelasField,
   createMigrationStateField,
@@ -90,6 +91,7 @@ export class NpcData extends foundry.abstract.TypeDataModel {
       ),
 
       hp: createHealthSchemaField({ initialBase: RULES.npcHpBaseDefault }),
+      lucidity: createLuciditySchemaField(),
       guard: createGuardSchemaField(),
       sequelas: createSequelasField(),
       permanentScars: new fields.StringField({ required: false, blank: true, initial: "" }),

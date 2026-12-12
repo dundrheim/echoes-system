@@ -98,7 +98,7 @@
     {{/if}}
 
     <div class="echoes-v1-resistance-top">
-    <!-- Reserva única de PV (Físico + Mental) -->
+    <!-- Vitalidade e Lucidez -->
     <div class="echoes-hp-box" data-testid="hp-box">
       <div class="echoes-hp-head">
         <span class="echoes-label-caps" title="{{localize 'ECHOES.V1.hpLabel'}}">{{localize "ECHOES.V1.hpShortLabel"}}</span>
@@ -171,6 +171,22 @@
           {{/if}}
         </div>
       {{/if}}
+      <div class="echoes-hp-head" data-testid="lucidity">
+        <span class="echoes-label-caps" title="{{localize 'ECHOES.Lucidity.label'}}">{{localize "ECHOES.Lucidity.short"}}</span>
+        {{#if lucidity}}
+          <strong>{{lucidity.value}} / {{lucidity.max}}</strong>
+        {{else}}
+          <span class="echoes-item-meta">{{localize "ECHOES.Lucidity.unconfigured"}}</span>
+        {{/if}}
+        {{#if isGM}}
+          {{#if isEditable}}
+            <button type="button" class="echoes-icon-btn" data-action="configureLucidity"
+              title="{{localize 'ECHOES.Lucidity.configure'}}" aria-label="{{localize 'ECHOES.Lucidity.configure'}}">
+              <i class="fa-solid fa-pen" aria-hidden="true"></i>
+            </button>
+          {{/if}}
+        {{/if}}
+      </div>
     </div>
 
     <!-- Guarda Alta / Guarda Aberta -->

@@ -1,6 +1,6 @@
 import { ATTRIBUTE_IDS, SKILL_IDS, RANGE_BANDS, RULES } from "../constants.mjs";
 import { ECHOES_CONFIG } from "../config.mjs";
-import { resolveTacticalAdvantageForRoll } from "../services/calculations.mjs";
+import { normalizeLucidity, resolveTacticalAdvantageForRoll } from "../services/calculations.mjs";
 import {
   isTacticalAnalysisAvailableThisTurn,
   performTacticalAnalysis
@@ -42,6 +42,47 @@ import {
   resolveLiveDisplayName,
   sortLocalizedEntries
 } from "../services/rename-sync.mjs";
+
+/** Ação compartilhada pelas fichas de PC e NPC. */
+export async function configureLucidity() {
+  const actor = this.document;
+  if (!game.user?.isGM || !this.isEditable || actor.limited) return;
+
+  const current = normalizeLucidity(actor.system.lucidity);
+  const localize = (key) => game.i18n.localize(key);
+  const configuration = await foundry.applications.api.DialogV2.prompt({
+    classes: ["echoes-sheet", "echoes-dialog"],
+    window: { title: localize("ECHOES.Lucidity.configure") },
+    rejectClose: false,
+    content: `
+      <div class="echoes-dialog-form echoes-form-grid echoes-cols-2">
+        <label class="echoes-field">
+          <span>${localize("ECHOES.Lucidity.current")}</span>
+          <input type="number" name="value" value="${current?.value ?? ""}" min="0" step="1" required />
+        </label>
+        <label class="echoes-field">
+          <span>${localize("ECHOES.Lucidity.maximum")}</span>
+          <input type="number" name="max" value="${current?.max ?? ""}" min="0" step="1" required />
+        </label>
+      </div>
+    `,
+    ok: {
+      label: localize("ECHOES.Common.save"),
+      callback: (event, button, dialog) => {
+        const form = button.form ?? dialog.form;
+        if (!form?.checkValidity()) return null;
+        const data = new FormData(form);
+        const configured = normalizeLucidity({ value: Number(data.get("value")), max: Number(data.get("max")) });
+        if (!configured) ui.notifications.warn(localize("ECHOES.Lucidity.invalid"));
+        return configured;
+      }
+    }
+  });
+
+  if (configuration && game.user?.isGM && this.isEditable && !actor.limited) {
+    return actor.update({ system: { lucidity: configuration } });
+  }
+}
 
 function getDifficultyOptions(defaultDifficulty = RULES.defaultDifficulty) {
   return [

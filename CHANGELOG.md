@@ -8,6 +8,8 @@ Todas as alterações notáveis no sistema **Echoes** para Foundry VTT serão do
 
 - **B1.1:** adiciona os 15 tipos de dano e cinco propriedades, a classificação de armas e a seleção validada de modos. Preserva os dados legados e registra as escolhas nos cards de ataque. Cada ataque continua usando uma natureza, uma Defesa e um LR.
 
+- **B1.2:** exibe HP como Vitalidade e adiciona Lucidez configurável pelo GM em PCs e NPCs. Preserva saldos legados, ajustes de HP e custos de Ampliar Vitalidade.
+
 ### Documentação
 
 - Sincroniza a especificação modular da v3.1 com a Rev12. Registra o checkpoint, o baseline, os critérios de teste e os PINs vigentes.

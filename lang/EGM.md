@@ -16,6 +16,8 @@
 
 ## Invariants & Rules (Hay)
 
+- Os rótulos de Vitalidade reutilizam as chaves de HP existentes. `ECHOES.Lucidity` reúne rótulos de saldo, máximo e configuração pelo GM.
+
 - `ECHOES.DamageTypes` rotula a natureza Física ou Mental. `ECHOES.AttackModes.tags` e `ECHOES.AttackModes.properties` rotulam os códigos e IDs canônicos do catálogo de ataque.
 
 - **Idioma único e fallback explícito:** toda a interface do sistema é em Português do Brasil. `system.json` aponta **ambos** `"pt-BR"` e `"en"` para `"lang/pt-BR.json"`, garantindo que clientes Foundry em inglês nunca exibam chaves cruas `ECHOES.*`.

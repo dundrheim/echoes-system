@@ -25,6 +25,13 @@ export function clampNumber(value, min, max) {
   return Math.min(max, Math.max(min, num));
 }
 
+/** A reserva só é configurada com um máximo e um saldo explícitos. */
+export function normalizeLucidity(lucidity) {
+  const { value, max } = lucidity ?? {};
+  if (!Number.isSafeInteger(max) || max < 0 || !Number.isSafeInteger(value)) return null;
+  return { value: clampNumber(value, 0, max), max };
+}
+
 export function calculateDefenseBase(attributeValue) {
   const attr = Number(attributeValue) || 0;
   return RULES.defenseBase + attr;

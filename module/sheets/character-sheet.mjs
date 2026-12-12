@@ -20,7 +20,8 @@ import {
   enforceGiftDegreePolicy,
   getAgentLevelBudgets,
   getConventionalStatCaps,
-  isTacticalAnalysisAvailableThisTurn
+  isTacticalAnalysisAvailableThisTurn,
+  normalizeLucidity
 } from "../services/calculations.mjs";
 import {
   validateCreationRules,
@@ -30,6 +31,7 @@ import {
 } from "../services/rolls.mjs";
 import { setActorTacticalAdvantageGM } from "../services/tactical-analysis.mjs";
 import {
+  configureLucidity,
   openCharacterCheckDialog,
   openAttackDialog,
   openManualDamageDialog,
@@ -150,6 +152,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       setHp: EchoesCharacterSheet.#onSetHp,
       stepHp: EchoesCharacterSheet.#onStepHp,
       recoverAllHp: EchoesCharacterSheet.#onRecoverAllHp,
+      configureLucidity,
       toggleGuard: EchoesCharacterSheet.#onToggleGuard,
       addSequela: EchoesCharacterSheet.#onAddSequela,
       recoverSequela: EchoesCharacterSheet.#onRecoverSequela,
@@ -257,6 +260,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     context.isGM = isGM;
     context.isLimited = isLimited;
     context.showPcCombatMetrics = !isLimited;
+    context.lucidity = isLimited ? null : normalizeLucidity(system.lucidity);
 
     const preparedTabs = this._prepareTabs("primary");
     if (isLimited) {

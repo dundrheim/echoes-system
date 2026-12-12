@@ -113,7 +113,7 @@ test.describe("Echoes v1.0 Etapas 2, 2.5 e G3 (Foundry v14) — Card Único de D
 
         // Aguarda atualização IN-PLACE no MESMO card!
         await expect(msgEl.locator('[data-testid="chat-damage-section"]')).toBeVisible();
-        await expect(msgEl.locator('[data-testid="chat-resolved-damage-summary"]')).toContainText("Perda de PV não determinada");
+        await expect(msgEl.locator('[data-testid="chat-resolved-damage-summary"]')).toContainText("Perda de VIT não determinada");
         await expect(msgEl).not.toContainText("Efeito previsto");
 
         const afterDamageInfo = await gmPage.evaluate((msgId) => {
