@@ -3322,3 +3322,220 @@
   background: var(--s-raised);
   border-top: 1px solid var(--s-line);
 }
+
+/* ==========================================================================
+   v3.1 UX Additions (LR Sublimiares, Lucidez, Guarda Inquebrável, Proteções, Saúde)
+   Unslop: grade 4px, tabular-nums, chrome neutro, ícones Lucide outline
+   ========================================================================== */
+.ec-lucide {
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.ec-label-icon,
+.ec-title-with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ec-lr-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin-top: 2px;
+}
+
+.ec-combat-strip.is-v31 {
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+
+.ec-combat-strip.is-v31 .ec-metrics-grid {
+  grid-template-columns: minmax(0, 0.65fr) minmax(0, 0.65fr) minmax(0, 1.35fr) minmax(0, 1.35fr);
+}
+
+.ec-combat-strip.is-v31 .ec-metric {
+  justify-content: flex-start;
+  gap: 4px;
+}
+
+.ec-combat-strip.is-v31 .ec-metric-head {
+  min-height: 0;
+}
+
+.ec-tabs.is-v31 {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.ec-tabs.is-v31 .ec-tab-btn {
+  padding: 0 6px;
+  gap: 5px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.ec-lr-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-family: var(--s-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  color: var(--pill-color, var(--s-text));
+  cursor: help;
+}
+
+.ec-lr-pill.is-immune {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.ec-vitality-grid.is-v31 {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr) auto auto;
+}
+
+.ec-luc-panel .ec-hp-head {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ec-luc-panel .ec-badge {
+  white-space: nowrap;
+}
+
+.ec-luc-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: var(--s-radius-sm);
+  background: var(--s-surface);
+  border: 1px solid var(--s-line);
+  min-width: 0;
+}
+
+.ec-luc-unit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid var(--s-line);
+  background: var(--s-raised);
+  color: var(--s-muted);
+  cursor: pointer;
+}
+
+.ec-luc-unit.is-filled {
+  color: #BD93DF;
+  border-color: rgba(189, 147, 223, 0.45);
+  background: rgba(189, 147, 223, 0.12);
+}
+
+.ec-luc-unit:disabled {
+  cursor: default;
+}
+
+.ec-guard-btn.is-unbreakable {
+  border-color: #E7CF71;
+  color: #E7CF71;
+  background: rgba(231, 207, 113, 0.10);
+}
+
+.ec-dmg-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--dmg-color, var(--s-text));
+  font-family: var(--s-font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.ec-tag-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ec-tag-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--s-line);
+  background: var(--s-raised);
+  color: var(--s-secondary);
+  font-family: var(--s-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ec-tag-toggle.is-selected {
+  border-color: var(--dmg-color, var(--s-accent));
+  color: var(--dmg-color, var(--s-text));
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.ec-health-row {
+  align-items: flex-start;
+}
+
+.ec-health-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--s-raised);
+  border: 1px solid var(--s-line);
+  color: var(--s-secondary);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+@container lab-sheet (max-width: 720px) {
+  .ec-combat-strip.is-v31 .ec-metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ec-vitality-grid.is-v31 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ec-tabs.is-v31 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.ec-window[data-density="compact"] .ec-vitality-grid.is-v31,
+.ec-window[style*="width:680px"] .ec-vitality-grid.is-v31,
+.ec-window[style*="width:620px"] .ec-vitality-grid.is-v31 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ec-window[style*="width:680px"] .ec-combat-strip.is-v31 .ec-metrics-grid,
+.ec-window[style*="width:620px"] .ec-combat-strip.is-v31 .ec-metrics-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ec-window[style*="width:680px"] .ec-tabs.is-v31,
+.ec-window[style*="width:620px"] .ec-tabs.is-v31 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}

@@ -26,6 +26,11 @@ Use a barra de superfícies no topo do Design Lab para alternar entre todas as t
 
 ## Controles Adicionais
 
-- **Comparar (Atual vs Tactical):** coloca o baseline `v2.0.1` e a proposta **Tactical Intelligence** lado a lado em qualquer uma das 7 superfícies.
+- **Comparar (Atual vs Tactical):** coloca o baseline `v2.1.0`, a proposta histórica `v3.0.0` e a proposta `v3.1 UX` lado a lado em qualquer superfície.
+- **Modo `Proposta (v3.1 · UX) ★` (B3.1):**
+  - **Ícones Lucide locais (sem CDN):** 24 SVGs oficiais + licença ISC em `design-lab/assets/icons/lucide/` registrados em `design-lab/lucide-icons.js` (`window.ECHOES_LUCIDE`) para os 15 tipos de dano e 12 elementos de interface.
+  - **Cabeçalho v3.1:** Vitalidade, Lucidez (Estável / Aflito / Virtude / Colapso com controle GM), sublimiares de LR em pílulas compactas por tipo de dano (com escopo Física/Mental/Ambas, consolidação e piso `LR 2`) e **Guarda Inquebrável** por clique direito (exclusivo do GM).
+  - **Novas abas independentes:** `Proteções` (Proteções, Vulnerabilidades e Imunidades com CRUD manual ligado às pílulas do cabeçalho) e `Saúde` (Sequelas e Cicatrizes sem mapa corporal SVG, removidas do cabeçalho e da Bio).
+  - **8 cenários v3.1:** sem proteções, equipamento defensivo, proteções sobrepostas, criatura com vulnerabilidades/imunidades, Aflito, Virtude, Sequelas físicas/mentais e Guarda Inquebrável.
 - **Inspetor de Componentes:** ative para destacar e copiar o ID `CMP-*` de qualquer bloco ao solicitar ajustes antes da implementação em produção.
 - **Isolamento:** nenhum arquivo de produção (`module/`, `templates/`, `styles/`, `lang/`, `system.json`, `package.json`) ou mundo Foundry foi alterado.

@@ -106,6 +106,40 @@ window.ECHOES_LAB_DATA = (function () {
     { id: "tech", label: "Tecnologia Anômala" }
   ];
 
+  const VULNERABILITY_TIERS = {
+    vulnerable: 2,
+    severe: 4,
+    extreme: 4
+  };
+
+  const MINIMUM_LR_V31 = 2;
+
+  const AFFINITY_ORIGINS = [
+    { id: "equipment", label: "Equipamento" },
+    { id: "natural", label: "Natural / Manual" },
+    { id: "supernatural", label: "Sobrenatural / Manifestação" }
+  ];
+
+  const AFFINITY_NATURES = [
+    { id: "physical", label: "Física" },
+    { id: "mental", label: "Mental" },
+    { id: "both", label: "Ambas" }
+  ];
+
+  const AFFINITY_KINDS = [
+    { id: "protection", label: "Proteção" },
+    { id: "vulnerable", label: "Vulnerável (−2)" },
+    { id: "severe", label: "Severa (−4)" },
+    { id: "extreme", label: "Extrema (−4 / ×2)" },
+    { id: "immune", label: "Imunidade" }
+  ];
+
+  const MENTAL_AFFLICTIONS = [
+    { id: 1, name: "Histeria Contida", desc: "Sob tensão severa, reage com decisões precipitadas e dificuldade de manter silêncio tático." },
+    { id: 4, name: "Paranoia Tática", desc: "Desconfia até de aliados próximos; não aceita bônus cooperativos sem verificação prévia." },
+    { id: 9, name: "Dissociação Fria", desc: "Desconecta-se emocionalmente do risco; −1 em testes sociais baseados em empatia." }
+  ];
+
   const SURFACES = [
     { id: "pc", label: "Ficha PC (4 Abas)", code: "ACTOR-PC", defaultW: 960, defaultH: 780 },
     { id: "npc", label: "Ficha NPC", code: "ACTOR-NPC", defaultW: 680, defaultH: 760 },
@@ -211,7 +245,12 @@ window.ECHOES_LAB_DATA = (function () {
     "CMP-DLG-01": { name: "Diálogo de Rolagem de Teste 2d6", zone: "Diálogos", notes: "Seleção de Atributo/Skill/Dificuldade, Manifestações, Sequela e prévia única de fórmula." },
     "CMP-DLG-02": { name: "Diálogo de Ataque Contextual", zone: "Diálogos", notes: "Hierarquia separando Risco Alto (Inconsequente) de flags situacionais + prévia Ataque/Dano." },
     "CMP-DLG-03": { name: "Biblioteca de 33 Efeitos (Picker)", zone: "Diálogos", notes: "Busca instantânea, filtros por categoria, seleção múltipla e badges de automação coerentes." },
-    "CMP-DLG-04": { name: "Diálogo de Análise Tática", zone: "Diálogos", notes: "Teste 2d6 + Intelecto + Skill, dificuldade, beneficiário (próprio/aliado) e prévia da fórmula." }
+    "CMP-DLG-04": { name: "Diálogo de Análise Tática", zone: "Diálogos", notes: "Teste 2d6 + Intelecto + Skill, dificuldade, beneficiário (próprio/aliado) e prévia da fórmula." },
+    "CMP-PRT-01": { name: "Seção Proteções (Aba Proteções)", zone: "Aba Proteções", notes: "Afinidades de Proteção consolidadas por maior valor e escopo (Física/Mental/Ambas)." },
+    "CMP-PRT-02": { name: "Seção Vulnerabilidades (Aba Proteções)", zone: "Aba Proteções", notes: "Vulnerabilidades (−2 / −4 / Extrema) exibidas com ícone/cor do tipo de dano." },
+    "CMP-PRT-03": { name: "Seção Imunidades (Aba Proteções)", zone: "Aba Proteções", notes: "Imunidades por tag de dano (ou ataque completo) que sobrepõem bônus e penalidades." },
+    "CMP-HLT-01": { name: "Sequelas Ativas (Aba Saúde)", zone: "Aba Saúde", notes: "Lista dedicada de Sequelas Físicas e Mentais com localização, descrição, atributo e penalidade." },
+    "CMP-HLT-02": { name: "Cicatrizes Permanentes (Aba Saúde)", zone: "Aba Saúde", notes: "Registro dedicado de Cicatrizes sem mapa corporal SVG, removidas da Biografia na v3.1." }
   };
 
   function createScenarios() {
@@ -377,9 +416,9 @@ window.ECHOES_LAB_DATA = (function () {
 
     const baseInventory = {
       weapons: [
-        { id: "w1", name: "Pistola Tática 9mm", attrShort: "REF", skillLabel: "Pontaria", attackBonus: 5, damage: "2d6 + 1", lethality: 5, range: "Média", sizeNote: "Arma Curta", equipped: true },
-        { id: "w2", name: "Faca de Campo MI13", attrShort: "FÍS", skillLabel: "Armas Brancas", attackBonus: 5, damage: "2d6", lethality: 4, range: "Imediata", sizeNote: "", equipped: true },
-        { id: "w3", name: "Carabina Compacta C.O.P.S.", attrShort: "REF", skillLabel: "Pontaria", attackBonus: 5, damage: "3d6", lethality: 6, range: "Longa", sizeNote: "Arma Longa", equipped: false }
+        { id: "w1", name: "Pistola Tática 9mm", attrShort: "REF", skillLabel: "Pontaria", attackBonus: 5, damage: "2d6 + 1", damageTags: ["BA"], lethality: 5, range: "Média", sizeNote: "Arma Curta", equipped: true },
+        { id: "w2", name: "Faca de Campo MI13", attrShort: "FÍS", skillLabel: "Armas Brancas", attackBonus: 5, damage: "2d6", damageTags: ["CO", "PE"], lethality: 4, range: "Imediata", sizeNote: "", equipped: true },
+        { id: "w3", name: "Carabina Compacta C.O.P.S.", attrShort: "REF", skillLabel: "Pontaria", attackBonus: 5, damage: "3d6", damageTags: ["BA"], lethality: 6, range: "Longa", sizeNote: "Arma Longa", equipped: false }
       ],
       armors: [
         { id: "a1", name: "Colete Balístico Subdérmico MI13", physLr: 2, mentLr: 0, coverage: "Balístico · Impacto", equipped: true },
@@ -422,6 +461,13 @@ window.ECHOES_LAB_DATA = (function () {
       deathSaves: { successes: 0, failures: 0, stabilized: false, dead: false },
       tacticalAdvantage: 0,
       giftDegreeBudget: 5,
+      lucidity: { value: 5, max: 6 },
+      mentalHealth: { affliction: null, afflictionName: "", afflictionDesc: "", virtue: false, collapsed: false },
+      unbreakableGuard: false,
+      defensiveAffinities: [
+        { id: "af-ally-1", name: "Placa Balística Padrão", kind: "protection", value: 2, nature: "physical", origin: "equipment", sourceType: "equip", sourceName: "Colete Balístico MI13", active: true, damageTags: ["BA", "CT"] }
+      ],
+      scars: [],
       sequelas: [],
       pendingInjuries: [],
       bio: { ...structuredClone(baseBio), alias: "Vanguarda-05", age: "34", occupation: "Especialista de Incursão" },
@@ -429,7 +475,7 @@ window.ECHOES_LAB_DATA = (function () {
       inventory: structuredClone(baseInventory)
     };
 
-    return {
+    const scenariosRaw = {
       veteran: {
         id: "veteran",
         label: "Veterano (Nível 5 · CBQ + Dons)",
@@ -647,6 +693,220 @@ window.ECHOES_LAB_DATA = (function () {
         }
       }
     };
+
+    const cloneVeteranBase = (overrides = {}) => ({
+      ...structuredClone(scenariosRaw.veteran.actor),
+      ...overrides
+    });
+
+    const v31Scenarios = {
+      v31_no_protections: {
+        id: "v31_no_protections",
+        label: "v3.1 · Agente sem Proteções",
+        description: "Agente de campo sem equipamentos defensivos, vulnerabilidades ou imunidades; LR base limpo sem pílulas.",
+        ally: structuredClone(baseAlly),
+        actor: cloneVeteranBase({
+          name: "Helena Vance",
+          bonuses: { defPhysGift: 0, defMentGift: 0, lrPhysArmor: 0, lrPhysGift: 0, lrMentArmor: 0, lrMentGift: 0, initBonusExtra: 0, hpGiftBonus: 0, hpGmBonus: 0 },
+          lucidity: { value: 6, max: 6 },
+          mentalHealth: { affliction: null, afflictionName: "", afflictionDesc: "", virtue: false, collapsed: false },
+          unbreakableGuard: false,
+          defensiveAffinities: [],
+          scars: [{ id: "scar-0", location: "Antebraço esquerdo", kind: "Supernatural", description: "Marca fria de ressonância temporal (Incidente de Whitechapel).", source: "Whitechapel, 2024" }]
+        })
+      },
+      v31_defensive_gear: {
+        id: "v31_defensive_gear",
+        label: "v3.1 · Equipamento Defensivo",
+        description: "Agente com Colete Balístico Subdérmico (+4 BA/CT) e Sobretudo de Malha Isolante (+3 ES/EC/PS).",
+        ally: structuredClone(baseAlly),
+        actor: cloneVeteranBase({
+          lucidity: { value: 5, max: 6 },
+          mentalHealth: { affliction: null, afflictionName: "", afflictionDesc: "", virtue: false, collapsed: false },
+          unbreakableGuard: false,
+          defensiveAffinities: [
+            { id: "af-eq-1", name: "Colete Balístico Subdérmico MI13", kind: "protection", value: 4, nature: "physical", origin: "equipment", sourceType: "equip", sourceName: "Colete Balístico Subdérmico MI13", active: true, damageTags: ["BA", "CT"] },
+            { id: "af-eq-2", name: "Sobretudo de Malha Isolante", kind: "protection", value: 3, nature: "both", origin: "equipment", sourceType: "equip", sourceName: "Sobretudo de Malha Isolante", active: true, damageTags: ["ES", "EC", "PS"] }
+          ],
+          scars: [{ id: "scar-1", location: "Antebraço esquerdo", kind: "Cronal", description: "Marca fria de ressonância temporal (Incidente de Whitechapel).", source: "Whitechapel, 2024" }]
+        })
+      },
+      v31_overlapping_protections: {
+        id: "v31_overlapping_protections",
+        label: "v3.1 · Proteções Sobrepostas",
+        description: "Múltiplas fontes (Equipamento, Manifestação e Manual GM) incidindo nos mesmos tipos de dano — consolida apenas o maior valor por tag e escopo.",
+        ally: structuredClone(baseAlly),
+        actor: cloneVeteranBase({
+          lucidity: { value: 5, max: 6 },
+          mentalHealth: { affliction: null, afflictionName: "", afflictionDesc: "", virtue: false, collapsed: false },
+          unbreakableGuard: false,
+          defensiveAffinities: [
+            { id: "af-ov-1", name: "Colete Balístico Subdérmico MI13", kind: "protection", value: 4, nature: "physical", origin: "equipment", sourceType: "equip", sourceName: "Colete Balístico Subdérmico MI13", active: true, damageTags: ["BA", "CT"] },
+            { id: "af-ov-2", name: "Campo Cinético de Contenção", kind: "protection", value: 2, nature: "physical", origin: "supernatural", sourceType: "man", sourceName: "Selo de Contenção Etérea", active: true, damageTags: ["BA", "CO", "IG"] },
+            { id: "af-ov-3", name: "Voz do Limiar (Escudo Etéreo)", kind: "protection", value: 3, nature: "both", origin: "supernatural", sourceType: "man", sourceName: "Voz do Limiar", active: true, damageTags: ["ES", "EC"] },
+            { id: "af-ov-4", name: "Revestimento Ignífugo (Equip.)", kind: "protection", value: 2, nature: "physical", origin: "equipment", sourceType: "equip", sourceName: "Sobretudo de Malha Isolante", active: true, damageTags: ["ES", "IG"] },
+            { id: "af-ov-5", name: "Sensibilidade Anômala", kind: "vulnerable", value: 2, nature: "physical", origin: "natural", sourceType: "manual", sourceName: "Concessão GM", active: true, damageTags: ["IG"] },
+            { id: "af-ov-6", name: "Exposição Psíquica Residual", kind: "vulnerable", value: 2, nature: "mental", origin: "natural", sourceType: "manual", sourceName: "Concessão GM", active: true, damageTags: ["PS"] }
+          ],
+          scars: [{ id: "scar-ov-1", location: "Antebraço esquerdo", kind: "Cronal", description: "Marca fria de ressonância temporal (Incidente de Whitechapel).", source: "Whitechapel, 2024" }]
+        })
+      },
+      v31_creature_vuln_immune: {
+        id: "v31_creature_vuln_immune",
+        label: "v3.1 · Criatura (Vuln. & Imunidades)",
+        description: "Perfil com múltiplas Proteções, Vulnerabilidades (−2 / −4 / Extrema) e Imunidades simultâneas para validar quebra e densidade de pílulas.",
+        ally: structuredClone(baseAlly),
+        actor: cloneVeteranBase({
+          name: "Sentinela Abissal (Ficha Modelo)",
+          dossierCode: "MI13-ANOM-09",
+          affiliation: "Anomalia Classe-III",
+          division: "Brecha de Greenwich",
+          rank: "Entidade Estabilizada",
+          level: 7,
+          attributes: { physical: 5, reflexes: 4, intellect: 3, presence: 2, spirit: 4 },
+          bonuses: { defPhysGift: 1, defMentGift: 1, lrPhysArmor: 0, lrPhysGift: 1, lrMentArmor: 0, lrMentGift: 1, initBonusExtra: 0, hpGiftBonus: 2, hpGmBonus: 2 },
+          hpValue: 10,
+          lucidity: { value: 4, max: 6 },
+          mentalHealth: { affliction: null, afflictionName: "", afflictionDesc: "", virtue: false, collapsed: false },
+          unbreakableGuard: false,
+          defensiveAffinities: [
+            { id: "af-cr-1", name: "Carapaça Vítrea", kind: "protection", value: 3, nature: "physical", origin: "natural", sourceType: "manual", sourceName: "Anatomia", active: true, damageTags: ["BA", "CO", "PE", "CT"] },
+            { id: "af-cr-2", name: "Núcleo Criogênico", kind: "immune", value: 0, nature: "physical", origin: "natural", sourceType: "manual", sourceName: "Fisiologia Anômala", active: true, damageTags: ["CR", "TO"] },
+            { id: "af-cr-3", name: "Imunidade ao Vazio", kind: "immune", value: 0, nature: "both", origin: "supernatural", sourceType: "manual", sourceName: "Vínculo Abissal", active: true, damageTags: ["NE", "EC"] },
+            { id: "af-cr-4", name: "Pavor Solar", kind: "severe", value: 4, nature: "physical", origin: "natural", sourceType: "manual", sourceName: "Fraqueza Estrutural", active: true, damageTags: ["IG", "RA"] },
+            { id: "af-cr-5", name: "Instabilidade Harmônica", kind: "vulnerable", value: 2, nature: "physical", origin: "natural", sourceType: "manual", sourceName: "Fraqueza Estrutural", active: true, damageTags: ["SO", "EL"] },
+            { id: "af-cr-6", name: "Fratura Psíquica Extrema", kind: "extreme", value: 4, nature: "mental", origin: "natural", sourceType: "manual", sourceName: "Núcleo Exposto", active: true, damageTags: ["PS", "ES"] }
+          ],
+          scars: []
+        })
+      },
+      v31_afflicted: {
+        id: "v31_afflicted",
+        label: "v3.1 · Personagem Aflito",
+        description: "Agente que atingiu 0 Lucidez e falhou no Teste de Colapso: sob Aflição ativa (Lucidez 2/6) e Sequela Mental obrigatória.",
+        ally: structuredClone(baseAlly),
+        actor: cloneVeteranBase({
+          name: "Marcus Cole",
+          dossierCode: "COPS-0512-MC",
+          affiliation: "C.O.P.S.",
+          division: "Operações de Campo",
+          rank: "Especialista Tático",
+          lucidity: { value: 2, max: 6 },
+          mentalHealth: {
+            affliction: 4,
+            afflictionName: "Paranoia Tática",
+            afflictionDesc: "Desconfia de transmissões e bônus cooperativos até confirmar identidade; exige 2 LUC para Forçar o Limite (bloqueado em 2 LUC).",
+            virtue: false,
+            collapsed: false
+          },
+          unbreakableGuard: false,
+          defensiveAffinities: [
+            { id: "af-af-1", name: "Colete C.O.P.S. Padrão", kind: "protection", value: 3, nature: "physical", origin: "equipment", sourceType: "equip", sourceName: "Colete C.O.P.S.", active: true, damageTags: ["BA", "CT"] },
+            { id: "af-af-2", name: "Mente Fragmentada", kind: "vulnerable", value: 2, nature: "mental", origin: "natural", sourceType: "manual", sourceName: "Aflição Ativa", active: true, damageTags: ["PS", "ES"] }
+          ],
+          sequelas: [
+            { id: "seq-af-1", kind: "mental", location: "Córtex / Percepção", affectedAttribute: "presence", description: "Hipervigilância hostil após Teste de Colapso em Brecha" }
+          ],
+          scars: []
+        })
+      },
+      v31_virtuous: {
+        id: "v31_virtuous",
+        label: "v3.1 · Personagem sob Virtude",
+        description: "Agente que obteve 20 natural no Teste de Colapso: Virtude ativa, Forçar o Limite gratuito e imune a desgaste involuntário.",
+        ally: structuredClone(baseAlly),
+        actor: cloneVeteranBase({
+          lucidity: { value: 6, max: 6 },
+          mentalHealth: {
+            affliction: null,
+            afflictionName: "Resolução Inabalável",
+            afflictionDesc: "Estado de Virtude ativo: imune a desgaste involuntário de Lucidez e Forçar o Limite sem custo até o fim da cena.",
+            virtue: true,
+            collapsed: false
+          },
+          unbreakableGuard: false,
+          defensiveAffinities: [
+            { id: "af-vr-1", name: "Clareza Absoluta (Virtude)", kind: "immune", value: 0, nature: "mental", origin: "supernatural", sourceType: "manual", sourceName: "Virtude em Cena", active: true, damageTags: ["PS", "ES"] },
+            { id: "af-vr-2", name: "Colete Balístico Subdérmico MI13", kind: "protection", value: 3, nature: "physical", origin: "equipment", sourceType: "equip", sourceName: "Colete MI13", active: true, damageTags: ["BA", "CT"] }
+          ],
+          scars: []
+        })
+      },
+      v31_sequelas_phys_ment: {
+        id: "v31_sequelas_phys_ment",
+        label: "v3.1 · Sequelas Físicas e Mentais",
+        description: "Agente com Sequelas Físicas e Mentais e Cicatrizes Permanentes migradas para a aba dedicada Saúde.",
+        ally: structuredClone(baseAlly),
+        actor: cloneVeteranBase({
+          name: "Arthur Pendelton",
+          dossierCode: "COPS-0882-AP",
+          affiliation: "C.O.P.S.",
+          division: "Resposta Tática",
+          hpValue: 4,
+          lucidity: { value: 3, max: 6 },
+          mentalHealth: { affliction: null, afflictionName: "", afflictionDesc: "", virtue: false, collapsed: false },
+          unbreakableGuard: false,
+          defensiveAffinities: [
+            { id: "af-sq-1", name: "Colete Tático C.O.P.S.", kind: "protection", value: 3, nature: "physical", origin: "equipment", sourceType: "equip", sourceName: "Colete Tático", active: true, damageTags: ["BA", "CO"] }
+          ],
+          sequelas: [
+            { id: "seq-pm-1", kind: "physical", location: "Ombro Esquerdo", affectedAttribute: "reflexes", description: "Luxação aguda por impacto cinético (penalidade −2 em Reflexos)" },
+            { id: "seq-pm-2", kind: "mental", location: "Memória Operacional", affectedAttribute: "intellect", description: "Vertigem cronal persistente sob pressão (penalidade −2 em Intelecto)" }
+          ],
+          scars: [
+            { id: "scar-pm-1", location: "Antebraço Direito", kind: "Queimadura Ígnea", description: "Queimadura por descarga de plasma estabilizado durante contenção no setor 7.", source: "Operação Fulcro, 2025" },
+            { id: "scar-pm-2", location: "Têmpora Esquerda", kind: "Trauma Cronal", description: "Cicatrização embranquecida com zumbido residual próximo a fendas.", source: "Whitechapel, 2024" }
+          ]
+        })
+      },
+      v31_unbreakable_guard: {
+        id: "v31_unbreakable_guard",
+        label: "v3.1 · Guarda Inquebrável",
+        description: "Personagem com Guarda Inquebrável configurada pelo GM (clique direito no card de Guarda alterna o estado).",
+        ally: structuredClone(baseAlly),
+        actor: cloneVeteranBase({
+          name: "Viktor Cross",
+          dossierCode: "MI13-0007-VC",
+          level: 8,
+          attributes: { physical: 6, reflexes: 5, intellect: 3, presence: 3, spirit: 4 },
+          hpValue: 10,
+          lucidity: { value: 6, max: 6 },
+          mentalHealth: { affliction: null, afflictionName: "", afflictionDesc: "", virtue: false, collapsed: false },
+          guardHigh: true,
+          unbreakableGuard: true,
+          defensiveAffinities: [
+            { id: "af-ug-1", name: "Postura Inabalável (CBQ)", kind: "protection", value: 4, nature: "both", origin: "supernatural", sourceType: "man", sourceName: "Fortificação Absoluta", active: true, damageTags: ["CT", "CO", "BA", "PS"] }
+          ],
+          scars: [
+            { id: "scar-ug-1", location: "Tórax", kind: "Física", description: "Corte profundo cicatrizado com enxertos de contenção da MI13.", source: "Missão Vesper, 2023" }
+          ]
+        })
+      }
+    };
+
+    const allScenarios = { ...v31Scenarios, ...scenariosRaw };
+    for (const sc of Object.values(allScenarios)) {
+      for (const person of [sc.actor, sc.ally]) {
+        if (!person) continue;
+        if (!person.lucidity) person.lucidity = { value: 5, max: 6 };
+        if (!person.mentalHealth) person.mentalHealth = { affliction: null, afflictionName: "", afflictionDesc: "", virtue: false, collapsed: false };
+        if (typeof person.unbreakableGuard !== "boolean") person.unbreakableGuard = false;
+        if (!Array.isArray(person.defensiveAffinities)) {
+          person.defensiveAffinities = person.bonuses?.lrPhysArmor
+            ? [{ id: `af-def-${person.id}`, name: "Colete Balístico Subdérmico MI13", kind: "protection", value: person.bonuses.lrPhysArmor + 1, nature: "physical", origin: "equipment", sourceType: "equip", sourceName: "Colete Balístico MI13", active: true, damageTags: ["BA", "CT"] }]
+            : [];
+        }
+        if (!Array.isArray(person.scars)) {
+          person.scars = person.bio?.permanentScars
+            ? [{ id: `scar-${person.id}-1`, location: "Antebraço esquerdo", kind: "Anômala", description: person.bio.permanentScars, source: "Registro MI13" }]
+            : [];
+        }
+        for (const seq of person.sequelas || []) {
+          if (!seq.location) seq.location = seq.kind === "mental" ? "Cognição" : "Corpo";
+        }
+      }
+    }
+    return allScenarios;
   }
 
   function createPhase2State() {
@@ -850,6 +1110,12 @@ window.ECHOES_LAB_DATA = (function () {
     PASSIVE_COMPETENCIES,
     PASSIVE_SCALE,
     GIFT_ORIGINS,
+    VULNERABILITY_TIERS,
+    MINIMUM_LR_V31,
+    AFFINITY_ORIGINS,
+    AFFINITY_NATURES,
+    AFFINITY_KINDS,
+    MENTAL_AFFLICTIONS,
     SURFACES,
     THEMES,
     ACCENT_PRESETS,

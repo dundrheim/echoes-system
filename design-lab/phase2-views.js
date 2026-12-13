@@ -20,9 +20,22 @@ window.ECHOES_LAB_VIEWS = (function () {
     return n >= 0 ? `+${n}` : `${n}`;
   }
 
+  function renderDamageBadgesHtml(codes) {
+    const L = window.ECHOES_LUCIDE;
+    if (!L || !Array.isArray(codes) || codes.length === 0) return "";
+    return codes
+      .map((code) => {
+        const dt = L.DAMAGE_TYPE_BY_CODE[code];
+        if (!dt) return "";
+        return `<span class="ec-dmg-chip" style="--dmg-color:${dt.color}" title="${escapeHtml(dt.label)} (${escapeHtml(dt.code)})">${L.renderDamageIcon(code, { size: 12 })}<span>${escapeHtml(dt.code)}</span></span>`;
+      })
+      .join("");
+  }
+
   // ---- PC ABA 1: BIO ----
-  function renderPcBio(actor, ICONS) {
+  function renderPcBio(actor, ICONS, opts = {}) {
     const bio = actor.bio;
+    const isV31 = Boolean(opts.isV31);
     return `
       <div class="ec-toolbar-row">
         <span class="ec-muted-text">Dossiê pessoal do agente. Em permissão <strong>LIMITED</strong>, jogadores veem apenas esta aba.</span>
@@ -71,13 +84,17 @@ window.ECHOES_LAB_VIEWS = (function () {
           </label>
         </section>
 
-        <section class="ec-panel ec-span-full" data-component-id="CMP-BIO-02">
-          <div class="ec-panel-head">
-            <h2 class="ec-panel-title">Cicatrizes Permanentes</h2>
-            <span class="ec-panel-code">MED-LOG</span>
-          </div>
-          <textarea class="ec-textarea" rows="2" data-bio-field="permanentScars">${escapeHtml(bio.permanentScars)}</textarea>
-        </section>
+        ${
+          isV31
+            ? ""
+            : `<section class="ec-panel ec-span-full" data-component-id="CMP-BIO-02">
+                <div class="ec-panel-head">
+                  <h2 class="ec-panel-title">Cicatrizes Permanentes</h2>
+                  <span class="ec-panel-code">MED-LOG</span>
+                </div>
+                <textarea class="ec-textarea" rows="2" data-bio-field="permanentScars">${escapeHtml(bio.permanentScars)}</textarea>
+              </section>`
+        }
 
         <section class="ec-panel ec-span-full" data-component-id="CMP-BIO-03">
           <div class="ec-panel-head">
@@ -255,8 +272,9 @@ window.ECHOES_LAB_VIEWS = (function () {
   }
 
   // ---- PC ABA 4: INVENTÁRIO ----
-  function renderPcInventory(actor, ICONS) {
+  function renderPcInventory(actor, ICONS, opts = {}) {
     const inv = actor.inventory;
+    const isV31 = Boolean(opts.isV31);
     return `
       <div class="ec-dropzone" data-component-id="CMP-INV-01">
         <div class="ec-dropzone-left">
@@ -287,6 +305,7 @@ window.ECHOES_LAB_VIEWS = (function () {
                   <span class="ec-item-title">${escapeHtml(w.name)}</span>
                   <span class="ec-badge">${escapeHtml(w.attrShort)} + ${escapeHtml(w.skillLabel)} (${signed(w.attackBonus)})</span>
                   <span class="ec-badge">Letalidade ${w.lethality}</span>
+                  ${isV31 ? renderDamageBadgesHtml(w.damageTags) : ""}
                 </div>
                 <span class="ec-item-meta">${escapeHtml(w.damage)} · Alcance: ${escapeHtml(w.range)}${w.sizeNote ? ` · ${escapeHtml(w.sizeNote)}` : ""}</span>
               </div>
@@ -676,7 +695,8 @@ window.ECHOES_LAB_VIEWS = (function () {
   // ---- SUPERFÍCIE 4: CARDS DE CHAT & COMBATE ----
   function renderChatLog(chat, themeId, helpers) {
     const { ICONS, wrapWindow } = helpers;
-    const isProposal = helpers.specMode === "proposal";
+    const isProposal = helpers.specMode === "proposal" || helpers.specMode === "v31";
+    const isV31 = helpers.specMode === "v31";
     const defTarget = isProposal ? 16 : 12;
     const body = `
       <div class="ec-chat-stream" data-scroll-key="chat-stream">
@@ -689,6 +709,7 @@ window.ECHOES_LAB_VIEWS = (function () {
               <span class="ec-chat-title">Pistola de Serviço (9mm)</span>
               <div class="ec-tags-row">
                 <span class="ec-badge">Físico</span>
+                ${isV31 ? renderDamageBadgesHtml(["BA"]) : ""}
                 <span class="ec-badge">Média</span>
                 <span class="ec-badge ${chat.attackApplied ? "is-good" : "is-warn"}">${chat.attackApplied ? "Aplicado" : "Dano rolado"}</span>
                 ${isProposal ? `<span class="ec-badge is-good">CRÍTICO 19–20</span>` : `<span class="ec-badge is-soft-danger">Ataque Adicional −2</span>`}
@@ -1478,10 +1499,266 @@ window.ECHOES_LAB_VIEWS = (function () {
     `;
   }
 
+  // ---- PC ABA 5 (v3.1): PROTEÇÕES, VULNERABILIDADES & IMUNIDADES ----
+  function renderPcProtections(actor, ICONS, opts = {}) {
+    const L = window.ECHOES_LUCIDE;
+    const DATA = opts.DATA;
+    const isGM = opts.isGM !== false;
+    const affinities = Array.isArray(actor.defensiveAffinities) ? actor.defensiveAffinities : [];
+    const form = opts.affinityForm || {
+      editingId: null,
+      name: "",
+      kind: "protection",
+      value: 2,
+      nature: "physical",
+      origin: "natural",
+      sourceName: "Concessão GM",
+      damageTags: ["BA"]
+    };
+
+    const natureLabels = { physical: "Física", mental: "Mental", both: "Ambas" };
+    const originLabels = { equipment: "Equipamento", natural: "Natural", supernatural: "Sobrenatural" };
+    const sourceBadge = (af) => {
+      if (af.sourceType === "equip") return `<span class="ec-badge is-good">Equipamento · ${escapeHtml(af.sourceName || "Item")}</span>`;
+      if (af.sourceType === "man") return `<span class="ec-badge is-warn">Manifestação · ${escapeHtml(af.sourceName || "Dom")}</span>`;
+      return `<span class="ec-badge">Manual · ${escapeHtml(af.sourceName || "GM")}</span>`;
+    };
+
+    const intensityLabel = (af) => {
+      if (af.kind === "protection") return `+${af.value} LR`;
+      if (af.kind === "vulnerable") return `−2 LR (Vulnerável)`;
+      if (af.kind === "severe") return `−4 LR (Severa)`;
+      if (af.kind === "extreme") return `−4 LR · ×2 (Extrema)`;
+      if (af.kind === "immune") return `Imune`;
+      return "";
+    };
+
+    const renderAffinityGroup = (title, componentId, elementKey, list, emptyText) => `
+      <section class="ec-panel" data-component-id="${componentId}">
+        <div class="ec-panel-head">
+          <h2 class="ec-panel-title ec-title-with-icon">
+            ${L ? L.renderElementIcon(elementKey, { size: 15 }) : ICONS.shield}
+            <span>${escapeHtml(title)} (${list.length})</span>
+          </h2>
+          <span class="ec-panel-code">${componentId}</span>
+        </div>
+        ${
+          list.length === 0
+            ? `<p class="ec-muted-text" style="margin:0">${escapeHtml(emptyText)}</p>`
+            : `<ul class="ec-item-list">
+                ${list
+                  .map(
+                    (af) => `
+                  <li class="ec-item-row ${af.active === false ? "is-inactive" : ""}" data-affinity-id="${escapeHtml(af.id)}">
+                    <div class="ec-item-main">
+                      <div class="ec-item-title-row">
+                        <span class="ec-item-title">${escapeHtml(af.name)}</span>
+                        <span class="ec-badge ${af.kind === "protection" ? "is-good" : af.kind === "immune" ? "is-accent" : "is-danger"}">${escapeHtml(intensityLabel(af))}</span>
+                        <span class="ec-badge">Escopo: ${escapeHtml(natureLabels[af.nature] || "Ambas")}</span>
+                        <span class="ec-badge">${escapeHtml(originLabels[af.origin] || af.origin)}</span>
+                        ${sourceBadge(af)}
+                      </div>
+                      <div class="ec-tags-row">${renderDamageBadgesHtml(af.damageTags)}</div>
+                    </div>
+                    <div class="ec-row-actions">
+                      <button type="button" class="ec-icon-btn is-sm ${af.active !== false ? "is-active" : ""}" data-act="toggleAffinityActive" data-id="${escapeHtml(af.id)}" title="${af.active !== false ? "Desativar afinidade" : "Ativar afinidade"}">${ICONS.power}</button>
+                      ${
+                        af.sourceType === "manual"
+                          ? `<button type="button" class="ec-icon-btn is-sm" data-act="editManualAffinity" data-id="${escapeHtml(af.id)}" title="Editar afinidade manual">${ICONS.edit}</button>
+                             <button type="button" class="ec-icon-btn is-sm is-danger" data-act="deleteAffinity" data-id="${escapeHtml(af.id)}" title="Remover afinidade">${ICONS.trash}</button>`
+                          : `<span class="ec-item-meta" title="Derivada de Equipamento ou Manifestação">Origem fixa</span>`
+                      }
+                    </div>
+                  </li>`
+                  )
+                  .join("")}
+              </ul>`
+        }
+      </section>
+    `;
+
+    const protections = affinities.filter((a) => a.kind === "protection");
+    const vulnerabilities = affinities.filter((a) => ["vulnerable", "severe", "extreme"].includes(a.kind));
+    const immunities = affinities.filter((a) => a.kind === "immune");
+
+    const tagButtons = L
+      ? L.DAMAGE_TYPES.map((dt) => {
+          const checked = (form.damageTags || []).includes(dt.code);
+          return `<button type="button" class="ec-tag-toggle ${checked ? "is-selected" : ""}" data-act="toggleFormDamageTag" data-code="${dt.code}" style="--dmg-color:${dt.color}" title="${escapeHtml(dt.label)} (${dt.code})">${L.renderDamageIcon(dt.code, { size: 12 })}<span>${dt.code}</span></button>`;
+        }).join("")
+      : "";
+
+    return `
+      <div class="ec-toolbar-row">
+        <span class="ec-muted-text">Afinidades consolidadas por tipo de dano (maior proteção menos maior vulnerabilidade; imunidade prevalece). Alterações atualizam imediatamente as pílulas de LR no cabeçalho.</span>
+        ${
+          isGM
+            ? `<button type="button" class="ec-btn ec-btn-primary ec-btn-xs" data-act="openAffinityForm">${ICONS.plus}<span>${form.open || form.editingId ? "Fechar Formulário" : "Nova Afinidade"}</span></button>`
+            : `<span class="ec-badge is-warn">Visão Jogador (leitura de concessões manuais)</span>`
+        }
+      </div>
+
+      ${
+        isGM && (form.open || form.editingId)
+          ? `<section class="ec-panel ec-affinity-editor" data-component-id="CMP-PRT-00">
+              <div class="ec-panel-head">
+                <h2 class="ec-panel-title">${form.editingId ? "Editar Afinidade Manual" : "Adicionar Afinidade Manual"}</h2>
+                <span class="ec-panel-code">${form.editingId ? "EDIT-AF" : "NEW-AF"}</span>
+              </div>
+              <div class="ec-form-grid ec-cols-3">
+                <label class="ec-field"><span>Nome</span><input class="ec-input" type="text" value="${escapeHtml(form.name)}" placeholder="Ex.: Resistência Térmica" data-af-form="name" /></label>
+                <label class="ec-field"><span>Categoria</span>
+                  <select class="ec-select" data-af-form="kind">
+                    ${(DATA?.AFFINITY_KINDS || []).map((k) => `<option value="${k.id}" ${form.kind === k.id ? "selected" : ""}>${escapeHtml(k.label)}</option>`).join("")}
+                  </select>
+                </label>
+                <label class="ec-field"><span>Valor (Proteção)</span><input class="ec-input" type="number" min="1" max="15" value="${Number(form.value) || 2}" data-af-form="value" ${form.kind !== "protection" ? "disabled" : ""} /></label>
+                <label class="ec-field"><span>Escopo</span>
+                  <select class="ec-select" data-af-form="nature">
+                    ${(DATA?.AFFINITY_NATURES || []).map((n) => `<option value="${n.id}" ${form.nature === n.id ? "selected" : ""}>${escapeHtml(n.label)}</option>`).join("")}
+                  </select>
+                </label>
+                <label class="ec-field"><span>Origem</span>
+                  <select class="ec-select" data-af-form="origin">
+                    ${(DATA?.AFFINITY_ORIGINS || []).map((o) => `<option value="${o.id}" ${form.origin === o.id ? "selected" : ""}>${escapeHtml(o.label)}</option>`).join("")}
+                  </select>
+                </label>
+                <label class="ec-field"><span>Fonte</span><input class="ec-input" type="text" value="${escapeHtml(form.sourceName)}" placeholder="Concessão GM / Traço" data-af-form="sourceName" /></label>
+              </div>
+              <div class="ec-field" style="margin-top:8px">
+                <span>Tags de Dano</span>
+                <div class="ec-tag-picker">${tagButtons}</div>
+              </div>
+              <div class="ec-toolbar-row" style="justify-content:flex-end;margin-top:8px">
+                ${form.open || form.editingId ? `<button type="button" class="ec-btn ec-btn-ghost ec-btn-xs" data-act="cancelEditAffinity">Cancelar</button>` : ""}
+                <button type="button" class="ec-btn ec-btn-primary ec-btn-xs" data-act="saveManualAffinity">${ICONS.plus}<span>${form.editingId ? "Salvar Alteração" : "Adicionar Afinidade"}</span></button>
+              </div>
+            </section>`
+          : ""
+      }
+
+      ${renderAffinityGroup("Proteções", "CMP-PRT-01", "protections", protections, "Nenhuma proteção ativa.")}
+      ${renderAffinityGroup("Vulnerabilidades", "CMP-PRT-02", "vulnerabilities", vulnerabilities, "Nenhuma vulnerabilidade ativa.")}
+      ${renderAffinityGroup("Imunidades", "CMP-PRT-03", "immunities", immunities, "Nenhuma imunidade ativa.")}
+    `;
+  }
+
+  // ---- PC ABA 6 (v3.1): SAÚDE (SEQUELAS & CICATRIZES, SEM MAPA CORPORAL) ----
+  function renderPcHealth(actor, ICONS, opts = {}) {
+    const L = window.ECHOES_LUCIDE;
+    const DATA = opts.DATA;
+    const sequelas = Array.isArray(actor.sequelas) ? actor.sequelas : [];
+    const scars = Array.isArray(actor.scars) ? actor.scars : [];
+
+    return `
+      <div class="ec-toolbar-row">
+        <span class="ec-muted-text">Registro dedicado de Sequelas ativas e Cicatrizes Permanentes (removidas do cabeçalho e da Biografia na v3.1).</span>
+      </div>
+
+      <section class="ec-panel" data-component-id="CMP-HLT-01">
+        <div class="ec-panel-head">
+          <h2 class="ec-panel-title ec-title-with-icon">
+            ${L ? L.renderElementIcon("health", { size: 15 }) : ICONS.heartPulse}
+            <span>Sequelas Ativas (${sequelas.length})</span>
+          </h2>
+          <button type="button" class="ec-btn ec-btn-primary ec-btn-xs" data-act="addSequela">${ICONS.plus}<span>Nova Sequela</span></button>
+        </div>
+        ${
+          sequelas.length === 0
+            ? `<p class="ec-muted-text" style="margin:0">Nenhuma sequela ativa registrada.</p>`
+            : `<ul class="ec-item-list">
+                ${sequelas
+                  .map((seq) => {
+                    const isMent = seq.kind === "mental";
+                    const seqIcon = L ? L.renderElementIcon(isMent ? "sequelaMental" : "sequelaPhysical", { size: 15 }) : ICONS.alert;
+                    return `
+                    <li class="ec-item-row ec-health-row" data-seq-row="${escapeHtml(seq.id)}">
+                      <div class="ec-health-icon" title="${isMent ? "Sequela Mental" : "Sequela Física"}">${seqIcon}</div>
+                      <div class="ec-item-main">
+                        <div class="ec-form-grid ec-cols-3">
+                          <label class="ec-field"><span>Categoria</span>
+                            <select class="ec-select" data-seq-id="${escapeHtml(seq.id)}" data-seq-field="kind">
+                              <option value="physical" ${seq.kind === "physical" ? "selected" : ""}>Física</option>
+                              <option value="mental" ${seq.kind === "mental" ? "selected" : ""}>Mental</option>
+                            </select>
+                          </label>
+                          <label class="ec-field"><span>Localização</span>
+                            <input class="ec-input" type="text" value="${escapeHtml(seq.location || "")}" data-seq-id="${escapeHtml(seq.id)}" data-seq-field="location" placeholder="Ex.: Ombro Esquerdo / Memória" />
+                          </label>
+                          <label class="ec-field"><span>Atributo Afetado</span>
+                            <select class="ec-select" data-seq-id="${escapeHtml(seq.id)}" data-seq-field="affectedAttribute">
+                              <option value="none" ${seq.affectedAttribute === "none" ? "selected" : ""}>Nenhum</option>
+                              ${(DATA?.ATTRIBUTES || []).map((at) => `<option value="${at.id}" ${seq.affectedAttribute === at.id ? "selected" : ""}>${escapeHtml(at.label)}</option>`).join("")}
+                            </select>
+                          </label>
+                        </div>
+                        <label class="ec-field" style="margin-top:6px"><span>Descrição</span>
+                          <input class="ec-input" type="text" value="${escapeHtml(seq.description || "")}" data-seq-id="${escapeHtml(seq.id)}" data-seq-field="description" placeholder="Descreva a sequela e seu contexto..." />
+                        </label>
+                      </div>
+                      <div class="ec-row-actions">
+                        <span class="ec-sequela-pen" title="Penalidade contextual">−2</span>
+                        <button type="button" class="ec-icon-btn is-sm is-good" data-act="recoverSequela" data-seq-id="${escapeHtml(seq.id)}" title="Recuperar sequela">${ICONS.bandage}</button>
+                        <button type="button" class="ec-icon-btn is-sm is-danger" data-act="deleteSequela" data-seq-id="${escapeHtml(seq.id)}" title="Remover sequela">${ICONS.trash}</button>
+                      </div>
+                    </li>`;
+                  })
+                  .join("")}
+              </ul>`
+        }
+      </section>
+
+      <section class="ec-panel" data-component-id="CMP-HLT-02">
+        <div class="ec-panel-head">
+          <h2 class="ec-panel-title ec-title-with-icon">
+            ${L ? L.renderElementIcon("scars", { size: 15 }) : ICONS.bandage}
+            <span>Cicatrizes Permanentes (${scars.length})</span>
+          </h2>
+          <button type="button" class="ec-btn ec-btn-xs" data-act="addScar">${ICONS.plus}<span>Nova Cicatriz</span></button>
+        </div>
+        ${
+          scars.length === 0
+            ? `<p class="ec-muted-text" style="margin:0">Nenhuma cicatriz permanente registrada.</p>`
+            : `<ul class="ec-item-list">
+                ${scars
+                  .map(
+                    (scar) => `
+                  <li class="ec-item-row ec-health-row" data-scar-row="${escapeHtml(scar.id)}">
+                    <div class="ec-health-icon" title="Cicatriz Permanente">${L ? L.renderElementIcon("scars", { size: 15 }) : ICONS.bandage}</div>
+                    <div class="ec-item-main">
+                      <div class="ec-form-grid ec-cols-3">
+                        <label class="ec-field"><span>Localização</span>
+                          <input class="ec-input" type="text" value="${escapeHtml(scar.location || "")}" data-scar-id="${escapeHtml(scar.id)}" data-scar-field="location" placeholder="Ex.: Antebraço Direito" />
+                        </label>
+                        <label class="ec-field"><span>Categoria</span>
+                          <input class="ec-input" type="text" value="${escapeHtml(scar.kind || "")}" data-scar-id="${escapeHtml(scar.id)}" data-scar-field="kind" placeholder="Ex.: Física / Cronal" />
+                        </label>
+                        <label class="ec-field"><span>Origem / Evento</span>
+                          <input class="ec-input" type="text" value="${escapeHtml(scar.source || "")}" data-scar-id="${escapeHtml(scar.id)}" data-scar-field="source" placeholder="Ex.: Whitechapel, 2024" />
+                        </label>
+                      </div>
+                      <label class="ec-field" style="margin-top:6px"><span>Descrição</span>
+                        <input class="ec-input" type="text" value="${escapeHtml(scar.description || "")}" data-scar-id="${escapeHtml(scar.id)}" data-scar-field="description" placeholder="Descreva a marca permanente..." />
+                      </label>
+                    </div>
+                    <div class="ec-row-actions">
+                      <button type="button" class="ec-icon-btn is-sm is-danger" data-act="deleteScar" data-scar-id="${escapeHtml(scar.id)}" title="Remover cicatriz">${ICONS.trash}</button>
+                    </div>
+                  </li>`
+                  )
+                  .join("")}
+              </ul>`
+        }
+      </section>
+    `;
+  }
+
   return {
     renderPcBio,
     renderPcGifts,
     renderPcInventory,
+    renderPcProtections,
+    renderPcHealth,
     renderNpcSheet,
     renderManifestationSheet,
     renderChatLog,

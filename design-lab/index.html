@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Echoes Design Lab — v3.0 Evolution · Tactical Intelligence</title>
+  <title>Echoes Design Lab — v3.0 / v3.1 UX · Tactical Intelligence</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -20,8 +20,8 @@
       <div class="lab-brand">
         <span class="lab-brand-mark" aria-hidden="true"></span>
         <div>
-          <h1 class="lab-brand-title">Echoes Design Lab · v3.0 Evolution</h1>
-          <p class="lab-brand-sub">Comparativo interativo: Baseline v2.1.0 (2d6) vs Proposta v3.0.0 (2d10) · Tactical Intelligence · Ambiente isolado</p>
+          <h1 class="lab-brand-title">Echoes Design Lab · v3.0 / v3.1 UX</h1>
+          <p class="lab-brand-sub">Comparativo interativo: Baseline v2.1.0 (2d6) · v3.0.0 (2d10) · Proposta v3.1 (Proteções, Saúde &amp; Lucide) · Ambiente isolado</p>
         </div>
       </div>
 
@@ -59,7 +59,8 @@
       <div class="lab-control-group">
         <span class="lab-control-label">Versão da Ficha</span>
         <div class="lab-theme-pills" id="specModeSelector" role="radiogroup" aria-label="Versão da Ficha">
-          <button type="button" class="lab-pill-btn is-active" data-spec-mode="proposal">Proposta (v3.0 · 2d10) ★</button>
+          <button type="button" class="lab-pill-btn is-active" data-spec-mode="v31">Proposta (v3.1 · UX) ★</button>
+          <button type="button" class="lab-pill-btn" data-spec-mode="proposal">v3.0 (2d10)</button>
           <button type="button" class="lab-pill-btn" data-spec-mode="baseline">Baseline Atual (v2.1.0 · 2d6)</button>
         </div>
       </div>
@@ -93,11 +94,23 @@
       <div class="lab-control-group" id="scenarioControlGroup">
         <label class="lab-control-label" for="scenarioSelect">Cenário PC</label>
         <select id="scenarioSelect" class="lab-select">
-          <option value="veteran" selected>Veterano (Nível 5 · CBQ + Dons)</option>
-          <option value="rookie">Iniciante (Nível 1 · Criação)</option>
-          <option value="extraordinary">Extraordinário (GM · Escala 0–7)</option>
-          <option value="overbudget">Orçamento Excedido (Nível 3)</option>
-          <option value="critical">Sob Fogo (Incapacitado)</option>
+          <optgroup label="Cenários v3.1 (Homologação UX)">
+            <option value="v31_no_protections">v3.1 · Agente sem Proteções</option>
+            <option value="v31_defensive_gear">v3.1 · Equipamento Defensivo</option>
+            <option value="v31_overlapping_protections" selected>v3.1 · Proteções Sobrepostas</option>
+            <option value="v31_creature_vuln_immune">v3.1 · Criatura (Vuln. &amp; Imunidades)</option>
+            <option value="v31_afflicted">v3.1 · Personagem Aflito</option>
+            <option value="v31_virtuous">v3.1 · Personagem sob Virtude</option>
+            <option value="v31_sequelas_phys_ment">v3.1 · Sequelas Físicas e Mentais</option>
+            <option value="v31_unbreakable_guard">v3.1 · Guarda Inquebrável</option>
+          </optgroup>
+          <optgroup label="Cenários v3.0 / v2.1.0">
+            <option value="veteran">Veterano (Nível 5 · CBQ + Dons)</option>
+            <option value="rookie">Iniciante (Nível 1 · Criação)</option>
+            <option value="extraordinary">Extraordinário (GM · Escala 0–7)</option>
+            <option value="overbudget">Orçamento Excedido (Nível 3)</option>
+            <option value="critical">Sob Fogo (Incapacitado)</option>
+          </optgroup>
         </select>
       </div>
 
@@ -174,6 +187,7 @@
     <div class="lab-toast" id="labToast" role="status" aria-live="polite" hidden></div>
   </div>
 
+  <script defer src="lucide-icons.js"></script>
   <script defer src="mock-data.js"></script>
   <script defer src="phase2-views.js"></script>
   <script defer src="app.js"></script>
