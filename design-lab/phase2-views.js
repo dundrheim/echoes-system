@@ -838,29 +838,56 @@ window.ECHOES_LAB_VIEWS = (function () {
               .join("")}
           </div>`;
 
-      const hasCapOrChecks = (npc.specialCapacities && npc.specialCapacities.length > 0) || (npc.bonusChecks && npc.bonusChecks.length > 0);
-      const capChecksHtml = hasCapOrChecks
-        ? `<div class="ec-npc-subsec" style="margin-top:12px">
-            <div class="ec-npc-sec-head">
-              <h3 class="ec-npc-sec-title">Testes Notáveis &amp; Capacidades</h3>
-              ${isGM ? `<button type="button" class="ec-icon-btn is-sm" data-act="npcAddCheck" title="Adicionar Teste Notável">${ICONS.plus}</button>` : ""}
+      const genericBonus = Number(npc.genericCheckBonus ?? 3) || 0;
+      const checkForm = st.checkForm || {};
+      const capChecksHtml = `
+        <div class="ec-npc-subsec" style="margin-top:12px">
+          <div class="ec-npc-sec-head">
+            <h3 class="ec-npc-sec-title">Testes &amp; Capacidades</h3>
+            ${isGM ? `<button type="button" class="ec-icon-btn is-sm" data-act="npcAddCheck" title="Adicionar Teste Notável">${ICONS.plus}</button>` : ""}
+          </div>
+          <div class="ec-npc-cap-list">
+            <div class="ec-npc-check-row ec-npc-generic-row">
+              <div class="ec-npc-generic-left">
+                <span class="ec-npc-atk-name">Teste Geral</span>
+                <span class="ec-muted-text">Padrão para perícias não listadas</span>
+              </div>
+              <div class="ec-row-actions">
+                ${
+                  isGM
+                    ? `<input class="ec-input ec-npc-inline-num" type="number" value="${genericBonus}" data-npc-cfg="genericCheckBonus" aria-label="Bônus de Teste Geral" />`
+                    : ""
+                }
+                <button type="button" class="ec-npc-roll-pill" data-act="demoAction" data-msg="Teste Geral NPC '${escapeHtml(npc.name)}': 2d10 ${signed(genericBonus)}" title="Rolar Teste Geral"><span>${signed(genericBonus)}</span>${ICONS.dice}</button>
+              </div>
             </div>
-            <div class="ec-npc-cap-list">
-              ${(npc.specialCapacities || [])
-                .map((cap) => `<div class="ec-npc-cap-row"><span class="ec-npc-atk-name">${escapeHtml(cap.name)}</span><span class="ec-badge">${escapeHtml(cap.activation)}</span><span class="ec-muted-text">${escapeHtml(cap.description)}</span></div>`)
-                .join("")}
-              ${(npc.bonusChecks || [])
-                .map((chk) => `<div class="ec-npc-check-row">
+            ${(npc.specialCapacities || [])
+              .map((cap) => `<div class="ec-npc-cap-row"><span class="ec-npc-atk-name">${escapeHtml(cap.name)}</span><span class="ec-badge">${escapeHtml(cap.activation)}</span><span class="ec-muted-text">${escapeHtml(cap.description)}</span></div>`)
+              .join("")}
+            ${(npc.bonusChecks || [])
+              .map((chk) => {
+                if (isGM && st.editingCheckId === chk.id) {
+                  return `<div class="ec-npc-check-row is-editing">
+                    <input class="ec-input" type="text" value="${escapeHtml(checkForm.label ?? chk.label)}" data-npc-check-form="label" aria-label="Nome do teste" style="flex:1;min-width:120px" />
+                    <input class="ec-input ec-npc-inline-num" type="number" value="${checkForm.bonus ?? chk.bonus}" data-npc-check-form="bonus" aria-label="Bônus do teste" />
+                    <div class="ec-row-actions">
+                      <button type="button" class="ec-icon-btn is-sm is-good" data-act="npcSaveCheck" title="Salvar">${ICONS.check}</button>
+                      <button type="button" class="ec-icon-btn is-sm" data-act="npcCancelCheck" title="Cancelar">✕</button>
+                    </div>
+                  </div>`;
+                }
+                return `<div class="ec-npc-check-row">
                     <span class="ec-npc-atk-name">${escapeHtml(chk.label)}</span>
                     <div class="ec-row-actions">
                       <button type="button" class="ec-npc-roll-pill" data-act="demoAction" data-msg="Teste '${escapeHtml(chk.label)}': 2d10 ${signed(chk.bonus)}"><span>${signed(chk.bonus)}</span>${ICONS.dice}</button>
+                      ${isGM ? `<button type="button" class="ec-icon-btn is-sm" data-act="npcEditCheck" data-id="${escapeHtml(chk.id)}" title="Editar">${ICONS.edit}</button>` : ""}
                       ${isGM ? `<button type="button" class="ec-icon-btn is-sm is-danger" data-act="npcRemoveCheck" data-id="${escapeHtml(chk.id)}" title="Remover">${ICONS.trash}</button>` : ""}
                     </div>
-                  </div>`)
-                .join("")}
-            </div>
-          </div>`
-        : (isGM ? `<button type="button" class="ec-npc-inline-add" style="margin-top:6px" data-act="npcAddCheck">${ICONS.plus}<span>Teste Notável</span></button>` : "");
+                  </div>`;
+              })
+              .join("")}
+          </div>
+        </div>`;
 
       tabHtml = `
         <section class="ec-npc-tab-sec" data-component-id="CMP-NPC-06">
@@ -949,7 +976,14 @@ window.ECHOES_LAB_VIEWS = (function () {
                             </div>
                           `)
                           .join("")}
-                        ${isGM ? `<button type="button" class="ec-npc-inline-add" data-act="npcOpenManForm" data-gift-id="${escapeHtml(g.id)}">${ICONS.plus}<span>Manifestação</span></button>` : ""}
+                        ${
+                          isGM
+                            ? `<div class="ec-tags-row" style="margin-top:2px">
+                                <button type="button" class="ec-npc-inline-add" data-act="npcOpenManForm" data-gift-id="${escapeHtml(g.id)}">${ICONS.plus}<span>Manifestação</span></button>
+                                <button type="button" class="ec-npc-inline-add" data-act="npcOpenManLibrary" data-gift-id="${escapeHtml(g.id)}">${ICONS.box}<span>Biblioteca</span></button>
+                              </div>`
+                            : ""
+                        }
                       </div>`
                     : ""
                 }
@@ -982,14 +1016,28 @@ window.ECHOES_LAB_VIEWS = (function () {
         <section class="ec-npc-tab-sec" data-component-id="CMP-NPC-07">
           <div class="ec-npc-sec-head">
             <h3 class="ec-npc-sec-title">Dons</h3>
-            ${isGM ? `<button type="button" class="ec-icon-btn is-sm" data-act="npcOpenGiftForm" title="Adicionar Dom">${ICONS.plus}</button>` : ""}
+            ${
+              isGM
+                ? `<div class="ec-row-actions">
+                    <button type="button" class="ec-btn ec-btn-xs" data-act="npcOpenManLibrary" title="Abrir Biblioteca de Manifestações">${ICONS.box}<span>Biblioteca</span></button>
+                    <button type="button" class="ec-icon-btn is-sm" data-act="npcOpenGiftForm" title="Adicionar Dom">${ICONS.plus}</button>
+                  </div>`
+                : ""
+            }
           </div>
           ${giftFormHtml}
           ${manFormHtml}
           <div class="ec-npc-gifts-stack">${giftsHtml}</div>
           <div class="ec-npc-sec-head" style="margin-top:14px">
             <span class="ec-npc-micro-heading">MANIFESTAÇÕES INDEPENDENTES</span>
-            ${isGM ? `<button type="button" class="ec-icon-btn is-sm" data-act="npcOpenManForm" title="Adicionar Manifestação Independente">${ICONS.plus}</button>` : ""}
+            ${
+              isGM
+                ? `<div class="ec-row-actions">
+                    <button type="button" class="ec-btn ec-btn-xs" data-act="npcOpenManLibrary" title="Adicionar da Biblioteca">${ICONS.box}<span>Biblioteca</span></button>
+                    <button type="button" class="ec-icon-btn is-sm" data-act="npcOpenManForm" title="Adicionar Manifestação Independente">${ICONS.plus}</button>
+                  </div>`
+                : ""
+            }
           </div>
           <div class="ec-npc-gifts-stack">${indepHtml}</div>
         </section>`;
@@ -1367,7 +1415,7 @@ window.ECHOES_LAB_VIEWS = (function () {
                 ${selectedSeqHtml}
               </div>
 
-              <nav class="ec-npc-v31-tabs" role="tablist" aria-label="Abas do NPC">
+              <nav class="ec-tabs is-v31" role="tablist" aria-label="Abas do NPC">
                 ${[
                   { id: "main", label: "Principal" },
                   { id: "gifts", label: "Dons" },
@@ -1375,7 +1423,7 @@ window.ECHOES_LAB_VIEWS = (function () {
                   { id: "inventory", label: "Inventário" },
                   { id: "description", label: "Descrição" }
                 ]
-                  .map((t) => `<button type="button" class="ec-npc-tab-btn ${activeTab === t.id ? "is-active" : ""}" data-act="npcSwitchTab" data-tab="${t.id}" role="tab" aria-selected="${activeTab === t.id}">${t.label}</button>`)
+                  .map((t) => `<button type="button" class="ec-tab-btn ${activeTab === t.id ? "is-active" : ""}" data-act="npcSwitchTab" data-tab="${t.id}" role="tab" aria-selected="${activeTab === t.id}">${t.label}</button>`)
                   .join("")}
               </nav>
 
@@ -2457,7 +2505,11 @@ window.ECHOES_LAB_VIEWS = (function () {
       `,
       footer: `
         <button type="button" class="ec-btn ec-btn-ghost" data-act="cancelDialog">Cancelar</button>
-        <button type="button" class="ec-btn ec-btn-primary" data-act="demoAction" data-msg="${p.selected.length} efeito(s) adicionado(s) à Manifestação">${ICONS.plus}<span>Adicionar Selecionados (${p.selected.length})</span></button>
+        ${
+          opts.isNpcPicker
+            ? `<button type="button" class="ec-btn ec-btn-primary" data-act="npcApplyPickerManifestations">${ICONS.plus}<span>Adicionar ao NPC (${p.selected.length})</span></button>`
+            : `<button type="button" class="ec-btn ec-btn-primary" data-act="demoAction" data-msg="${p.selected.length} efeito(s) adicionado(s) à Manifestação">${ICONS.plus}<span>Adicionar Selecionados (${p.selected.length})</span></button>`
+        }
       `
     };
   }

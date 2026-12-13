@@ -3970,9 +3970,9 @@
 .ec-npc-v31-portrait {
   width: 52px;
   height: 52px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--s-radius-md);
+  background: var(--s-raised);
+  border: 1px solid var(--s-line-strong);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4026,9 +4026,9 @@
 
 .ec-npc-v31-drawer,
 .ec-npc-v31-subform {
-  background: rgba(255, 255, 255, 0.025);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 8px;
+  background: var(--s-surface);
+  border: 1px solid var(--s-line);
+  border-radius: var(--s-radius-md);
   padding: 12px;
 }
 
@@ -4067,11 +4067,11 @@
 }
 
 .ec-npc-bar-label.is-vitality {
-  color: #d97a83;
+  color: var(--s-accent-bright);
 }
 
 .ec-npc-bar-label.is-lucidity {
-  color: #b487dc;
+  color: #BD93DF;
 }
 
 .ec-npc-bar-ctrl {
@@ -4139,18 +4139,18 @@
 }
 
 .ec-npc-microseg.is-vitality.is-filled {
-  background: #d96874;
+  background: var(--s-accent-bright);
 }
 
 .ec-npc-microseg.is-lucidity.is-filled {
-  background: #b487dc;
+  background: #9f78d6;
 }
 
 .ec-npc-microseg.is-empty {
   background: rgba(255, 255, 255, 0.12);
 }
 
-/* Defesas & Limiares (4 cards) */
+/* Defesas & Limiares (4 cards alinhados ao Perfil PC) */
 .ec-npc-v31-metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -4158,9 +4158,9 @@
 }
 
 .ec-npc-metric-card {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 8px;
+  background: var(--s-raised);
+  border: 1px solid var(--s-line);
+  border-radius: var(--s-radius-md);
   padding: 10px 8px;
   display: flex;
   flex-direction: column;
@@ -4172,13 +4172,14 @@
 
 .ec-npc-metric-label {
   font-family: var(--s-font-mono);
-  font-size: 10px;
-  font-weight: 500;
+  font-size: 10.5px;
+  font-weight: 600;
   color: var(--s-muted);
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
 }
 
 .ec-npc-metric-val {
+  font-family: var(--s-font-mono);
   font-size: 22px;
   font-weight: 600;
   line-height: 1.1;
@@ -4202,11 +4203,11 @@
   gap: 3px;
 }
 
-/* Painel Operacional (2x3) */
+/* Painel Operacional (2x3 alinhado aos tokens PC) */
 .ec-npc-v31-ops {
-  background: rgba(255, 255, 255, 0.025);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 10px;
+  background: var(--s-surface);
+  border: 1px solid var(--s-line);
+  border-radius: var(--s-radius-md);
   padding: 8px;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -4215,9 +4216,9 @@
 
 .ec-npc-op-btn {
   appearance: none;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 6px;
+  background: var(--s-raised);
+  border: 1px solid var(--s-line);
+  border-radius: var(--s-radius);
   height: 46px;
   padding: 6px 8px;
   display: flex;
@@ -4233,22 +4234,22 @@
 }
 
 .ec-npc-op-btn:hover {
-  background: rgba(255, 255, 255, 0.07);
-  border-color: rgba(255, 255, 255, 0.16);
+  background: var(--s-hover);
+  border-color: var(--s-line-strong);
 }
 
 .ec-npc-op-btn.is-ready svg {
-  color: #7cc892;
+  color: var(--s-good);
 }
 
 .ec-npc-op-btn.is-used {
-  background: rgba(255, 255, 255, 0.015);
+  background: transparent;
   color: var(--s-muted);
   opacity: 0.58;
 }
 
 .ec-npc-op-btn.is-guard.is-high {
-  border-color: rgba(124, 200, 146, 0.25);
+  border-color: rgba(124, 200, 146, 0.35);
 }
 
 .ec-npc-op-btn.is-guard.is-open {
@@ -4257,8 +4258,8 @@
 }
 
 .ec-npc-op-btn.is-guard.is-unbreakable {
-  border-color: rgba(231, 207, 113, 0.45);
-  background: rgba(231, 207, 113, 0.09);
+  border-color: #E7CF71;
+  background: rgba(231, 207, 113, 0.10);
   color: #E7CF71;
 }
 
@@ -4268,9 +4269,9 @@
 }
 
 .ec-npc-op-btn.is-downed.is-active-danger {
-  border-color: rgba(217, 104, 116, 0.45);
-  background: rgba(217, 104, 116, 0.12);
-  color: #e68a93;
+  border-color: var(--s-accent);
+  background: var(--s-accent-soft);
+  color: var(--s-accent-bright);
 }
 
 /* Sequelas compactas */
@@ -4346,39 +4347,10 @@
   margin: 0;
 }
 
-/* Abas NPC v3.1 */
-.ec-npc-v31-tabs {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  padding: 8px 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-}
-
-.ec-npc-tab-btn {
-  appearance: none;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  padding: 5px 10px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--s-muted);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: color 120ms var(--s-ease), background-color 120ms var(--s-ease);
-}
-
-.ec-npc-tab-btn:hover {
-  color: var(--s-text);
-}
-
-.ec-npc-tab-btn.is-active {
-  background: rgba(255, 255, 255, 0.07);
-  border-color: rgba(255, 255, 255, 0.09);
-  color: var(--s-text);
+/* Abas NPC v3.1 alinhadas à .ec-tabs.is-v31 do PC */
+.ec-npc-v31-body .ec-tabs.is-v31 {
+  border: 1px solid var(--s-line);
+  border-radius: var(--s-radius);
 }
 
 .ec-npc-v31-tabbody {
@@ -4404,9 +4376,9 @@
 
 .ec-npc-atk-card,
 .ec-npc-gift-card {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 8px;
+  background: var(--s-raised);
+  border: 1px solid var(--s-line);
+  border-radius: var(--s-radius-md);
   padding: 10px 12px;
 }
 
@@ -4506,10 +4478,26 @@
   justify-content: space-between;
   gap: 8px;
   padding: 8px 10px;
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 6px;
+  background: var(--s-raised);
+  border: 1px solid var(--s-line);
+  border-radius: var(--s-radius);
   font-size: 12px;
+}
+
+.ec-npc-generic-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ec-npc-inline-num {
+  width: 56px;
+  text-align: center;
+  font-family: var(--s-font-mono);
+  font-variant-numeric: tabular-nums;
+  padding: 3px 6px;
+  height: 26px;
 }
 
 /* Dons NPC */

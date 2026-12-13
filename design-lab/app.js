@@ -71,6 +71,9 @@
     npcManForm: { open: false, editingId: null, giftId: null, name: "", activation: "passive", pmCost: 2, description: "", grantsUnbreakableGuard: false },
     npcAttackForm: { open: false, name: "", bonus: 4, damage: "2d6+1", lethality: 4, range: "Imediata", nature: "physical", damageTags: ["CO"] },
     npcItemForm: { open: false, kind: "gear", name: "", category: "Equipamento", qty: 1, note: "" },
+    npcEditingCheckId: null,
+    npcCheckForm: { label: "", bonus: 3 },
+    npcPickerTargetGiftId: null,
     activeModal: null, // null | roll | attack | tacticalAnalysis | picker
     tacticalPopoverOpen: false,
     inspectorActive: false,
@@ -1149,7 +1152,7 @@
     const ally = getAlly();
     const isProposal = modeOverride === "proposal";
     const modalHtml = state.activeModal
-      ? VIEWS.renderModalOverlay(state.activeModal, state.phase2.dialogs, DATA, ICONS, { actor, ally, isProposal })
+      ? VIEWS.renderModalOverlay(state.activeModal, state.phase2.dialogs, DATA, ICONS, { actor, ally, isProposal, isNpcPicker: surfaceId === "npc" })
       : "";
     const helpers = {
       ICONS,
@@ -1173,6 +1176,8 @@
         manForm: state.npcManForm,
         attackForm: state.npcAttackForm,
         itemForm: state.npcItemForm,
+        editingCheckId: state.npcEditingCheckId,
+        checkForm: state.npcCheckForm,
         affinityForm: state.affinityForm
       }
     };
@@ -1487,6 +1492,7 @@
     document.getElementById("npcScenarioSelect").addEventListener("change", (e) => {
       state.npcScenarioId = e.target.value;
       state.npcSelectedSequelaId = null;
+      state.npcEditingCheckId = null;
       state.npcConfigOpen = false;
       render();
     });
@@ -2264,14 +2270,95 @@
         }
         case "npcAddCheck": {
           const npc = state.specMode === "v31" ? getNpc() : p2.npc;
-          npc.bonusChecks.push({ id: `nbc-${Date.now()}`, label: "Novo Teste Notável", bonus: 3 });
+          const id = `nbc-${Date.now()}`;
+          npc.bonusChecks.push({ id, label: "Novo Teste Notável", bonus: 3 });
+          if (state.specMode === "v31") {
+            state.npcEditingCheckId = id;
+            state.npcCheckForm = { label: "Novo Teste Notável", bonus: 3 };
+          }
+          render();
+          break;
+        }
+        case "npcEditCheck": {
+          const npc = getNpc();
+          const chk = (npc.bonusChecks || []).find((c) => c.id === btn.dataset.id);
+          if (!chk) break;
+          state.npcEditingCheckId = chk.id;
+          state.npcCheckForm = { label: chk.label, bonus: chk.bonus };
+          render();
+          break;
+        }
+        case "npcSaveCheck": {
+          const npc = getNpc();
+          const chk = (npc.bonusChecks || []).find((c) => c.id === state.npcEditingCheckId);
+          if (chk) {
+            chk.label = (state.npcCheckForm.label || "").trim() || "Teste Notável";
+            chk.bonus = Number(state.npcCheckForm.bonus) || 0;
+          }
+          state.npcEditingCheckId = null;
+          render();
+          showToast("Teste notável atualizado.");
+          break;
+        }
+        case "npcCancelCheck": {
+          state.npcEditingCheckId = null;
           render();
           break;
         }
         case "npcRemoveCheck": {
           const npc = state.specMode === "v31" ? getNpc() : p2.npc;
           npc.bonusChecks = npc.bonusChecks.filter((c) => c.id !== btn.dataset.id);
+          if (state.npcEditingCheckId === btn.dataset.id) state.npcEditingCheckId = null;
           render();
+          break;
+        }
+        case "npcOpenManLibrary": {
+          state.npcPickerTargetGiftId = btn.dataset.giftId || null;
+          p2.dialogs.picker.selected = [];
+          p2.dialogs.picker.query = "";
+          p2.dialogs.picker.category = "all";
+          state.activeModal = "picker";
+          render();
+          break;
+        }
+        case "npcApplyPickerManifestations": {
+          const npc = getNpc();
+          const selectedIds = p2.dialogs.picker.selected || [];
+          if (selectedIds.length === 0) {
+            showToast("Selecione ao menos um efeito na biblioteca.");
+            break;
+          }
+          const targetGift = state.npcPickerTargetGiftId
+            ? (npc.gifts || []).find((g) => g.id === state.npcPickerTargetGiftId)
+            : null;
+          let added = 0;
+          for (const effId of selectedIds) {
+            const ef = DATA.EFFECT_CATALOG_SAMPLE.find((x) => x.id === effId);
+            if (!ef) continue;
+            const man = {
+              id: `nman-lib-${Date.now()}-${added}`,
+              name: ef.label,
+              activation: ef.cat === "off" ? "active" : "passive",
+              activationLabel: ef.cat === "off" ? "Ação" : "Passiva",
+              pmCost: 3,
+              active: true,
+              description: ef.desc,
+              grantsUnbreakableGuard: ef.id === "unbreakableGuard",
+              grantsAffinity: null
+            };
+            if (targetGift) {
+              targetGift.manifestations.push(man);
+              targetGift.expanded = true;
+            } else {
+              npc.independentManifestations.push(man);
+            }
+            added += 1;
+          }
+          state.activeModal = null;
+          state.npcPickerTargetGiftId = null;
+          p2.dialogs.picker.selected = [];
+          render();
+          showToast(`${added} manifestação(ões) adicionada(s) ao NPC.`);
           break;
         }
         case "npcOpenAttackForm": {
@@ -2691,12 +2778,17 @@
         } else if (key === "lucMax") {
           npc.lucidity.max = Math.max(1, Math.min(20, Number(el.value) || 1));
           npc.lucidity.value = Math.min(npc.lucidity.value, npc.lucidity.max);
-        } else if (["initiativeBonus", "defPhys", "defMent", "lrPhys", "lrMent"].includes(key)) {
+        } else if (["initiativeBonus", "genericCheckBonus", "defPhys", "defMent", "lrPhys", "lrMent"].includes(key)) {
           npc[key] = Number(el.value) || 0;
         } else {
           npc[key] = el.value;
         }
         render();
+        return;
+      }
+      if (el.dataset.npcCheckForm) {
+        const k = el.dataset.npcCheckForm;
+        state.npcCheckForm[k] = k === "bonus" ? (Number(el.value) || 0) : el.value;
         return;
       }
       if (el.dataset.npcSeqForm) {
@@ -2792,6 +2884,11 @@
     stage.addEventListener("input", (e) => {
       const el = e.target;
       const actor = getActor();
+      if (el.dataset.npcCheckForm) {
+        const k = el.dataset.npcCheckForm;
+        state.npcCheckForm[k] = k === "bonus" ? (Number(el.value) || 0) : el.value;
+        return;
+      }
       if (el.dataset.npcSeqForm) {
         const k = el.dataset.npcSeqForm;
         state.npcSequelaForm[k] = k === "penalty" ? (Number(el.value) || -2) : el.value;
