@@ -36,6 +36,9 @@ window.ECHOES_LAB_VIEWS = (function () {
   function renderPcBio(actor, ICONS, opts = {}) {
     const bio = actor.bio;
     const isV31 = Boolean(opts.isV31);
+    const DATA = opts.DATA;
+    const L = window.ECHOES_LUCIDE;
+    const sequelas = Array.isArray(actor.sequelas) ? actor.sequelas : [];
     return `
       <div class="ec-toolbar-row">
         <span class="ec-muted-text">Dossiê pessoal do agente. Em permissão <strong>LIMITED</strong>, jogadores veem apenas esta aba.</span>
@@ -84,16 +87,69 @@ window.ECHOES_LAB_VIEWS = (function () {
           </label>
         </section>
 
+        <section class="ec-panel ec-span-full" data-component-id="CMP-BIO-02">
+          <div class="ec-panel-head">
+            <h2 class="ec-panel-title">Cicatrizes Permanentes</h2>
+            <span class="ec-panel-code">MED-LOG</span>
+          </div>
+          <textarea class="ec-textarea" rows="2" data-bio-field="permanentScars">${escapeHtml(bio.permanentScars)}</textarea>
+        </section>
+
         ${
           isV31
-            ? ""
-            : `<section class="ec-panel ec-span-full" data-component-id="CMP-BIO-02">
+            ? `<section class="ec-panel ec-span-full" data-component-id="CMP-RES-04">
                 <div class="ec-panel-head">
-                  <h2 class="ec-panel-title">Cicatrizes Permanentes</h2>
-                  <span class="ec-panel-code">MED-LOG</span>
+                  <h2 class="ec-panel-title ec-title-with-icon">
+                    ${L ? L.renderElementIcon("health", { size: 15 }) : ICONS.heartPulse}
+                    <span>Sequelas Ativas (${sequelas.length})</span>
+                  </h2>
+                  <button type="button" class="ec-btn ec-btn-ghost ec-btn-xs" data-act="addSequela">${ICONS.plus}<span>Nova Sequela</span></button>
                 </div>
-                <textarea class="ec-textarea" rows="2" data-bio-field="permanentScars">${escapeHtml(bio.permanentScars)}</textarea>
+                ${
+                  sequelas.length === 0
+                    ? `<p class="ec-muted-text" style="margin:0">Nenhuma sequela ativa registrada.</p>`
+                    : `<ul class="ec-item-list">
+                        ${sequelas
+                          .map((seq) => {
+                            const isMent = seq.kind === "mental";
+                            const seqIcon = L ? L.renderElementIcon(isMent ? "sequelaMental" : "sequelaPhysical", { size: 14 }) : ICONS.alert;
+                            return `
+                            <li class="ec-item-row ec-health-row" data-seq-row="${escapeHtml(seq.id)}">
+                              <div class="ec-health-icon" title="${isMent ? "Sequela Mental" : "Sequela Física"}">${seqIcon}</div>
+                              <div class="ec-item-main">
+                                <div class="ec-form-grid ec-cols-3">
+                                  <label class="ec-field"><span>Categoria</span>
+                                    <select class="ec-select" data-seq-id="${escapeHtml(seq.id)}" data-seq-field="kind">
+                                      <option value="physical" ${seq.kind === "physical" ? "selected" : ""}>Física</option>
+                                      <option value="mental" ${seq.kind === "mental" ? "selected" : ""}>Mental</option>
+                                    </select>
+                                  </label>
+                                  <label class="ec-field"><span>Localização</span>
+                                    <input class="ec-input" type="text" value="${escapeHtml(seq.location || "")}" data-seq-id="${escapeHtml(seq.id)}" data-seq-field="location" placeholder="Ex.: Ombro Esquerdo" />
+                                  </label>
+                                  <label class="ec-field"><span>Atributo Afetado</span>
+                                    <select class="ec-select" data-seq-id="${escapeHtml(seq.id)}" data-seq-field="affectedAttribute">
+                                      <option value="none" ${seq.affectedAttribute === "none" ? "selected" : ""}>Nenhum</option>
+                                      ${(DATA?.ATTRIBUTES || []).map((at) => `<option value="${at.id}" ${seq.affectedAttribute === at.id ? "selected" : ""}>${escapeHtml(at.label)}</option>`).join("")}
+                                    </select>
+                                  </label>
+                                </div>
+                                <label class="ec-field" style="margin-top:6px"><span>Descrição</span>
+                                  <input class="ec-input" type="text" value="${escapeHtml(seq.description || "")}" data-seq-id="${escapeHtml(seq.id)}" data-seq-field="description" placeholder="Descreva a sequela e seu contexto..." />
+                                </label>
+                              </div>
+                              <div class="ec-row-actions">
+                                <span class="ec-sequela-pen" title="Penalidade contextual">−2</span>
+                                <button type="button" class="ec-icon-btn is-sm is-good" data-act="recoverSequela" data-seq-id="${escapeHtml(seq.id)}" title="Recuperar sequela">${ICONS.bandage}</button>
+                                <button type="button" class="ec-icon-btn is-sm is-danger" data-act="deleteSequela" data-seq-id="${escapeHtml(seq.id)}" title="Remover sequela">${ICONS.trash}</button>
+                              </div>
+                            </li>`;
+                          })
+                          .join("")}
+                      </ul>`
+                }
               </section>`
+            : ""
         }
 
         <section class="ec-panel ec-span-full" data-component-id="CMP-BIO-03">
@@ -271,10 +327,114 @@ window.ECHOES_LAB_VIEWS = (function () {
     `;
   }
 
+  const AMMO_SPECIAL_LABELS = {
+    conventional: "Convencional",
+    silver: "Prata",
+    coldIron: "Ferro Frio",
+    consecrated: "Consagrada",
+    enchanted: "Encantada",
+    exorcist: "Exorcista",
+    incendiary: "Incendiária",
+    cryogenic: "Criogênica",
+    antimagic: "Antimagia",
+    armorPiercing: "Penetrante"
+  };
+
+  function resolveWeaponAmmoView(actor, weapon) {
+    const ammo = weapon?.ammo;
+    if (!ammo?.usesAmmo) {
+      return { usesAmmo: false };
+    }
+
+    let capBonus = 0;
+    let hasFastReload = false;
+    let hasInstantReload = false;
+    let hasManifestedAmmo = false;
+
+    for (const gift of actor?.gifts ?? []) {
+      if (!gift?.active) continue;
+      for (const man of gift?.manifestations ?? []) {
+        if (!man?.active) continue;
+        for (const eff of man?.effects ?? []) {
+          if (eff?.enabled === false) continue;
+          if (eff?.type === "expandedCapacity") capBonus = Math.max(capBonus, Number(eff.capBonus ?? 2) || 2);
+          if (eff?.type === "fastReload") hasFastReload = true;
+          if (eff?.type === "instantReload") hasInstantReload = true;
+          if (eff?.type === "manifestedAmmo") hasManifestedAmmo = true;
+        }
+      }
+    }
+
+    const baseMax = Math.max(0, Math.trunc(Number(ammo.max ?? 0) || 0));
+    const effectiveMax = Math.max(0, baseMax + capBonus);
+    const rawCurrent = Math.max(0, Math.trunc(Number(ammo.current ?? 0) || 0));
+    const current = effectiveMax > 0 ? Math.min(rawCurrent, effectiveMax) : 0;
+    const category = ammo.category || null;
+
+    const compatibleItems = (actor?.inventory?.gears ?? []).filter((item) => {
+      if (!item?.ammo?.isAmmo) return false;
+      if (category && item.ammo.category !== category) return false;
+      return Math.trunc(Number(item.qty ?? 0)) > 0;
+    });
+    const totalReserveQty = compatibleItems.reduce((sum, item) => sum + Math.max(0, Math.trunc(Number(item.qty ?? 0))), 0);
+
+    const resources = actor?.resources ?? {};
+    let actionCost = "action";
+    if (hasInstantReload && !resources.freeReloadUsed) actionCost = "free";
+    else if (hasFastReload) actionCost = "movement";
+
+    const actionCostLabel = actionCost === "free"
+      ? "Ação Livre (1×/turno)"
+      : actionCost === "movement"
+      ? "Movimento"
+      : "Ação Principal";
+
+    const canFire = current > 0;
+    const fireTooltip = canFire
+      ? "Disparar (consome 1 CAP)"
+      : "Sem munição carregada — recarregue antes de disparar";
+
+    let canReload = true;
+    let reloadTooltip = `Recarregar (${actionCostLabel})`;
+
+    if (effectiveMax <= 0 || current >= effectiveMax) {
+      canReload = false;
+      reloadTooltip = "Recarga indisponível: arma completamente carregada";
+    } else if (!hasManifestedAmmo && compatibleItems.length === 0) {
+      canReload = false;
+      reloadTooltip = "Recarga indisponível: sem munição compatível no inventário";
+    } else if (actionCost === "action" && resources.mainActionUsed) {
+      canReload = false;
+      reloadTooltip = "Recarga indisponível: Ação Principal já utilizada nesta rodada";
+    } else if (actionCost === "movement" && resources.movementUsed) {
+      canReload = false;
+      reloadTooltip = "Recarga indisponível: Movimento já utilizado nesta rodada";
+    }
+
+    return {
+      usesAmmo: true,
+      category,
+      current,
+      effectiveMax,
+      loadedSnapshot: ammo.loadedSnapshot ?? null,
+      compatibleItems,
+      totalReserveQty,
+      hasManifestedAmmo,
+      actionCost,
+      actionCostLabel,
+      canFire,
+      fireTooltip,
+      canReload,
+      reloadTooltip
+    };
+  }
+
   // ---- PC ABA 4: INVENTÁRIO ----
   function renderPcInventory(actor, ICONS, opts = {}) {
     const inv = actor.inventory;
     const isV31 = Boolean(opts.isV31);
+    const L = window.ECHOES_LUCIDE;
+    const reloadIcon = L ? L.renderElementIcon("reload", { size: 13 }) : "";
     return `
       <div class="ec-dropzone" data-component-id="CMP-INV-01">
         <div class="ec-dropzone-left">
@@ -297,8 +457,15 @@ window.ECHOES_LAB_VIEWS = (function () {
         </div>
         <ul class="ec-item-list">
           ${inv.weapons
-            .map(
-              (w) => `
+            .map((w) => {
+              const ammoView = resolveWeaponAmmoView(actor, w);
+              const specialType = ammoView.loadedSnapshot?.specialType;
+              const specialText = specialType && specialType !== "conventional"
+                ? ` · Munição: ${AMMO_SPECIAL_LABELS[specialType] || specialType}`
+                : "";
+
+              if (!ammoView.usesAmmo) {
+                return `
             <li class="ec-item-row ${w.equipped ? "" : "is-inactive"}">
               <div class="ec-item-main">
                 <div class="ec-item-title-row">
@@ -319,9 +486,47 @@ window.ECHOES_LAB_VIEWS = (function () {
                 <button type="button" class="ec-icon-btn is-sm" data-act="demoAction" data-msg="Editar ${w.name}" title="Editar">${ICONS.edit}</button>
                 <button type="button" class="ec-icon-btn is-sm is-danger" data-act="demoAction" data-msg="Excluir ${w.name}" title="Excluir">${ICONS.trash}</button>
               </div>
-            </li>
-          `
-            )
+            </li>`;
+              }
+
+              const segmentsHtml = Array.from({ length: ammoView.effectiveMax }, (_, idx) => (
+                `<span class="ec-ammo-seg ${idx < ammoView.current ? "is-loaded" : ""}"></span>`
+              )).join("");
+
+              return `
+            <li class="ec-item-row has-ammo ${w.equipped ? "" : "is-inactive"}">
+              <div class="ec-item-top">
+                <div class="ec-item-main">
+                  <div class="ec-item-title-row">
+                    <span class="ec-item-title">${escapeHtml(w.name)}</span>
+                    <span class="ec-badge">${escapeHtml(w.attrShort)} + ${escapeHtml(w.skillLabel)} (${signed(w.attackBonus)})</span>
+                    <span class="ec-badge">Letalidade ${w.lethality}</span>
+                    ${isV31 ? renderDamageBadgesHtml(w.damageTags) : ""}
+                  </div>
+                  <span class="ec-item-meta">${escapeHtml(w.damage)} · Alcance: ${escapeHtml(w.range)}${w.sizeNote ? ` · ${escapeHtml(w.sizeNote)}` : ""}${escapeHtml(specialText)}</span>
+                </div>
+                <div class="ec-row-actions">
+                  <span class="ec-btn-tip-wrap" title="${escapeHtml(ammoView.reloadTooltip)}">
+                    <button type="button" class="ec-icon-btn is-sm ec-ammo-reload-btn" data-act="reloadWeapon" data-id="${w.id}" aria-label="${escapeHtml(ammoView.reloadTooltip)}" ${ammoView.canReload ? "" : "disabled"}>${reloadIcon}</button>
+                  </span>
+                  <span class="ec-btn-tip-wrap" title="${escapeHtml(ammoView.fireTooltip)}">
+                    <button type="button" class="ec-btn ec-btn-primary ec-btn-xs" data-act="fireWeapon" data-id="${w.id}" ${ammoView.canFire ? "" : "disabled"}>
+                      ${ICONS.crosshair}<span>Disparar</span>
+                    </button>
+                  </span>
+                  <button type="button" class="ec-icon-btn is-sm is-roll" data-act="demoAction" data-msg="Dano direto de ${w.name}: ${w.damage}" title="Rolar Dano">${ICONS.bolt}</button>
+                  <span class="ec-action-sep" aria-hidden="true"></span>
+                  <button type="button" class="ec-icon-btn is-sm ${w.equipped ? "is-active" : ""}" data-act="toggleInvEquip" data-kind="weapons" data-id="${w.id}" title="Equipado">${ICONS.shield}</button>
+                  <button type="button" class="ec-icon-btn is-sm" data-act="demoAction" data-msg="Editar ${w.name}" title="Editar">${ICONS.edit}</button>
+                  <button type="button" class="ec-icon-btn is-sm is-danger" data-act="demoAction" data-msg="Excluir ${w.name}" title="Excluir">${ICONS.trash}</button>
+                </div>
+              </div>
+              <div class="ec-ammo-bar-row" aria-label="Capacidade ${ammoView.current} de ${ammoView.effectiveMax}">
+                <div class="ec-ammo-track" style="--ammo-max:${ammoView.effectiveMax}" role="img" aria-label="${ammoView.current} de ${ammoView.effectiveMax} disparos carregados">${segmentsHtml}</div>
+                <span class="ec-ammo-count ${ammoView.current === 0 ? "is-empty" : ""}">${ammoView.current}/${ammoView.effectiveMax}</span>
+              </div>
+            </li>`;
+            })
             .join("")}
         </ul>
       </section>
@@ -395,7 +600,800 @@ window.ECHOES_LAB_VIEWS = (function () {
   }
 
   // ---- SUPERFÍCIE 2: FICHA COMPACTA DE NPC ----
+  function renderNpcSheetV31(npc, themeId, helpers) {
+    const { ICONS, wrapWindow, isGM, DATA, computeLrSubthresholdPills, collectNpcEffectiveAffinities, isNpcUnbreakableGuard, npcState } = helpers;
+    const L = window.ECHOES_LUCIDE;
+    const st = npcState || {};
+    const activeTab = st.activeTab || "main";
+    const categoryLabel = npc.category === "boss" ? "Chefe" : npc.category === "relevant" ? "Relevante" : "Figurante";
+    const luc = npc.lucidity || { value: 3, max: 3 };
+    const mh = npc.mentalHealth || {};
+    const unbreakable = isNpcUnbreakableGuard ? isNpcUnbreakableGuard(npc) : Boolean(npc.unbreakableGuard);
+
+    // Microbarras segmentadas (3px) — segmentos consumidos permanecem visíveis, porém escurecidos
+    const renderMicroSegments = (val, max, kind, actName, disabled) => {
+      const safeMax = Math.max(1, Number(max) || 1);
+      const safeVal = Math.max(0, Math.min(safeMax, Number(val) || 0));
+      return `<div class="ec-npc-microbar" style="grid-template-columns:repeat(${safeMax}, minmax(0, 1fr))" role="group" aria-label="${kind === "vitality" ? "Vitalidade" : "Lucidez"} ${safeVal} de ${safeMax}">
+        ${Array.from({ length: safeMax }, (_, i) => {
+          const idx = i + 1;
+          const filled = idx <= safeVal;
+          return `<button type="button" class="ec-npc-microseg is-${kind} ${filled ? "is-filled" : "is-empty"}" data-act="${actName}" data-val="${idx}" ${disabled ? "disabled" : ""} aria-label="${kind === "vitality" ? "Vitalidade" : "Lucidez"} ${idx}"></button>`;
+        }).join("")}
+      </div>`;
+    };
+
+    // Pílulas de sublimiares de LR
+    const effectiveAffinities = collectNpcEffectiveAffinities ? collectNpcEffectiveAffinities(npc) : (npc.defensiveAffinities || []);
+    const subPills = computeLrSubthresholdPills
+      ? computeLrSubthresholdPills({ defensiveAffinities: effectiveAffinities }, { lrPhys: npc.lrPhys, lrMent: npc.lrMent })
+      : { physical: [], mental: [] };
+
+    const renderLrPills = (list) => {
+      if (!list || list.length === 0) return "";
+      return `<div class="ec-npc-lr-pills">
+        ${list
+          .map((p) => {
+            const label = p.isImmune ? "∅" : p.display;
+            return `<span class="ec-lr-pill is-compact ${p.isImmune ? "is-immune" : ""}" style="--pill-color:${p.color}" title="${escapeHtml(p.tooltip)}">${L ? L.renderIcon(p.icon, { size: 11, color: p.color }) : ""}<span>${escapeHtml(label)}</span></span>`;
+          })
+          .join("")}
+      </div>`;
+    };
+
+    // Guarda
+    const guardIcon = unbreakable
+      ? (L ? L.renderElementIcon("guardUnbreakable", { size: 14, color: "#E7CF71" }) : ICONS.shield)
+      : npc.guardHigh
+      ? (L ? L.renderElementIcon("guardHigh", { size: 14, color: "#7cc892" }) : ICONS.shield)
+      : (L ? L.renderElementIcon("guardOpen", { size: 14 }) : ICONS.shieldOff);
+    const guardLabel = unbreakable ? "Guarda Inquebrável" : npc.guardHigh ? "Guarda Alta" : "Guarda Aberta";
+    const guardCls = unbreakable ? "is-unbreakable" : npc.guardHigh ? "is-high" : "is-open";
+    const guardTitle = unbreakable
+      ? "Guarda Inquebrável ativa · Clique direito (GM) para alternar"
+      : isGM
+      ? "Clique: alternar Guarda Alta/Aberta · Clique direito (GM): Guarda Inquebrável"
+      : "Clique: alternar Guarda Alta/Aberta";
+
+    // Lucidez status badge
+    const lucBadge = mh.virtue
+      ? `<span class="ec-badge is-good">Virtude</span>`
+      : luc.value <= 0 || mh.collapsed
+      ? `<span class="ec-badge is-danger">Colapso</span>`
+      : mh.affliction
+      ? `<span class="ec-badge is-warn">Aflito</span>`
+      : "";
+
+    // Config GM inline
+    const gmConfigHtml = isGM && st.configOpen
+      ? `<section class="ec-npc-v31-drawer" data-component-id="CMP-NPC-01">
+          <div class="ec-npc-drawer-head">
+            <span class="ec-label">Configuração GM do NPC</span>
+            <label class="ec-checkbox"><input type="checkbox" data-act="toggleNpcLimited" ${npc.limitedPreview ? "checked" : ""} /><span>Visão LIMITED</span></label>
+          </div>
+          <div class="ec-form-grid ec-cols-3">
+            <label class="ec-field"><span>Nome</span><input class="ec-input" type="text" value="${escapeHtml(npc.name)}" data-npc-cfg="name" /></label>
+            <label class="ec-field"><span>Tipo / Origem</span><input class="ec-input" type="text" value="${escapeHtml(npc.creatureType)}" data-npc-cfg="creatureType" /></label>
+            <label class="ec-field"><span>Categoria</span>
+              <select class="ec-select" data-npc-cfg="category">
+                <option value="extra" ${npc.category === "extra" ? "selected" : ""}>Figurante</option>
+                <option value="relevant" ${npc.category === "relevant" ? "selected" : ""}>Relevante</option>
+                <option value="boss" ${npc.category === "boss" ? "selected" : ""}>Chefe</option>
+              </select>
+            </label>
+            <label class="ec-field"><span>Iniciativa</span><input class="ec-input" type="number" value="${npc.initiativeBonus}" data-npc-cfg="initiativeBonus" /></label>
+            <label class="ec-field"><span>DEF Física</span><input class="ec-input" type="number" value="${npc.defPhys}" data-npc-cfg="defPhys" /></label>
+            <label class="ec-field"><span>DEF Mental</span><input class="ec-input" type="number" value="${npc.defMent}" data-npc-cfg="defMent" /></label>
+            <label class="ec-field"><span>LR Físico</span><input class="ec-input" type="number" value="${npc.lrPhys}" data-npc-cfg="lrPhys" /></label>
+            <label class="ec-field"><span>LR Mental</span><input class="ec-input" type="number" value="${npc.lrMent}" data-npc-cfg="lrMent" /></label>
+            <label class="ec-field"><span>Vitalidade Máx.</span><input class="ec-input" type="number" min="1" max="60" value="${npc.hpMax}" data-npc-cfg="hpMax" /></label>
+            <label class="ec-field"><span>Lucidez Máx. (GM)</span><input class="ec-input" type="number" min="1" max="20" value="${luc.max}" data-npc-cfg="lucMax" /></label>
+          </div>
+        </section>`
+      : "";
+
+    // Sequelas compactas
+    const seqForm = st.sequelaForm || {};
+    const selectedSeq = (npc.sequelas || []).find((s) => s.id === st.selectedSequelaId);
+    const sequelaFormHtml = seqForm.open
+      ? `<div class="ec-npc-v31-subform">
+          <div class="ec-form-grid ec-cols-3">
+            <label class="ec-field"><span>Natureza</span>
+              <select class="ec-select" data-npc-seq-form="kind">
+                <option value="physical" ${seqForm.kind === "physical" ? "selected" : ""}>Física</option>
+                <option value="mental" ${seqForm.kind === "mental" ? "selected" : ""}>Mental</option>
+              </select>
+            </label>
+            <label class="ec-field"><span>Localização</span><input class="ec-input" type="text" value="${escapeHtml(seqForm.location || "")}" placeholder="Ex.: Braço / Cognição" data-npc-seq-form="location" /></label>
+            <label class="ec-field"><span>Categoria</span><input class="ec-input" type="text" value="${escapeHtml(seqForm.category || "")}" placeholder="Fratura / Trauma" data-npc-seq-form="category" /></label>
+          </div>
+          <div class="ec-form-grid ec-cols-3" style="margin-top:6px">
+            <label class="ec-field" style="grid-column:span 2"><span>Descrição</span><input class="ec-input" type="text" value="${escapeHtml(seqForm.description || "")}" placeholder="Ex.: Carapaça fraturada" data-npc-seq-form="description" /></label>
+            <label class="ec-field"><span>Penalidade</span><input class="ec-input" type="number" value="${seqForm.penalty ?? -2}" data-npc-seq-form="penalty" /></label>
+          </div>
+          <div class="ec-toolbar-row" style="justify-content:flex-end;margin-top:8px">
+            <button type="button" class="ec-btn ec-btn-ghost ec-btn-xs" data-act="npcOpenSequelaForm">Cancelar</button>
+            <button type="button" class="ec-btn ec-btn-primary ec-btn-xs" data-act="npcSaveSequela">Adicionar Sequela</button>
+          </div>
+        </div>`
+      : "";
+
+    const selectedSeqHtml = selectedSeq
+      ? `<div class="ec-npc-v31-subform">
+          <div class="ec-form-grid ec-cols-3">
+            <label class="ec-field"><span>Natureza</span>
+              <select class="ec-select" data-npc-seq-edit="kind" data-seq-id="${escapeHtml(selectedSeq.id)}">
+                <option value="physical" ${selectedSeq.kind === "physical" ? "selected" : ""}>Física</option>
+                <option value="mental" ${selectedSeq.kind === "mental" ? "selected" : ""}>Mental</option>
+              </select>
+            </label>
+            <label class="ec-field"><span>Localização</span><input class="ec-input" type="text" value="${escapeHtml(selectedSeq.location || "")}" data-npc-seq-edit="location" data-seq-id="${escapeHtml(selectedSeq.id)}" /></label>
+            <label class="ec-field"><span>Categoria</span><input class="ec-input" type="text" value="${escapeHtml(selectedSeq.category || "")}" data-npc-seq-edit="category" data-seq-id="${escapeHtml(selectedSeq.id)}" /></label>
+          </div>
+          <div class="ec-form-grid ec-cols-3" style="margin-top:6px">
+            <label class="ec-field" style="grid-column:span 2"><span>Descrição</span><input class="ec-input" type="text" value="${escapeHtml(selectedSeq.description || "")}" data-npc-seq-edit="description" data-seq-id="${escapeHtml(selectedSeq.id)}" /></label>
+            <label class="ec-field"><span>Penalidade</span><input class="ec-input" type="number" value="${selectedSeq.penalty ?? -2}" data-npc-seq-edit="penalty" data-seq-id="${escapeHtml(selectedSeq.id)}" /></label>
+          </div>
+          <div class="ec-toolbar-row" style="justify-content:space-between;margin-top:8px">
+            <button type="button" class="ec-btn ec-btn-xs is-danger" data-act="npcDeleteSequela" data-id="${escapeHtml(selectedSeq.id)}">${ICONS.trash}<span>Remover</span></button>
+            <button type="button" class="ec-btn ec-btn-ghost ec-btn-xs" data-act="npcSelectSequela" data-id="${escapeHtml(selectedSeq.id)}">Fechar</button>
+          </div>
+        </div>`
+      : "";
+
+    // Conteúdo das 5 Abas
+    let tabHtml = "";
+
+    if (activeTab === "main") {
+      const atkForm = st.attackForm || {};
+      const atkTagButtons = L
+        ? L.DAMAGE_TYPES.map((dt) => {
+            const checked = (atkForm.damageTags || []).includes(dt.code);
+            return `<button type="button" class="ec-tag-toggle ${checked ? "is-selected" : ""}" data-act="npcToggleAttackFormTag" data-code="${dt.code}" style="--dmg-color:${dt.color}" title="${escapeHtml(dt.label)}">${L.renderDamageIcon(dt.code, { size: 11 })}<span>${dt.code}</span></button>`;
+          }).join("")
+        : "";
+
+      const atkFormHtml = atkForm.open
+        ? `<div class="ec-npc-v31-subform" style="margin-bottom:8px">
+            <div class="ec-form-grid ec-cols-3">
+              <label class="ec-field"><span>Nome do Ataque</span><input class="ec-input" type="text" value="${escapeHtml(atkForm.name || "")}" placeholder="Ex.: Mordida Sombria" data-npc-atk-form="name" /></label>
+              <label class="ec-field"><span>Bônus</span><input class="ec-input" type="number" value="${atkForm.bonus ?? 4}" data-npc-atk-form="bonus" /></label>
+              <label class="ec-field"><span>Dano</span><input class="ec-input" type="text" value="${escapeHtml(atkForm.damage || "2d6+1")}" data-npc-atk-form="damage" /></label>
+              <label class="ec-field"><span>Letalidade</span><input class="ec-input" type="number" min="1" value="${atkForm.lethality ?? 4}" data-npc-atk-form="lethality" /></label>
+              <label class="ec-field"><span>Alcance</span><input class="ec-input" type="text" value="${escapeHtml(atkForm.range || "Imediata")}" data-npc-atk-form="range" /></label>
+              <label class="ec-field"><span>Natureza</span>
+                <select class="ec-select" data-npc-atk-form="nature">
+                  <option value="physical" ${atkForm.nature === "physical" ? "selected" : ""}>Físico</option>
+                  <option value="mental" ${atkForm.nature === "mental" ? "selected" : ""}>Mental</option>
+                </select>
+              </label>
+            </div>
+            <div class="ec-field" style="margin-top:6px">
+              <span>Tipo de Dano</span>
+              <div class="ec-tag-picker">${atkTagButtons}</div>
+            </div>
+            <div class="ec-toolbar-row" style="justify-content:flex-end;margin-top:8px">
+              <button type="button" class="ec-btn ec-btn-ghost ec-btn-xs" data-act="npcOpenAttackForm">Cancelar</button>
+              <button type="button" class="ec-btn ec-btn-primary ec-btn-xs" data-act="npcSaveAttack">Adicionar Ataque</button>
+            </div>
+          </div>`
+        : "";
+
+      const attacksListHtml = npc.attacks.length === 0
+        ? `<p class="ec-npc-empty">Nenhum ataque registrado.</p>`
+        : `<div class="ec-npc-atk-list">
+            ${npc.attacks
+              .map((atk) => {
+                const dmgBadges = (atk.damageTags || [])
+                  .map((code) => {
+                    const dt = L?.DAMAGE_TYPE_BY_CODE[code];
+                    if (!dt) return "";
+                    return `<span class="ec-npc-dmg-inline" style="color:${dt.color}">${L.renderDamageIcon(code, { size: 12 })}<span>${escapeHtml(dt.label)}</span></span>`;
+                  })
+                  .join("");
+
+                const hasAmmo = Boolean(atk.ammo?.usesAmmo);
+                const cur = atk.ammo?.current ?? 0;
+                const max = atk.ammo?.max ?? 0;
+                const compatReserve = hasAmmo
+                  ? (npc.inventory?.gears || []).filter((g) => g?.ammo?.isAmmo && g.ammo.category === atk.ammo.category && g.qty > 0).reduce((s, g) => s + g.qty, 0)
+                  : 0;
+                const ammoSegs = hasAmmo
+                  ? Array.from({ length: max }, (_, idx) => `<span class="ec-ammo-seg ${idx < cur ? "is-loaded" : ""}"></span>`).join("")
+                  : "";
+                const specLabel = atk.ammo?.loadedSnapshot?.name ? ` · ${escapeHtml(atk.ammo.loadedSnapshot.name)}` : "";
+
+                return `<article class="ec-npc-atk-card">
+                  <div class="ec-npc-atk-top">
+                    <div class="ec-npc-atk-info">
+                      <span class="ec-npc-atk-name">${escapeHtml(atk.name)}</span>
+                      <div class="ec-npc-atk-meta">
+                        <span class="ec-mono-val">${escapeHtml(atk.damage)}</span>
+                        <span class="ec-npc-atk-let">LET ${atk.lethality}</span>
+                        ${dmgBadges}
+                        <span class="ec-muted-text">· ${escapeHtml(atk.range)}</span>
+                        ${specLabel ? `<span class="ec-muted-text">${specLabel}</span>` : ""}
+                      </div>
+                    </div>
+                    <div class="ec-npc-atk-actions">
+                      ${
+                        hasAmmo
+                          ? `<button type="button" class="ec-icon-btn is-sm ec-ammo-reload-btn" data-act="npcReloadAttack" data-id="${escapeHtml(atk.id)}" title="Recarregar (${compatReserve} em reserva)" ${cur >= max || compatReserve <= 0 ? "disabled" : ""}>${L ? L.renderElementIcon("reload", { size: 13 }) : ICONS.rotate}</button>
+                             <button type="button" class="ec-npc-roll-pill" data-act="npcFireAttack" data-id="${escapeHtml(atk.id)}" title="Disparar (${signed(atk.bonus)})" ${cur <= 0 ? "disabled" : ""}><span>${signed(atk.bonus)}</span>${ICONS.crosshair}</button>`
+                          : `<button type="button" class="ec-npc-roll-pill" data-act="demoAction" data-msg="Ataque NPC '${escapeHtml(atk.name)}': 2d10 ${signed(atk.bonus)} · ${escapeHtml(atk.damage)} (LET ${atk.lethality})" title="Rolar Ataque">${`<span>${signed(atk.bonus)}</span>`}${ICONS.crosshair}</button>`
+                      }
+                      ${isGM ? `<button type="button" class="ec-icon-btn is-sm is-danger" data-act="npcDeleteAttack" data-id="${escapeHtml(atk.id)}" title="Remover ataque">${ICONS.trash}</button>` : ""}
+                    </div>
+                  </div>
+                  ${
+                    hasAmmo
+                      ? `<div class="ec-ammo-bar-row" style="margin-top:6px">
+                          <div class="ec-ammo-track" style="--ammo-max:${max}">${ammoSegs}</div>
+                          <span class="ec-ammo-count ${cur === 0 ? "is-empty" : ""}">${cur}/${max}</span>
+                        </div>`
+                      : ""
+                  }
+                </article>`;
+              })
+              .join("")}
+          </div>`;
+
+      const hasCapOrChecks = (npc.specialCapacities && npc.specialCapacities.length > 0) || (npc.bonusChecks && npc.bonusChecks.length > 0);
+      const capChecksHtml = hasCapOrChecks
+        ? `<div class="ec-npc-subsec" style="margin-top:12px">
+            <div class="ec-npc-sec-head">
+              <h3 class="ec-npc-sec-title">Testes Notáveis &amp; Capacidades</h3>
+              ${isGM ? `<button type="button" class="ec-icon-btn is-sm" data-act="npcAddCheck" title="Adicionar Teste Notável">${ICONS.plus}</button>` : ""}
+            </div>
+            <div class="ec-npc-cap-list">
+              ${(npc.specialCapacities || [])
+                .map((cap) => `<div class="ec-npc-cap-row"><span class="ec-npc-atk-name">${escapeHtml(cap.name)}</span><span class="ec-badge">${escapeHtml(cap.activation)}</span><span class="ec-muted-text">${escapeHtml(cap.description)}</span></div>`)
+                .join("")}
+              ${(npc.bonusChecks || [])
+                .map((chk) => `<div class="ec-npc-check-row">
+                    <span class="ec-npc-atk-name">${escapeHtml(chk.label)}</span>
+                    <div class="ec-row-actions">
+                      <button type="button" class="ec-npc-roll-pill" data-act="demoAction" data-msg="Teste '${escapeHtml(chk.label)}': 2d10 ${signed(chk.bonus)}"><span>${signed(chk.bonus)}</span>${ICONS.dice}</button>
+                      ${isGM ? `<button type="button" class="ec-icon-btn is-sm is-danger" data-act="npcRemoveCheck" data-id="${escapeHtml(chk.id)}" title="Remover">${ICONS.trash}</button>` : ""}
+                    </div>
+                  </div>`)
+                .join("")}
+            </div>
+          </div>`
+        : (isGM ? `<button type="button" class="ec-npc-inline-add" style="margin-top:6px" data-act="npcAddCheck">${ICONS.plus}<span>Teste Notável</span></button>` : "");
+
+      tabHtml = `
+        <section class="ec-npc-tab-sec" data-component-id="CMP-NPC-06">
+          <div class="ec-npc-sec-head">
+            <h3 class="ec-npc-sec-title">Ataques</h3>
+            ${isGM ? `<button type="button" class="ec-icon-btn is-sm" data-act="npcOpenAttackForm" title="Adicionar Ataque">${ICONS.plus}</button>` : ""}
+          </div>
+          ${atkFormHtml}
+          ${attacksListHtml}
+          ${capChecksHtml}
+        </section>`;
+    } else if (activeTab === "gifts") {
+      const giftForm = st.giftForm || {};
+      const manForm = st.manForm || {};
+      const giftFormHtml = giftForm.open
+        ? `<div class="ec-npc-v31-subform" style="margin-bottom:8px">
+            <div class="ec-form-grid ec-cols-3">
+              <label class="ec-field"><span>Nome do Dom</span><input class="ec-input" type="text" value="${escapeHtml(giftForm.name || "")}" placeholder="Ex.: Anatomia Quitinosa" data-npc-gift-form="name" /></label>
+              <label class="ec-field"><span>Origem</span><input class="ec-input" type="text" value="${escapeHtml(giftForm.origin || "Inato")}" data-npc-gift-form="origin" /></label>
+              <label class="ec-field"><span>Grau</span><input class="ec-input" type="number" min="1" max="10" value="${giftForm.degree ?? 2}" data-npc-gift-form="degree" /></label>
+            </div>
+            <label class="ec-field" style="margin-top:6px"><span>Conceito</span><input class="ec-input" type="text" value="${escapeHtml(giftForm.concept || "")}" data-npc-gift-form="concept" /></label>
+            <div class="ec-toolbar-row" style="justify-content:flex-end;margin-top:8px">
+              <button type="button" class="ec-btn ec-btn-ghost ec-btn-xs" data-act="npcOpenGiftForm">Cancelar</button>
+              <button type="button" class="ec-btn ec-btn-primary ec-btn-xs" data-act="npcSaveGift">${giftForm.editingId ? "Salvar Dom" : "Adicionar Dom"}</button>
+            </div>
+          </div>`
+        : "";
+
+      const manFormHtml = manForm.open
+        ? `<div class="ec-npc-v31-subform" style="margin-bottom:8px">
+            <div class="ec-form-grid ec-cols-3">
+              <label class="ec-field"><span>Manifestação</span><input class="ec-input" type="text" value="${escapeHtml(manForm.name || "")}" placeholder="Ex.: Regeneração" data-npc-man-form="name" /></label>
+              <label class="ec-field"><span>Ativação</span>
+                <select class="ec-select" data-npc-man-form="activation">
+                  <option value="passive" ${manForm.activation === "passive" ? "selected" : ""}>Passiva</option>
+                  <option value="active" ${manForm.activation === "active" ? "selected" : ""}>Ação</option>
+                  <option value="reactive" ${manForm.activation === "reactive" ? "selected" : ""}>Reação</option>
+                </select>
+              </label>
+              <label class="ec-field"><span>Custo (PM)</span><input class="ec-input" type="number" min="0" value="${manForm.pmCost ?? 2}" data-npc-man-form="pmCost" /></label>
+            </div>
+            <label class="ec-field" style="margin-top:6px"><span>Descrição</span><input class="ec-input" type="text" value="${escapeHtml(manForm.description || "")}" data-npc-man-form="description" /></label>
+            <label class="ec-checkbox" style="margin-top:6px"><input type="checkbox" data-npc-man-form="grantsUnbreakableGuard" ${manForm.grantsUnbreakableGuard ? "checked" : ""} /><span>Concede Guarda Inquebrável</span></label>
+            <div class="ec-toolbar-row" style="justify-content:flex-end;margin-top:8px">
+              <button type="button" class="ec-btn ec-btn-ghost ec-btn-xs" data-act="npcCloseManForm">Cancelar</button>
+              <button type="button" class="ec-btn ec-btn-primary ec-btn-xs" data-act="npcSaveMan">${manForm.editingId ? "Salvar" : "Adicionar"}</button>
+            </div>
+          </div>`
+        : "";
+
+      const giftsHtml = (npc.gifts || []).length === 0
+        ? `<p class="ec-npc-empty">Nenhum Dom registrado.</p>`
+        : (npc.gifts || [])
+            .map((g) => `
+              <article class="ec-npc-gift-card ${g.active === false ? "is-inactive" : ""}">
+                <header class="ec-npc-gift-head">
+                  <button type="button" class="ec-npc-gift-title-btn" data-act="npcToggleGiftExpand" data-id="${escapeHtml(g.id)}">
+                    ${ICONS.sparkles}
+                    <span class="ec-npc-atk-name">${escapeHtml(g.name)}</span>
+                    <span class="ec-badge">Grau ${g.degree}</span>
+                  </button>
+                  <div class="ec-row-actions">
+                    <button type="button" class="ec-icon-btn is-sm ${g.active !== false ? "is-active" : ""}" data-act="npcToggleGiftActive" data-id="${escapeHtml(g.id)}" title="Ativar / Desativar">${ICONS.power}</button>
+                    ${isGM ? `<button type="button" class="ec-icon-btn is-sm" data-act="npcEditGift" data-id="${escapeHtml(g.id)}" title="Editar">${ICONS.edit}</button>` : ""}
+                    ${isGM ? `<button type="button" class="ec-icon-btn is-sm is-danger" data-act="npcDeleteGift" data-id="${escapeHtml(g.id)}" title="Remover">${ICONS.trash}</button>` : ""}
+                  </div>
+                </header>
+                ${
+                  g.expanded !== false
+                    ? `<div class="ec-npc-gift-body">
+                        ${(g.manifestations || [])
+                          .map((m) => `
+                            <div class="ec-npc-man-row ${m.active === false ? "is-inactive" : ""}">
+                              <div class="ec-npc-man-main">
+                                ${m.activation === "passive" ? (L ? L.renderElementIcon("protections", { size: 13, color: "#7cc892" }) : ICONS.shield) : ICONS.heartPulse}
+                                <span class="ec-npc-man-name">${escapeHtml(m.name)}</span>
+                                ${m.activation !== "passive" ? `<span class="ec-badge">${escapeHtml(m.activationLabel)}</span>` : ""}
+                              </div>
+                              <div class="ec-row-actions">
+                                ${m.activation !== "passive" ? `<button type="button" class="ec-btn ec-btn-xs" data-act="demoAction" data-msg="Manifestação '${escapeHtml(m.name)}' acionada">Usar</button>` : ""}
+                                <button type="button" class="ec-icon-btn is-sm ${m.active !== false ? "is-active" : ""}" data-act="npcToggleManActive" data-gift-id="${escapeHtml(g.id)}" data-man-id="${escapeHtml(m.id)}" title="Ativar / Desativar">${ICONS.power}</button>
+                                ${isGM ? `<button type="button" class="ec-icon-btn is-sm" data-act="npcEditMan" data-gift-id="${escapeHtml(g.id)}" data-man-id="${escapeHtml(m.id)}" title="Editar">${ICONS.edit}</button>` : ""}
+                                ${isGM ? `<button type="button" class="ec-icon-btn is-sm is-danger" data-act="npcDeleteMan" data-gift-id="${escapeHtml(g.id)}" data-man-id="${escapeHtml(m.id)}" title="Remover">${ICONS.trash}</button>` : ""}
+                              </div>
+                            </div>
+                          `)
+                          .join("")}
+                        ${isGM ? `<button type="button" class="ec-npc-inline-add" data-act="npcOpenManForm" data-gift-id="${escapeHtml(g.id)}">${ICONS.plus}<span>Manifestação</span></button>` : ""}
+                      </div>`
+                    : ""
+                }
+              </article>
+            `)
+            .join("");
+
+      const indepHtml = (npc.independentManifestations || []).length === 0
+        ? `<p class="ec-npc-empty">Nenhuma manifestação independente.</p>`
+        : (npc.independentManifestations || [])
+            .map((m) => `
+              <div class="ec-npc-atk-card ${m.active === false ? "is-inactive" : ""}">
+                <div class="ec-npc-atk-top">
+                  <div class="ec-npc-man-main">
+                    ${L ? L.renderElementIcon("guardUnbreakable", { size: 14, color: "#D7B57B" }) : ICONS.shield}
+                    <span class="ec-npc-atk-name">${escapeHtml(m.name)}</span>
+                  </div>
+                  <div class="ec-row-actions">
+                    <span class="ec-muted-text">${escapeHtml(m.activationLabel || "Passiva")}</span>
+                    <button type="button" class="ec-icon-btn is-sm ${m.active !== false ? "is-active" : ""}" data-act="npcToggleManActive" data-man-id="${escapeHtml(m.id)}" title="Ativar / Desativar">${ICONS.power}</button>
+                    ${isGM ? `<button type="button" class="ec-icon-btn is-sm" data-act="npcEditMan" data-man-id="${escapeHtml(m.id)}" title="Editar">${ICONS.edit}</button>` : ""}
+                    ${isGM ? `<button type="button" class="ec-icon-btn is-sm is-danger" data-act="npcDeleteMan" data-man-id="${escapeHtml(m.id)}" title="Remover">${ICONS.trash}</button>` : ""}
+                  </div>
+                </div>
+              </div>
+            `)
+            .join("");
+
+      tabHtml = `
+        <section class="ec-npc-tab-sec" data-component-id="CMP-NPC-07">
+          <div class="ec-npc-sec-head">
+            <h3 class="ec-npc-sec-title">Dons</h3>
+            ${isGM ? `<button type="button" class="ec-icon-btn is-sm" data-act="npcOpenGiftForm" title="Adicionar Dom">${ICONS.plus}</button>` : ""}
+          </div>
+          ${giftFormHtml}
+          ${manFormHtml}
+          <div class="ec-npc-gifts-stack">${giftsHtml}</div>
+          <div class="ec-npc-sec-head" style="margin-top:14px">
+            <span class="ec-npc-micro-heading">MANIFESTAÇÕES INDEPENDENTES</span>
+            ${isGM ? `<button type="button" class="ec-icon-btn is-sm" data-act="npcOpenManForm" title="Adicionar Manifestação Independente">${ICONS.plus}</button>` : ""}
+          </div>
+          <div class="ec-npc-gifts-stack">${indepHtml}</div>
+        </section>`;
+    } else if (activeTab === "protections") {
+      const form = st.affinityForm || { open: false, editingId: null, name: "", kind: "protection", value: 2, nature: "physical", origin: "natural", sourceName: "Concessão GM", damageTags: ["CO"] };
+      const natureLabels = { physical: "Física", mental: "Mental", both: "Ambas" };
+      const originLabels = { equipment: "Equipamento", natural: "Natural", supernatural: "Sobrenatural" };
+      const tagButtons = L
+        ? L.DAMAGE_TYPES.map((dt) => {
+            const checked = (form.damageTags || []).includes(dt.code);
+            return `<button type="button" class="ec-tag-toggle ${checked ? "is-selected" : ""}" data-act="toggleFormDamageTag" data-code="${dt.code}" style="--dmg-color:${dt.color}" title="${escapeHtml(dt.label)}">${L.renderDamageIcon(dt.code, { size: 12 })}<span>${dt.code}</span></button>`;
+          }).join("")
+        : "";
+
+      const formHtml = isGM && (form.open || form.editingId)
+        ? `<div class="ec-npc-v31-subform" style="margin-bottom:10px">
+            <div class="ec-form-grid ec-cols-3">
+              <label class="ec-field"><span>Nome</span><input class="ec-input" type="text" value="${escapeHtml(form.name)}" placeholder="Ex.: Carapaça Natural" data-af-form="name" /></label>
+              <label class="ec-field"><span>Categoria</span>
+                <select class="ec-select" data-af-form="kind">
+                  ${(DATA?.AFFINITY_KINDS || []).map((k) => `<option value="${k.id}" ${form.kind === k.id ? "selected" : ""}>${escapeHtml(k.label)}</option>`).join("")}
+                </select>
+              </label>
+              <label class="ec-field"><span>Valor (Proteção)</span><input class="ec-input" type="number" min="1" max="15" value="${Number(form.value) || 2}" data-af-form="value" ${form.kind !== "protection" ? "disabled" : ""} /></label>
+              <label class="ec-field"><span>Escopo</span>
+                <select class="ec-select" data-af-form="nature">
+                  ${(DATA?.AFFINITY_NATURES || []).map((n) => `<option value="${n.id}" ${form.nature === n.id ? "selected" : ""}>${escapeHtml(n.label)}</option>`).join("")}
+                </select>
+              </label>
+              <label class="ec-field"><span>Origem</span>
+                <select class="ec-select" data-af-form="origin">
+                  ${(DATA?.AFFINITY_ORIGINS || []).map((o) => `<option value="${o.id}" ${form.origin === o.id ? "selected" : ""}>${escapeHtml(o.label)}</option>`).join("")}
+                </select>
+              </label>
+              <label class="ec-field"><span>Fonte</span><input class="ec-input" type="text" value="${escapeHtml(form.sourceName)}" data-af-form="sourceName" /></label>
+            </div>
+            <div class="ec-field" style="margin-top:6px">
+              <span>Tipos de Dano</span>
+              <div class="ec-tag-picker">${tagButtons}</div>
+            </div>
+            <div class="ec-toolbar-row" style="justify-content:flex-end;margin-top:8px">
+              <button type="button" class="ec-btn ec-btn-ghost ec-btn-xs" data-act="npcOpenAffinityForm">Cancelar</button>
+              <button type="button" class="ec-btn ec-btn-primary ec-btn-xs" data-act="npcSaveManualAffinity">${form.editingId ? "Salvar Alteração" : "Adicionar Afinidade"}</button>
+            </div>
+          </div>`
+        : "";
+
+      const renderGroup = (title, elemKey, list, valFn, valCls) => `
+        <div class="ec-npc-aff-group">
+          <div class="ec-npc-sec-head">
+            <h3 class="ec-npc-sec-title ec-title-with-icon">${L ? L.renderElementIcon(elemKey, { size: 14 }) : ICONS.shield}<span>${escapeHtml(title)}</span></h3>
+            ${isGM ? `<button type="button" class="ec-icon-btn is-sm" data-act="npcOpenAffinityForm" title="Adicionar Afinidade">${ICONS.plus}</button>` : ""}
+          </div>
+          ${
+            list.length === 0
+              ? `<p class="ec-npc-empty">Nenhum registro.</p>`
+              : list
+                  .map((af) => {
+                    const dmgInline = (af.damageTags || [])
+                      .map((code) => {
+                        const dt = L?.DAMAGE_TYPE_BY_CODE[code];
+                        return dt ? `<span class="ec-npc-dmg-inline" style="color:${dt.color}">${L.renderDamageIcon(code, { size: 11 })}<span>${escapeHtml(dt.label)}</span></span>` : "";
+                      })
+                      .join("");
+                    const srcLabel = af.sourceType === "equip"
+                      ? `Equipamento · ${escapeHtml(af.sourceName)}`
+                      : af.sourceType === "man"
+                      ? `Dom / Manifestação · ${escapeHtml(af.sourceName)}`
+                      : `Manual · ${escapeHtml(af.sourceName || "GM")}`;
+                    return `<div class="ec-npc-atk-card ${af.active === false ? "is-inactive" : ""}" data-affinity-id="${escapeHtml(af.id)}">
+                      <div class="ec-npc-atk-top">
+                        <div class="ec-npc-atk-info">
+                          <span class="ec-npc-atk-name">${escapeHtml(af.name)}</span>
+                          <div class="ec-npc-atk-meta">
+                            ${dmgInline}
+                            <span class="ec-muted-text">· ${escapeHtml(natureLabels[af.nature] || "Ambas")} · ${escapeHtml(originLabels[af.origin] || af.origin)} · ${srcLabel}</span>
+                          </div>
+                        </div>
+                        <div class="ec-row-actions">
+                          <span class="ec-npc-aff-val ${valCls}">${escapeHtml(valFn(af))}</span>
+                          ${
+                            af.sourceType === "manual" && isGM
+                              ? `<button type="button" class="ec-icon-btn is-sm ${af.active !== false ? "is-active" : ""}" data-act="npcToggleAffinityActive" data-id="${escapeHtml(af.id)}" title="Ativar / Desativar">${ICONS.power}</button>
+                                 <button type="button" class="ec-icon-btn is-sm" data-act="npcEditManualAffinity" data-id="${escapeHtml(af.id)}" title="Editar">${ICONS.edit}</button>
+                                 <button type="button" class="ec-icon-btn is-sm is-danger" data-act="npcDeleteAffinity" data-id="${escapeHtml(af.id)}" title="Remover">${ICONS.trash}</button>`
+                              : `<span class="ec-badge">${af.sourceType === "equip" ? "Equip." : af.sourceType === "man" ? "Manif." : "Fixo"}</span>`
+                          }
+                        </div>
+                      </div>
+                    </div>`;
+                  })
+                  .join("")
+          }
+        </div>`;
+
+      const prots = effectiveAffinities.filter((a) => a.kind === "protection");
+      const vulns = effectiveAffinities.filter((a) => ["vulnerable", "severe", "extreme"].includes(a.kind));
+      const imms = effectiveAffinities.filter((a) => a.kind === "immune");
+
+      tabHtml = `
+        <section class="ec-npc-tab-sec" data-component-id="CMP-NPC-08">
+          ${formHtml}
+          ${renderGroup("Proteções", "protections", prots, (a) => `+${a.value}`, "is-prot")}
+          ${renderGroup("Vulnerabilidades", "vulnerabilities", vulns, (a) => a.kind === "extreme" ? "−4×2" : a.kind === "severe" ? "−4" : "−2", "is-vuln")}
+          ${renderGroup("Imunidades", "immunities", imms, () => "IM", "is-imm")}
+        </section>`;
+    } else if (activeTab === "inventory") {
+      const inv = npc.inventory || { armors: [], gears: [] };
+      const itemForm = st.itemForm || {};
+      const allItemsCount = (inv.armors?.length || 0) + (inv.gears?.length || 0);
+
+      const itemFormHtml = itemForm.open
+        ? `<div class="ec-npc-v31-subform" style="margin-bottom:8px">
+            <div class="ec-form-grid ec-cols-3">
+              <label class="ec-field"><span>Tipo</span>
+                <select class="ec-select" data-npc-item-form="kind">
+                  <option value="gear" ${itemForm.kind === "gear" ? "selected" : ""}>Equipamento / Munição</option>
+                  <option value="armor" ${itemForm.kind === "armor" ? "selected" : ""}>Armadura / Proteção</option>
+                </select>
+              </label>
+              <label class="ec-field"><span>Nome</span><input class="ec-input" type="text" value="${escapeHtml(itemForm.name || "")}" placeholder="Ex.: Kit Médico" data-npc-item-form="name" /></label>
+              <label class="ec-field"><span>Quantidade</span><input class="ec-input" type="number" min="1" value="${itemForm.qty ?? 1}" data-npc-item-form="qty" ${itemForm.kind === "armor" ? "disabled" : ""} /></label>
+            </div>
+            <label class="ec-field" style="margin-top:6px"><span>Nota</span><input class="ec-input" type="text" value="${escapeHtml(itemForm.note || "")}" data-npc-item-form="note" /></label>
+            <div class="ec-toolbar-row" style="justify-content:flex-end;margin-top:8px">
+              <button type="button" class="ec-btn ec-btn-ghost ec-btn-xs" data-act="npcOpenItemForm">Cancelar</button>
+              <button type="button" class="ec-btn ec-btn-primary ec-btn-xs" data-act="npcSaveItem">Adicionar</button>
+            </div>
+          </div>`
+        : "";
+
+      tabHtml = `
+        <section class="ec-npc-tab-sec" data-component-id="CMP-NPC-09">
+          <div class="ec-npc-sec-head">
+            <h3 class="ec-npc-sec-title">Equipamentos e itens</h3>
+            ${isGM ? `<button type="button" class="ec-icon-btn is-sm" data-act="npcOpenItemForm" title="Adicionar Item">${ICONS.plus}</button>` : ""}
+          </div>
+          ${itemFormHtml}
+          ${
+            allItemsCount === 0
+              ? `<p class="ec-npc-empty">Nenhum equipamento registrado.</p>`
+              : `<div class="ec-npc-atk-list">
+                  ${(inv.armors || [])
+                    .map((a) => `
+                      <div class="ec-npc-atk-card ${a.equipped ? "" : "is-inactive"}">
+                        <div class="ec-npc-atk-top">
+                          <div class="ec-npc-atk-info">
+                            <span class="ec-npc-atk-name">${escapeHtml(a.name)}</span>
+                            <span class="ec-muted-text">Armadura · ${escapeHtml(a.note || "")}</span>
+                          </div>
+                          <div class="ec-row-actions">
+                            <button type="button" class="ec-icon-btn is-sm ${a.equipped ? "is-active" : ""}" data-act="npcToggleInvEquip" data-kind="armors" data-id="${escapeHtml(a.id)}" title="Equipado">${ICONS.shield}</button>
+                            ${isGM ? `<button type="button" class="ec-icon-btn is-sm is-danger" data-act="npcDeleteItem" data-kind="armors" data-id="${escapeHtml(a.id)}" title="Remover">${ICONS.trash}</button>` : ""}
+                          </div>
+                        </div>
+                      </div>
+                    `)
+                    .join("")}
+                  ${(inv.gears || [])
+                    .map((g) => `
+                      <div class="ec-npc-atk-card">
+                        <div class="ec-npc-atk-top">
+                          <div class="ec-npc-atk-info">
+                            <span class="ec-npc-atk-name">${escapeHtml(g.name)}</span>
+                            <span class="ec-muted-text">${escapeHtml(g.category || "Equipamento")}${g.note ? ` · ${escapeHtml(g.note)}` : ""}</span>
+                          </div>
+                          <div class="ec-row-actions">
+                            <div class="ec-stepper">
+                              <button type="button" class="ec-step-btn" data-act="npcStepGearQty" data-id="${escapeHtml(g.id)}" data-delta="-1" ${g.qty <= 0 ? "disabled" : ""}>−</button>
+                              <span class="ec-num-val">${g.qty}</span>
+                              <button type="button" class="ec-step-btn" data-act="npcStepGearQty" data-id="${escapeHtml(g.id)}" data-delta="1">+</button>
+                            </div>
+                            ${isGM ? `<button type="button" class="ec-icon-btn is-sm is-danger" data-act="npcDeleteItem" data-kind="gears" data-id="${escapeHtml(g.id)}" title="Remover">${ICONS.trash}</button>` : ""}
+                          </div>
+                        </div>
+                      </div>
+                    `)
+                    .join("")}
+                </div>`
+          }
+        </section>`;
+    } else if (activeTab === "description") {
+      const scarForm = st.scarForm || {};
+      const scarFormHtml = scarForm.open
+        ? `<div class="ec-npc-v31-subform" style="margin-bottom:8px">
+            <div class="ec-form-grid ec-cols-3">
+              <label class="ec-field"><span>Localização</span><input class="ec-input" type="text" value="${escapeHtml(scarForm.location || "")}" placeholder="Ex.: Tórax" data-npc-scar-form="location" /></label>
+              <label class="ec-field"><span>Tipo</span><input class="ec-input" type="text" value="${escapeHtml(scarForm.kind || "Física")}" data-npc-scar-form="kind" /></label>
+              <label class="ec-field"><span>Origem</span><input class="ec-input" type="text" value="${escapeHtml(scarForm.source || "")}" placeholder="Ex.: Combate" data-npc-scar-form="source" /></label>
+            </div>
+            <label class="ec-field" style="margin-top:6px"><span>Descrição</span><input class="ec-input" type="text" value="${escapeHtml(scarForm.description || "")}" placeholder="Ex.: Antiga queimadura no exoesqueleto." data-npc-scar-form="description" /></label>
+            <div class="ec-toolbar-row" style="justify-content:flex-end;margin-top:8px">
+              <button type="button" class="ec-btn ec-btn-ghost ec-btn-xs" data-act="npcOpenScarForm">Cancelar</button>
+              <button type="button" class="ec-btn ec-btn-primary ec-btn-xs" data-act="npcSaveScar">${scarForm.editingId ? "Salvar" : "Adicionar"}</button>
+            </div>
+          </div>`
+        : "";
+
+      tabHtml = `
+        <section class="ec-npc-tab-sec" data-component-id="CMP-NPC-10">
+          <div class="ec-npc-sec-head">
+            <h3 class="ec-npc-sec-title">Descrição</h3>
+          </div>
+          <textarea class="ec-textarea ec-npc-desc-area" rows="3" data-npc-desc-field="publicDescription">${escapeHtml(npc.publicDescription || "")}</textarea>
+          ${
+            isGM
+              ? `<div class="ec-npc-sec-head" style="margin-top:10px">
+                  <span class="ec-npc-micro-heading">NOTAS DO GM (PRIVADO)</span>
+                </div>
+                <textarea class="ec-textarea ec-npc-desc-area" rows="2" data-npc-desc-field="gmNotes">${escapeHtml(npc.gmNotes || "")}</textarea>`
+              : ""
+          }
+          <hr class="ec-npc-divider" />
+          <div class="ec-npc-sec-head">
+            <h3 class="ec-npc-sec-title">Cicatrizes permanentes</h3>
+            ${isGM ? `<button type="button" class="ec-icon-btn is-sm" data-act="npcOpenScarForm" title="Adicionar Cicatriz">${ICONS.plus}</button>` : ""}
+          </div>
+          ${scarFormHtml}
+          ${
+            (npc.scars || []).length === 0
+              ? `<p class="ec-npc-empty">Nenhuma cicatriz permanente registrada.</p>`
+              : `<div class="ec-npc-atk-list">
+                  ${(npc.scars || [])
+                    .map((sc) => `
+                      <div class="ec-npc-atk-card">
+                        <div class="ec-npc-atk-top">
+                          <div class="ec-npc-atk-info">
+                            <span class="ec-npc-scar-text">${escapeHtml(sc.description)}</span>
+                            ${sc.location || sc.source ? `<span class="ec-muted-text">${escapeHtml([sc.location, sc.kind, sc.source].filter(Boolean).join(" · "))}</span>` : ""}
+                          </div>
+                          ${
+                            isGM
+                              ? `<div class="ec-row-actions">
+                                  <button type="button" class="ec-icon-btn is-sm" data-act="npcEditScar" data-id="${escapeHtml(sc.id)}" title="Editar">${ICONS.edit}</button>
+                                  <button type="button" class="ec-icon-btn is-sm is-danger" data-act="npcDeleteScar" data-id="${escapeHtml(sc.id)}" title="Remover">${ICONS.trash}</button>
+                                </div>`
+                              : ""
+                          }
+                        </div>
+                      </div>
+                    `)
+                    .join("")}
+                </div>`
+          }
+        </section>`;
+    }
+
+    const body = `
+      <div class="ec-scroll-body ec-npc-v31-body" data-scroll-key="npc-body">
+        <header class="ec-npc-v31-hero" data-component-id="CMP-NPC-01">
+          <div class="ec-npc-v31-portrait" title="Retrato NPC">
+            ${ICONS.user}
+          </div>
+          <div class="ec-npc-v31-ident">
+            <h2 class="ec-npc-v31-name">${escapeHtml(npc.name)}</h2>
+            <div class="ec-npc-v31-sub">${escapeHtml(npc.creatureType)} · ${escapeHtml(categoryLabel)}${npc.size ? ` · ${escapeHtml(npc.size)}` : ""}</div>
+            ${
+              npc.limitedPreview
+                ? ""
+                : `<button type="button" class="ec-npc-v31-init" data-act="demoAction" data-msg="Iniciativa NPC '${escapeHtml(npc.name)}': 2d10 ${signed(npc.initiativeBonus)}">Iniciativa ${signed(npc.initiativeBonus)}</button>`
+            }
+          </div>
+          ${
+            isGM
+              ? `<button type="button" class="ec-icon-btn is-sm ${st.configOpen ? "is-active" : ""}" data-act="npcToggleConfig" title="Configurações do NPC (GM)">${ICONS.sliders}</button>`
+              : ""
+          }
+        </header>
+        ${gmConfigHtml}
+
+        ${
+          npc.limitedPreview
+            ? `<div class="ec-limited-banner"><span><strong>Permissão LIMITED:</strong> estatísticas, defesas, ataques e notas do GM ocultos para jogadores.</span></div>
+               <section class="ec-npc-tab-sec">
+                 <h3 class="ec-npc-sec-title">Descrição Pública</h3>
+                 <p class="ec-muted-text" style="margin:6px 0 0">${escapeHtml(npc.publicDescription || "")}</p>
+               </section>`
+            : `
+              <div class="ec-npc-v31-bars" data-component-id="CMP-NPC-02">
+                <div class="ec-npc-bar-block">
+                  <div class="ec-npc-bar-head">
+                    <span class="ec-npc-bar-label is-vitality">VITALIDADE</span>
+                    <div class="ec-npc-bar-ctrl">
+                      <button type="button" class="ec-npc-step" data-act="npcStepHp" data-delta="-1" ${npc.hpValue <= 0 ? "disabled" : ""} aria-label="Reduzir Vitalidade">−</button>
+                      <span class="ec-npc-bar-val">${npc.hpValue}/${npc.hpMax}</span>
+                      <button type="button" class="ec-npc-step" data-act="npcStepHp" data-delta="1" ${npc.hpValue >= npc.hpMax ? "disabled" : ""} aria-label="Aumentar Vitalidade">+</button>
+                    </div>
+                  </div>
+                  ${renderMicroSegments(npc.hpValue, npc.hpMax, "vitality", "npcSetHp", false)}
+                </div>
+
+                <div class="ec-npc-bar-block">
+                  <div class="ec-npc-bar-head">
+                    <div class="ec-tags-row">
+                      <span class="ec-npc-bar-label is-lucidity">LUCIDEZ</span>
+                      ${lucBadge}
+                    </div>
+                    <div class="ec-npc-bar-ctrl">
+                      <button type="button" class="ec-npc-step" data-act="npcStepLucidity" data-delta="-1" ${!isGM || luc.value <= 0 ? "disabled" : ""} aria-label="Reduzir Lucidez">−</button>
+                      <span class="ec-npc-bar-val">${luc.value}/${luc.max}</span>
+                      <button type="button" class="ec-npc-step" data-act="npcStepLucidity" data-delta="1" ${!isGM || luc.value >= luc.max ? "disabled" : ""} aria-label="Aumentar Lucidez">+</button>
+                    </div>
+                  </div>
+                  ${renderMicroSegments(luc.value, luc.max, "lucidity", "npcSetLucidity", !isGM)}
+                </div>
+              </div>
+
+              <div class="ec-npc-v31-metrics" data-component-id="CMP-NPC-03">
+                <div class="ec-npc-metric-card">
+                  <span class="ec-npc-metric-label">DEF FÍS</span>
+                  <span class="ec-npc-metric-val">${npc.defPhys}</span>
+                </div>
+                <div class="ec-npc-metric-card">
+                  <span class="ec-npc-metric-label">DEF MEN</span>
+                  <span class="ec-npc-metric-val">${npc.defMent}</span>
+                </div>
+                <div class="ec-npc-metric-card" title="Golpe Debilitante: ${npc.lrPhys * 2}">
+                  <span class="ec-npc-metric-label">LR FÍS</span>
+                  <span class="ec-npc-metric-val">${npc.lrPhys}</span>
+                  ${renderLrPills(subPills.physical)}
+                </div>
+                <div class="ec-npc-metric-card" title="Golpe Debilitante: ${npc.lrMent * 2}">
+                  <span class="ec-npc-metric-label">LR MEN</span>
+                  <span class="ec-npc-metric-val">${npc.lrMent}</span>
+                  ${renderLrPills(subPills.mental)}
+                </div>
+              </div>
+
+              <div class="ec-npc-v31-ops" data-component-id="CMP-NPC-04">
+                <button type="button" class="ec-npc-op-btn ${npc.resources.mainActionUsed ? "is-used" : "is-ready"}" data-act="npcToggleRes" data-res="mainActionUsed">
+                  ${L ? L.renderIcon("zap", { size: 14 }) : ICONS.bolt}
+                  <span>Ação</span>
+                </button>
+                <button type="button" class="ec-npc-op-btn ${npc.resources.movementUsed ? "is-used" : "is-ready"}" data-act="npcToggleRes" data-res="movementUsed">
+                  ${ICONS.footprints}
+                  <span>Movimento</span>
+                </button>
+                <button type="button" class="ec-npc-op-btn ${npc.resources.reactionUsed ? "is-used" : "is-ready"}" data-act="npcToggleRes" data-res="reactionUsed">
+                  ${ICONS.timer}
+                  <span>Reação</span>
+                </button>
+                <button type="button" class="ec-npc-op-btn is-guard ${guardCls}" data-act="npcToggleGuard" title="${escapeHtml(guardTitle)}">
+                  ${guardIcon}
+                  <span>${guardLabel}</span>
+                </button>
+                <button type="button" class="ec-npc-op-btn is-downed ${npc.downed ? "is-active-danger" : ""}" data-act="npcToggleDowned">
+                  ${ICONS.heartCrack}
+                  <span>Incapacitado</span>
+                </button>
+                <button type="button" class="ec-npc-op-btn is-ds" data-act="demoAction" data-msg="Death Save NPC '${escapeHtml(npc.name)}' enviado ao chat">
+                  ${L ? L.renderIcon("skull", { size: 14 }) : ICONS.heartPulse}
+                  <span>Death Save</span>
+                </button>
+              </div>
+
+              <div class="ec-npc-v31-sequelas" data-component-id="CMP-NPC-05">
+                <div class="ec-npc-sec-head">
+                  <span class="ec-npc-micro-heading">SEQUELAS</span>
+                  ${isGM ? `<button type="button" class="ec-icon-btn is-sm" data-act="npcOpenSequelaForm" title="Adicionar Sequela">${ICONS.plus}</button>` : ""}
+                </div>
+                ${
+                  (npc.sequelas || []).length === 0
+                    ? `<span class="ec-npc-empty-inline">Nenhuma sequela ativa.</span>`
+                    : `<div class="ec-npc-seq-chips">
+                        ${(npc.sequelas || [])
+                          .map((s) => {
+                            const isPhys = s.kind === "physical";
+                            const iconHtml = L ? L.renderElementIcon(isPhys ? "sequelaPhysical" : "sequelaMental", { size: 12 }) : "";
+                            return `<button type="button" class="ec-npc-seq-chip ${isPhys ? "is-physical" : "is-mental"} ${st.selectedSequelaId === s.id ? "is-selected" : ""}" data-act="npcSelectSequela" data-id="${escapeHtml(s.id)}" title="${escapeHtml(`${s.location || ""} (${s.category || ""}) · Clique para consultar/editar`)}">${iconHtml}<span>${escapeHtml(s.description)} · ${s.penalty ?? -2}</span></button>`;
+                          })
+                          .join("")}
+                      </div>`
+                }
+                ${sequelaFormHtml}
+                ${selectedSeqHtml}
+              </div>
+
+              <nav class="ec-npc-v31-tabs" role="tablist" aria-label="Abas do NPC">
+                ${[
+                  { id: "main", label: "Principal" },
+                  { id: "gifts", label: "Dons" },
+                  { id: "protections", label: "Proteções" },
+                  { id: "inventory", label: "Inventário" },
+                  { id: "description", label: "Descrição" }
+                ]
+                  .map((t) => `<button type="button" class="ec-npc-tab-btn ${activeTab === t.id ? "is-active" : ""}" data-act="npcSwitchTab" data-tab="${t.id}" role="tab" aria-selected="${activeTab === t.id}">${t.label}</button>`)
+                  .join("")}
+              </nav>
+
+              <div class="ec-npc-v31-tabbody">
+                ${tabHtml}
+              </div>
+            `
+        }
+      </div>
+    `;
+
+    return wrapWindow(themeId, `NPC / Criatura: ${npc.name}`, npc.code, body);
+  }
+
   function renderNpcSheet(npc, themeId, helpers) {
+    if (helpers.specMode === "v31") {
+      return renderNpcSheetV31(npc, themeId, helpers);
+    }
     const { ICONS, wrapWindow } = helpers;
     const hpUnits = Array.from({ length: npc.hpMax }, (_, i) => {
       const idx = i + 1;
@@ -1643,122 +2641,12 @@ window.ECHOES_LAB_VIEWS = (function () {
     `;
   }
 
-  // ---- PC ABA 6 (v3.1): SAÚDE (SEQUELAS & CICATRIZES, SEM MAPA CORPORAL) ----
-  function renderPcHealth(actor, ICONS, opts = {}) {
-    const L = window.ECHOES_LUCIDE;
-    const DATA = opts.DATA;
-    const sequelas = Array.isArray(actor.sequelas) ? actor.sequelas : [];
-    const scars = Array.isArray(actor.scars) ? actor.scars : [];
-
-    return `
-      <div class="ec-toolbar-row">
-        <span class="ec-muted-text">Registro dedicado de Sequelas ativas e Cicatrizes Permanentes (removidas do cabeçalho e da Biografia na v3.1).</span>
-      </div>
-
-      <section class="ec-panel" data-component-id="CMP-HLT-01">
-        <div class="ec-panel-head">
-          <h2 class="ec-panel-title ec-title-with-icon">
-            ${L ? L.renderElementIcon("health", { size: 15 }) : ICONS.heartPulse}
-            <span>Sequelas Ativas (${sequelas.length})</span>
-          </h2>
-          <button type="button" class="ec-btn ec-btn-primary ec-btn-xs" data-act="addSequela">${ICONS.plus}<span>Nova Sequela</span></button>
-        </div>
-        ${
-          sequelas.length === 0
-            ? `<p class="ec-muted-text" style="margin:0">Nenhuma sequela ativa registrada.</p>`
-            : `<ul class="ec-item-list">
-                ${sequelas
-                  .map((seq) => {
-                    const isMent = seq.kind === "mental";
-                    const seqIcon = L ? L.renderElementIcon(isMent ? "sequelaMental" : "sequelaPhysical", { size: 15 }) : ICONS.alert;
-                    return `
-                    <li class="ec-item-row ec-health-row" data-seq-row="${escapeHtml(seq.id)}">
-                      <div class="ec-health-icon" title="${isMent ? "Sequela Mental" : "Sequela Física"}">${seqIcon}</div>
-                      <div class="ec-item-main">
-                        <div class="ec-form-grid ec-cols-3">
-                          <label class="ec-field"><span>Categoria</span>
-                            <select class="ec-select" data-seq-id="${escapeHtml(seq.id)}" data-seq-field="kind">
-                              <option value="physical" ${seq.kind === "physical" ? "selected" : ""}>Física</option>
-                              <option value="mental" ${seq.kind === "mental" ? "selected" : ""}>Mental</option>
-                            </select>
-                          </label>
-                          <label class="ec-field"><span>Localização</span>
-                            <input class="ec-input" type="text" value="${escapeHtml(seq.location || "")}" data-seq-id="${escapeHtml(seq.id)}" data-seq-field="location" placeholder="Ex.: Ombro Esquerdo / Memória" />
-                          </label>
-                          <label class="ec-field"><span>Atributo Afetado</span>
-                            <select class="ec-select" data-seq-id="${escapeHtml(seq.id)}" data-seq-field="affectedAttribute">
-                              <option value="none" ${seq.affectedAttribute === "none" ? "selected" : ""}>Nenhum</option>
-                              ${(DATA?.ATTRIBUTES || []).map((at) => `<option value="${at.id}" ${seq.affectedAttribute === at.id ? "selected" : ""}>${escapeHtml(at.label)}</option>`).join("")}
-                            </select>
-                          </label>
-                        </div>
-                        <label class="ec-field" style="margin-top:6px"><span>Descrição</span>
-                          <input class="ec-input" type="text" value="${escapeHtml(seq.description || "")}" data-seq-id="${escapeHtml(seq.id)}" data-seq-field="description" placeholder="Descreva a sequela e seu contexto..." />
-                        </label>
-                      </div>
-                      <div class="ec-row-actions">
-                        <span class="ec-sequela-pen" title="Penalidade contextual">−2</span>
-                        <button type="button" class="ec-icon-btn is-sm is-good" data-act="recoverSequela" data-seq-id="${escapeHtml(seq.id)}" title="Recuperar sequela">${ICONS.bandage}</button>
-                        <button type="button" class="ec-icon-btn is-sm is-danger" data-act="deleteSequela" data-seq-id="${escapeHtml(seq.id)}" title="Remover sequela">${ICONS.trash}</button>
-                      </div>
-                    </li>`;
-                  })
-                  .join("")}
-              </ul>`
-        }
-      </section>
-
-      <section class="ec-panel" data-component-id="CMP-HLT-02">
-        <div class="ec-panel-head">
-          <h2 class="ec-panel-title ec-title-with-icon">
-            ${L ? L.renderElementIcon("scars", { size: 15 }) : ICONS.bandage}
-            <span>Cicatrizes Permanentes (${scars.length})</span>
-          </h2>
-          <button type="button" class="ec-btn ec-btn-xs" data-act="addScar">${ICONS.plus}<span>Nova Cicatriz</span></button>
-        </div>
-        ${
-          scars.length === 0
-            ? `<p class="ec-muted-text" style="margin:0">Nenhuma cicatriz permanente registrada.</p>`
-            : `<ul class="ec-item-list">
-                ${scars
-                  .map(
-                    (scar) => `
-                  <li class="ec-item-row ec-health-row" data-scar-row="${escapeHtml(scar.id)}">
-                    <div class="ec-health-icon" title="Cicatriz Permanente">${L ? L.renderElementIcon("scars", { size: 15 }) : ICONS.bandage}</div>
-                    <div class="ec-item-main">
-                      <div class="ec-form-grid ec-cols-3">
-                        <label class="ec-field"><span>Localização</span>
-                          <input class="ec-input" type="text" value="${escapeHtml(scar.location || "")}" data-scar-id="${escapeHtml(scar.id)}" data-scar-field="location" placeholder="Ex.: Antebraço Direito" />
-                        </label>
-                        <label class="ec-field"><span>Categoria</span>
-                          <input class="ec-input" type="text" value="${escapeHtml(scar.kind || "")}" data-scar-id="${escapeHtml(scar.id)}" data-scar-field="kind" placeholder="Ex.: Física / Cronal" />
-                        </label>
-                        <label class="ec-field"><span>Origem / Evento</span>
-                          <input class="ec-input" type="text" value="${escapeHtml(scar.source || "")}" data-scar-id="${escapeHtml(scar.id)}" data-scar-field="source" placeholder="Ex.: Whitechapel, 2024" />
-                        </label>
-                      </div>
-                      <label class="ec-field" style="margin-top:6px"><span>Descrição</span>
-                        <input class="ec-input" type="text" value="${escapeHtml(scar.description || "")}" data-scar-id="${escapeHtml(scar.id)}" data-scar-field="description" placeholder="Descreva a marca permanente..." />
-                      </label>
-                    </div>
-                    <div class="ec-row-actions">
-                      <button type="button" class="ec-icon-btn is-sm is-danger" data-act="deleteScar" data-scar-id="${escapeHtml(scar.id)}" title="Remover cicatriz">${ICONS.trash}</button>
-                    </div>
-                  </li>`
-                  )
-                  .join("")}
-              </ul>`
-        }
-      </section>
-    `;
-  }
-
   return {
+    resolveWeaponAmmoView,
     renderPcBio,
     renderPcGifts,
     renderPcInventory,
     renderPcProtections,
-    renderPcHealth,
     renderNpcSheet,
     renderManifestationSheet,
     renderChatLog,

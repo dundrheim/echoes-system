@@ -3342,52 +3342,235 @@
 .ec-lr-pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 6px;
-  margin-top: 2px;
-}
-
-.ec-combat-strip.is-v31 {
-  grid-template-columns: 1fr;
   gap: 6px;
+  align-items: center;
 }
 
-.ec-combat-strip.is-v31 .ec-metrics-grid {
-  grid-template-columns: minmax(0, 0.65fr) minmax(0, 0.65fr) minmax(0, 1.35fr) minmax(0, 1.35fr);
+.ec-header.is-v31 {
+  gap: 8px;
 }
 
-.ec-combat-strip.is-v31 .ec-metric {
-  justify-content: flex-start;
-  gap: 4px;
+.ec-header.is-v31 .ec-action-bar {
+  padding-top: 6px;
+  border-top: 1px solid var(--s-line);
 }
 
-.ec-combat-strip.is-v31 .ec-metric-head {
+.ec-v31-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 8px;
+  align-items: stretch;
+  font-variant-numeric: tabular-nums;
+}
+
+.ec-profile-card {
+  grid-column: span 6;
+  background: var(--s-raised);
+  border: 1px solid var(--s-line);
+  border-radius: var(--s-radius-md);
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ec-profile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 16px;
+}
+
+.ec-profile-title {
+  font-family: var(--s-font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--s-muted);
+}
+
+.ec-profile-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  align-items: center;
+}
+
+.ec-profile-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ec-profile-stat.is-divider {
+  border-left: 1px solid var(--s-line);
+  padding-left: 12px;
+}
+
+.ec-profile-stat.is-crit {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.ec-profile-stat-label {
+  font-size: 11px;
+  color: var(--s-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ec-profile-stat-val {
+  font-family: var(--s-font-mono);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--s-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.ec-profile-stat-val.is-lr {
+  font-weight: 700;
+}
+
+.ec-profile-stat-val.is-crit {
+  color: var(--s-accent-bright);
+  font-weight: 700;
+}
+
+.ec-profile-pills {
+  padding-top: 8px;
+  border-top: 1px solid var(--s-line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  min-height: 33px;
+}
+
+.ec-resource-card {
+  grid-column: span 6;
+  background: var(--s-raised);
+  border: 1px solid var(--s-line);
+  border-radius: var(--s-radius-md);
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ec-resource-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+}
+
+.ec-resource-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--s-text);
+  white-space: nowrap;
+}
+
+.ec-resource-card .ec-badge {
+  white-space: nowrap;
+}
+
+.ec-resource-segments {
+  display: grid;
+  gap: 3px;
+  align-items: center;
+  height: 6px;
+}
+
+.ec-res-seg {
+  appearance: none;
+  width: 100%;
+  height: 6px;
   min-height: 0;
+  padding: 0;
+  border-radius: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+  transition: transform 110ms var(--s-ease), border-color 140ms var(--s-ease), background-color 140ms var(--s-ease);
+}
+
+.ec-res-seg:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.ec-res-seg:disabled {
+  cursor: default;
+}
+
+.ec-res-seg.is-vitality.is-filled {
+  background: var(--s-accent-bright);
+  border-color: var(--s-accent-bright);
+}
+
+.ec-res-seg.is-lucidity.is-filled {
+  background: #9f78d6;
+  border-color: #BD93DF;
+}
+
+.ec-res-seg.is-empty {
+  opacity: 0.7;
+}
+
+.ec-resource-card .ec-hp-compact-bar {
+  height: 6px;
+}
+
+.ec-ops-cell {
+  grid-column: span 4;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+}
+
+.ec-ops-cell .ec-guard-btn,
+.ec-ops-cell .ec-status-menu,
+.ec-ops-cell .ec-status-btn,
+.ec-ops-cell .ec-ds-btn {
+  width: 100%;
+  height: 34px;
+  min-height: 34px;
 }
 
 .ec-tabs.is-v31 {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 .ec-tabs.is-v31 .ec-tab-btn {
-  padding: 0 6px;
-  gap: 5px;
-  font-size: 12px;
+  padding: 0 8px;
+  gap: 6px;
+  font-size: 12.5px;
   white-space: nowrap;
 }
 
 .ec-lr-pill {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 6px;
+  gap: 5px;
+  height: 24px;
+  padding: 0 7px;
   border-radius: 4px;
   background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.09);
   font-family: var(--s-font-mono);
   font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  line-height: 1.25;
+  line-height: 1;
   color: var(--pill-color, var(--s-text));
   cursor: help;
 }
@@ -3395,54 +3578,6 @@
 .ec-lr-pill.is-immune {
   border-color: rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.06);
-}
-
-.ec-vitality-grid.is-v31 {
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr) auto auto;
-}
-
-.ec-luc-panel .ec-hp-head {
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.ec-luc-panel .ec-badge {
-  white-space: nowrap;
-}
-
-.ec-luc-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px 10px;
-  border-radius: var(--s-radius-sm);
-  background: var(--s-surface);
-  border: 1px solid var(--s-line);
-  min-width: 0;
-}
-
-.ec-luc-unit {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 20px;
-  padding: 0;
-  border-radius: 4px;
-  border: 1px solid var(--s-line);
-  background: var(--s-raised);
-  color: var(--s-muted);
-  cursor: pointer;
-}
-
-.ec-luc-unit.is-filled {
-  color: #BD93DF;
-  border-color: rgba(189, 147, 223, 0.45);
-  background: rgba(189, 147, 223, 0.12);
-}
-
-.ec-luc-unit:disabled {
-  cursor: default;
 }
 
 .ec-guard-btn.is-unbreakable {
@@ -3511,12 +3646,30 @@
 }
 
 @container lab-sheet (max-width: 720px) {
-  .ec-combat-strip.is-v31 .ec-metrics-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .ec-profile-card,
+  .ec-resource-card {
+    padding: 8px 10px;
   }
 
-  .ec-vitality-grid.is-v31 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .ec-profile-stat.is-divider {
+    padding-left: 8px;
+  }
+
+  .ec-tabs.is-v31 .ec-tab-btn {
+    padding: 0 4px;
+    gap: 4px;
+    font-size: 11.5px;
+  }
+}
+
+@container lab-sheet (max-width: 600px) {
+  .ec-profile-card,
+  .ec-resource-card {
+    grid-column: span 12;
+  }
+
+  .ec-ops-cell {
+    grid-column: span 12;
   }
 
   .ec-tabs.is-v31 {
@@ -3524,18 +3677,966 @@
   }
 }
 
-.ec-window[data-density="compact"] .ec-vitality-grid.is-v31,
-.ec-window[style*="width:680px"] .ec-vitality-grid.is-v31,
-.ec-window[style*="width:620px"] .ec-vitality-grid.is-v31 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.ec-window[style*="width:680px"] .ec-profile-card,
+.ec-window[style*="width:680px"] .ec-resource-card {
+  padding: 8px 10px;
 }
 
-.ec-window[style*="width:680px"] .ec-combat-strip.is-v31 .ec-metrics-grid,
-.ec-window[style*="width:620px"] .ec-combat-strip.is-v31 .ec-metrics-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.ec-window[style*="width:680px"] .ec-profile-stat.is-divider {
+  padding-left: 8px;
 }
 
-.ec-window[style*="width:680px"] .ec-tabs.is-v31,
-.ec-window[style*="width:620px"] .ec-tabs.is-v31 {
+.ec-window[style*="width:680px"] .ec-tabs.is-v31 .ec-tab-btn {
+  padding: 0 3px;
+  gap: 3px;
+  font-size: 10.5px;
+}
+
+/* ---- Botão Tática integrado com Vantagem Tática (Popover) ---- */
+.ec-tactical-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.ec-tactical-trigger.is-open {
+  border-color: var(--s-accent-bright);
+  background: var(--s-raised);
+}
+
+.ec-tactical-trigger.has-bonus {
+  border-color: rgba(89, 179, 128, 0.55);
+}
+
+.ec-tac-btn-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: var(--s-good-soft);
+  border: 1px solid rgba(89, 179, 128, 0.45);
+  color: var(--s-good);
+  font-family: var(--s-font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.ec-tac-btn-dot.is-used {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--s-warn);
+  flex-shrink: 0;
+}
+
+.ec-tactical-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 316px;
+  max-width: min(316px, calc(100vw - 32px));
+  z-index: 80;
+  padding: 10px 12px;
+  border-radius: var(--s-radius-md);
+  background: var(--s-surface);
+  border: 1px solid var(--s-line-strong);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.62);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ec-tac-pop-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--s-line);
+}
+
+.ec-tac-pop-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--s-text);
+  line-height: 1.2;
+}
+
+.ec-tac-pop-meta {
+  font-family: var(--s-font-mono);
+  font-size: 10px;
+  color: var(--s-muted);
+  margin-top: 2px;
+}
+
+.ec-tac-pop-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ec-tac-pop-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px solid var(--s-line);
+}
+
+/* ---- Faixa Horizontal de Competências Passivas (12 cols) ---- */
+.ec-passive-strip {
+  grid-column: span 12;
+  background: var(--s-raised);
+  border: 1px solid var(--s-line);
+  border-radius: var(--s-radius-md);
+  padding: 6px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.ec-passive-strip-label {
+  font-family: var(--s-font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--s-muted);
+  flex-shrink: 0;
+}
+
+.ec-passive-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ec-passive-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--s-line);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  cursor: help;
+}
+
+.ec-passive-chip-name {
+  color: var(--s-secondary);
+  font-weight: 500;
+}
+
+.ec-passive-chip-val {
+  font-family: var(--s-font-mono);
+  font-weight: 700;
+  color: var(--s-text);
+}
+
+.ec-passive-chip-tier {
+  font-family: var(--s-font-mono);
+  font-size: 10.5px;
+  color: var(--s-muted);
+  padding-left: 5px;
+  border-left: 1px solid var(--s-line);
+}
+
+.ec-passive-chip.is-extra {
+  border-color: rgba(231, 207, 113, 0.45);
+}
+
+.ec-passive-chip.is-extra .ec-passive-chip-tier {
+  color: #E7CF71;
+}
+
+/* ---- Arsenal v3.1: Microbarra de Capacidade & Recarga ---- */
+.ec-item-row.has-ammo {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.ec-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ec-ammo-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.ec-ammo-track {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--ammo-max, 1), minmax(0, 1fr));
+  gap: 3px;
+  align-items: center;
+}
+
+.ec-ammo-seg {
+  display: block;
+  width: 100%;
+  height: 3px;
+  border-radius: 1px;
+  background: #383B42;
+  transition: background-color 140ms var(--s-ease);
+}
+
+.ec-ammo-seg.is-loaded {
+  background: #E5C45C;
+}
+
+.ec-ammo-count {
+  flex-shrink: 0;
+  font-family: var(--s-font-mono);
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: #C7B374;
+  min-width: 24px;
+  text-align: right;
+}
+
+.ec-ammo-count.is-empty {
+  color: #D46A76;
+}
+
+.ec-btn-tip-wrap {
+  display: inline-flex;
+  align-items: center;
+}
+
+.ec-icon-btn:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.ec-ammo-reload-btn:not(:disabled):hover {
+  color: #E5C45C;
+  border-color: rgba(229, 196, 92, 0.45);
+}
+
+@media (max-width: 720px) {
+  .ec-item-top {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .ec-item-top .ec-row-actions {
+    margin-left: auto;
+  }
+}
+
+/* ==========================================================================
+   FICHA NPC v3.1 — REDESIGN COMPACTO & UNSLOP (EXCLUSIVO NPC)
+   ========================================================================== */
+.ec-npc-v31-body {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ec-npc-v31-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ec-npc-v31-portrait {
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--s-secondary);
+  flex-shrink: 0;
+}
+
+.ec-npc-v31-portrait svg {
+  width: 22px;
+  height: 22px;
+}
+
+.ec-npc-v31-ident {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ec-npc-v31-name {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--s-text);
+  letter-spacing: -0.01em;
+}
+
+.ec-npc-v31-sub {
+  font-size: 12px;
+  color: var(--s-secondary);
+}
+
+.ec-npc-v31-init {
+  align-self: flex-start;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: var(--s-muted);
+  font-family: var(--s-font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: color 120ms var(--s-ease);
+}
+
+.ec-npc-v31-init:hover {
+  color: var(--s-text);
+}
+
+.ec-npc-v31-drawer,
+.ec-npc-v31-subform {
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.ec-npc-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+/* Microbarras VIT & LUC (3px) */
+.ec-npc-v31-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ec-npc-bar-block {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ec-npc-bar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ec-npc-bar-label {
+  font-family: var(--s-font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.ec-npc-bar-label.is-vitality {
+  color: #d97a83;
+}
+
+.ec-npc-bar-label.is-lucidity {
+  color: #b487dc;
+}
+
+.ec-npc-bar-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ec-npc-bar-val {
+  font-family: var(--s-font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--s-text);
+  min-width: 32px;
+  text-align: center;
+}
+
+.ec-npc-step {
+  appearance: none;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: var(--s-secondary);
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 120ms var(--s-ease), color 120ms var(--s-ease);
+}
+
+.ec-npc-step:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--s-text);
+}
+
+.ec-npc-step:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.ec-npc-microbar {
+  display: grid;
+  gap: 2px;
+  height: 3px;
+  width: 100%;
+}
+
+.ec-npc-microseg {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  height: 3px;
+  min-height: 0;
+  border-radius: 1.5px;
+  cursor: pointer;
+  transition: opacity 120ms var(--s-ease), background-color 120ms var(--s-ease);
+}
+
+.ec-npc-microseg:disabled {
+  cursor: default;
+}
+
+.ec-npc-microseg.is-vitality.is-filled {
+  background: #d96874;
+}
+
+.ec-npc-microseg.is-lucidity.is-filled {
+  background: #b487dc;
+}
+
+.ec-npc-microseg.is-empty {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* Defesas & Limiares (4 cards) */
+.ec-npc-v31-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ec-npc-metric-card {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 8px;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ec-npc-metric-label {
+  font-family: var(--s-font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--s-muted);
+  letter-spacing: 0.04em;
+}
+
+.ec-npc-metric-val {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--s-text);
+}
+
+.ec-npc-lr-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.ec-lr-pill.is-compact {
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  gap: 3px;
+}
+
+/* Painel Operacional (2x3) */
+.ec-npc-v31-ops {
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+  padding: 8px;
+  display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ec-npc-op-btn {
+  appearance: none;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  height: 46px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: var(--s-text);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms var(--s-ease), border-color 120ms var(--s-ease), opacity 120ms var(--s-ease);
+}
+
+.ec-npc-op-btn:hover {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.ec-npc-op-btn.is-ready svg {
+  color: #7cc892;
+}
+
+.ec-npc-op-btn.is-used {
+  background: rgba(255, 255, 255, 0.015);
+  color: var(--s-muted);
+  opacity: 0.58;
+}
+
+.ec-npc-op-btn.is-guard.is-high {
+  border-color: rgba(124, 200, 146, 0.25);
+}
+
+.ec-npc-op-btn.is-guard.is-open {
+  color: var(--s-muted);
+  opacity: 0.72;
+}
+
+.ec-npc-op-btn.is-guard.is-unbreakable {
+  border-color: rgba(231, 207, 113, 0.45);
+  background: rgba(231, 207, 113, 0.09);
+  color: #E7CF71;
+}
+
+.ec-npc-op-btn.is-downed,
+.ec-npc-op-btn.is-ds {
+  color: var(--s-muted);
+}
+
+.ec-npc-op-btn.is-downed.is-active-danger {
+  border-color: rgba(217, 104, 116, 0.45);
+  background: rgba(217, 104, 116, 0.12);
+  color: #e68a93;
+}
+
+/* Sequelas compactas */
+.ec-npc-v31-sequelas {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ec-npc-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ec-npc-micro-heading {
+  font-family: var(--s-font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--s-muted);
+  letter-spacing: 0.04em;
+}
+
+.ec-npc-sec-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--s-text);
+}
+
+.ec-npc-seq-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ec-npc-seq-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: border-color 120ms var(--s-ease), background-color 120ms var(--s-ease);
+}
+
+.ec-npc-seq-chip.is-physical {
+  background: rgba(217, 104, 116, 0.12);
+  border-color: rgba(217, 104, 116, 0.25);
+  color: #e09199;
+}
+
+.ec-npc-seq-chip.is-mental {
+  background: rgba(180, 135, 220, 0.12);
+  border-color: rgba(180, 135, 220, 0.25);
+  color: #c7a6e8;
+}
+
+.ec-npc-seq-chip.is-selected {
+  border-color: rgba(255, 255, 255, 0.42);
+}
+
+.ec-npc-empty-inline,
+.ec-npc-empty {
+  font-size: 12px;
+  color: var(--s-muted);
+  margin: 0;
+}
+
+/* Abas NPC v3.1 */
+.ec-npc-v31-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 8px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.ec-npc-tab-btn {
+  appearance: none;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--s-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 120ms var(--s-ease), background-color 120ms var(--s-ease);
+}
+
+.ec-npc-tab-btn:hover {
+  color: var(--s-text);
+}
+
+.ec-npc-tab-btn.is-active {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.09);
+  color: var(--s-text);
+}
+
+.ec-npc-v31-tabbody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ec-npc-tab-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Ataques & Cards compactos */
+.ec-npc-atk-list,
+.ec-npc-gifts-stack,
+.ec-npc-cap-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ec-npc-atk-card,
+.ec-npc-gift-card {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.ec-npc-atk-card.is-inactive,
+.ec-npc-gift-card.is-inactive,
+.ec-npc-man-row.is-inactive {
+  opacity: 0.55;
+}
+
+.ec-npc-atk-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ec-npc-atk-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.ec-npc-atk-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--s-text);
+}
+
+.ec-npc-atk-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--s-secondary);
+}
+
+.ec-mono-val {
+  font-family: var(--s-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.ec-npc-atk-let {
+  font-family: var(--s-font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--s-muted);
+}
+
+.ec-npc-dmg-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.ec-npc-atk-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ec-npc-roll-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 6px;
+  padding: 4px 8px;
+  color: var(--s-text);
+  font-family: var(--s-font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 120ms var(--s-ease), border-color 120ms var(--s-ease);
+}
+
+.ec-npc-roll-pill:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.ec-npc-roll-pill:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.ec-npc-cap-row,
+.ec-npc-check-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+/* Dons NPC */
+.ec-npc-gift-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ec-npc-gift-title-btn {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--s-text);
+  cursor: pointer;
+}
+
+.ec-npc-gift-body {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ec-npc-man-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.ec-npc-man-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--s-secondary);
+}
+
+.ec-npc-inline-add {
+  appearance: none;
+  align-self: flex-start;
+  background: transparent;
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  border-radius: 5px;
+  padding: 3px 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--s-muted);
+  cursor: pointer;
+  margin-top: 2px;
+}
+
+.ec-npc-inline-add:hover {
+  color: var(--s-text);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+/* Proteções NPC */
+.ec-npc-aff-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.ec-npc-aff-val {
+  font-family: var(--s-font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 0 4px;
+}
+
+.ec-npc-aff-val.is-prot { color: #7cc892; }
+.ec-npc-aff-val.is-vuln { color: #d96874; }
+.ec-npc-aff-val.is-imm { color: #87C6EF; }
+
+/* Descrição & Cicatrizes */
+.ec-npc-desc-area {
+  width: 100%;
+  resize: vertical;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.ec-npc-divider {
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  margin: 6px 0;
+}
+
+.ec-npc-scar-text {
+  font-size: 12.5px;
+  color: var(--s-secondary);
+}
+
+@container (max-width: 560px) {
+  .ec-npc-v31-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ec-npc-v31-ops {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ec-npc-v31-tabs {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 560px) {
+  .ec-npc-v31-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ec-npc-v31-ops {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ec-npc-v31-tabs {
+    flex-wrap: wrap;
+  }
 }

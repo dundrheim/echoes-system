@@ -38,10 +38,14 @@
     copy: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
     edit: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>',
     box: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>',
-    lock: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>'
+    lock: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+    footprints: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"/><path d="M16 17h4"/><path d="M4 13h4"/></svg>',
+    timer: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/></svg>',
+    heartCrack: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="m12 13-1-1 2-2-3-3 2-2"/></svg>'
   };
 
   // Estado central (Padrão aprovado: Tactical Intelligence + Radar no Topo + Densidade Padrão)
+  const ammoOpLocks = new Set();
   const state = {
     surface: "pc", // pc | npc | manifestation | chat | duel | tactical | dialogs
     view: "single", // single | compare | gallery
@@ -51,13 +55,24 @@
     theme: "tactical", // tactical (aprovada) | current | archive | modern
     lastProposalTheme: "tactical",
     scenarioId: "v31_overlapping_protections",
+    npcScenarioId: "npc_figurante",
     layout: "radar-top", // radar-top (aprovado) | default | compact-header
     density: "default", // compact | default (aprovada) | comfortable
     customAccent: null,
-    winWidth: 960,
+    winWidth: 1090,
     winHeight: 780,
-    activeTab: "stats", // bio | stats | gifts | inventory | protections | health
+    activeTab: "stats", // bio | stats | gifts | inventory | protections
+    npcActiveTab: "main", // main | gifts | protections | inventory | description
+    npcConfigOpen: false,
+    npcSelectedSequelaId: null,
+    npcSequelaForm: { open: false, editingId: null, kind: "physical", location: "", category: "Fratura", description: "", penalty: -2 },
+    npcScarForm: { open: false, editingId: null, location: "", kind: "Física", description: "", source: "" },
+    npcGiftForm: { open: false, editingId: null, name: "", degree: 2, origin: "Inato", concept: "" },
+    npcManForm: { open: false, editingId: null, giftId: null, name: "", activation: "passive", pmCost: 2, description: "", grantsUnbreakableGuard: false },
+    npcAttackForm: { open: false, name: "", bonus: 4, damage: "2d6+1", lethality: 4, range: "Imediata", nature: "physical", damageTags: ["CO"] },
+    npcItemForm: { open: false, kind: "gear", name: "", category: "Equipamento", qty: 1, note: "" },
     activeModal: null, // null | roll | attack | tacticalAnalysis | picker
+    tacticalPopoverOpen: false,
     inspectorActive: false,
     inspectedComponentId: null,
     affinityForm: {
@@ -72,6 +87,7 @@
       damageTags: ["BA"]
     },
     scenarios: DATA.createScenarios(),
+    npcScenarios: DATA.createNpcScenarios(),
     phase2: DATA.createPhase2State()
   };
 
@@ -140,6 +156,83 @@
     return sc[state.agentKey === "actor" ? "ally" : "actor"] || sc.ally;
   }
 
+  function getNpc() {
+    return state.npcScenarios[state.npcScenarioId] || state.npcScenarios.npc_figurante;
+  }
+
+  function collectNpcEffectiveAffinities(npc) {
+    const list = [];
+    const seenIds = new Set();
+    const pushUnique = (af) => {
+      if (!af || seenIds.has(af.id)) return;
+      seenIds.add(af.id);
+      list.push(af);
+    };
+
+    // 1. Equipamentos equipados no Inventário
+    for (const armor of npc?.inventory?.armors || []) {
+      if (armor?.equipped === false || !armor.grantsAffinity) continue;
+      pushUnique({
+        ...armor.grantsAffinity,
+        sourceType: "equip",
+        sourceName: armor.name,
+        active: armor.grantsAffinity.active !== false
+      });
+    }
+    for (const gear of npc?.inventory?.gears || []) {
+      if (gear?.equipped === false || !gear.grantsAffinity) continue;
+      pushUnique({
+        ...gear.grantsAffinity,
+        sourceType: "equip",
+        sourceName: gear.name,
+        active: gear.grantsAffinity.active !== false
+      });
+    }
+
+    // 2. Dons e Manifestações ativos
+    for (const gift of npc?.gifts || []) {
+      if (gift?.active === false) continue;
+      for (const man of gift?.manifestations || []) {
+        if (man?.active === false || !man.grantsAffinity) continue;
+        pushUnique({
+          ...man.grantsAffinity,
+          sourceType: "man",
+          sourceName: `${gift.name} · ${man.name}`,
+          active: true
+        });
+      }
+    }
+    for (const man of npc?.independentManifestations || []) {
+      if (man?.active === false || !man.grantsAffinity) continue;
+      pushUnique({
+        ...man.grantsAffinity,
+        sourceType: "man",
+        sourceName: man.name,
+        active: true
+      });
+    }
+
+    // 3. Concessões manuais / traços
+    for (const af of npc?.defensiveAffinities || []) {
+      pushUnique({ ...af, sourceType: af.sourceType || "manual" });
+    }
+    return list;
+  }
+
+  function isNpcUnbreakableGuard(npc) {
+    if (npc?.unbreakableGuard) return true;
+    for (const gift of npc?.gifts || []) {
+      if (gift?.active === false) continue;
+      for (const man of gift?.manifestations || []) {
+        if (man?.active !== false && man?.grantsUnbreakableGuard) return true;
+      }
+    }
+    for (const man of npc?.independentManifestations || []) {
+      if (man?.active !== false && man?.grantsUnbreakableGuard) return true;
+    }
+    return false;
+  }
+
   function classifyPassive(val) {
     const found = DATA.PASSIVE_SCALE.find((s) => val >= s.min && val <= s.max) || DATA.PASSIVE_SCALE[0];
     return { label: found.label, isExtra: val >= 11 };
@@ -202,6 +295,7 @@
       : a.reflexes + (actor.skills.perception || 0) + (b.initBonusExtra || 0);
 
     const lvl = Math.max(1, Math.min(10, actor.level));
+    const lucMaxNatural = 2 + lvl + Math.max(0, Math.trunc(Number(a.spirit) || 0));
     const budgetTable = isProposal ? DATA.LEVEL_BUDGETS : DATA.LEVEL_BUDGETS_V2;
     const budget = budgetTable[lvl] || budgetTable[1];
     const spentAttr = Object.values(a).reduce((sum, v) => sum + v, 0);
@@ -226,6 +320,7 @@
     return {
       rf, rm, defPhys, defMent, lrPhys, debilPhys: lrPhys * 2, lrMent, debilMent: lrMent * 2,
       hpMax, hpVal, hpPct: Math.round((hpVal / hpMax) * 100), showHpUnits: hpMax <= 10,
+      lucMaxNatural,
       initBonus, budget, spentAttr, spentSkill,
       remainingAttr: budget.attr - spentAttr,
       remainingSkill: budget.skill - spentSkill,
@@ -396,7 +491,7 @@
     const isLimited = Boolean(actor.limitedPreview);
     const effectiveTab = isLimited
       ? "bio"
-      : (!isV31 && (state.activeTab === "protections" || state.activeTab === "health"))
+      : (!isV31 && state.activeTab === "protections")
       ? "stats"
       : state.activeTab;
     const actorStatus = actor.status || (actor.deathSaves.dead ? "dead" : actor.downed ? "incapacitated" : "active");
@@ -451,15 +546,13 @@
     // Conteúdo da aba ativa (todas as 4 abas reais na Fase 2!)
     let tabBodyHtml = "";
     if (effectiveTab === "bio") {
-      tabBodyHtml = VIEWS.renderPcBio(actor, ICONS, { isV31 });
+      tabBodyHtml = VIEWS.renderPcBio(actor, ICONS, { isV31, DATA });
     } else if (effectiveTab === "gifts") {
       tabBodyHtml = VIEWS.renderPcGifts(actor, ICONS, { isProposal, isGM, DATA });
     } else if (effectiveTab === "inventory") {
       tabBodyHtml = VIEWS.renderPcInventory(actor, ICONS, { isV31 });
     } else if (effectiveTab === "protections" && isV31) {
       tabBodyHtml = VIEWS.renderPcProtections(actor, ICONS, { isGM, DATA, affinityForm: state.affinityForm });
-    } else if (effectiveTab === "health" && isV31) {
-      tabBodyHtml = VIEWS.renderPcHealth(actor, ICONS, { DATA });
     } else {
       const overAttr = d.spentAttr > d.budget.attr;
       const overSkill = d.spentSkill > d.budget.skill;
@@ -468,7 +561,7 @@
       const skillCap = isProposal ? d.budget.maxSkill : 5;
       const scaleTooltip = DATA.PASSIVE_SCALE.map((s) => `${s.range}: ${s.label}`).join(" · ");
 
-      const passiveHtml = isProposal
+      const passiveHtml = (isProposal && !isV31)
         ? `
           <section class="ec-panel" data-component-id="CMP-STS-05">
             <div class="ec-panel-head">
@@ -492,7 +585,7 @@
         : "";
 
       const vt = Number(actor.tacticalAdvantage) || 0;
-      const tacAdvHtml = isProposal
+      const tacAdvHtml = (isProposal && !isV31)
         ? `
           <section class="ec-panel" data-component-id="CMP-STS-06">
             <div class="ec-panel-head">
@@ -637,10 +730,7 @@
           { id: "gifts", label: "Dons", icon: ICONS.sparkles },
           { id: "inventory", label: "Inventário", icon: ICONS.briefcase },
           ...(isV31
-            ? [
-                { id: "protections", label: "Proteções", icon: L ? L.renderElementIcon("protections", { size: 14 }) : ICONS.shield },
-                { id: "health", label: "Saúde", icon: L ? L.renderElementIcon("health", { size: 14 }) : ICONS.heartPulse }
-              ]
+            ? [{ id: "protections", label: "Proteções", icon: L ? L.renderElementIcon("protections", { size: 14 }) : ICONS.shield }]
             : [])
         ];
 
@@ -657,8 +747,61 @@
         </div>`
       : "";
 
+    const headerScaleTooltip = DATA.PASSIVE_SCALE.map((s) => `${s.range}: ${s.label}`).join(" · ");
+    const headerVt = Number(actor.tacticalAdvantage) || 0;
+    const tacticalButtonHtml = isV31
+      ? `<div class="ec-tactical-wrap">
+          <button type="button" class="ec-btn ec-tactical-trigger ${state.tacticalPopoverOpen ? "is-open" : ""} ${headerVt > 0 ? "has-bonus" : ""}" data-act="toggleTacticalPopover" aria-expanded="${state.tacticalPopoverOpen}" title="Vantagem Tática (Recurso Tático · 1 PD)">
+            ${ICONS.tactical}
+            <span>Tática</span>
+            ${
+              headerVt > 0
+                ? `<span class="ec-tac-btn-badge">+${headerVt}</span>`
+                : actor.tacticalAnalysisUsedThisTurn
+                ? `<span class="ec-tac-btn-dot is-used" title="Análise já usada neste turno"></span>`
+                : ""
+            }
+          </button>
+          ${
+            state.tacticalPopoverOpen
+              ? `<div class="ec-tactical-popover" data-component-id="CMP-STS-06" role="dialog" aria-label="Vantagem Tática">
+                  <div class="ec-tac-pop-head">
+                    <div>
+                      <div class="ec-tac-pop-title">Vantagem Tática</div>
+                      <div class="ec-tac-pop-meta">Recurso Tático · 1 PD · Ação Livre · 1/turno</div>
+                    </div>
+                    <button type="button" class="ec-icon-btn is-sm" data-act="closeTacticalPopover" aria-label="Fechar">✕</button>
+                  </div>
+                  <div class="ec-tac-pop-body">
+                    <div class="ec-tac-adv-status">
+                      <span class="ec-tac-adv-val ${headerVt > 0 ? "is-active" : ""}" data-testid="tac-adv-val">${headerVt > 0 ? `+${headerVt}` : "0"}</span>
+                      <span class="ec-item-meta">${headerVt > 0 ? "Bônus pronto para uso (até fim da cena)" : actor.tacticalAnalysisUsedThisTurn ? "Análise já usada neste turno" : "Sem vantagem ativa"}</span>
+                    </div>
+                    ${
+                      isGM
+                        ? `<div class="ec-stepper" title="Ajuste manual do GM (0–3)">
+                            <button type="button" class="ec-step-btn" data-act="stepTacticalAdv" data-delta="-1" ${headerVt <= 0 ? "disabled" : ""} aria-label="Reduzir Vantagem">−</button>
+                            <button type="button" class="ec-step-btn" data-act="stepTacticalAdv" data-delta="1" ${headerVt >= 3 ? "disabled" : ""} aria-label="Aumentar Vantagem">+</button>
+                          </div>`
+                        : `<div class="ec-stepper" title="Ajuste manual exclusivo do GM">
+                            <button type="button" class="ec-step-btn" disabled aria-label="Reduzir Vantagem">−</button>
+                            <button type="button" class="ec-step-btn" disabled aria-label="Aumentar Vantagem">+</button>
+                          </div>`
+                    }
+                  </div>
+                  <div class="ec-tac-pop-actions">
+                    <button type="button" class="ec-btn ec-btn-xs ec-btn-primary" data-act="openModal" data-dlg="tacticalAnalysis">${ICONS.crosshair}<span>Analisar (1 PD)</span></button>
+                    ${actor.tacticalAnalysisUsedThisTurn ? `<button type="button" class="ec-btn ec-btn-xs" data-act="resetTacticalTurn" title="Simular início de novo turno">Novo Turno</button>` : ""}
+                    <button type="button" class="ec-btn ec-btn-xs ec-btn-ghost" data-act="clearTacticalAdv" ${headerVt <= 0 ? "disabled" : ""} title="Remover vantagem / fim de cena">Remover</button>
+                  </div>
+                </div>`
+              : ""
+          }
+        </div>`
+      : `<button type="button" class="ec-btn" data-act="openSurface" data-surface="tactical">${ICONS.tactical}<span>Tática</span></button>`;
+
     const body = `
-      <header class="ec-header">
+      <header class="ec-header ${isV31 ? "is-v31" : ""}">
         <div class="ec-header-top">
           <div class="ec-portrait" data-component-id="CMP-HDR-01" data-act="demoAction" data-msg="Seletor de retrato (FilePicker v14)" title="Clique para alterar retrato">
             ${renderPortraitSvg(actor, themeId)}
@@ -696,7 +839,7 @@
                     </div>
                     <div class="ec-quick-actions">
                       <button type="button" class="ec-btn" data-act="openModal" data-dlg="roll">${ICONS.dice}<span>Rolagem Rápida</span></button>
-                      <button type="button" class="ec-btn" data-act="openSurface" data-surface="tactical">${ICONS.tactical}<span>Tática</span></button>
+                      ${tacticalButtonHtml}
                       <button type="button" class="ec-btn" data-act="openSurface" data-surface="duel">${ICONS.swords}<span>Duelo</span></button>
                       <div class="ec-init-group" title="${isProposal ? `Iniciativa = Reflexos (${actor.attributes.reflexes}) + Intelecto (${actor.attributes.intellect})` : `Iniciativa = Reflexos (${actor.attributes.reflexes})`}">
                         <span class="ec-label">Inic.</span>
@@ -724,7 +867,7 @@
                         .join("")}</div>`
                     : "";
 
-                const luc = actor.lucidity || { value: 5, max: 6 };
+                const luc = actor.lucidity || { value: d.lucMaxNatural, max: d.lucMaxNatural };
                 const mh = actor.mentalHealth || {};
                 const lucStatusText = mh.collapsed
                   ? "Colapso"
@@ -748,110 +891,237 @@
                   ? `${guardLabel} · Clique esquerdo alterna Alta/Aberta · Clique direito (${isGM ? "GM" : "somente GM"}) alterna Inquebrável`
                   : "Clique para alternar Guarda Alta / Aberta";
 
-                return `<div class="ec-combat-strip ${isV31 ? "is-v31" : ""}">
+                const statusMenuHtml = isGM
+                  ? `<details class="ec-status-menu">
+                      <summary class="ec-status-btn is-${actorStatus}" title="Alterar status manualmente (GM)">
+                        <span class="ec-status-dot" aria-hidden="true"></span>
+                        <span>${statusLabels[actorStatus]}</span>
+                        <span style="font-size:10px;opacity:0.75">▾</span>
+                      </summary>
+                      <div class="ec-status-popover" role="menu">
+                        ${["active", "incapacitated", "dead"]
+                          .map(
+                            (st) => `<button type="button" role="menuitem" class="ec-status-option is-${st} ${actorStatus === st ? "is-selected" : ""}" data-act="setActorStatus" data-status="${st}"><span class="ec-status-dot" aria-hidden="true"></span><span>${statusLabels[st]}</span></button>`
+                          )
+                          .join("")}
+                      </div>
+                    </details>`
+                  : `<span class="ec-status-btn is-${actorStatus} is-readonly" title="Status atual do personagem (alterável pelo GM)">
+                      <span class="ec-status-dot" aria-hidden="true"></span>
+                      <span>${statusLabels[actorStatus]}</span>
+                    </span>`;
+
+                const dsBtnHtml = `<button
+                  type="button"
+                  class="ec-btn ${actorStatus === "incapacitated" ? "ec-btn-primary" : ""} ec-ds-btn"
+                  data-act="openSurface"
+                  data-surface="chat"
+                  title="${actorStatus === "incapacitated" ? `Death Save — Sucessos: ${actor.deathSaves.successes}/3 · Falhas: ${actor.deathSaves.failures}/3 — Clique para ver card no Chat` : "Ver card de Death Save no Chat"}"
+                >
+                  <span class="ec-ds-btn-main">
+                    ${ICONS.heartPulse}
+                    ${
+                      actorStatus === "incapacitated"
+                        ? `<span class="ec-ds-inline-counters">
+                            <span class="ec-ds-inline-count is-suc">✓ <span>${actor.deathSaves.successes}/3</span></span>
+                            <span class="ec-ds-inline-count is-fail">✕ <span>${actor.deathSaves.failures}/3</span></span>
+                          </span>`
+                        : `<span>Death Save</span>`
+                    }
+                  </span>
+                </button>`;
+
+                if (isV31) {
+                  const hasAnyPills = subPills.physical.length > 0 || subPills.mental.length > 0;
+                  const physModStr = [
+                    actor.bonuses.lrPhysArmor ? `+${actor.bonuses.lrPhysArmor} Arm.` : "",
+                    actor.bonuses.lrPhysGift ? `+${actor.bonuses.lrPhysGift} Dom` : ""
+                  ].filter(Boolean).join(" · ");
+                  const mentModStr = [
+                    actor.bonuses.lrMentArmor ? `+${actor.bonuses.lrMentArmor} Arm.` : "",
+                    actor.bonuses.lrMentGift ? `+${actor.bonuses.lrMentGift} Dom` : ""
+                  ].filter(Boolean).join(" · ");
+                  const renderProfilePillsRow = (list) =>
+                    hasAnyPills
+                      ? `<div class="ec-profile-pills">${
+                          list.length && L
+                            ? list
+                                .map(
+                                  (p) =>
+                                    `<span class="ec-lr-pill ${p.isImmune ? "is-immune" : ""}" style="--pill-color:${p.color}" title="${escapeHtml(p.tooltip)}">${L.renderIcon(p.icon, { size: 12, color: p.color })}<span>${escapeHtml(p.display)}</span></span>`
+                                )
+                                .join("")
+                            : ""
+                        }</div>`
+                      : "";
+
+                  const hpSegmentsHtml = d.showHpUnits
+                    ? `<div class="ec-resource-segments" style="grid-template-columns:repeat(${d.hpMax}, minmax(0, 1fr))">${Array.from(
+                        { length: d.hpMax },
+                        (_, i) => {
+                          const idx = i + 1;
+                          return `<button type="button" class="ec-res-seg is-vitality ${idx <= d.hpVal ? "is-filled" : "is-empty"}" data-act="setHp" data-val="${idx}" aria-label="Vitalidade ${idx}"></button>`;
+                        }
+                      ).join("")}</div>`
+                    : `<div class="ec-hp-compact-bar"><div class="ec-hp-track"><div class="ec-hp-fill" style="width:${d.hpPct}%"></div></div><span class="ec-metric-sub">${d.hpPct}%</span></div>`;
+
+                  const lucSegmentsHtml = luc.max > 0 && luc.max <= 20
+                    ? `<div class="ec-resource-segments" style="grid-template-columns:repeat(${luc.max}, minmax(0, 1fr))">${Array.from(
+                        { length: luc.max },
+                        (_, i) => {
+                          const idx = i + 1;
+                          return `<button type="button" class="ec-res-seg is-lucidity ${idx <= luc.value ? "is-filled" : "is-empty"}" data-act="setLucidity" data-val="${idx}" ${!isGM ? "disabled" : ""} aria-label="Lucidez ${idx}"></button>`;
+                        }
+                      ).join("")}</div>`
+                    : `<div class="ec-hp-compact-bar"><div class="ec-hp-track"><div class="ec-hp-fill is-lucidity" style="width:${luc.max > 0 ? Math.round((luc.value / luc.max) * 100) : 0}%"></div></div><span class="ec-metric-sub">${luc.value}/${luc.max}</span></div>`;
+
+                  return `<div class="ec-v31-grid">
+                    <section class="ec-profile-card is-physical" data-component-id="CMP-HDR-04">
+                      <div class="ec-profile-head">
+                        <span class="ec-profile-title">PERFIL FÍSICO</span>
+                        ${physModStr ? `<span class="ec-metric-sub">${escapeHtml(physModStr)}</span>` : ""}
+                      </div>
+                      <div class="ec-profile-metrics">
+                        <div class="ec-profile-stat">
+                          <span class="ec-profile-stat-label">Defesa${actor.bonuses.defPhysGift ? ` <span class="ec-metric-sub">+${actor.bonuses.defPhysGift} Dom</span>` : ""}</span>
+                          <span class="ec-profile-stat-val">${d.defPhys}</span>
+                        </div>
+                        <div class="ec-profile-stat is-divider">
+                          <span class="ec-profile-stat-label">LR</span>
+                          <span class="ec-profile-stat-val is-lr">${d.lrPhys}</span>
+                        </div>
+                        <div class="ec-profile-stat is-crit" title="Golpe Debilitante (2 × LR)">
+                          <span class="ec-profile-stat-label">LR crítico</span>
+                          <span class="ec-profile-stat-val is-crit">${d.debilPhys}</span>
+                        </div>
+                      </div>
+                      ${renderProfilePillsRow(subPills.physical)}
+                    </section>
+
+                    <section class="ec-profile-card is-mental" data-component-id="CMP-HDR-04">
+                      <div class="ec-profile-head">
+                        <span class="ec-profile-title">PERFIL MENTAL</span>
+                        ${mentModStr ? `<span class="ec-metric-sub">${escapeHtml(mentModStr)}</span>` : ""}
+                      </div>
+                      <div class="ec-profile-metrics">
+                        <div class="ec-profile-stat">
+                          <span class="ec-profile-stat-label">Defesa${actor.bonuses.defMentGift ? ` <span class="ec-metric-sub">+${actor.bonuses.defMentGift} Dom</span>` : ""}</span>
+                          <span class="ec-profile-stat-val">${d.defMent}</span>
+                        </div>
+                        <div class="ec-profile-stat is-divider">
+                          <span class="ec-profile-stat-label">LR</span>
+                          <span class="ec-profile-stat-val is-lr">${d.lrMent}</span>
+                        </div>
+                        <div class="ec-profile-stat is-crit" title="Golpe Debilitante (2 × LR)">
+                          <span class="ec-profile-stat-label">LR crítico</span>
+                          <span class="ec-profile-stat-val is-crit">${d.debilMent}</span>
+                        </div>
+                      </div>
+                      ${renderProfilePillsRow(subPills.mental)}
+                    </section>
+
+                    <section class="ec-resource-card is-vitality" data-component-id="CMP-RES-01">
+                      <div class="ec-resource-head">
+                        <span class="ec-resource-title ec-label-icon">${L ? L.renderElementIcon("vitality", { size: 13, color: "var(--s-accent-bright)" }) : ""}<span>Vitalidade</span></span>
+                        <span class="ec-hp-count">${d.hpVal} / ${d.hpMax}</span>
+                        ${actor.bonuses.hpGmBonus ? `<span class="ec-badge">GM ${signed(actor.bonuses.hpGmBonus)}</span>` : ""}
+                        ${actor.bonuses.hpGiftBonus ? `<span class="ec-badge is-good">+${actor.bonuses.hpGiftBonus} Dom</span>` : ""}
+                        <div class="ec-hp-controls">
+                          ${d.hpVal < d.hpMax ? `<button type="button" class="ec-icon-btn is-sm is-good" data-act="recoverHp" title="Restaurar todos os pontos">${ICONS.medkit}</button>` : ""}
+                          <button type="button" class="ec-step-btn" data-act="stepHp" data-delta="-1" ${d.hpVal <= 0 ? "disabled" : ""} aria-label="Reduzir Vitalidade">−</button>
+                          <button type="button" class="ec-step-btn" data-act="stepHp" data-delta="1" ${d.hpVal >= d.hpMax ? "disabled" : ""} aria-label="Aumentar Vitalidade">+</button>
+                        </div>
+                      </div>
+                      ${hpSegmentsHtml}
+                    </section>
+
+                    <section class="ec-resource-card is-lucidity" data-component-id="CMP-RES-05" title="${escapeHtml(mh.afflictionDesc || "Lucidez configurada pelo GM")}">
+                      <div class="ec-resource-head">
+                        <span class="ec-resource-title ec-label-icon">${L ? L.renderElementIcon("lucidity", { size: 13, color: "#BD93DF" }) : ""}<span>Lucidez</span></span>
+                        <span class="ec-hp-count">${luc.value} / ${luc.max}</span>
+                        <span class="ec-badge ${lucStatusCls}">${escapeHtml(lucStatusText)}</span>
+                        ${
+                          isGM
+                            ? `<div class="ec-hp-controls">
+                                <button type="button" class="ec-step-btn" data-act="stepLucidity" data-delta="-1" ${luc.value <= 0 ? "disabled" : ""} aria-label="Reduzir Lucidez">−</button>
+                                <button type="button" class="ec-step-btn" data-act="stepLucidity" data-delta="1" ${luc.value >= luc.max ? "disabled" : ""} aria-label="Aumentar Lucidez">+</button>
+                              </div>`
+                            : ""
+                        }
+                      </div>
+                      ${lucSegmentsHtml}
+                    </section>
+
+                    <section class="ec-passive-strip" data-component-id="CMP-STS-05" title="Competências Passivas · Escala: ${escapeHtml(headerScaleTooltip)}">
+                      <span class="ec-passive-strip-label">Passivas</span>
+                      <div class="ec-passive-chips">
+                        ${d.passiveCompetencies
+                          .map(
+                            (pc) => `<span class="ec-passive-chip ${pc.isExtra ? "is-extra" : ""}" title="${escapeHtml(pc.label)} = ${escapeHtml(pc.formula)} (${pc.value}) · ${escapeHtml(pc.purpose)}&#10;Escala: ${escapeHtml(headerScaleTooltip)}">
+                              <span class="ec-passive-chip-name">${escapeHtml(pc.label)}</span>
+                              <span class="ec-passive-chip-val">${pc.value}</span>
+                              <span class="ec-passive-chip-tier">${escapeHtml(pc.tierLabel)}</span>
+                            </span>`
+                          )
+                          .join("")}
+                      </div>
+                    </section>
+
+                    <div class="ec-ops-cell is-guard" data-component-id="CMP-RES-02">
+                      <button type="button" class="ec-guard-btn ${guardClass}" data-act="toggleGuard" title="${escapeHtml(guardTooltip)}">${guardIconHtml}<span>${guardLabel}</span></button>
+                    </div>
+                    <div class="ec-ops-cell is-status" data-component-id="CMP-RES-03">
+                      ${statusMenuHtml}
+                    </div>
+                    <div class="ec-ops-cell is-ds" data-component-id="CMP-RES-03">
+                      ${dsBtnHtml}
+                    </div>
+                  </div>
+                  ${pendingHtml}`;
+                }
+
+                return `<div class="ec-combat-strip">
                 <div class="ec-metrics-grid" data-component-id="CMP-HDR-04">
                   <div class="ec-metric"><div class="ec-metric-head"><span class="ec-label">Defesa Física</span></div><div class="ec-metric-val-row"><span class="ec-metric-val">${d.defPhys}</span>${actor.bonuses.defPhysGift ? `<span class="ec-metric-sub">+${actor.bonuses.defPhysGift} Dom</span>` : ""}</div></div>
                   <div class="ec-metric"><div class="ec-metric-head"><span class="ec-label">Defesa Mental</span></div><div class="ec-metric-val-row"><span class="ec-metric-val">${d.defMent}</span>${actor.bonuses.defMentGift ? `<span class="ec-metric-sub">+${actor.bonuses.defMentGift} Dom</span>` : ""}</div></div>
-                  <div class="ec-metric is-lr"><div class="ec-metric-head"><span class="ec-label">LR Físico</span>${actor.bonuses.lrPhysArmor || actor.bonuses.lrPhysGift ? `<span class="ec-metric-sub">${actor.bonuses.lrPhysArmor ? `+${actor.bonuses.lrPhysArmor} Arm.` : ""}${actor.bonuses.lrPhysArmor && actor.bonuses.lrPhysGift ? " · " : ""}${actor.bonuses.lrPhysGift ? `+${actor.bonuses.lrPhysGift} Dom` : ""}</span>` : ""}</div><div class="ec-metric-val-row"><span class="ec-metric-val">${d.lrPhys}</span><span class="ec-debil-tag" title="Golpe Debilitante">${d.debilPhys}</span></div>${renderPills(subPills.physical)}</div>
-                  <div class="ec-metric is-lr"><div class="ec-metric-head"><span class="ec-label">LR Mental</span>${actor.bonuses.lrMentArmor || actor.bonuses.lrMentGift ? `<span class="ec-metric-sub">${actor.bonuses.lrMentArmor ? `+${actor.bonuses.lrMentArmor} Arm.` : ""}${actor.bonuses.lrMentArmor && actor.bonuses.lrMentGift ? " · " : ""}${actor.bonuses.lrMentGift ? `+${actor.bonuses.lrMentGift} Dom` : ""}</span>` : ""}</div><div class="ec-metric-val-row"><span class="ec-metric-val">${d.lrMent}</span><span class="ec-debil-tag" title="Golpe Debilitante">${d.debilMent}</span></div>${renderPills(subPills.mental)}</div>
+                  <div class="ec-metric is-lr"><div class="ec-metric-head"><span class="ec-label">LR Físico</span>${actor.bonuses.lrPhysArmor || actor.bonuses.lrPhysGift ? `<span class="ec-metric-sub">${actor.bonuses.lrPhysArmor ? `+${actor.bonuses.lrPhysArmor} Arm.` : ""}${actor.bonuses.lrPhysArmor && actor.bonuses.lrPhysGift ? " · " : ""}${actor.bonuses.lrPhysGift ? `+${actor.bonuses.lrPhysGift} Dom` : ""}</span>` : ""}</div><div class="ec-metric-val-row"><span class="ec-metric-val">${d.lrPhys}</span><span class="ec-debil-tag" title="Golpe Debilitante">${d.debilPhys}</span></div></div>
+                  <div class="ec-metric is-lr"><div class="ec-metric-head"><span class="ec-label">LR Mental</span>${actor.bonuses.lrMentArmor || actor.bonuses.lrMentGift ? `<span class="ec-metric-sub">${actor.bonuses.lrMentArmor ? `+${actor.bonuses.lrMentArmor} Arm.` : ""}${actor.bonuses.lrMentArmor && actor.bonuses.lrMentGift ? " · " : ""}${actor.bonuses.lrMentGift ? `+${actor.bonuses.lrMentGift} Dom` : ""}</span>` : ""}</div><div class="ec-metric-val-row"><span class="ec-metric-val">${d.lrMent}</span><span class="ec-debil-tag" title="Golpe Debilitante">${d.debilMent}</span></div></div>
                 </div>
-                <div class="ec-vitality-grid ${isV31 ? "is-v31" : ""}">
+                <div class="ec-vitality-grid">
                   <div class="ec-hp-panel" data-component-id="CMP-RES-01">
                     <div class="ec-hp-head">
-                      <span class="ec-label ec-label-icon">${isV31 && L ? L.renderElementIcon("vitality", { size: 12 }) : ""}<span>${isV31 ? "Vitalidade" : "PV"}</span></span>
+                      <span class="ec-label">PV</span>
                       <span class="ec-hp-count">${d.hpVal} / ${d.hpMax}</span>
                       ${actor.bonuses.hpGmBonus ? `<span class="ec-badge">GM ${signed(actor.bonuses.hpGmBonus)}</span>` : ""}
                       ${actor.bonuses.hpGiftBonus ? `<span class="ec-badge is-good">+${actor.bonuses.hpGiftBonus} Dom</span>` : ""}
                       <div class="ec-hp-controls">
                         ${d.hpVal < d.hpMax ? `<button type="button" class="ec-icon-btn is-sm is-good" data-act="recoverHp" title="Restaurar todos os pontos">${ICONS.medkit}</button>` : ""}
-                        <button type="button" class="ec-step-btn" data-act="stepHp" data-delta="-1" ${d.hpVal <= 0 ? "disabled" : ""} aria-label="Reduzir Vitalidade">−</button>
-                        <button type="button" class="ec-step-btn" data-act="stepHp" data-delta="1" ${d.hpVal >= d.hpMax ? "disabled" : ""} aria-label="Aumentar Vitalidade">+</button>
+                        <button type="button" class="ec-step-btn" data-act="stepHp" data-delta="-1" ${d.hpVal <= 0 ? "disabled" : ""} aria-label="Reduzir PV">−</button>
+                        <button type="button" class="ec-step-btn" data-act="stepHp" data-delta="1" ${d.hpVal >= d.hpMax ? "disabled" : ""} aria-label="Aumentar PV">+</button>
                       </div>
                     </div>
                     <div class="ec-hp-units">${hpUnitsHtml}</div>
                   </div>
-                  ${
-                    isV31
-                      ? `<div class="ec-luc-panel" data-component-id="CMP-RES-05" title="${escapeHtml(mh.afflictionDesc || "Lucidez configurada pelo GM")}">
-                          <div class="ec-hp-head">
-                            <span class="ec-label ec-label-icon">${L ? L.renderElementIcon("lucidity", { size: 12 }) : ""}<span>Lucidez</span></span>
-                            <span class="ec-hp-count">${luc.value} / ${luc.max}</span>
-                            <span class="ec-badge ${lucStatusCls}">${escapeHtml(lucStatusText)}</span>
-                            ${
-                              isGM
-                                ? `<div class="ec-hp-controls">
-                                    <button type="button" class="ec-step-btn" data-act="stepLucidity" data-delta="-1" ${luc.value <= 0 ? "disabled" : ""} aria-label="Reduzir Lucidez">−</button>
-                                    <button type="button" class="ec-step-btn" data-act="stepLucidity" data-delta="1" ${luc.value >= luc.max ? "disabled" : ""} aria-label="Aumentar Lucidez">+</button>
-                                  </div>`
-                                : ""
-                            }
-                          </div>
-                          <div class="ec-hp-units">${lucUnitsHtml}</div>
-                        </div>`
-                      : ""
-                  }
                   <div class="ec-guard-panel" data-component-id="CMP-RES-02">
                     <span class="ec-label">Guarda</span>
                     <button type="button" class="ec-guard-btn ${guardClass}" data-act="toggleGuard" title="${escapeHtml(guardTooltip)}">${guardIconHtml}<span>${guardLabel}</span></button>
                   </div>
                   <div class="ec-ds-panel" data-component-id="CMP-RES-03">
-                    ${
-                      isGM
-                        ? `<details class="ec-status-menu">
-                            <summary class="ec-status-btn is-${actorStatus}" title="Alterar status manualmente (GM)">
-                              <span class="ec-status-dot" aria-hidden="true"></span>
-                              <span>${statusLabels[actorStatus]}</span>
-                              <span style="font-size:10px;opacity:0.75">▾</span>
-                            </summary>
-                            <div class="ec-status-popover" role="menu">
-                              ${["active", "incapacitated", "dead"]
-                                .map(
-                                  (st) => `<button type="button" role="menuitem" class="ec-status-option is-${st} ${actorStatus === st ? "is-selected" : ""}" data-act="setActorStatus" data-status="${st}"><span class="ec-status-dot" aria-hidden="true"></span><span>${statusLabels[st]}</span></button>`
-                                )
-                                .join("")}
-                            </div>
-                          </details>`
-                        : `<span class="ec-status-btn is-${actorStatus} is-readonly" title="Status atual do personagem (alterável pelo GM)">
-                            <span class="ec-status-dot" aria-hidden="true"></span>
-                            <span>${statusLabels[actorStatus]}</span>
-                          </span>`
-                    }
-                    <button
-                      type="button"
-                      class="ec-btn ${actorStatus === "incapacitated" ? "ec-btn-primary" : ""} ec-ds-btn"
-                      data-act="openSurface"
-                      data-surface="chat"
-                      title="${actorStatus === "incapacitated" ? `Death Save — Sucessos: ${actor.deathSaves.successes}/3 · Falhas: ${actor.deathSaves.failures}/3 — Clique para ver card no Chat` : "Ver card de Death Save no Chat"}"
-                    >
-                      <span class="ec-ds-btn-main">
-                        ${ICONS.heartPulse}
-                        ${
-                          actorStatus === "incapacitated"
-                            ? `<span class="ec-ds-inline-counters">
-                                <span class="ec-ds-inline-count is-suc">✓ <span>${actor.deathSaves.successes}/3</span></span>
-                                <span class="ec-ds-inline-count is-fail">✕ <span>${actor.deathSaves.failures}/3</span></span>
-                              </span>`
-                            : `<span>Death Save</span>`
-                        }
-                      </span>
-                    </button>
+                    ${statusMenuHtml}
+                    ${dsBtnHtml}
                   </div>
                 </div>
               </div>
-              ${
-                isV31
-                  ? ""
-                  : `<div class="ec-sequelas-bar" data-component-id="CMP-RES-04">
-                      <div class="ec-sequelas-head">
-                        <div class="ec-sequelas-head-left">
-                          <span class="ec-label">Sequelas Ativas (${actor.sequelas.length})</span>
-                          ${actor.sequelas.length === 0 ? `<span class="ec-sequelas-empty-inline">Nenhuma sequela ativa.</span>` : ""}
-                        </div>
-                        <button type="button" class="ec-btn ec-btn-ghost ec-btn-xs" data-act="addSequela">${ICONS.plus}<span>Nova Sequela</span></button>
-                      </div>
-                      ${sequelasHtml}
-                    </div>`
-              }
+              <div class="ec-sequelas-bar" data-component-id="CMP-RES-04">
+                <div class="ec-sequelas-head">
+                  <div class="ec-sequelas-head-left">
+                    <span class="ec-label">Sequelas Ativas (${actor.sequelas.length})</span>
+                    ${actor.sequelas.length === 0 ? `<span class="ec-sequelas-empty-inline">Nenhuma sequela ativa.</span>` : ""}
+                  </div>
+                  <button type="button" class="ec-btn ec-btn-ghost ec-btn-xs" data-act="addSequela">${ICONS.plus}<span>Nova Sequela</span></button>
+                </div>
+                ${sequelasHtml}
+              </div>
               ${pendingHtml}`;
               })()
         }
@@ -881,10 +1151,34 @@
     const modalHtml = state.activeModal
       ? VIEWS.renderModalOverlay(state.activeModal, state.phase2.dialogs, DATA, ICONS, { actor, ally, isProposal })
       : "";
-    const helpers = { ICONS, wrapWindow: wrapWindowFactory(width, height, modalHtml), actor, ally, isProposal, specMode: modeOverride };
+    const helpers = {
+      ICONS,
+      wrapWindow: wrapWindowFactory(width, height, modalHtml),
+      actor,
+      ally,
+      isProposal,
+      specMode: modeOverride,
+      isGM: state.role === "gm",
+      DATA,
+      computeLrSubthresholdPills,
+      collectNpcEffectiveAffinities,
+      isNpcUnbreakableGuard,
+      npcState: {
+        activeTab: state.npcActiveTab,
+        configOpen: state.npcConfigOpen,
+        selectedSequelaId: state.npcSelectedSequelaId,
+        sequelaForm: state.npcSequelaForm,
+        scarForm: state.npcScarForm,
+        giftForm: state.npcGiftForm,
+        manForm: state.npcManForm,
+        attackForm: state.npcAttackForm,
+        itemForm: state.npcItemForm,
+        affinityForm: state.affinityForm
+      }
+    };
     switch (surfaceId) {
       case "npc":
-        return VIEWS.renderNpcSheet(state.phase2.npc, themeId, helpers);
+        return VIEWS.renderNpcSheet(modeOverride === "v31" ? getNpc() : state.phase2.npc, themeId, helpers);
       case "manifestation":
         return VIEWS.renderManifestationSheet(state.phase2.manifestation, themeId, helpers);
       case "chat":
@@ -1076,7 +1370,9 @@
     if (agentSel) agentSel.value = state.agentKey;
 
     const isPc = state.surface === "pc";
+    const isNpc = state.surface === "npc";
     document.getElementById("scenarioControlGroup").style.opacity = isPc ? "1" : "0.45";
+    document.getElementById("npcScenarioControlGroup").style.opacity = isNpc && state.specMode === "v31" ? "1" : "0.45";
     document.getElementById("layoutControlGroup").style.opacity = isPc ? "1" : "0.45";
 
     const activeAccent = state.customAccent || DATA.THEMES[state.theme].defaultAccent;
@@ -1166,7 +1462,7 @@
       btn.addEventListener("click", () => {
         state.specMode = btn.dataset.specMode;
         state.activeModal = null;
-        if (state.specMode !== "v31" && (state.activeTab === "protections" || state.activeTab === "health")) {
+        if (state.specMode !== "v31" && state.activeTab === "protections") {
           state.activeTab = "stats";
         }
         render();
@@ -1186,6 +1482,12 @@
 
     document.getElementById("scenarioSelect").addEventListener("change", (e) => {
       state.scenarioId = e.target.value;
+      render();
+    });
+    document.getElementById("npcScenarioSelect").addEventListener("change", (e) => {
+      state.npcScenarioId = e.target.value;
+      state.npcSelectedSequelaId = null;
+      state.npcConfigOpen = false;
       render();
     });
     document.getElementById("layoutSelect").addEventListener("change", (e) => {
@@ -1245,6 +1547,9 @@
 
     document.getElementById("resetScenarioBtn").addEventListener("click", () => {
       state.scenarios = DATA.createScenarios();
+      state.npcScenarios = DATA.createNpcScenarios();
+      state.npcSelectedSequelaId = null;
+      state.npcConfigOpen = false;
       state.phase2 = DATA.createPhase2State();
       render();
       showToast("Todos os dados fictícios foram restaurados.");
@@ -1270,11 +1575,19 @@
     stage.addEventListener("mouseleave", () => { tooltip.hidden = true; });
 
     stage.addEventListener("contextmenu", (e) => {
-      const guardBtn = e.target.closest('[data-act="toggleGuard"]');
+      const guardBtn = e.target.closest('[data-act="toggleGuard"], [data-act="npcToggleGuard"]');
       if (!guardBtn || state.specMode !== "v31") return;
       e.preventDefault();
       if (state.role !== "gm") {
         showToast("Permissão negada: apenas o GM pode alternar Guarda Inquebrável.");
+        return;
+      }
+      if (guardBtn.dataset.act === "npcToggleGuard") {
+        const npc = getNpc();
+        npc.unbreakableGuard = !npc.unbreakableGuard;
+        if (npc.unbreakableGuard) npc.guardHigh = true;
+        render();
+        showToast(npc.unbreakableGuard ? "Guarda Inquebrável do NPC ativada (GM)." : "Guarda Inquebrável do NPC desativada.");
         return;
       }
       const actor = getActor();
@@ -1301,6 +1614,14 @@
         }
       }
 
+      if (state.tacticalPopoverOpen && !e.target.closest(".ec-tactical-wrap")) {
+        state.tacticalPopoverOpen = false;
+        if (!e.target.closest("[data-act]")) {
+          render();
+          return;
+        }
+      }
+
       const btn = e.target.closest("[data-act]");
       if (!btn) return;
       const act = btn.dataset.act;
@@ -1316,7 +1637,16 @@
           if (state.surface !== "dialogs") switchSurface("dialogs");
           else render();
           break;
+        case "toggleTacticalPopover":
+          state.tacticalPopoverOpen = !state.tacticalPopoverOpen;
+          render();
+          break;
+        case "closeTacticalPopover":
+          state.tacticalPopoverOpen = false;
+          render();
+          break;
         case "openModal":
+          state.tacticalPopoverOpen = false;
           state.activeModal = btn.dataset.dlg;
           render();
           break;
@@ -1505,13 +1835,28 @@
         case "recoverSequela":
         case "deleteSequela": actor.sequelas = actor.sequelas.filter((s) => s.id !== btn.dataset.seqId); render(); showToast(act === "recoverSequela" ? "Sequela recuperada." : "Sequela removida."); break;
         case "resolveInjury": actor.pendingInjuries = []; render(); showToast("Ferimento permanente resolvido."); break;
-        case "stepLevel": actor.level = Math.max(1, Math.min(10, actor.level + Number(btn.dataset.delta))); render(); break;
+        case "stepLevel": {
+          const oldLucMax = computeDerived(actor).lucMaxNatural;
+          actor.level = Math.max(1, Math.min(10, actor.level + Number(btn.dataset.delta)));
+          const newLucMax = computeDerived(actor).lucMaxNatural;
+          if (actor.lucidity && actor.lucidity.max === oldLucMax) {
+            actor.lucidity.max = newLucMax;
+            actor.lucidity.value = Math.min(actor.lucidity.value, newLucMax);
+          }
+          render();
+          break;
+        }
         case "stepAttr": {
           const id = btn.dataset.id;
           const cap = state.role === "gm" ? 10 : d.budget.maxAttr;
+          const oldLucMax = computeDerived(actor).lucMaxNatural;
           actor.attributes[id] = Math.max(0, Math.min(cap, (actor.attributes[id] || 0) + Number(btn.dataset.delta)));
-          const newMax = computeDerived(actor).hpMax;
-          if (actor.hpValue > newMax) actor.hpValue = newMax;
+          const nextDerived = computeDerived(actor);
+          if (actor.hpValue > nextDerived.hpMax) actor.hpValue = nextDerived.hpMax;
+          if (id === "spirit" && actor.lucidity && actor.lucidity.max === oldLucMax) {
+            actor.lucidity.max = nextDerived.lucMaxNatural;
+            actor.lucidity.value = Math.min(actor.lucidity.value, nextDerived.lucMaxNatural);
+          }
           render();
           break;
         }
@@ -1731,6 +2076,67 @@
           render();
           break;
         }
+        case "fireWeapon": {
+          const weapon = actor.inventory.weapons.find((x) => x.id === btn.dataset.id);
+          if (!weapon) break;
+          const lockKey = `${actor.id || "actor"}::${weapon.id}`;
+          if (ammoOpLocks.has(lockKey)) break;
+          ammoOpLocks.add(lockKey);
+          try {
+            const ammoView = VIEWS.resolveWeaponAmmoView(actor, weapon);
+            if (!ammoView.usesAmmo) break;
+            if (!ammoView.canFire) {
+              showToast(ammoView.fireTooltip);
+              break;
+            }
+            weapon.ammo.current = Math.max(0, ammoView.current - 1);
+            render();
+            showToast(`${weapon.name}: disparo realizado (${weapon.ammo.current}/${ammoView.effectiveMax} CAP).`);
+          } finally {
+            ammoOpLocks.delete(lockKey);
+          }
+          break;
+        }
+        case "reloadWeapon": {
+          const weapon = actor.inventory.weapons.find((x) => x.id === btn.dataset.id);
+          if (!weapon) break;
+          const lockKey = `${actor.id || "actor"}::${weapon.id}`;
+          if (ammoOpLocks.has(lockKey)) break;
+          ammoOpLocks.add(lockKey);
+          try {
+            const ammoView = VIEWS.resolveWeaponAmmoView(actor, weapon);
+            if (!ammoView.usesAmmo) break;
+            if (!ammoView.canReload) {
+              showToast(ammoView.reloadTooltip);
+              break;
+            }
+            let ammoName = "Munição Manifestada";
+            let reserveAfter = null;
+            if (!ammoView.hasManifestedAmmo) {
+              const ammoItem = ammoView.compatibleItems[0];
+              if (!ammoItem) {
+                showToast("Recarga indisponível: sem munição compatível no inventário.");
+                break;
+              }
+              ammoItem.qty = Math.max(0, Math.trunc(Number(ammoItem.qty ?? 0)) - 1);
+              ammoName = ammoItem.name;
+              reserveAfter = ammoItem.qty;
+              weapon.ammo.loadedSnapshot = {
+                sourceItemId: ammoItem.id,
+                name: ammoItem.name,
+                category: ammoItem.ammo?.category ?? ammoView.category,
+                specialType: ammoItem.ammo?.specialType ?? "conventional"
+              };
+            }
+            weapon.ammo.current = ammoView.effectiveMax;
+            render();
+            const reserveMsg = reserveAfter !== null ? ` · Reserva: ${reserveAfter} un.` : "";
+            showToast(`${weapon.name} recarregada (${weapon.ammo.current}/${ammoView.effectiveMax} CAP · ${ammoName}${reserveMsg}).`);
+          } finally {
+            ammoOpLocks.delete(lockKey);
+          }
+          break;
+        }
         case "toggleInvEquip": {
           const list = actor.inventory[btn.dataset.kind];
           const item = list && list.find((x) => x.id === btn.dataset.id);
@@ -1745,13 +2151,488 @@
           break;
         }
         // NPC
-        case "npcSetHp": { const v = Number(btn.dataset.val); p2.npc.hpValue = p2.npc.hpValue === v ? Math.max(0, v - 1) : v; render(); break; }
-        case "npcStepHp": p2.npc.hpValue = Math.max(0, Math.min(p2.npc.hpMax, p2.npc.hpValue + Number(btn.dataset.delta))); render(); break;
-        case "npcRecoverHp": p2.npc.hpValue = p2.npc.hpMax; render(); showToast("PV do NPC restaurados ao máximo."); break;
-        case "npcToggleGuard": p2.npc.guardHigh = !p2.npc.guardHigh; render(); break;
-        case "npcToggleRes": p2.npc.resources[btn.dataset.res] = !p2.npc.resources[btn.dataset.res]; render(); break;
-        case "npcAddCheck": p2.npc.bonusChecks.push({ id: `nbc-${Date.now()}`, label: "Novo Teste Notável", bonus: 3 }); render(); break;
-        case "npcRemoveCheck": p2.npc.bonusChecks = p2.npc.bonusChecks.filter((c) => c.id !== btn.dataset.id); render(); break;
+        case "npcSwitchTab": state.npcActiveTab = btn.dataset.tab; render({ resetScroll: true }); break;
+        case "npcToggleConfig": {
+          if (state.role !== "gm") { showToast("Apenas o GM pode editar atributos base do NPC."); break; }
+          state.npcConfigOpen = !state.npcConfigOpen;
+          render();
+          break;
+        }
+        case "npcSetHp": {
+          const npc = state.specMode === "v31" ? getNpc() : p2.npc;
+          const v = Number(btn.dataset.val);
+          npc.hpValue = npc.hpValue === v ? Math.max(0, v - 1) : v;
+          render();
+          break;
+        }
+        case "npcStepHp": {
+          const npc = state.specMode === "v31" ? getNpc() : p2.npc;
+          npc.hpValue = Math.max(0, Math.min(npc.hpMax, npc.hpValue + Number(btn.dataset.delta)));
+          render();
+          break;
+        }
+        case "npcRecoverHp": {
+          const npc = state.specMode === "v31" ? getNpc() : p2.npc;
+          npc.hpValue = npc.hpMax;
+          render();
+          showToast("Vitalidade do NPC restaurada ao máximo.");
+          break;
+        }
+        case "npcSetLucidity": {
+          if (state.role !== "gm") { showToast("Apenas o GM altera a Lucidez do NPC."); break; }
+          const npc = getNpc();
+          const v = Number(btn.dataset.val);
+          npc.lucidity.value = npc.lucidity.value === v ? Math.max(0, v - 1) : v;
+          render();
+          break;
+        }
+        case "npcStepLucidity": {
+          if (state.role !== "gm") { showToast("Apenas o GM altera a Lucidez do NPC."); break; }
+          const npc = getNpc();
+          npc.lucidity.value = Math.max(0, Math.min(npc.lucidity.max, npc.lucidity.value + Number(btn.dataset.delta)));
+          render();
+          break;
+        }
+        case "npcToggleGuard": {
+          const npc = state.specMode === "v31" ? getNpc() : p2.npc;
+          if (state.specMode === "v31" && isNpcUnbreakableGuard(npc)) {
+            showToast("Guarda Inquebrável ativa (clique direito GM para alternar).");
+            break;
+          }
+          npc.guardHigh = !npc.guardHigh;
+          render();
+          break;
+        }
+        case "npcToggleDowned": {
+          const npc = getNpc();
+          npc.downed = !npc.downed;
+          render();
+          break;
+        }
+        case "npcToggleRes": {
+          const npc = state.specMode === "v31" ? getNpc() : p2.npc;
+          npc.resources[btn.dataset.res] = !npc.resources[btn.dataset.res];
+          render();
+          break;
+        }
+        case "npcSelectSequela": {
+          const id = btn.dataset.id;
+          state.npcSelectedSequelaId = state.npcSelectedSequelaId === id ? null : id;
+          state.npcSequelaForm.open = false;
+          render();
+          break;
+        }
+        case "npcOpenSequelaForm": {
+          state.npcSequelaForm = {
+            open: !state.npcSequelaForm.open,
+            editingId: null,
+            kind: "physical",
+            location: "Tronco",
+            category: "Fratura",
+            description: "",
+            penalty: -2
+          };
+          state.npcSelectedSequelaId = null;
+          render();
+          break;
+        }
+        case "npcSaveSequela": {
+          const npc = getNpc();
+          const f = state.npcSequelaForm;
+          const desc = (f.description || "").trim();
+          if (!desc) { showToast("Informe a descrição da sequela."); break; }
+          if (f.editingId) {
+            const idx = npc.sequelas.findIndex((s) => s.id === f.editingId);
+            if (idx >= 0) npc.sequelas[idx] = { ...npc.sequelas[idx], kind: f.kind, location: f.location || "Corpo", category: f.category || "Trauma", description: desc, penalty: Number(f.penalty) || -2 };
+          } else {
+            const id = `nseq-${Date.now()}`;
+            npc.sequelas.push({ id, kind: f.kind, location: f.location || (f.kind === "mental" ? "Cognição" : "Corpo"), category: f.category || "Trauma", description: desc, penalty: Number(f.penalty) || -2 });
+          }
+          state.npcSequelaForm.open = false;
+          state.npcSequelaForm.editingId = null;
+          render();
+          showToast("Sequela registrada no NPC.");
+          break;
+        }
+        case "npcDeleteSequela": {
+          const npc = getNpc();
+          npc.sequelas = npc.sequelas.filter((s) => s.id !== btn.dataset.id);
+          if (state.npcSelectedSequelaId === btn.dataset.id) state.npcSelectedSequelaId = null;
+          render();
+          showToast("Sequela removida.");
+          break;
+        }
+        case "npcAddCheck": {
+          const npc = state.specMode === "v31" ? getNpc() : p2.npc;
+          npc.bonusChecks.push({ id: `nbc-${Date.now()}`, label: "Novo Teste Notável", bonus: 3 });
+          render();
+          break;
+        }
+        case "npcRemoveCheck": {
+          const npc = state.specMode === "v31" ? getNpc() : p2.npc;
+          npc.bonusChecks = npc.bonusChecks.filter((c) => c.id !== btn.dataset.id);
+          render();
+          break;
+        }
+        case "npcOpenAttackForm": {
+          state.npcAttackForm.open = !state.npcAttackForm.open;
+          render();
+          break;
+        }
+        case "npcToggleAttackFormTag": {
+          const code = btn.dataset.code;
+          const tags = state.npcAttackForm.damageTags || [];
+          state.npcAttackForm.damageTags = tags.includes(code)
+            ? (tags.length > 1 ? tags.filter((c) => c !== code) : tags)
+            : [...tags, code];
+          render();
+          break;
+        }
+        case "npcSaveAttack": {
+          const npc = getNpc();
+          const f = state.npcAttackForm;
+          const name = (f.name || "").trim();
+          if (!name) { showToast("Informe o nome do ataque."); break; }
+          npc.attacks.push({
+            id: `natk-${Date.now()}`,
+            name,
+            bonus: Number(f.bonus) || 0,
+            damage: (f.damage || "1d8+2").trim(),
+            lethality: Math.max(1, Number(f.lethality) || 4),
+            range: f.range || "Imediata",
+            nature: f.nature || "physical",
+            damageTags: f.damageTags?.length ? [...f.damageTags] : ["CO"]
+          });
+          state.npcAttackForm = { open: false, name: "", bonus: 4, damage: "2d6+1", lethality: 4, range: "Imediata", nature: "physical", damageTags: ["CO"] };
+          render();
+          showToast(`Ataque '${name}' adicionado.`);
+          break;
+        }
+        case "npcDeleteAttack": {
+          const npc = getNpc();
+          npc.attacks = npc.attacks.filter((a) => a.id !== btn.dataset.id);
+          render();
+          break;
+        }
+        case "npcFireAttack": {
+          const npc = getNpc();
+          const atk = npc.attacks.find((a) => a.id === btn.dataset.id);
+          if (!atk?.ammo?.usesAmmo) break;
+          if (atk.ammo.current <= 0) { showToast("Sem munição carregada — recarregue antes de disparar."); break; }
+          atk.ammo.current -= 1;
+          render();
+          const spec = atk.ammo.loadedSnapshot?.name ? ` · ${atk.ammo.loadedSnapshot.name}` : "";
+          showToast(`Disparo com ${atk.name} (${atk.ammo.current}/${atk.ammo.max} CAP${spec}).`);
+          break;
+        }
+        case "npcReloadAttack": {
+          const npc = getNpc();
+          const atk = npc.attacks.find((a) => a.id === btn.dataset.id);
+          if (!atk?.ammo?.usesAmmo) break;
+          const needed = Math.max(0, atk.ammo.max - atk.ammo.current);
+          if (needed <= 0) { showToast("Arma já está completamente carregada."); break; }
+          const compat = (npc.inventory.gears || []).find((g) => g?.ammo?.isAmmo && g.ammo.category === atk.ammo.category && g.qty > 0);
+          if (!compat) { showToast("Sem munição compatível no inventário do NPC."); break; }
+          const loaded = Math.min(needed, compat.qty);
+          compat.qty -= loaded;
+          atk.ammo.current += loaded;
+          atk.ammo.loadedSnapshot = { name: compat.name, specialType: compat.ammo.specialType || "conventional" };
+          render();
+          showToast(`${atk.name} recarregada (${atk.ammo.current}/${atk.ammo.max} CAP · ${compat.name}).`);
+          break;
+        }
+        case "npcOpenGiftForm": {
+          state.npcGiftForm = { open: !state.npcGiftForm.open, editingId: null, name: "", degree: 2, origin: "Inato", concept: "" };
+          state.npcManForm.open = false;
+          render();
+          break;
+        }
+        case "npcSaveGift": {
+          const npc = getNpc();
+          const f = state.npcGiftForm;
+          const name = (f.name || "").trim();
+          if (!name) { showToast("Informe o nome do Dom."); break; }
+          if (f.editingId) {
+            const g = npc.gifts.find((x) => x.id === f.editingId);
+            if (g) Object.assign(g, { name, degree: Math.max(1, Number(f.degree) || 1), origin: f.origin || "Inato", concept: f.concept || "" });
+          } else {
+            npc.gifts.push({ id: `ngft-${Date.now()}`, name, degree: Math.max(1, Number(f.degree) || 1), origin: f.origin || "Inato", concept: f.concept || "", active: true, expanded: true, manifestations: [] });
+          }
+          state.npcGiftForm.open = false;
+          state.npcGiftForm.editingId = null;
+          render();
+          showToast(`Dom '${name}' salvo.`);
+          break;
+        }
+        case "npcToggleGiftActive": {
+          const npc = getNpc();
+          const g = npc.gifts.find((x) => x.id === btn.dataset.id);
+          if (g) g.active = !g.active;
+          render();
+          break;
+        }
+        case "npcToggleGiftExpand": {
+          const npc = getNpc();
+          const g = npc.gifts.find((x) => x.id === btn.dataset.id);
+          if (g) g.expanded = !g.expanded;
+          render();
+          break;
+        }
+        case "npcEditGift": {
+          const npc = getNpc();
+          const g = npc.gifts.find((x) => x.id === btn.dataset.id);
+          if (!g) break;
+          state.npcGiftForm = { open: true, editingId: g.id, name: g.name, degree: g.degree, origin: g.origin, concept: g.concept || "" };
+          render();
+          break;
+        }
+        case "npcDeleteGift": {
+          const npc = getNpc();
+          npc.gifts = npc.gifts.filter((x) => x.id !== btn.dataset.id);
+          render();
+          showToast("Dom removido do NPC.");
+          break;
+        }
+        case "npcOpenManForm": {
+          const giftId = btn.dataset.giftId || null;
+          state.npcManForm = { open: true, editingId: null, giftId, name: "", activation: "passive", pmCost: 2, description: "", grantsUnbreakableGuard: false };
+          state.npcGiftForm.open = false;
+          render();
+          break;
+        }
+        case "npcCloseManForm": {
+          state.npcManForm.open = false;
+          state.npcManForm.editingId = null;
+          render();
+          break;
+        }
+        case "npcSaveMan": {
+          const npc = getNpc();
+          const f = state.npcManForm;
+          const name = (f.name || "").trim();
+          if (!name) { showToast("Informe o nome da Manifestação."); break; }
+          const actLabels = { passive: "Passiva", active: "Ação", reactive: "Reação" };
+          const payload = {
+            id: f.editingId || `nman-${Date.now()}`,
+            name,
+            activation: f.activation || "passive",
+            activationLabel: actLabels[f.activation] || "Passiva",
+            pmCost: Math.max(0, Number(f.pmCost) || 0),
+            active: true,
+            description: f.description || "",
+            grantsUnbreakableGuard: Boolean(f.grantsUnbreakableGuard),
+            grantsAffinity: null
+          };
+          if (f.giftId) {
+            const g = npc.gifts.find((x) => x.id === f.giftId);
+            if (g) {
+              if (f.editingId) {
+                const idx = g.manifestations.findIndex((m) => m.id === f.editingId);
+                if (idx >= 0) g.manifestations[idx] = { ...g.manifestations[idx], ...payload };
+              } else {
+                g.manifestations.push(payload);
+                g.expanded = true;
+              }
+            }
+          } else {
+            if (f.editingId) {
+              const idx = npc.independentManifestations.findIndex((m) => m.id === f.editingId);
+              if (idx >= 0) npc.independentManifestations[idx] = { ...npc.independentManifestations[idx], ...payload };
+            } else {
+              npc.independentManifestations.push(payload);
+            }
+          }
+          state.npcManForm.open = false;
+          state.npcManForm.editingId = null;
+          render();
+          showToast(`Manifestação '${name}' salva.`);
+          break;
+        }
+        case "npcToggleManActive": {
+          const npc = getNpc();
+          const giftId = btn.dataset.giftId;
+          const manId = btn.dataset.manId;
+          const man = giftId
+            ? npc.gifts.find((g) => g.id === giftId)?.manifestations.find((m) => m.id === manId)
+            : npc.independentManifestations.find((m) => m.id === manId);
+          if (man) man.active = !man.active;
+          render();
+          break;
+        }
+        case "npcEditMan": {
+          const npc = getNpc();
+          const giftId = btn.dataset.giftId || null;
+          const manId = btn.dataset.manId;
+          const man = giftId
+            ? npc.gifts.find((g) => g.id === giftId)?.manifestations.find((m) => m.id === manId)
+            : npc.independentManifestations.find((m) => m.id === manId);
+          if (!man) break;
+          state.npcManForm = { open: true, editingId: man.id, giftId, name: man.name, activation: man.activation || "passive", pmCost: man.pmCost ?? 2, description: man.description || "", grantsUnbreakableGuard: Boolean(man.grantsUnbreakableGuard) };
+          render();
+          break;
+        }
+        case "npcDeleteMan": {
+          const npc = getNpc();
+          const giftId = btn.dataset.giftId;
+          const manId = btn.dataset.manId;
+          if (giftId) {
+            const g = npc.gifts.find((x) => x.id === giftId);
+            if (g) g.manifestations = g.manifestations.filter((m) => m.id !== manId);
+          } else {
+            npc.independentManifestations = npc.independentManifestations.filter((m) => m.id !== manId);
+          }
+          render();
+          break;
+        }
+        case "npcOpenAffinityForm": {
+          state.affinityForm = {
+            ...state.affinityForm,
+            open: !state.affinityForm.open,
+            editingId: null,
+            name: "",
+            kind: "protection",
+            value: 2,
+            nature: "physical",
+            origin: "natural",
+            sourceName: "Concessão GM",
+            damageTags: ["CO"]
+          };
+          render();
+          break;
+        }
+        case "npcSaveManualAffinity": {
+          if (state.role !== "gm") { showToast("Apenas o GM pode gerenciar afinidades manuais."); break; }
+          const npc = getNpc();
+          const f = state.affinityForm;
+          const name = (f.name || "").trim();
+          if (!name) { showToast("Informe o nome da afinidade."); break; }
+          if (!f.damageTags || f.damageTags.length === 0) { showToast("Selecione ao menos um tipo de dano."); break; }
+          const payload = {
+            id: f.editingId || `naf-${Date.now()}`,
+            name,
+            kind: f.kind || "protection",
+            value: f.kind === "protection" ? Math.max(1, Math.min(15, Number(f.value) || 1)) : (DATA.VULNERABILITY_TIERS[f.kind] || 0),
+            nature: f.nature || "both",
+            origin: f.origin || "natural",
+            sourceType: "manual",
+            sourceName: (f.sourceName || "Concessão GM").trim(),
+            active: true,
+            damageTags: [...f.damageTags]
+          };
+          if (f.editingId) {
+            const idx = npc.defensiveAffinities.findIndex((a) => a.id === f.editingId);
+            if (idx >= 0) npc.defensiveAffinities[idx] = payload;
+          } else {
+            npc.defensiveAffinities.push(payload);
+          }
+          state.affinityForm = { open: false, editingId: null, name: "", kind: "protection", value: 2, nature: "physical", origin: "natural", sourceName: "Concessão GM", damageTags: ["CO"] };
+          render();
+          showToast(`Afinidade '${name}' aplicada e pílulas LR atualizadas.`);
+          break;
+        }
+        case "npcEditManualAffinity": {
+          if (state.role !== "gm") break;
+          const npc = getNpc();
+          const af = (npc.defensiveAffinities || []).find((a) => a.id === btn.dataset.id);
+          if (!af) break;
+          state.affinityForm = { open: true, editingId: af.id, name: af.name, kind: af.kind, value: af.value || 2, nature: af.nature || "both", origin: af.origin || "natural", sourceName: af.sourceName || "Concessão GM", damageTags: [...(af.damageTags || [])] };
+          render();
+          break;
+        }
+        case "npcDeleteAffinity": {
+          if (state.role !== "gm") break;
+          const npc = getNpc();
+          npc.defensiveAffinities = (npc.defensiveAffinities || []).filter((a) => a.id !== btn.dataset.id);
+          render();
+          showToast("Afinidade removida.");
+          break;
+        }
+        case "npcToggleAffinityActive": {
+          const npc = getNpc();
+          const af = (npc.defensiveAffinities || []).find((a) => a.id === btn.dataset.id);
+          if (af) af.active = af.active === false;
+          render();
+          break;
+        }
+        case "npcToggleInvEquip": {
+          const npc = getNpc();
+          const list = npc.inventory[btn.dataset.kind];
+          const item = list && list.find((x) => x.id === btn.dataset.id);
+          if (item) item.equipped = !item.equipped;
+          render();
+          break;
+        }
+        case "npcStepGearQty": {
+          const npc = getNpc();
+          const item = npc.inventory.gears.find((x) => x.id === btn.dataset.id);
+          if (item) item.qty = Math.max(0, item.qty + Number(btn.dataset.delta));
+          render();
+          break;
+        }
+        case "npcOpenItemForm": {
+          state.npcItemForm.open = !state.npcItemForm.open;
+          render();
+          break;
+        }
+        case "npcSaveItem": {
+          const npc = getNpc();
+          const f = state.npcItemForm;
+          const name = (f.name || "").trim();
+          if (!name) { showToast("Informe o nome do item."); break; }
+          if (f.kind === "armor") {
+            npc.inventory.armors.push({ id: `narm-${Date.now()}`, name, equipped: true, physLr: 1, mentLr: 0, note: f.note || "Equipamento defensivo", grantsAffinity: null });
+          } else {
+            npc.inventory.gears.push({ id: `ngear-${Date.now()}`, name, category: f.category || "Equipamento", qty: Math.max(1, Number(f.qty) || 1), equipped: true, note: f.note || "" });
+          }
+          state.npcItemForm = { open: false, kind: "gear", name: "", category: "Equipamento", qty: 1, note: "" };
+          render();
+          showToast(`Item '${name}' adicionado ao inventário.`);
+          break;
+        }
+        case "npcDeleteItem": {
+          const npc = getNpc();
+          const kind = btn.dataset.kind;
+          if (npc.inventory[kind]) npc.inventory[kind] = npc.inventory[kind].filter((x) => x.id !== btn.dataset.id);
+          render();
+          break;
+        }
+        case "npcOpenScarForm": {
+          state.npcScarForm = { open: !state.npcScarForm.open, editingId: null, location: "", kind: "Física", description: "", source: "" };
+          render();
+          break;
+        }
+        case "npcEditScar": {
+          const npc = getNpc();
+          const sc = (npc.scars || []).find((s) => s.id === btn.dataset.id);
+          if (!sc) break;
+          state.npcScarForm = { open: true, editingId: sc.id, location: sc.location || "", kind: sc.kind || "Física", description: sc.description || "", source: sc.source || "" };
+          render();
+          break;
+        }
+        case "npcSaveScar": {
+          const npc = getNpc();
+          const f = state.npcScarForm;
+          const desc = (f.description || "").trim();
+          if (!desc) { showToast("Informe a descrição da cicatriz permanente."); break; }
+          const payload = { id: f.editingId || `nscar-${Date.now()}`, location: f.location || "Corpo", kind: f.kind || "Física", description: desc, source: f.source || "Registro" };
+          if (f.editingId) {
+            const idx = npc.scars.findIndex((s) => s.id === f.editingId);
+            if (idx >= 0) npc.scars[idx] = payload;
+          } else {
+            npc.scars.push(payload);
+          }
+          state.npcScarForm.open = false;
+          state.npcScarForm.editingId = null;
+          render();
+          showToast("Cicatriz permanente salva.");
+          break;
+        }
+        case "npcDeleteScar": {
+          const npc = getNpc();
+          npc.scars = (npc.scars || []).filter((s) => s.id !== btn.dataset.id);
+          render();
+          break;
+        }
         // Manifestação
         case "manApplySuggestedPm": p2.manifestation.pmCost = Number(btn.dataset.val); render(); showToast(`Custo em PM atualizado para ${btn.dataset.val} PM.`); break;
         // Chat
@@ -1795,7 +2676,62 @@
 
       if (el.dataset.act === "toggleCreationMode") { actor.creationMode = el.checked; render(); return; }
       if (el.dataset.act === "togglePcLimited") { actor.limitedPreview = el.checked; render(); return; }
-      if (el.dataset.act === "toggleNpcLimited") { p2.npc.limitedPreview = el.checked; render(); return; }
+      if (el.dataset.act === "toggleNpcLimited") {
+        if (state.specMode === "v31") getNpc().limitedPreview = el.checked;
+        else p2.npc.limitedPreview = el.checked;
+        render();
+        return;
+      }
+      if (el.dataset.npcCfg) {
+        const npc = getNpc();
+        const key = el.dataset.npcCfg;
+        if (key === "hpMax") {
+          npc.hpMax = Math.max(1, Math.min(60, Number(el.value) || 1));
+          npc.hpValue = Math.min(npc.hpValue, npc.hpMax);
+        } else if (key === "lucMax") {
+          npc.lucidity.max = Math.max(1, Math.min(20, Number(el.value) || 1));
+          npc.lucidity.value = Math.min(npc.lucidity.value, npc.lucidity.max);
+        } else if (["initiativeBonus", "defPhys", "defMent", "lrPhys", "lrMent"].includes(key)) {
+          npc[key] = Number(el.value) || 0;
+        } else {
+          npc[key] = el.value;
+        }
+        render();
+        return;
+      }
+      if (el.dataset.npcSeqForm) {
+        const key = el.dataset.npcSeqForm;
+        state.npcSequelaForm[key] = key === "penalty" ? (Number(el.value) || -2) : el.value;
+        if (el.tagName === "SELECT") render();
+        return;
+      }
+      if (el.dataset.npcSeqEdit && el.dataset.seqId) {
+        const npc = getNpc();
+        const seq = npc.sequelas.find((s) => s.id === el.dataset.seqId);
+        if (seq) {
+          seq[el.dataset.npcSeqEdit] = el.dataset.npcSeqEdit === "penalty" ? (Number(el.value) || -2) : el.value;
+          if (el.tagName === "SELECT") render();
+        }
+        return;
+      }
+      if (el.dataset.npcScarForm) { state.npcScarForm[el.dataset.npcScarForm] = el.value; return; }
+      if (el.dataset.npcGiftForm) { state.npcGiftForm[el.dataset.npcGiftForm] = el.dataset.npcGiftForm === "degree" ? (Number(el.value) || 1) : el.value; return; }
+      if (el.dataset.npcManForm) {
+        const k = el.dataset.npcManForm;
+        state.npcManForm[k] = k === "grantsUnbreakableGuard" ? el.checked : (k === "pmCost" ? (Number(el.value) || 0) : el.value);
+        return;
+      }
+      if (el.dataset.npcAtkForm) {
+        const k = el.dataset.npcAtkForm;
+        state.npcAttackForm[k] = (k === "bonus" || k === "lethality") ? (Number(el.value) || 0) : el.value;
+        return;
+      }
+      if (el.dataset.npcItemForm) {
+        const k = el.dataset.npcItemForm;
+        state.npcItemForm[k] = k === "qty" ? (Number(el.value) || 1) : el.value;
+        if (el.tagName === "SELECT") render();
+        return;
+      }
       if (el.dataset.act === "npcToggleResilience") { p2.npc.supernaturalResilience = el.checked; render(); return; }
       if (el.dataset.act === "manToggleActive") { p2.manifestation.active = el.checked; render(); return; }
       if (el.dataset.act === "manToggleEffect") {
@@ -1856,6 +2792,22 @@
     stage.addEventListener("input", (e) => {
       const el = e.target;
       const actor = getActor();
+      if (el.dataset.npcSeqForm) {
+        const k = el.dataset.npcSeqForm;
+        state.npcSequelaForm[k] = k === "penalty" ? (Number(el.value) || -2) : el.value;
+        return;
+      }
+      if (el.dataset.npcSeqEdit && el.dataset.seqId) {
+        const seq = getNpc().sequelas.find((s) => s.id === el.dataset.seqId);
+        if (seq) seq[el.dataset.npcSeqEdit] = el.dataset.npcSeqEdit === "penalty" ? (Number(el.value) || -2) : el.value;
+        return;
+      }
+      if (el.dataset.npcScarForm) { state.npcScarForm[el.dataset.npcScarForm] = el.value; return; }
+      if (el.dataset.npcGiftForm) { state.npcGiftForm[el.dataset.npcGiftForm] = el.value; return; }
+      if (el.dataset.npcManForm) { state.npcManForm[el.dataset.npcManForm] = el.value; return; }
+      if (el.dataset.npcAtkForm) { state.npcAttackForm[el.dataset.npcAtkForm] = el.value; return; }
+      if (el.dataset.npcItemForm) { state.npcItemForm[el.dataset.npcItemForm] = el.value; return; }
+      if (el.dataset.npcDescField) { getNpc()[el.dataset.npcDescField] = el.value; return; }
       if (el.dataset.afForm) {
         state.affinityForm[el.dataset.afForm] = el.dataset.afForm === "value" ? (Number(el.value) || 1) : el.value;
         return;

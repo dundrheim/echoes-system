@@ -140,9 +140,32 @@ window.ECHOES_LAB_DATA = (function () {
     { id: 9, name: "Dissociação Fria", desc: "Desconecta-se emocionalmente do risco; −1 em testes sociais baseados em empatia." }
   ];
 
+  const AMMO_CATEGORIES = Object.freeze({
+    light: "Munição Leve",
+    heavy: "Munição Pesada",
+    shells: "Cartuchos",
+    rifle: "Munição de Rifle",
+    precision: "Munição de Precisão",
+    bolts: "Virotes",
+    cells: "Células / Reservatórios"
+  });
+
+  const AMMO_SPECIAL_TYPES = Object.freeze({
+    conventional: "Convencional",
+    silver: "Prata",
+    coldIron: "Ferro Frio",
+    consecrated: "Consagrada",
+    enchanted: "Encantada",
+    exorcist: "Exorcista",
+    incendiary: "Incendiária",
+    cryogenic: "Criogênica",
+    antimagic: "Antimagia",
+    armorPiercing: "Penetrante"
+  });
+
   const SURFACES = [
     { id: "pc", label: "Ficha PC (4 Abas)", code: "ACTOR-PC", defaultW: 960, defaultH: 780 },
-    { id: "npc", label: "Ficha NPC", code: "ACTOR-NPC", defaultW: 680, defaultH: 760 },
+    { id: "npc", label: "Ficha NPC", code: "ACTOR-NPC", defaultW: 720, defaultH: 780 },
     { id: "manifestation", label: "Manifestação", code: "ITEM-MAN", defaultW: 720, defaultH: 780 },
     { id: "chat", label: "Chat & Combate", code: "CHAT-LOG", defaultW: 320, defaultH: 780 },
     { id: "duel", label: "Arena de Duelos", code: "DUEL-10M", defaultW: 960, defaultH: 760 },
@@ -197,6 +220,7 @@ window.ECHOES_LAB_DATA = (function () {
     { id: "min", label: "Mínima (680×560)", width: 680, height: 560 },
     { id: "compact", label: "Compacta (780×680)", width: 780, height: 680 },
     { id: "standard", label: "Padrão (960×780)", width: 960, height: 780 },
+    { id: "ref", label: "Referência (1090×780)", width: 1090, height: 780 },
     { id: "wide", label: "Ampla (1140×820)", width: 1140, height: 820 }
   ];
 
@@ -205,7 +229,7 @@ window.ECHOES_LAB_DATA = (function () {
     "CMP-HDR-01": { name: "Bloco de Identidade & Retrato", zone: "Cabeçalho PC", notes: "Retrato clicável, tag MI13/C.O.P.S., nome editável e metadados (Afiliação, Divisão, Patente)." },
     "CMP-HDR-02": { name: "Pontos de Determinação (PD)", zone: "Cabeçalho PC", notes: "3 pips clicáveis (0–3), contador tabular e atalho de painel de Determinação." },
     "CMP-HDR-03": { name: "Economia da Rodada & Ações Rápidas", zone: "Cabeçalho PC", notes: "Toggles Ação/Movimento/Reação + atalhos Rolagem Rápida, Tática, Duelo e Iniciativa." },
-    "CMP-HDR-04": { name: "Métricas de Combate (Defesas & LR)", zone: "Cabeçalho PC", notes: "Defesa Física/Mental e Limiar de Resistência (LR + Golpe Debilitante 2×LR)." },
+    "CMP-HDR-04": { name: "Perfis Defensivos (Físico & Mental · 6+6)", zone: "Cabeçalho PC", notes: "Dois módulos simétricos (6+6 colunas) exibindo Defesa, LR, LR Crítico e pílulas de sublimiares por tipo de dano." },
     "CMP-RES-01": { name: "Reserva de Pontos de Vida (PV)", zone: "Resistência", notes: "PV unificados Modelo C com células táticas (≤10) ou barra compacta (>10), −/+ e recuperar." },
     "CMP-RES-02": { name: "Guarda Alta / Guarda Aberta", zone: "Resistência", notes: "Alternador tático da Guarda com contraste semântico imediato." },
     "CMP-RES-03": { name: "Status & Death Save (2 Linhas)", zone: "Resistência", notes: "Botão de Status (Ativo/Incapacitado/Morto) e Death Save com contadores inline em Incapacitado." },
@@ -225,12 +249,18 @@ window.ECHOES_LAB_DATA = (function () {
     "CMP-GFT-02": { name: "Cartão de Dom (7 Campos + PM)", zone: "Aba Dons", notes: "Dom expansível com orçamento 3×Grau PM, separação de ações (estado/navegação/destrutivo) e 7 campos." },
     "CMP-GFT-03": { name: "Lista de Manifestações Irmãs", zone: "Aba Dons", notes: "Manifestações vinculadas com custo PM, modo de ativação, tags de efeito, chips de dimensões e botão Usar/Atacar." },
     "CMP-INV-01": { name: "Dropzone de Compêndios", zone: "Aba Inventário", notes: "Área de arraste + atalhos diretos para Arsenal, Armaduras e Equipamentos." },
-    "CMP-INV-02": { name: "Lista de Armas (Hierarquia de Combate)", zone: "Aba Inventário", notes: "CTA primário reservado ao botão Atacar; botão + Adicionar Arma rebaixado para secundário." },
+    "CMP-INV-02": { name: "Lista de Armas (Hierarquia de Combate)", zone: "Aba Inventário", notes: "Microbarra segmentada de CAP (3px), botão compacto de recarga (refresh-cw) com reserva compartilhada no inventário e CTA primário Disparar/Atacar." },
     "CMP-INV-03": { name: "Armaduras & Equipamentos", zone: "Aba Inventário", notes: "Armaduras com bônus de LR Físico/Mental e equipamentos com stepper de quantidade." },
-    "CMP-NPC-01": { name: "Cabeçalho Compacto de NPC", zone: "Ficha NPC", notes: "Retrato, nome, tipo de criatura e categoria (Figurante / Relevante / Chefe)." },
-    "CMP-NPC-02": { name: "Defesas, Iniciativa & Economia NPC", zone: "Ficha NPC", notes: "Bloco tático de combate sem exigir 5 atributos ou 15 skills." },
-    "CMP-NPC-03": { name: "Limiar de Resistência (LR / 2×LR) NPC", zone: "Ficha NPC", notes: "Inputs de LR Físico/Mental com caixa 2×LR de alto contraste e toggle Resiliência Sobrenatural." },
-    "CMP-NPC-04": { name: "Ataques, Testes Notáveis & Habilidades", zone: "Ficha NPC", notes: "Ataques roláveis, lista editável de bonusChecks e notas públicas/GM." },
+    "CMP-NPC-01": { name: "Cabeçalho Herói NPC (v3.1)", zone: "Ficha NPC", notes: "Retrato, nome, tipo/categoria, Iniciativa rolável e configuração GM (sem fórmula PC de Lucidez)." },
+    "CMP-NPC-02": { name: "Microbarras VIT & LUC (3px)", zone: "Ficha NPC", notes: "Microbarras segmentadas de 3px (vermelho VIT, roxo LUC) com segmentos consumidos escurecidos e controles compactos." },
+    "CMP-NPC-03": { name: "Defesas & Limiares NPC (4 Cards)", zone: "Ficha NPC", notes: "DEF Fís, DEF Men, LR Fís e LR Men com pílulas coloridas de sublimiares por tipo de dano." },
+    "CMP-NPC-04": { name: "Painel Operacional NPC (2×3)", zone: "Ficha NPC", notes: "Ação, Movimento, Reação, Guarda (clique direito GM = Inquebrável), Incapacitado e Death Save." },
+    "CMP-NPC-05": { name: "Sequelas Compactas NPC", zone: "Ficha NPC", notes: "Chips diferenciados (Física/Mental) com localização, descrição, categoria e penalidade; sem mapa corporal." },
+    "CMP-NPC-06": { name: "Aba Principal NPC (Ataques & Testes)", zone: "Ficha NPC", notes: "Ataques com dano/LET/ícone canônico, suporte a munição segmentada, capacidades e testes notáveis." },
+    "CMP-NPC-07": { name: "Aba Dons NPC", zone: "Ficha NPC", notes: "Dons e Manifestações vinculadas/independentes sem restrições de orçamento de PC." },
+    "CMP-NPC-08": { name: "Aba Proteções NPC", zone: "Ficha NPC", notes: "Proteções, Vulnerabilidades (Normal/Severa/Extrema) e Imunidades com pílulas clicáveis e sync imediato no cabeçalho." },
+    "CMP-NPC-09": { name: "Aba Inventário NPC", zone: "Ficha NPC", notes: "Exclusivamente equipamentos, armas, armaduras e munições; sem Dons ou Manifestações." },
+    "CMP-NPC-10": { name: "Aba Descrição & Cicatrizes NPC", zone: "Ficha NPC", notes: "Descrição pública, notas GM privadas e Cicatrizes Permanentes sem penalidades mecânicas." },
     "CMP-MAN-01": { name: "Configuração Base da Manifestação", zone: "Editor Manifestação", notes: "Dom Pai, custo PM, status Ativo, ativação, usos por cena e descrição." },
     "CMP-MAN-02": { name: "Instâncias de Efeitos (33 Tipos)", zone: "Editor Manifestação", notes: "Cards de efeito com badge de automação integrado à paleta Tactical e campos contextuais." },
     "CMP-MAN-03": { name: "6 Dimensões & Calculadora de PM", zone: "Editor Manifestação", notes: "Alcance, Área, Duração, Ativação, Controle, Versatilidade + calculadora consultiva com botão Aplicar PM." },
@@ -248,9 +278,7 @@ window.ECHOES_LAB_DATA = (function () {
     "CMP-DLG-04": { name: "Diálogo de Análise Tática", zone: "Diálogos", notes: "Teste 2d6 + Intelecto + Skill, dificuldade, beneficiário (próprio/aliado) e prévia da fórmula." },
     "CMP-PRT-01": { name: "Seção Proteções (Aba Proteções)", zone: "Aba Proteções", notes: "Afinidades de Proteção consolidadas por maior valor e escopo (Física/Mental/Ambas)." },
     "CMP-PRT-02": { name: "Seção Vulnerabilidades (Aba Proteções)", zone: "Aba Proteções", notes: "Vulnerabilidades (−2 / −4 / Extrema) exibidas com ícone/cor do tipo de dano." },
-    "CMP-PRT-03": { name: "Seção Imunidades (Aba Proteções)", zone: "Aba Proteções", notes: "Imunidades por tag de dano (ou ataque completo) que sobrepõem bônus e penalidades." },
-    "CMP-HLT-01": { name: "Sequelas Ativas (Aba Saúde)", zone: "Aba Saúde", notes: "Lista dedicada de Sequelas Físicas e Mentais com localização, descrição, atributo e penalidade." },
-    "CMP-HLT-02": { name: "Cicatrizes Permanentes (Aba Saúde)", zone: "Aba Saúde", notes: "Registro dedicado de Cicatrizes sem mapa corporal SVG, removidas da Biografia na v3.1." }
+    "CMP-PRT-03": { name: "Seção Imunidades (Aba Proteções)", zone: "Aba Proteções", notes: "Imunidades por tag de dano (ou ataque completo) que sobrepõem bônus e penalidades." }
   };
 
   function createScenarios() {
@@ -416,15 +444,118 @@ window.ECHOES_LAB_DATA = (function () {
 
     const baseInventory = {
       weapons: [
-        { id: "w1", name: "Pistola Tática 9mm", attrShort: "REF", skillLabel: "Pontaria", attackBonus: 5, damage: "2d6 + 1", damageTags: ["BA"], lethality: 5, range: "Média", sizeNote: "Arma Curta", equipped: true },
-        { id: "w2", name: "Faca de Campo MI13", attrShort: "FÍS", skillLabel: "Armas Brancas", attackBonus: 5, damage: "2d6", damageTags: ["CO", "PE"], lethality: 4, range: "Imediata", sizeNote: "", equipped: true },
-        { id: "w3", name: "Carabina Compacta C.O.P.S.", attrShort: "REF", skillLabel: "Pontaria", attackBonus: 5, damage: "3d6", damageTags: ["BA"], lethality: 6, range: "Longa", sizeNote: "Arma Longa", equipped: false }
+        {
+          id: "w1",
+          name: "Pistola de Serviço 9mm",
+          category: "firearm",
+          attrShort: "REF",
+          skillLabel: "Pontaria",
+          attackBonus: 5,
+          damage: "2d6 + 1",
+          damageTags: ["BA"],
+          lethality: 5,
+          range: "Média",
+          sizeNote: "Arma Curta",
+          equipped: true,
+          ammo: {
+            usesAmmo: true,
+            category: "light",
+            current: 0,
+            max: 5,
+            loadedSnapshot: null
+          }
+        },
+        {
+          id: "w2",
+          name: "Submetralhadora Compacta",
+          category: "firearm",
+          attrShort: "REF",
+          skillLabel: "Pontaria",
+          attackBonus: 5,
+          damage: "2d6 + 2",
+          damageTags: ["BA"],
+          lethality: 5,
+          range: "Média",
+          sizeNote: "Arma Curta",
+          equipped: true,
+          ammo: {
+            usesAmmo: true,
+            category: "light",
+            current: 4,
+            max: 4,
+            loadedSnapshot: {
+              sourceItemId: "g-ammo-light",
+              name: "Munição Leve",
+              category: "light",
+              specialType: "conventional"
+            }
+          }
+        },
+        {
+          id: "w3",
+          name: "Espingarda Tática",
+          category: "firearm",
+          attrShort: "REF",
+          skillLabel: "Pontaria",
+          attackBonus: 5,
+          damage: "3d6",
+          damageTags: ["BA"],
+          lethality: 6,
+          range: "Curta",
+          sizeNote: "Arma Longa",
+          equipped: true,
+          ammo: {
+            usesAmmo: true,
+            category: "shells",
+            current: 1,
+            max: 4,
+            loadedSnapshot: {
+              sourceItemId: "g-ammo-shells",
+              name: "Cartuchos (Prata)",
+              category: "shells",
+              specialType: "silver"
+            }
+          }
+        },
+        {
+          id: "w4",
+          name: "Faca de Campo MI13",
+          category: "melee",
+          attrShort: "FÍS",
+          skillLabel: "Armas Brancas",
+          attackBonus: 5,
+          damage: "2d6",
+          damageTags: ["CO", "PE"],
+          lethality: 4,
+          range: "Imediata",
+          sizeNote: "",
+          equipped: true,
+          ammo: { usesAmmo: false }
+        }
       ],
       armors: [
         { id: "a1", name: "Colete Balístico Subdérmico MI13", physLr: 2, mentLr: 0, coverage: "Balístico · Impacto", equipped: true },
         { id: "a2", name: "Sobretudo de Malha Isolante", physLr: 1, mentLr: 1, coverage: "Sobrenatural · Mental", equipped: false }
       ],
       gears: [
+        {
+          id: "g-ammo-light",
+          name: "Munição Leve",
+          qty: 2,
+          category: "Munição",
+          note: "Reserva compartilhada · Pistolas e Submetralhadoras",
+          equipped: false,
+          ammo: { isAmmo: true, category: "light", specialType: "conventional" }
+        },
+        {
+          id: "g-ammo-shells",
+          name: "Cartuchos (Prata)",
+          qty: 2,
+          category: "Munição",
+          note: "Munição especial · Propriedade Prata",
+          equipped: false,
+          ammo: { isAmmo: true, category: "shells", specialType: "silver" }
+        },
         { id: "g1", name: "Kit Forense de Campo", qty: 1, category: "Investigação", note: "Luminol, espectroscópio portátil", equipped: true },
         { id: "g2", name: "Rádio Criptografado C.O.P.S.", qty: 1, category: "Comunicação", note: "Canal seguro MI13", equipped: true },
         { id: "g3", name: "Ampola de Estabilização", qty: 2, category: "Médico", note: "Uso em campo (Medicina)", equipped: false }
@@ -443,7 +574,7 @@ window.ECHOES_LAB_DATA = (function () {
       limitedPreview: false,
       pd: 2,
       pdMax: 3,
-      resources: { mainActionUsed: false, movementUsed: false, reactionUsed: false },
+      resources: { mainActionUsed: false, movementUsed: false, reactionUsed: false, freeReloadUsed: false },
       attributes: { physical: 3, reflexes: 3, intellect: 2, presence: 3, spirit: 2 },
       skills: {
         melee: 2, athletics: 2, channeling: 0, unarmed: 2, knowledge: 1,
@@ -461,7 +592,7 @@ window.ECHOES_LAB_DATA = (function () {
       deathSaves: { successes: 0, failures: 0, stabilized: false, dead: false },
       tacticalAdvantage: 0,
       giftDegreeBudget: 5,
-      lucidity: { value: 5, max: 6 },
+      lucidity: { value: 7, max: 8 },
       mentalHealth: { affliction: null, afflictionName: "", afflictionDesc: "", virtue: false, collapsed: false },
       unbreakableGuard: false,
       defensiveAffinities: [
@@ -493,7 +624,7 @@ window.ECHOES_LAB_DATA = (function () {
           limitedPreview: false,
           pd: 2,
           pdMax: 3,
-          resources: { mainActionUsed: false, movementUsed: false, reactionUsed: false },
+          resources: { mainActionUsed: false, movementUsed: false, reactionUsed: false, freeReloadUsed: false },
           attributes: { physical: 3, reflexes: 3, intellect: 3, presence: 2, spirit: 3 },
           skills: {
             melee: 2, athletics: 2, channeling: 2, unarmed: 2, knowledge: 3,
@@ -535,7 +666,7 @@ window.ECHOES_LAB_DATA = (function () {
           limitedPreview: false,
           pd: 3,
           pdMax: 3,
-          resources: { mainActionUsed: false, movementUsed: false, reactionUsed: false },
+          resources: { mainActionUsed: false, movementUsed: false, reactionUsed: false, freeReloadUsed: false },
           attributes: { physical: 2, reflexes: 3, intellect: 3, presence: 2, spirit: 2 },
           skills: {
             melee: 0, athletics: 1, channeling: 1, unarmed: 0, knowledge: 3,
@@ -622,7 +753,7 @@ window.ECHOES_LAB_DATA = (function () {
           limitedPreview: false,
           pd: 2,
           pdMax: 3,
-          resources: { mainActionUsed: false, movementUsed: false, reactionUsed: false },
+          resources: { mainActionUsed: false, movementUsed: false, reactionUsed: false, freeReloadUsed: false },
           attributes: { physical: 4, reflexes: 3, intellect: 3, presence: 2, spirit: 3 },
           skills: {
             melee: 3, athletics: 2, channeling: 1, unarmed: 2, knowledge: 2,
@@ -721,7 +852,7 @@ window.ECHOES_LAB_DATA = (function () {
         description: "Agente com Colete Balístico Subdérmico (+4 BA/CT) e Sobretudo de Malha Isolante (+3 ES/EC/PS).",
         ally: structuredClone(baseAlly),
         actor: cloneVeteranBase({
-          lucidity: { value: 5, max: 6 },
+          lucidity: { value: 7, max: 8 },
           mentalHealth: { affliction: null, afflictionName: "", afflictionDesc: "", virtue: false, collapsed: false },
           unbreakableGuard: false,
           defensiveAffinities: [
@@ -737,7 +868,7 @@ window.ECHOES_LAB_DATA = (function () {
         description: "Múltiplas fontes (Equipamento, Manifestação e Manual GM) incidindo nos mesmos tipos de dano — consolida apenas o maior valor por tag e escopo.",
         ally: structuredClone(baseAlly),
         actor: cloneVeteranBase({
-          lucidity: { value: 5, max: 6 },
+          lucidity: { value: 7, max: 8 },
           mentalHealth: { affliction: null, afflictionName: "", afflictionDesc: "", virtue: false, collapsed: false },
           unbreakableGuard: false,
           defensiveAffinities: [
@@ -766,7 +897,7 @@ window.ECHOES_LAB_DATA = (function () {
           attributes: { physical: 5, reflexes: 4, intellect: 3, presence: 2, spirit: 4 },
           bonuses: { defPhysGift: 1, defMentGift: 1, lrPhysArmor: 0, lrPhysGift: 1, lrMentArmor: 0, lrMentGift: 1, initBonusExtra: 0, hpGiftBonus: 2, hpGmBonus: 2 },
           hpValue: 10,
-          lucidity: { value: 4, max: 6 },
+          lucidity: { value: 13, max: 13 },
           mentalHealth: { affliction: null, afflictionName: "", afflictionDesc: "", virtue: false, collapsed: false },
           unbreakableGuard: false,
           defensiveAffinities: [
@@ -888,7 +1019,10 @@ window.ECHOES_LAB_DATA = (function () {
     for (const sc of Object.values(allScenarios)) {
       for (const person of [sc.actor, sc.ally]) {
         if (!person) continue;
-        if (!person.lucidity) person.lucidity = { value: 5, max: 6 };
+        if (!person.lucidity) {
+          const natLuc = 2 + Math.max(1, Number(person.level) || 1) + Math.max(0, Number(person.attributes?.spirit) || 0);
+          person.lucidity = { value: natLuc, max: natLuc };
+        }
         if (!person.mentalHealth) person.mentalHealth = { affliction: null, afflictionName: "", afflictionDesc: "", virtue: false, collapsed: false };
         if (typeof person.unbreakableGuard !== "boolean") person.unbreakableGuard = false;
         if (!Array.isArray(person.defensiveAffinities)) {
@@ -907,6 +1041,511 @@ window.ECHOES_LAB_DATA = (function () {
       }
     }
     return allScenarios;
+  }
+
+  function createNpcScenarios() {
+    return {
+      npc_figurante: {
+        id: "npc_figurante",
+        label: "NPC Figurante · Predador Quitinoso",
+        name: "Predador Quitinoso",
+        code: "HOSTIL-01",
+        creatureType: "Ruptura",
+        category: "extra",
+        size: "Médio",
+        limitedPreview: false,
+        initiativeBonus: 5,
+        hpValue: 5,
+        hpMax: 6,
+        lucidity: { value: 3, max: 3 },
+        mentalHealth: { affliction: null, afflictionName: "", afflictionDesc: "", virtue: false, collapsed: false },
+        defPhys: 15,
+        defMent: 12,
+        lrPhys: 12,
+        lrMent: 9,
+        resources: { mainActionUsed: false, movementUsed: false, reactionUsed: false, freeReloadUsed: false },
+        guardHigh: true,
+        unbreakableGuard: false,
+        downed: false,
+        deathSaves: { successes: 0, failures: 0 },
+        sequelas: [
+          { id: "nseq-1", kind: "physical", location: "Carapaça dorsal", category: "Fratura", description: "Carapaça fraturada", penalty: -2 },
+          { id: "nseq-2", kind: "mental", location: "Cognição", category: "Trauma", description: "Desorientação", penalty: -2 }
+        ],
+        attacks: [
+          { id: "natk-1", name: "Garras Quitinosas", bonus: 6, damage: "2d8+2", lethality: 5, range: "Imediata", nature: "physical", damageTags: ["CO"] },
+          { id: "natk-2", name: "Secreção Corrosiva", bonus: 4, damage: "2d6+3", lethality: 4, range: "Curta", nature: "physical", damageTags: ["AC"] }
+        ],
+        bonusChecks: [],
+        specialCapacities: [],
+        gifts: [
+          {
+            id: "ngft-1",
+            name: "Anatomia Quitinosa",
+            origin: "Inato",
+            degree: 2,
+            active: true,
+            expanded: true,
+            concept: "Exoesqueleto orgânico adaptado a ambientes hostis.",
+            manifestations: [
+              { id: "nman-1", name: "Ampliar Proteção Comum", activation: "passive", activationLabel: "Passiva", pmCost: 3, active: true, description: "Carapaça reforçada contra cortes.", grantsAffinity: null },
+              { id: "nman-2", name: "Regeneração", activation: "passive", activationLabel: "Passiva", pmCost: 3, active: true, description: "Recupera 1 VIT no início do turno fora de fogo intenso.", grantsAffinity: null }
+            ]
+          }
+        ],
+        independentManifestations: [
+          { id: "niman-1", name: "Guarda Inquebrável", activation: "passive", activationLabel: "Passiva", pmCost: 2, active: false, description: "Postura predatória fixa que mantém Guarda Alta sob impacto.", grantsUnbreakableGuard: true, grantsAffinity: null }
+        ],
+        defensiveAffinities: [
+          { id: "naf-1", name: "Carapaça Natural", kind: "protection", value: 3, nature: "physical", origin: "natural", sourceType: "manual", sourceName: "Traço Natural", active: true, damageTags: ["CO"] },
+          { id: "naf-2", name: "Sensibilidade ao calor", kind: "severe", value: 4, nature: "physical", origin: "natural", sourceType: "manual", sourceName: "Fraqueza Biológica", active: true, damageTags: ["IG"] },
+          { id: "naf-3", name: "Mente Fragmentada", kind: "vulnerable", value: 2, nature: "mental", origin: "natural", sourceType: "manual", sourceName: "Instinto Primitivo", active: true, damageTags: ["PS"] },
+          { id: "naf-4", name: "Metabolismo Anômalo", kind: "immune", value: 0, nature: "mental", origin: "natural", sourceType: "manual", sourceName: "Biologia Ruptura", active: true, damageTags: ["TO"] }
+        ],
+        inventory: { weapons: [], armors: [], gears: [] },
+        publicDescription: "Criatura predatória com exoesqueleto naturalmente resistente.",
+        gmNotes: "Ataca em emboscada; recua ao perder metade da Vitalidade caso esteja isolada.",
+        scars: [
+          { id: "nscar-1", location: "Tórax", kind: "Física", description: "Antiga queimadura no exoesqueleto.", source: "Registro de campo" }
+        ]
+      },
+
+      npc_relevante: {
+        id: "npc_relevante",
+        label: "NPC Relevante · Operador da Seção IV",
+        name: "Agente Kassian Vale",
+        code: "SEÇÃO-IV",
+        creatureType: "Humano",
+        category: "relevant",
+        size: "Médio",
+        limitedPreview: false,
+        initiativeBonus: 4,
+        hpValue: 8,
+        hpMax: 9,
+        lucidity: { value: 3, max: 3 },
+        mentalHealth: { affliction: null, afflictionName: "", afflictionDesc: "", virtue: false, collapsed: false },
+        defPhys: 15,
+        defMent: 14,
+        lrPhys: 11,
+        lrMent: 11,
+        resources: { mainActionUsed: false, movementUsed: false, reactionUsed: false, freeReloadUsed: false },
+        guardHigh: true,
+        unbreakableGuard: false,
+        downed: false,
+        deathSaves: { successes: 0, failures: 0 },
+        sequelas: [],
+        attacks: [
+          { id: "natk-r1", name: "Bastão Tático", bonus: 5, damage: "1d10+3", lethality: 4, range: "Imediata", nature: "physical", damageTags: ["CT"] },
+          { id: "natk-r2", name: "Pistola Silenciada", bonus: 6, damage: "2d6+2", lethality: 5, range: "Média", nature: "physical", damageTags: ["BA"], ammo: { usesAmmo: true, category: "pistol", current: 7, max: 8, loadedSnapshot: { name: "9mm Convencional", specialType: "conventional" } } }
+        ],
+        bonusChecks: [
+          { id: "nbc-r1", label: "Vigilância & Percepção", bonus: 6 },
+          { id: "nbc-r2", label: "Furtividade Urbana", bonus: 5 }
+        ],
+        specialCapacities: [
+          { id: "ncap-r1", name: "Protocolo de Contenção", activation: "Reação", description: "Pode usar Reação para reposicionar 1 faixa ao sofrer disparo à distância." }
+        ],
+        gifts: [
+          {
+            id: "ngft-r1",
+            name: "Vigilância Neural",
+            origin: "Treinamento",
+            degree: 2,
+            active: true,
+            expanded: false,
+            concept: "Condicionamento mental contra invasões psíquicas.",
+            manifestations: [
+              { id: "nman-r1", name: "Barreira Cognitiva", activation: "passive", activationLabel: "Passiva", pmCost: 2, active: true, description: "+2 LR Mental contra dano Psíquico.", grantsAffinity: { id: "af-man-r1", name: "Barreira Cognitiva", kind: "protection", value: 2, nature: "mental", origin: "supernatural", damageTags: ["PS"] } }
+            ]
+          }
+        ],
+        independentManifestations: [],
+        defensiveAffinities: [],
+        inventory: {
+          weapons: [],
+          armors: [
+            { id: "narm-r1", name: "Colete Balístico Tático", equipped: true, physLr: 2, mentLr: 0, note: "Proteção +2 Balístico / Cortante", grantsAffinity: { id: "af-eq-r1", name: "Colete Balístico Tático", kind: "protection", value: 2, nature: "physical", origin: "equipment", damageTags: ["BA", "CO"] } }
+          ],
+          gears: [
+            { id: "ngear-r1", name: "Munição 9mm Convencional", category: "Munição", qty: 12, equipped: true, note: "Reserva compatível", ammo: { isAmmo: true, category: "pistol", specialType: "conventional" } },
+            { id: "ngear-r2", name: "Rádio Criptografado", category: "Equipamento", qty: 1, equipped: true, note: "Canal Seção IV" }
+          ]
+        },
+        publicDescription: "Ex-operador da divisão tática usando sobretudo escuro e comunicador de ouvido.",
+        gmNotes: "Carrega credencial falsificada da MI13; negocia se encurralado.",
+        scars: [
+          { id: "nscar-r1", location: "Mandíbula", kind: "Física", description: "Corte antigo próximo ao maxilar esquerdo.", source: "Operação Glass" }
+        ]
+      },
+
+      npc_high_vit: {
+        id: "npc_high_vit",
+        label: "Criatura · Vitalidade Elevada (24/28)",
+        name: "Colosso de Basalto",
+        code: "AMEAÇA-07",
+        creatureType: "Monólito Vivo",
+        category: "boss",
+        size: "Enorme",
+        limitedPreview: false,
+        initiativeBonus: 1,
+        hpValue: 24,
+        hpMax: 28,
+        lucidity: { value: 3, max: 3 },
+        mentalHealth: { affliction: null, afflictionName: "", afflictionDesc: "", virtue: false, collapsed: false },
+        defPhys: 13,
+        defMent: 14,
+        lrPhys: 16,
+        lrMent: 12,
+        resources: { mainActionUsed: false, movementUsed: false, reactionUsed: false, freeReloadUsed: false },
+        guardHigh: true,
+        unbreakableGuard: false,
+        downed: false,
+        deathSaves: { successes: 0, failures: 0 },
+        sequelas: [],
+        attacks: [
+          { id: "natk-hv1", name: "Esmagamento Sísmico", bonus: 8, damage: "3d8+4", lethality: 6, range: "Imediata", nature: "physical", damageTags: ["CT"] },
+          { id: "natk-hv2", name: "Estilhaços de Obsidiana", bonus: 6, damage: "2d10+2", lethality: 5, range: "Média", nature: "physical", damageTags: ["PE", "CO"] }
+        ],
+        bonusChecks: [
+          { id: "nbc-hv1", label: "Força Bruta / Derrubar", bonus: 8 }
+        ],
+        specialCapacities: [
+          { id: "ncap-hv1", name: "Massa Implacável", activation: "Passiva", description: "Imune a empurrão e derrubada por armas convencionais." }
+        ],
+        gifts: [],
+        independentManifestations: [],
+        defensiveAffinities: [
+          { id: "naf-hv1", name: "Corpo Mineral", kind: "protection", value: 4, nature: "physical", origin: "natural", sourceType: "manual", sourceName: "Constituição Basalto", active: true, damageTags: ["CT", "PE", "CO"] },
+          { id: "naf-hv2", name: "Choque Acústico", kind: "vulnerable", value: 2, nature: "physical", origin: "natural", sourceType: "manual", sourceName: "Ressonância Cristalina", active: true, damageTags: ["SO"] }
+        ],
+        inventory: { weapons: [], armors: [], gears: [] },
+        publicDescription: "Estrutura humanoide de quase quatro metros composta por placas de basalto articuladas por energia eco.",
+        gmNotes: "Vitalidade elevada configurada manualmente pelo GM (28 max).",
+        scars: []
+      },
+
+      npc_low_luc: {
+        id: "npc_low_luc",
+        label: "Lucidez Reduzida / Esgotada (0/3)",
+        name: "Arauto Fraturado",
+        code: "ANOM-04",
+        creatureType: "Eco Humano",
+        category: "relevant",
+        size: "Médio",
+        limitedPreview: false,
+        initiativeBonus: 3,
+        hpValue: 4,
+        hpMax: 6,
+        lucidity: { value: 0, max: 3 },
+        mentalHealth: { affliction: "paranoia", afflictionName: "Colapso · Paranoia", afflictionDesc: "Suspeita de todas as fontes de som e movimento; ataca o alvo mais próximo.", virtue: false, collapsed: true },
+        defPhys: 14,
+        defMent: 11,
+        lrPhys: 10,
+        lrMent: 8,
+        resources: { mainActionUsed: false, movementUsed: true, reactionUsed: false, freeReloadUsed: false },
+        guardHigh: false,
+        unbreakableGuard: false,
+        downed: false,
+        deathSaves: { successes: 0, failures: 0 },
+        sequelas: [
+          { id: "nseq-ll1", kind: "mental", location: "Percepção", category: "Colapso", description: "Dissociação severa", penalty: -2 }
+        ],
+        attacks: [
+          { id: "natk-ll1", name: "Grito Dissonante", bonus: 6, damage: "2d8+1", lethality: 5, range: "Curta", nature: "mental", damageTags: ["PS", "SO"] }
+        ],
+        bonusChecks: [],
+        specialCapacities: [],
+        gifts: [],
+        independentManifestations: [
+          { id: "niman-ll1", name: "Eco Descontrolado", activation: "active", activationLabel: "Ação", pmCost: 2, active: true, description: "Irrompe em descarga psíquica ao sofrer dano mental.", grantsAffinity: null }
+        ],
+        defensiveAffinities: [
+          { id: "naf-ll1", name: "Mente Estilhaçada", kind: "severe", value: 4, nature: "mental", origin: "supernatural", sourceType: "manual", sourceName: "Colapso", active: true, damageTags: ["PS", "ES"] }
+        ],
+        inventory: { weapons: [], armors: [], gears: [] },
+        publicDescription: "Sobrevivente exposto à Fenda, murmurando fragmentos desconexos em ciclo.",
+        gmNotes: "Lucidez esgotada (0/3); pode ser quebrado por intimidação ou dano psíquico.",
+        scars: [
+          { id: "nscar-ll1", location: "Têmporas", kind: "Anômala", description: "Veias escurecidas irradiando ao redor dos olhos.", source: "Exposição ao Eco" }
+        ]
+      },
+
+      npc_multi_gifts: {
+        id: "npc_multi_gifts",
+        label: "Múltiplos Dons & Manifestações",
+        name: "Tecelão da Fenda",
+        code: "ARCANO-03",
+        creatureType: "Entidade",
+        category: "boss",
+        size: "Médio",
+        limitedPreview: false,
+        initiativeBonus: 6,
+        hpValue: 10,
+        hpMax: 12,
+        lucidity: { value: 4, max: 5 },
+        mentalHealth: { affliction: null, afflictionName: "", afflictionDesc: "", virtue: false, collapsed: false },
+        defPhys: 16,
+        defMent: 17,
+        lrPhys: 12,
+        lrMent: 14,
+        resources: { mainActionUsed: false, movementUsed: false, reactionUsed: false, freeReloadUsed: false },
+        guardHigh: true,
+        unbreakableGuard: false,
+        downed: false,
+        deathSaves: { successes: 0, failures: 0 },
+        sequelas: [],
+        attacks: [
+          { id: "natk-mg1", name: "Lança de Radiação Eco", bonus: 7, damage: "2d10+3", lethality: 6, range: "Longa", nature: "mental", damageTags: ["EC", "RA"] }
+        ],
+        bonusChecks: [
+          { id: "nbc-mg1", label: "Ocultismo & Fenda", bonus: 8 }
+        ],
+        specialCapacities: [],
+        gifts: [
+          {
+            id: "ngft-mg1",
+            name: "Véu da Fenda",
+            origin: "Ruptura",
+            degree: 4,
+            active: true,
+            expanded: true,
+            concept: "Dobra espaço e luz ao redor do corpo.",
+            manifestations: [
+              { id: "nman-mg1", name: "Refração Térmica", activation: "passive", activationLabel: "Passiva", pmCost: 3, active: true, description: "+3 LR contra Ígneo e Radiante.", grantsAffinity: { id: "af-man-mg1", name: "Refração Térmica", kind: "protection", value: 3, nature: "both", origin: "supernatural", damageTags: ["IG", "RA"] } },
+              { id: "nman-mg2", name: "Passo Deslocado", activation: "reactive", activationLabel: "Reação", pmCost: 2, active: true, description: "Teleporta até alcance Curto ao esquivar.", grantsAffinity: null }
+            ]
+          },
+          {
+            id: "ngft-mg2",
+            name: "Coroa Entrópica",
+            origin: "Pacto",
+            degree: 3,
+            active: true,
+            expanded: false,
+            concept: "Drena estabilidade vital e energia elétrica.",
+            manifestations: [
+              { id: "nman-mg3", name: "Aterramento Sombrio", activation: "passive", activationLabel: "Passiva", pmCost: 4, active: true, description: "Imune a Elétrico.", grantsAffinity: { id: "af-man-mg3", name: "Aterramento Sombrio", kind: "immune", value: 0, nature: "physical", origin: "supernatural", damageTags: ["EL"] } },
+              { id: "nman-mg4", name: "Toque Necrótico", activation: "active", activationLabel: "Ação", pmCost: 3, active: true, description: "Converte dano corpo a corpo em Necrótico.", grantsAffinity: null }
+            ]
+          }
+        ],
+        independentManifestations: [
+          { id: "niman-mg1", name: "Selo Espiritual", activation: "passive", activationLabel: "Passiva", pmCost: 2, active: true, description: "+2 LR Mental contra Espiritual.", grantsAffinity: { id: "af-iman-mg1", name: "Selo Espiritual", kind: "protection", value: 2, nature: "mental", origin: "supernatural", damageTags: ["ES"] } },
+          { id: "niman-mg2", name: "Pulso de Dissonância", activation: "active", activationLabel: "Ação", pmCost: 3, active: false, description: "Onda em área Curta.", grantsAffinity: null }
+        ],
+        defensiveAffinities: [],
+        inventory: { weapons: [], armors: [], gears: [] },
+        publicDescription: "Figura envolta em dobras translúcidas que distorcem o ar.",
+        gmNotes: "Sem limite de orçamento de graus de PC; GM alterna manifestações conforme a cena.",
+        scars: []
+      },
+
+      npc_affinities: {
+        id: "npc_affinities",
+        label: "Proteções, Vulnerabilidades & Imunidades",
+        name: "Quimera Anômala",
+        code: "EXP-12",
+        creatureType: "Aberração",
+        category: "boss",
+        size: "Grande",
+        limitedPreview: false,
+        initiativeBonus: 4,
+        hpValue: 14,
+        hpMax: 14,
+        lucidity: { value: 3, max: 3 },
+        mentalHealth: { affliction: null, afflictionName: "", afflictionDesc: "", virtue: false, collapsed: false },
+        defPhys: 14,
+        defMent: 13,
+        lrPhys: 12,
+        lrMent: 11,
+        resources: { mainActionUsed: false, movementUsed: false, reactionUsed: false, freeReloadUsed: false },
+        guardHigh: true,
+        unbreakableGuard: false,
+        downed: false,
+        deathSaves: { successes: 0, failures: 0 },
+        sequelas: [],
+        attacks: [
+          { id: "natk-af1", name: "Mordida Ácida", bonus: 6, damage: "2d8+2", lethality: 5, range: "Imediata", nature: "physical", damageTags: ["PE", "AC"] }
+        ],
+        bonusChecks: [],
+        specialCapacities: [],
+        gifts: [
+          {
+            id: "ngft-af1",
+            name: "Pele Adaptativa",
+            origin: "Mutação",
+            degree: 3,
+            active: true,
+            expanded: false,
+            concept: "Camadas dérmicas reativas.",
+            manifestations: [
+              { id: "nman-af1", name: "Escama Criogênica", activation: "passive", activationLabel: "Passiva", pmCost: 3, active: true, description: "Proteção +4 contra Criogênico.", grantsAffinity: { id: "af-man-af1", name: "Escama Criogênica", kind: "protection", value: 4, nature: "physical", origin: "supernatural", damageTags: ["CR"] } }
+            ]
+          }
+        ],
+        independentManifestations: [],
+        defensiveAffinities: [
+          { id: "naf-af1", name: "Placas Dérmicas", kind: "protection", value: 3, nature: "physical", origin: "natural", sourceType: "manual", sourceName: "Anatomia", active: true, damageTags: ["CT", "BA"] },
+          { id: "naf-af2", name: "Fotofobia Severa", kind: "severe", value: 4, nature: "both", origin: "natural", sourceType: "manual", sourceName: "Mutação", active: true, damageTags: ["RA"] },
+          { id: "naf-af3", name: "Núcleo Instável (Extrema)", kind: "extreme", value: 4, nature: "physical", origin: "supernatural", sourceType: "manual", sourceName: "Instabilidade Eco", active: true, damageTags: ["EC"] },
+          { id: "naf-af4", name: "Sangue Cáustico", kind: "immune", value: 0, nature: "physical", origin: "natural", sourceType: "manual", sourceName: "Biologia", active: true, damageTags: ["AC", "TO"] },
+          { id: "naf-af5", name: "Mente Colmeia", kind: "vulnerable", value: 2, nature: "mental", origin: "natural", sourceType: "manual", sourceName: "Eco Neural", active: true, damageTags: ["PS"] }
+        ],
+        inventory: {
+          weapons: [],
+          armors: [
+            { id: "narm-af1", name: "Coleira Inibidora", equipped: true, physLr: 0, mentLr: 1, note: "Proteção +2 contra Espiritual", grantsAffinity: { id: "af-eq-af1", name: "Coleira Inibidora", kind: "protection", value: 2, nature: "mental", origin: "equipment", damageTags: ["ES"] } }
+          ],
+          gears: []
+        },
+        publicDescription: "Espécime híbrido com placas ósseas assimétricas e glândulas luminescentes.",
+        gmNotes: "Cenário demonstrativo com todas as categorias de afinidade (Proteção, Vulnerável, Severa, Extrema, Imune) e 3 origens distintas.",
+        scars: []
+      },
+
+      npc_multi_sequelas: {
+        id: "npc_multi_sequelas",
+        label: "Múltiplas Sequelas (Físicas & Mentais)",
+        name: "Sargento Rook",
+        code: "DESERTOR",
+        creatureType: "Humano",
+        category: "relevant",
+        size: "Médio",
+        limitedPreview: false,
+        initiativeBonus: 2,
+        hpValue: 3,
+        hpMax: 8,
+        lucidity: { value: 1, max: 3 },
+        mentalHealth: { affliction: "terror", afflictionName: "Aflito · Tremor", afflictionDesc: "Hesita diante de explosões ou sons agudos.", virtue: false, collapsed: false },
+        defPhys: 13,
+        defMent: 12,
+        lrPhys: 10,
+        lrMent: 9,
+        resources: { mainActionUsed: false, movementUsed: false, reactionUsed: true, freeReloadUsed: false },
+        guardHigh: false,
+        unbreakableGuard: false,
+        downed: false,
+        deathSaves: { successes: 1, failures: 1 },
+        sequelas: [
+          { id: "nseq-ms1", kind: "physical", location: "Joelho direito", category: "Ortopédica", description: "Joelho deslocado", penalty: -2 },
+          { id: "nseq-ms2", kind: "physical", location: "Ombro esquerdo", category: "Laceração", description: "Tendão rompido", penalty: -2 },
+          { id: "nseq-ms3", kind: "physical", location: "Costelas", category: "Fratura", description: "Costela trincada", penalty: -2 },
+          { id: "nseq-ms4", kind: "mental", location: "Memória", category: "Trauma", description: "Amnésia tática", penalty: -2 },
+          { id: "nseq-ms5", kind: "mental", location: "Atenção", category: "Estresse", description: "Hipervigilância", penalty: -2 }
+        ],
+        attacks: [
+          { id: "natk-ms1", name: "Faca de Combate", bonus: 4, damage: "1d8+2", lethality: 4, range: "Imediata", nature: "physical", damageTags: ["CO"] }
+        ],
+        bonusChecks: [],
+        specialCapacities: [],
+        gifts: [],
+        independentManifestations: [],
+        defensiveAffinities: [],
+        inventory: { weapons: [], armors: [], gears: [] },
+        publicDescription: "Veterano coberto de curativos improvisados e olhar exausto.",
+        gmNotes: "Teste de estresse visual com 5 Sequelas compactas e Lucidez baixa.",
+        scars: [
+          { id: "nscar-ms1", location: "Peito", kind: "Física", description: "Cicatriz de estilhaço transversal.", source: "Cerco de Bristol" }
+        ]
+      },
+
+      npc_unbreakable: {
+        id: "npc_unbreakable",
+        label: "Guarda Inquebrável Ativa",
+        name: "Guardião Monolítico",
+        code: "SENTINELA",
+        creatureType: "Construto",
+        category: "boss",
+        size: "Grande",
+        limitedPreview: false,
+        initiativeBonus: 2,
+        hpValue: 12,
+        hpMax: 12,
+        lucidity: { value: 3, max: 3 },
+        mentalHealth: { affliction: null, afflictionName: "", afflictionDesc: "", virtue: false, collapsed: false },
+        defPhys: 16,
+        defMent: 15,
+        lrPhys: 14,
+        lrMent: 13,
+        resources: { mainActionUsed: false, movementUsed: false, reactionUsed: false, freeReloadUsed: false },
+        guardHigh: true,
+        unbreakableGuard: true,
+        downed: false,
+        deathSaves: { successes: 0, failures: 0 },
+        sequelas: [],
+        attacks: [
+          { id: "natk-ug1", name: "Alabarda de Contenção", bonus: 6, damage: "2d8+3", lethality: 5, range: "Imediata", nature: "physical", damageTags: ["CO", "CT"] }
+        ],
+        bonusChecks: [],
+        specialCapacities: [
+          { id: "ncap-ug1", name: "Postura Inabalável", activation: "Passiva", description: "Guarda Alta não é quebrada por ataques abaixo do LR." }
+        ],
+        gifts: [],
+        independentManifestations: [
+          { id: "niman-ug1", name: "Guarda Inquebrável", activation: "passive", activationLabel: "Passiva", pmCost: 4, active: true, description: "Mantém Guarda Inquebrável permanentemente ativa.", grantsUnbreakableGuard: true, grantsAffinity: null }
+        ],
+        defensiveAffinities: [
+          { id: "naf-ug1", name: "Liga Balística", kind: "protection", value: 3, nature: "physical", origin: "equipment", sourceType: "manual", sourceName: "Chassi", active: true, damageTags: ["BA", "PE"] }
+        ],
+        inventory: { weapons: [], armors: [], gears: [] },
+        publicDescription: "Autômato blindado de guarda imóvel, escudo acoplado ao braço esquerdo.",
+        gmNotes: "Clique direito em Guarda (GM) alterna Guarda Inquebrável.",
+        scars: []
+      },
+
+      npc_arsenal_ammo: {
+        id: "npc_arsenal_ammo",
+        label: "Armas & Ataques com Munição",
+        name: "Atirador Tático MI13",
+        code: "OP-BALÍSTICA",
+        creatureType: "Humano",
+        category: "relevant",
+        size: "Médio",
+        limitedPreview: false,
+        initiativeBonus: 5,
+        hpValue: 7,
+        hpMax: 8,
+        lucidity: { value: 3, max: 3 },
+        mentalHealth: { affliction: null, afflictionName: "", afflictionDesc: "", virtue: false, collapsed: false },
+        defPhys: 15,
+        defMent: 13,
+        lrPhys: 11,
+        lrMent: 10,
+        resources: { mainActionUsed: false, movementUsed: false, reactionUsed: false, freeReloadUsed: false },
+        guardHigh: true,
+        unbreakableGuard: false,
+        downed: false,
+        deathSaves: { successes: 0, failures: 0 },
+        sequelas: [],
+        attacks: [
+          { id: "natk-aa1", name: "Carabina M4 Tática", bonus: 7, damage: "2d8+2", lethality: 6, range: "Longa", nature: "physical", damageTags: ["BA"], ammo: { usesAmmo: true, category: "rifle", current: 5, max: 8, loadedSnapshot: { name: "5.56mm Perfurante", specialType: "armorPiercing" } } },
+          { id: "natk-aa2", name: "Revólver Prata .357", bonus: 6, damage: "2d6+3", lethality: 5, range: "Média", nature: "physical", damageTags: ["BA"], ammo: { usesAmmo: true, category: "pistol", current: 0, max: 6, loadedSnapshot: null } },
+          { id: "natk-aa3", name: "Escopeta Incendiária", bonus: 5, damage: "2d10+1", lethality: 5, range: "Curta", nature: "physical", damageTags: ["BA", "IG"], ammo: { usesAmmo: true, category: "shotgun", current: 2, max: 4, loadedSnapshot: { name: "Cartucho Incendiário", specialType: "incendiary" } } },
+          { id: "natk-aa4", name: "Baioneta Acoplada", bonus: 4, damage: "1d8+2", lethality: 4, range: "Imediata", nature: "physical", damageTags: ["PE"] }
+        ],
+        bonusChecks: [
+          { id: "nbc-aa1", label: "Reconhecimento de Campo", bonus: 5 }
+        ],
+        specialCapacities: [],
+        gifts: [],
+        independentManifestations: [],
+        defensiveAffinities: [],
+        inventory: {
+          weapons: [],
+          armors: [
+            { id: "narm-aa1", name: "Placa Kevlar Leve", equipped: true, physLr: 2, mentLr: 0, note: "Proteção +2 Balístico", grantsAffinity: { id: "af-eq-aa1", name: "Placa Kevlar Leve", kind: "protection", value: 2, nature: "physical", origin: "equipment", damageTags: ["BA"] } }
+          ],
+          gears: [
+            { id: "ngear-aa1", name: "Munição 5.56mm Padrão", category: "Munição", qty: 16, equipped: true, note: "Carregadores sobressalentes", ammo: { isAmmo: true, category: "rifle", specialType: "conventional" } },
+            { id: "ngear-aa2", name: "Balas de Prata .357", category: "Munição", qty: 12, equipped: true, note: "Especial contra Ruptura", ammo: { isAmmo: true, category: "pistol", specialType: "silver" } },
+            { id: "ngear-aa3", name: "Cartuchos Incendiários Cal. 12", category: "Munição", qty: 6, equipped: true, note: "Dano Ígneo + Balístico", ammo: { isAmmo: true, category: "shotgun", specialType: "incendiary" } }
+          ]
+        },
+        publicDescription: "Atirador equipado com bandoleira dupla, mira holográfica e munições especiais.",
+        gmNotes: "Cenário para testar disparos, 0/CAP bloqueado, e recarga com consumo do inventário.",
+        scars: []
+      }
+    };
   }
 
   function createPhase2State() {
@@ -1116,6 +1755,8 @@ window.ECHOES_LAB_DATA = (function () {
     AFFINITY_NATURES,
     AFFINITY_KINDS,
     MENTAL_AFFLICTIONS,
+    AMMO_CATEGORIES,
+    AMMO_SPECIAL_TYPES,
     SURFACES,
     THEMES,
     ACCENT_PRESETS,
@@ -1123,6 +1764,7 @@ window.ECHOES_LAB_DATA = (function () {
     COMPONENTS,
     EFFECT_CATALOG_SAMPLE,
     createScenarios,
+    createNpcScenarios,
     createPhase2State
   };
 })();

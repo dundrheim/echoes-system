@@ -21,7 +21,7 @@
         <span class="lab-brand-mark" aria-hidden="true"></span>
         <div>
           <h1 class="lab-brand-title">Echoes Design Lab · v3.0 / v3.1 UX</h1>
-          <p class="lab-brand-sub">Comparativo interativo: Baseline v2.1.0 (2d6) · v3.0.0 (2d10) · Proposta v3.1 (Proteções, Saúde &amp; Lucide) · Ambiente isolado</p>
+          <p class="lab-brand-sub">Comparativo interativo: Baseline v2.1.0 (2d6) · v3.0.0 (2d10) · Proposta v3.1 (Grid 12 Cols · Proteções &amp; Lucide) · Ambiente isolado</p>
         </div>
       </div>
 
@@ -114,6 +114,21 @@
         </select>
       </div>
 
+      <div class="lab-control-group" id="npcScenarioControlGroup">
+        <label class="lab-control-label" for="npcScenarioSelect">Cenário NPC</label>
+        <select id="npcScenarioSelect" class="lab-select">
+          <option value="npc_figurante" selected>NPC Figurante · Predador Quitinoso</option>
+          <option value="npc_relevante">NPC Relevante · Operador Seção IV</option>
+          <option value="npc_high_vit">Criatura · Vitalidade Elevada (24/28)</option>
+          <option value="npc_low_luc">Lucidez Reduzida / Esgotada (0/3)</option>
+          <option value="npc_multi_gifts">Múltiplos Dons &amp; Manifestações</option>
+          <option value="npc_affinities">Proteções, Vuln. &amp; Imunidades</option>
+          <option value="npc_multi_sequelas">Múltiplas Sequelas (Fís. &amp; Ment.)</option>
+          <option value="npc_unbreakable">Guarda Inquebrável Ativa</option>
+          <option value="npc_arsenal_ammo">Armas &amp; Ataques com Munição</option>
+        </select>
+      </div>
+
       <div class="lab-control-group" id="layoutControlGroup">
         <label class="lab-control-label" for="layoutSelect">Layout PC</label>
         <select id="layoutSelect" class="lab-select">
@@ -149,14 +164,15 @@
           <select id="windowPresetSelect" class="lab-select lab-select-compact" aria-label="Dimensão predefinida">
             <option value="min">680×560 (Mín.)</option>
             <option value="compact">780×680</option>
-            <option value="standard" selected>960×780 (Padrão)</option>
+            <option value="standard">960×780 (Padrão)</option>
+            <option value="ref" selected>1090×780 (Referência ★)</option>
             <option value="wide">1140×820 (Ampla)</option>
             <option value="custom">Personalizada</option>
           </select>
           <label class="lab-range-wrap" title="Largura da janela simulada (px)">
             <span>L</span>
-            <input type="range" id="winWidthRange" min="280" max="1280" step="10" value="960" />
-            <output id="winWidthOut">960px</output>
+            <input type="range" id="winWidthRange" min="280" max="1280" step="10" value="1090" />
+            <output id="winWidthOut">1090px</output>
           </label>
           <label class="lab-range-wrap" title="Altura da janela simulada (px)">
             <span>A</span>
