@@ -343,7 +343,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     context.showPcCombatMetrics = !isLimited;
     context.lucidity = isLimited ? null : resolveActorLucidity(actor);
     context.mentalHealth = isLimited ? null : prepareMentalHealthContext(actor);
-    context.healthPanel = prepareHealthPanel(actor);
+    context.healthPanel = null;
 
     const preparedTabs = this._prepareTabs("primary");
     if (isLimited) {

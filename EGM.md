@@ -1,6 +1,6 @@
-# `.` — Echoes System (`v3.0.0`) — EGM Architectural Index
+# `.` — Echoes System (`v3.1.1`) — EGM Architectural Index
 
-> **Peanuts (Visão Geral):** Sistema nativo de RPG para **Foundry VTT v14 (`14.371`)** (`id: "echoes"`, `version: "3.0.0"`, `SCHEMA_VERSION = 6`, `RULES_SCHEMA_VERSION = 300`), com estética MI13/C.O.P.S. em Português do Brasil (`pt-BR`). Separa schemas declarativos (`TypeDataModel`), lógica de domínio pura (testável em Node/Vitest sem Foundry), adapters multiplayer autoritativos (`CONFIG.queries` fail-closed), folhas/janelas nativas (`ActorSheetV2`, `ItemSheetV2`, `ApplicationV2`, `DialogV2`) e compêndios LevelDB compilados a partir de `packs-src/`.
+> **Peanuts (Visão Geral):** Sistema nativo de RPG para **Foundry VTT v14 (`14.371`)** (`id: "echoes"`, `version: "3.1.1"`, `SCHEMA_VERSION = 6`, `RULES_SCHEMA_VERSION = 300`), com estética MI13/C.O.P.S. em Português do Brasil (`pt-BR`). Separa schemas declarativos (`TypeDataModel`), lógica de domínio pura (testável em Node/Vitest sem Foundry), adapters multiplayer autoritativos (`CONFIG.queries` fail-closed), folhas/janelas nativas (`ActorSheetV2`, `ItemSheetV2`, `ApplicationV2`, `DialogV2`) e compêndios LevelDB compilados a partir de `packs-src/`.
 
 ## Subdirectory Index (Navigation Map)
 
@@ -10,9 +10,9 @@
 | `./templates/` | [templates/EGM.md](./templates/EGM.md) | [actor](./templates/actor/EGM.md) · [actor/parts](./templates/actor/parts/EGM.md) · [item](./templates/item/EGM.md) · [dialogs](./templates/dialogs/EGM.md) · [chat](./templates/chat/EGM.md) | 33 templates Handlebars v14 (`PARTS`, 2 parciais `{{> ...}}`, 7 `DialogV2`, 9 cards ativos de chat + 1 legado inativo), zero jQuery e zero `<script>` inline. |
 | `./styles/` | [styles/EGM.md](./styles/EGM.md) | — | 7 folhas CSS puras carregadas em ordem estrutural por `system.json`, 100% escopadas sob `.echoes-*` com 3 container queries (`echoes-char`, `echoes-npc`, `echoes-picker`). |
 | `./lang/` | [lang/EGM.md](./lang/EGM.md) | — | Catálogo único `pt-BR.json` (1.064 chaves-folha: `TYPES` + 43 namespaces `ECHOES.*`), mapeado para `pt-BR` e fallback `en` + rede de segurança runtime `ensureEchoesTranslations`. |
-| `./packs-src/` | [packs-src/EGM.md](./packs-src/EGM.md) | — | Fonte JSON canônica dos 27 itens oficiais (`arsenal.json`: 15 armas v2.0, `armors.json`: 4 armaduras, `gear.json`: 8 equipamentos) usada em build e `fetch` runtime. |
+| `./packs-src/` | [packs-src/EGM.md](./packs-src/EGM.md) | — | Fonte JSON canônica dos 80 itens oficiais (`arsenal.json`: 52 armas, `armors.json`: 10 armaduras, `gear.json`: 18 equipamentos) usada em build e `fetch` runtime. |
 | `./scripts/` | [scripts/EGM.md](./scripts/EGM.md) | — | CLIs Node.js de compilação LevelDB (`build-packs.mjs`), empacotamento/auditoria de release (`build-release.mjs`), preflight Foundry (`check-foundry.mjs`) e runners (`run-e2e.mjs`, `run-all-tests.mjs`). |
-| `./tests/` | [tests/EGM.md](./tests/EGM.md) | [unit](./tests/unit/EGM.md) · [e2e](./tests/e2e/EGM.md) | Pipeline de verificação em 3 estágios: validador estático `validate-phase-a.py`, 30 suítes Vitest (175 casos) e 21 specs Playwright v14 (27 casos) + checklist manual. |
+| `./tests/` | [tests/EGM.md](./tests/EGM.md) | [unit](./tests/unit/EGM.md) · [e2e](./tests/e2e/EGM.md) | Pipeline de verificação em 3 estágios: validador estático `validate-phase-a.py`, 54 suítes Vitest (362 casos) e 22 specs Playwright v14 + checklist manual. |
 
 ### Mapa Rápido pelos 15 Escopos Prioritários
 
@@ -52,8 +52,8 @@
   - **Motor `2d10` e PV Modelo C:** rolagens em `2d10` (`19–20` crítico / `2–3` falha crítica), 11 CDs (`8..30`), Medicina `CD 18`; PV PC `4 + floor((fisicoBase + espiritoBase) / 3) + bonusDons + pvGmBonus + hp.modifier` (mín. 1; subir `hpMax` nunca cura).
   - **Defesa vs. Limiar de Resistência (`LR`):** `Defesa = 13 + REF/ESP` (armadura nunca soma na Defesa e nunca subtrai do dano); `LR = (override ?? 9 + round(attr × 0.6)) + armadura + strengthenThresholds`; `Golpe Debilitante = 2 × LR`; críticos dobram exclusivamente dados elegíveis de dano (`0` Shifts se crítico abaixo da Defesa); dano abaixo de `LR` abre/consome **Guarda Alta**; dano nunca soma Atributo nem Surpresa (`+4` apenas no acerto); bônus de Shifts limitado por **Letalidade** individual da arma.
   - **Progressão, Dons, Iniciativa & Análise Tática:** níveis `1–10` sem XP (`12..17` Atributos / `18..36` Skills); Graus `1–10` (`PM = 3 × Grau`) + `giftDegreeBudget` + CBQ (`extraordinaryTraining`); Iniciativa `REF + INT` + Competências Passivas; Análise Tática (`1 PD`, `1/turno` em combate) + Vantagem Tática (`+2`/`+3`); Duelos `2d10` `0..10` Momentum (Tensão `9`/`6`, desempate em 10 Momentum) com escolhas secretas isoladas na memória privada do GM.
-  - **UI & i18n:** Ficha PC com exatamente 4 abas (`bio`, `stats`, `gifts`, `inventory`; `LIMITED` restringe à `bio`); 100% `pt-BR` com prefixo CSS `.echoes-*`.
-- **Autoridade Multiplayer Fail-Closed:** Todas as 7 `CONFIG.queries` validam remetente via `authorizeQuerySender` (`query-auth.mjs`); mutações sensíveis em `Actor` passam por `EchoesActor._preUpdate`; `scripts/check-foundry.mjs` trava E2E ao mundo `FOUNDRY_WORLD` (`echoes-test`).
+  - **UI & i18n:** Ficha PC com exatamente 5 abas (`bio`, `stats`, `gifts`, `inventory`, `protections`; `LIMITED` restringe à `bio`); 100% `pt-BR` com prefixo CSS `.echoes-*`.
+- **Autoridade Multiplayer Fail-Closed:** Todas as 9 `CONFIG.queries` validam remetente via `authorizeQuerySender` (`query-auth.mjs`); mutações sensíveis em `Actor` passam por `EchoesActor._preUpdate`; `scripts/check-foundry.mjs` trava E2E ao mundo `FOUNDRY_WORLD` (`echoes-test`).
 - **Diretórios Excluídos desta Hierarquia EGM:** `.git/`, `node_modules/`, `dist/`, `packs/` (LevelDB compilado de `packs-src/`), `assets/`, `docs/`, `playwright-report/`, `test-results/`, `tests/e2e/screenshots/`.
 - **Observação de Release Packaging:** `scripts/build-release.mjs` copia recursivamente `module/`, `templates/`, `styles/`, `lang/` e `packs-src/` em `INCLUDE_PATHS`; arquivos `EGM.md` nesses diretórios são inofensivos ao Foundry v14 e à validação estática, mas serão incluídos no ZIP caso `build-release.mjs` não os filtre.
 
@@ -61,10 +61,10 @@
 
 | Comando | Estágio / Finalidade |
 |---|---|
-| `npm run validate` | **Estágio 1/3** — Validador estático v14 (`python3 tests/validate-phase-a.py`): manifest, imports, 18 bans, 33 `.hbs`, 100% das chaves `ECHOES.*`/`TYPES.*`, 4 abas PC. |
-| `npm run test:unit` (ou `npm test`) | **Estágio 2/3** — 30 suítes Vitest (175 casos) em Node puro cobrindo serviços, constantes, `EchoesActor._preUpdate` e compilação LevelDB temporária. |
+| `npm run validate` | **Estágio 1/3** — Validador estático v14 (`python3 tests/validate-phase-a.py`): manifest, imports, 18 bans, 40 `.hbs`, 100% das chaves `ECHOES.*`/`TYPES.*`, 5 abas PC. |
+| `npm run test:unit` (ou `npm test`) | **Estágio 2/3** — 54 suítes Vitest (362 casos) em Node puro cobrindo serviços, constantes, `EchoesActor._preUpdate` e compilação LevelDB temporária. |
 | `npm run test:e2e:check` | Preflight HTTP `/api/status` validando Foundry v14, sistema `echoes` e trava `FOUNDRY_WORLD`. |
-| `npm run test:e2e` | **Estágio 3/3** — 21 specs Playwright seriais contra Foundry v14 real (`exit 2` = bloqueado se preflight falhar). |
+| `npm run test:e2e` | **Estágio 3/3** — 22 specs Playwright seriais contra Foundry v14 real (`exit 2` = bloqueado se preflight falhar). |
 | `npm run test:all` | Executa sequencialmente os 3 estágios sem curto-circuito (`exit 1` em qualquer falha ou bloqueio). |
-| `npm run build:packs` | Compila `packs-src/*.json` → `packs/` (LevelDB compactado `.ldb`, contagens `15/4/8`). Executar com Foundry fechado. |
+| `npm run build:packs` | Compila `packs-src/*.json` → `packs/` (LevelDB compactado `.ldb`, contagens `52/10/18`). Executar com Foundry fechado. |
 | `npm run build:release` | Staging isolado em `/tmp`, build de `packs/`, geração e auditoria de `dist/echoes-v<version>.zip` + `dist/system.json` + release notes. |

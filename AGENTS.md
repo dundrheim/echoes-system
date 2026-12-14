@@ -128,7 +128,7 @@ Nunca sacrificar segurança ou integridade dos dados para economizar tokens.
 ## 6. Interface
 
 - Preserve a identidade visual MI13/C.O.P.S. e o Design System vigente.
-- Mantenha a estrutura de quatro abas principais da ficha de personagem.
+- Mantenha a estrutura de cinco abas principais da ficha de personagem (`bio`, `stats`, `gifts`, `inventory`, `protections`).
 - Preserve as restrições de visibilidade LIMITED.
 - Utilize CSS restrito às aplicações do Echoes.
 - Priorize densidade de informação, legibilidade e estabilidade de layout.

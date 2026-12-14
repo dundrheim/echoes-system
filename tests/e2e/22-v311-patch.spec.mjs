@@ -124,7 +124,7 @@ test("v3.1.1 sincroniza Virtude, Proteções, carga, recarga e Forçar o Limite 
         globalThis.echoesTestRestoreDice = () => { CONFIG.Dice.randomUniform = random; };
       }
     }, ids.actor);
-    const playerCard = playerPage.locator(`[data-message-id="${check.id}"]`);
+    const playerCard = playerPage.locator(`[data-message-id="${check.id}"]`).first();
     await playerCard.locator('[data-action="rerollWithPD"]').click();
     await playerPage.locator('.echoes-dialog button[data-action="yes"]').click();
     await expect(playerCard.locator(".echoes-roll-history")).toBeVisible();
