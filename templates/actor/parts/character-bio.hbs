@@ -50,6 +50,22 @@
       </label>
     </div>
 
+    {{#unless isLimited}}
+      <div class="echoes-card echoes-span-full">
+        <h2 class="echoes-section-title">{{localize "ECHOES.Health.civilLife"}}</h2>
+        <div class="echoes-form-grid echoes-cols-2">
+          <label class="echoes-field">
+            <span>{{localize "ECHOES.Health.hobby"}}</span>
+            <textarea name="system.bio.hobby" rows="4" {{#unless isEditable}}readonly{{/unless}}>{{system.bio.hobby}}</textarea>
+          </label>
+          <label class="echoes-field">
+            <span>{{localize "ECHOES.Health.socialCircle"}}</span>
+            <textarea name="system.bio.socialCircle" rows="4" {{#unless isEditable}}readonly{{/unless}}>{{system.bio.socialCircle}}</textarea>
+          </label>
+        </div>
+      </div>
+    {{/unless}}
+
     <div class="echoes-card echoes-span-full" data-testid="permanent-scars-section">
       <h2 class="echoes-section-title">{{localize "ECHOES.V1.permanentScarsTitle"}}</h2>
       <textarea
@@ -61,6 +77,132 @@
         {{#unless isEditable}}readonly{{/unless}}
       >{{system.permanentScars}}</textarea>
     </div>
+
+    {{#unless isLimited}}
+      <section class="echoes-card echoes-span-full" data-testid="sequelas-section">
+        <div class="echoes-subsection-head">
+          <h2 class="echoes-section-title echoes-title-with-icon" title="{{localize 'ECHOES.V1.sequelaCapHint'}}">
+            {{echoesElementIcon "health" size=15}}
+            <span>{{localize "ECHOES.V1.sequelasTitle"}} ({{sequelaList.length}})</span>
+          </h2>
+          {{#if isEditable}}
+            <button
+              type="button"
+              class="echoes-btn echoes-btn-ghost echoes-btn-xs"
+              data-action="addSequela"
+              data-testid="add-sequela-btn"
+            >
+              <i class="fa-solid fa-plus" aria-hidden="true"></i>
+              <span>{{localize "ECHOES.V1.addSequelaBtn"}}</span>
+            </button>
+          {{/if}}
+        </div>
+        {{#if sequelaList.length}}
+          <ul class="echoes-item-list" data-testid="sequelas-list">
+            {{#each sequelaList as |seq|}}
+              <li class="echoes-item-row echoes-health-row is-{{seq.kind}}" data-testid="sequela-row-{{seq.id}}">
+                <div class="echoes-health-icon" title="{{seq.kindLabel}}">
+                  {{#if (echoesEq seq.kind "mental")}}
+                    {{echoesElementIcon "sequelaMental" size=14}}
+                  {{else}}
+                    {{echoesElementIcon "sequelaPhysical" size=14}}
+                  {{/if}}
+                </div>
+                <div class="echoes-item-main">
+                  {{#if ../isEditable}}
+                    <div class="echoes-form-grid echoes-cols-3">
+                      <label class="echoes-field">
+                        <span>{{localize "ECHOES.V31.sequelaCategory"}}</span>
+                        <select
+                          data-sequela-id="{{seq.id}}"
+                          data-sequela-field="kind"
+                          data-testid="sequela-kind-{{seq.id}}"
+                          title="{{localize 'ECHOES.V1.sequelaOriginTooltip'}}"
+                        >
+                          {{#each ../sequelaKindOptions as |opt|}}
+                            <option value="{{opt.value}}" {{#if (echoesEq opt.value seq.kind)}}selected{{/if}}>{{opt.label}}</option>
+                          {{/each}}
+                        </select>
+                      </label>
+                      <label class="echoes-field">
+                        <span>{{localize "ECHOES.Health.injuryRegion"}}</span>
+                        <select
+                          data-sequela-id="{{seq.id}}"
+                          data-sequela-field="zone"
+                          data-testid="sequela-zone-{{seq.id}}"
+                        >
+                          {{#each ../injuryZoneOptions as |opt|}}
+                            <option value="{{opt.value}}" {{#if (echoesEq opt.value seq.zone)}}selected{{/if}}>{{opt.label}}</option>
+                          {{/each}}
+                        </select>
+                      </label>
+                      <label class="echoes-field">
+                        <span>{{localize "ECHOES.V31.sequelaAffectedAttribute"}}</span>
+                        <select
+                          data-sequela-id="{{seq.id}}"
+                          data-sequela-field="affectedAttribute"
+                          data-testid="sequela-attr-{{seq.id}}"
+                          title="{{localize 'ECHOES.V1.sequelaAttrTooltip'}}"
+                        >
+                          {{#each ../sequelaAffectedAttributeOptions as |opt|}}
+                            <option value="{{opt.value}}" {{#if (echoesEq opt.value seq.affectedAttribute)}}selected{{/if}}>{{opt.label}}</option>
+                          {{/each}}
+                        </select>
+                      </label>
+                    </div>
+                  {{else}}
+                    <div class="echoes-man-title-row">
+                      <span class="echoes-badge">{{seq.kindLabel}}</span>
+                      <span class="echoes-badge">{{seq.zoneLabel}}</span>
+                      <span class="echoes-badge">{{seq.affectedAttributeLabel}}</span>
+                    </div>
+                  {{/if}}
+                  <label class="echoes-field" style="margin-top:6px">
+                    <span>{{localize "ECHOES.Common.description"}}</span>
+                    <input
+                      type="text"
+                      value="{{seq.description}}"
+                      data-sequela-id="{{seq.id}}"
+                      data-sequela-field="description"
+                      data-testid="sequela-desc-{{seq.id}}"
+                      placeholder="{{localize 'ECHOES.V1.sequelaPlaceholder'}}"
+                      {{#unless ../isEditable}}readonly{{/unless}}
+                    />
+                  </label>
+                </div>
+                <div class="echoes-row-actions">
+                  <span class="echoes-slot-penalty">−2</span>
+                  {{#if ../isEditable}}
+                    <button
+                      type="button"
+                      class="echoes-slot-clear-btn echoes-slot-recover-btn"
+                      data-action="recoverSequela"
+                      data-sequela-id="{{seq.id}}"
+                      data-testid="sequela-recover-{{seq.id}}"
+                      title="{{localize 'ECHOES.V1.recoverSequelaTooltip'}}"
+                    >
+                      {{echoesElementIcon "scars" size=14}}
+                    </button>
+                    <button
+                      type="button"
+                      class="echoes-slot-clear-btn"
+                      data-action="deleteSequela"
+                      data-sequela-id="{{seq.id}}"
+                      data-testid="sequela-delete-{{seq.id}}"
+                      title="{{localize 'ECHOES.V1.deleteSequelaTooltip'}}"
+                    >
+                      <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                    </button>
+                  {{/if}}
+                </div>
+              </li>
+            {{/each}}
+          </ul>
+        {{else}}
+          <p class="echoes-empty-state">{{localize "ECHOES.V1.noSequelas"}}</p>
+        {{/if}}
+      </section>
+    {{/unless}}
 
     <div class="echoes-card echoes-span-full">
       <h2 class="echoes-section-title">{{localize "ECHOES.Bio.historySection"}}</h2>

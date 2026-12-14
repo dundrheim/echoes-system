@@ -1,0 +1,307 @@
+<section class="tab echoes-tab-panel {{tab.cssClass}}" data-group="primary" data-tab="protections" data-testid="pc-panel-protections">
+  {{#if protectionsTab}}
+    <div class="echoes-protections-toolbar">
+      <span class="echoes-item-meta">{{localize "ECHOES.V31.protectionsHint"}}</span>
+      {{#if isGM}}
+        {{#if isEditable}}
+          <button
+            type="button"
+            class="echoes-btn echoes-btn-primary echoes-btn-xs"
+            data-action="openAffinityForm"
+            data-testid="pc-add-affinity-btn"
+          >
+            <i class="fa-solid fa-plus" aria-hidden="true"></i>
+            <span>{{#if protectionsTab.form.isOpen}}{{localize "ECHOES.V31.closeAffinityForm"}}{{else}}{{localize "ECHOES.V31.newAffinity"}}{{/if}}</span>
+          </button>
+        {{/if}}
+      {{/if}}
+    </div>
+
+    {{#if isGM}}
+      {{#if isEditable}}
+        {{#if protectionsTab.form.isOpen}}
+          <section class="echoes-card echoes-affinity-editor" data-testid="pc-affinity-editor">
+            <div class="echoes-subsection-head">
+              <h2 class="echoes-section-title">
+                {{#if protectionsTab.form.isEditing}}{{localize "ECHOES.V31.editManualAffinity"}}{{else}}{{localize "ECHOES.V31.addManualAffinity"}}{{/if}}
+              </h2>
+              <span class="echoes-panel-code">{{#if protectionsTab.form.isEditing}}EDIT-AF{{else}}NEW-AF{{/if}}</span>
+            </div>
+            <div class="echoes-form-grid echoes-cols-3">
+              <label class="echoes-field">
+                <span>{{localize "ECHOES.Common.name"}}</span>
+                <input
+                  type="text"
+                  data-affinity-form-field="name"
+                  value="{{protectionsTab.form.name}}"
+                  placeholder="{{localize 'ECHOES.V31.affinityNamePlaceholder'}}"
+                />
+              </label>
+              <label class="echoes-field">
+                <span>{{localize "ECHOES.V31.affinityKind"}}</span>
+                <select data-affinity-form-field="kind">
+                  {{#each protectionsTab.kindOptions as |opt|}}
+                    <option value="{{opt.id}}" {{#if opt.selected}}selected{{/if}}>{{opt.label}}</option>
+                  {{/each}}
+                </select>
+              </label>
+              <label class="echoes-field">
+                <span>{{localize "ECHOES.V31.affinityProtectionValue"}}</span>
+                <input
+                  type="number"
+                  min="1"
+                  max="15"
+                  step="1"
+                  data-affinity-form-field="value"
+                  value="{{protectionsTab.form.value}}"
+                  {{#unless protectionsTab.form.isProtection}}disabled{{/unless}}
+                />
+              </label>
+              <label class="echoes-field">
+                <span>{{localize "ECHOES.V31.affinityScope"}}</span>
+                <select data-affinity-form-field="nature">
+                  {{#each protectionsTab.natureOptions as |opt|}}
+                    <option value="{{opt.id}}" {{#if opt.selected}}selected{{/if}}>{{opt.label}}</option>
+                  {{/each}}
+                </select>
+              </label>
+              <label class="echoes-field">
+                <span>{{localize "ECHOES.V31.affinityOrigin"}}</span>
+                <select data-affinity-form-field="origin">
+                  {{#each protectionsTab.originOptions as |opt|}}
+                    <option value="{{opt.id}}" {{#if opt.selected}}selected{{/if}}>{{opt.label}}</option>
+                  {{/each}}
+                </select>
+              </label>
+            </div>
+            {{#if protectionsTab.form.isProtection}}
+              <label class="echoes-checkbox-inline">
+                <input type="checkbox" data-affinity-form-field="playerToggle" {{#if protectionsTab.form.playerToggle}}checked{{/if}} />
+                <span>{{localize "ECHOES.V31.allowPlayerProtectionToggle"}}</span>
+              </label>
+            {{/if}}
+            <div class="echoes-field" style="margin-top:8px">
+              <span>{{localize "ECHOES.Health.coverage"}}</span>
+              <div class="echoes-tag-picker">
+                {{#each protectionsTab.damageTagOptions as |tag|}}
+                  <button
+                    type="button"
+                    class="echoes-tag-toggle {{#if tag.selected}}is-selected{{/if}}"
+                    data-action="toggleAffinityFormTag"
+                    data-code="{{tag.code}}"
+                    style="--dmg-color: {{tag.color}};"
+                    title="{{tag.label}} ({{tag.code}})"
+                  >
+                    {{echoesDamageIcon tag.code size=12 color=tag.color}}
+                    <span>{{tag.code}}</span>
+                  </button>
+                {{/each}}
+              </div>
+            </div>
+            <div class="echoes-protections-form-actions">
+              <button type="button" class="echoes-btn echoes-btn-ghost echoes-btn-xs" data-action="cancelAffinityForm">{{localize "ECHOES.Common.cancel"}}</button>
+              <button type="button" class="echoes-btn echoes-btn-primary echoes-btn-xs" data-action="saveManualAffinity" data-testid="pc-save-affinity-btn">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                <span>{{#if protectionsTab.form.isEditing}}{{localize "ECHOES.Common.save"}}{{else}}{{localize "ECHOES.V31.addAffinityBtn"}}{{/if}}</span>
+              </button>
+            </div>
+          </section>
+        {{/if}}
+      {{/if}}
+    {{/if}}
+
+    <!-- Grupo 1: Proteções -->
+    <section class="echoes-card" data-testid="pc-protections-group">
+      <div class="echoes-subsection-head">
+        <h2 class="echoes-section-title echoes-title-with-icon">
+          {{echoesElementIcon "protections" size=15}}
+          <span>{{localize "ECHOES.V31.protectionsGroup"}} ({{protectionsTab.protections.length}})</span>
+        </h2>
+        <span class="echoes-panel-code">CMP-PRT-01</span>
+      </div>
+      {{#if protectionsTab.protections.length}}
+        <ul class="echoes-item-list">
+          {{#each protectionsTab.protections as |af|}}
+            <li class="echoes-item-row {{#unless af.active}}is-inactive{{/unless}}" data-affinity-id="{{af.id}}">
+              <div class="echoes-item-main">
+                <div class="echoes-man-title-row">
+                  <strong>{{af.name}}</strong>
+                  {{#if af.intensityLabel}}<span class="echoes-badge {{af.intensityBadgeClass}}">{{af.intensityLabel}}</span>{{/if}}
+                  <span class="echoes-badge">{{localize "ECHOES.V31.affinityScope"}}: {{af.natureLabel}}</span>
+                  <span class="echoes-badge">{{af.originLabel}}</span>
+                  <span class="echoes-badge {{#if (echoesEq af.sourceType 'equip')}}is-good{{else if (echoesEq af.sourceType 'man')}}is-warn{{/if}}">{{af.sourceName}}</span>
+                </div>
+                <div class="echoes-tags-row">
+                  {{#each af.damageTagBadges as |tag|}}
+                    <span class="echoes-dmg-chip" style="--dmg-color: {{tag.color}};" title="{{tag.label}} ({{tag.code}})">
+                      {{echoesDamageIcon tag.code size=12 color=tag.color}}
+                      <span>{{tag.code}}</span>
+                    </span>
+                  {{/each}}
+                  {{#if af.requiresText}}<span class="echoes-item-meta">{{localize "ECHOES.Health.requires"}}: {{af.requiresText}}</span>{{/if}}
+                  {{#if af.exceptText}}<span class="echoes-item-meta">{{localize "ECHOES.Health.except"}}: {{af.exceptText}}</span>{{/if}}
+                </div>
+              </div>
+              <div class="echoes-row-actions">
+                {{#if af.canToggle}}
+                  <button
+                    type="button"
+                    class="echoes-btn echoes-btn-ghost echoes-btn-xs"
+                    data-action="toggleProtection"
+                    data-affinity-id="{{af.id}}"
+                    data-testid="pc-toggle-protection"
+                    aria-pressed="{{#if af.toggleActive}}true{{else}}false{{/if}}"
+                    aria-label="{{localize 'ECHOES.V31.toggleProtection' name=af.name}}"
+                  >
+                    <i class="fa-solid fa-power-off" aria-hidden="true"></i>
+                    <span>{{#if af.toggleActive}}{{localize "ECHOES.V31.protectionActive"}}{{else}}{{localize "ECHOES.V31.protectionInactive"}}{{/if}}</span>
+                  </button>
+                {{else if af.toggleBlockedReason}}
+                  <span class="echoes-item-meta">{{localize af.toggleBlockedReason}}</span>
+                {{/if}}
+                {{#if af.canOpenSource}}
+                  <button type="button" class="echoes-btn echoes-btn-ghost echoes-btn-xs" data-action="editItem" data-item-id="{{af.sourceId}}">{{localize "ECHOES.Health.openSource"}}</button>
+                {{else if af.canEditManual}}
+                  <button type="button" class="echoes-icon-btn is-sm" data-action="editManualAffinity" data-affinity-id="{{af.id}}" title="{{localize 'ECHOES.Common.edit'}}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>
+                  <button type="button" class="echoes-icon-btn is-sm echoes-icon-danger" data-action="deleteManualAffinity" data-affinity-id="{{af.id}}" title="{{localize 'ECHOES.Common.delete'}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+                {{else}}
+                  <span class="echoes-item-meta">{{localize "ECHOES.V31.fixedOrigin"}}</span>
+                {{/if}}
+              </div>
+            </li>
+          {{/each}}
+        </ul>
+      {{else}}
+        <p class="echoes-empty-state">{{localize "ECHOES.V31.noProtections"}}</p>
+      {{/if}}
+    </section>
+
+    <!-- Grupo 2: Vulnerabilidades -->
+    <section class="echoes-card" data-testid="pc-vulnerabilities-group">
+      <div class="echoes-subsection-head">
+        <h2 class="echoes-section-title echoes-title-with-icon">
+          {{echoesElementIcon "vulnerabilities" size=15}}
+          <span>{{localize "ECHOES.V31.vulnerabilitiesGroup"}} ({{protectionsTab.vulnerabilities.length}})</span>
+        </h2>
+        <span class="echoes-panel-code">CMP-PRT-02</span>
+      </div>
+      {{#if protectionsTab.vulnerabilities.length}}
+        <ul class="echoes-item-list">
+          {{#each protectionsTab.vulnerabilities as |af|}}
+            <li class="echoes-item-row {{#unless af.active}}is-inactive{{/unless}}" data-affinity-id="{{af.id}}">
+              <div class="echoes-item-main">
+                <div class="echoes-man-title-row">
+                  <strong>{{af.name}}</strong>
+                  <span class="echoes-badge {{af.intensityBadgeClass}}">{{af.intensityLabel}}</span>
+                  <span class="echoes-badge">{{localize "ECHOES.V31.affinityScope"}}: {{af.natureLabel}}</span>
+                  <span class="echoes-badge">{{af.originLabel}}</span>
+                  <span class="echoes-badge {{#if (echoesEq af.sourceType 'equip')}}is-good{{else if (echoesEq af.sourceType 'man')}}is-warn{{/if}}">{{af.sourceName}}</span>
+                </div>
+                <div class="echoes-tags-row">
+                  {{#each af.damageTagBadges as |tag|}}
+                    <span class="echoes-dmg-chip" style="--dmg-color: {{tag.color}};" title="{{tag.label}} ({{tag.code}})">
+                      {{echoesDamageIcon tag.code size=12 color=tag.color}}
+                      <span>{{tag.code}}</span>
+                    </span>
+                  {{/each}}
+                </div>
+              </div>
+              <div class="echoes-row-actions">
+                {{#if af.canToggle}}
+                  <button
+                    type="button"
+                    class="echoes-btn echoes-btn-ghost echoes-btn-xs"
+                    data-action="toggleProtection"
+                    data-affinity-id="{{af.id}}"
+                    data-testid="pc-toggle-protection"
+                    aria-pressed="{{#if af.toggleActive}}true{{else}}false{{/if}}"
+                    aria-label="{{localize 'ECHOES.V31.toggleProtection' name=af.name}}"
+                  >
+                    <i class="fa-solid fa-power-off" aria-hidden="true"></i>
+                    <span>{{#if af.toggleActive}}{{localize "ECHOES.V31.protectionActive"}}{{else}}{{localize "ECHOES.V31.protectionInactive"}}{{/if}}</span>
+                  </button>
+                {{else if af.toggleBlockedReason}}
+                  <span class="echoes-item-meta">{{localize af.toggleBlockedReason}}</span>
+                {{/if}}
+                {{#if af.canOpenSource}}
+                  <button type="button" class="echoes-btn echoes-btn-ghost echoes-btn-xs" data-action="editItem" data-item-id="{{af.sourceId}}">{{localize "ECHOES.Health.openSource"}}</button>
+                {{else if af.canEditManual}}
+                  <button type="button" class="echoes-icon-btn is-sm" data-action="editManualAffinity" data-affinity-id="{{af.id}}" title="{{localize 'ECHOES.Common.edit'}}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>
+                  <button type="button" class="echoes-icon-btn is-sm echoes-icon-danger" data-action="deleteManualAffinity" data-affinity-id="{{af.id}}" title="{{localize 'ECHOES.Common.delete'}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+                {{else}}
+                  <span class="echoes-item-meta">{{localize "ECHOES.V31.fixedOrigin"}}</span>
+                {{/if}}
+              </div>
+            </li>
+          {{/each}}
+        </ul>
+      {{else}}
+        <p class="echoes-empty-state">{{localize "ECHOES.V31.noVulnerabilities"}}</p>
+      {{/if}}
+    </section>
+
+    <!-- Grupo 3: Imunidades -->
+    <section class="echoes-card" data-testid="pc-immunities-group">
+      <div class="echoes-subsection-head">
+        <h2 class="echoes-section-title echoes-title-with-icon">
+          {{echoesElementIcon "immunities" size=15}}
+          <span>{{localize "ECHOES.V31.immunitiesGroup"}} ({{protectionsTab.immunities.length}})</span>
+        </h2>
+        <span class="echoes-panel-code">CMP-PRT-03</span>
+      </div>
+      {{#if protectionsTab.immunities.length}}
+        <ul class="echoes-item-list">
+          {{#each protectionsTab.immunities as |af|}}
+            <li class="echoes-item-row {{#unless af.active}}is-inactive{{/unless}}" data-affinity-id="{{af.id}}">
+              <div class="echoes-item-main">
+                <div class="echoes-man-title-row">
+                  <strong>{{af.name}}</strong>
+                  <span class="echoes-badge {{af.intensityBadgeClass}}">{{af.intensityLabel}}</span>
+                  <span class="echoes-badge">{{localize "ECHOES.V31.affinityScope"}}: {{af.natureLabel}}</span>
+                  <span class="echoes-badge">{{af.originLabel}}</span>
+                  <span class="echoes-badge {{#if (echoesEq af.sourceType 'equip')}}is-good{{else if (echoesEq af.sourceType 'man')}}is-warn{{/if}}">{{af.sourceName}}</span>
+                </div>
+                <div class="echoes-tags-row">
+                  {{#each af.damageTagBadges as |tag|}}
+                    <span class="echoes-dmg-chip" style="--dmg-color: {{tag.color}};" title="{{tag.label}} ({{tag.code}})">
+                      {{echoesDamageIcon tag.code size=12 color=tag.color}}
+                      <span>{{tag.code}}</span>
+                    </span>
+                  {{/each}}
+                </div>
+              </div>
+              <div class="echoes-row-actions">
+                {{#if af.canToggle}}
+                  <button
+                    type="button"
+                    class="echoes-btn echoes-btn-ghost echoes-btn-xs"
+                    data-action="toggleProtection"
+                    data-affinity-id="{{af.id}}"
+                    data-testid="pc-toggle-protection"
+                    aria-pressed="{{#if af.toggleActive}}true{{else}}false{{/if}}"
+                    aria-label="{{localize 'ECHOES.V31.toggleProtection' name=af.name}}"
+                  >
+                    <i class="fa-solid fa-power-off" aria-hidden="true"></i>
+                    <span>{{#if af.toggleActive}}{{localize "ECHOES.V31.protectionActive"}}{{else}}{{localize "ECHOES.V31.protectionInactive"}}{{/if}}</span>
+                  </button>
+                {{else if af.toggleBlockedReason}}
+                  <span class="echoes-item-meta">{{localize af.toggleBlockedReason}}</span>
+                {{/if}}
+                {{#if af.canOpenSource}}
+                  <button type="button" class="echoes-btn echoes-btn-ghost echoes-btn-xs" data-action="editItem" data-item-id="{{af.sourceId}}">{{localize "ECHOES.Health.openSource"}}</button>
+                {{else if af.canEditManual}}
+                  <button type="button" class="echoes-icon-btn is-sm" data-action="editManualAffinity" data-affinity-id="{{af.id}}" title="{{localize 'ECHOES.Common.edit'}}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>
+                  <button type="button" class="echoes-icon-btn is-sm echoes-icon-danger" data-action="deleteManualAffinity" data-affinity-id="{{af.id}}" title="{{localize 'ECHOES.Common.delete'}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+                {{else}}
+                  <span class="echoes-item-meta">{{localize "ECHOES.V31.fixedOrigin"}}</span>
+                {{/if}}
+              </div>
+            </li>
+          {{/each}}
+        </ul>
+      {{else}}
+        <p class="echoes-empty-state">{{localize "ECHOES.V31.noImmunities"}}</p>
+      {{/if}}
+    </section>
+  {{/if}}
+</section>

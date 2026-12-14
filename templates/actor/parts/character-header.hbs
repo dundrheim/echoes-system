@@ -91,16 +91,96 @@
               <span>{{localize "ECHOES.Header.quickTest"}}</span>
             </button>
 
-            <button
-              type="button"
-              class="echoes-btn echoes-btn-secondary echoes-btn-compact"
-              data-action="openTactical"
-              data-testid="pc-open-tactical"
-              title="{{localize 'ECHOES.PhaseF.openTacticalTooltip'}}"
-            >
-              <i class="fa-solid fa-chess-knight" aria-hidden="true"></i>
-              <span>{{localize "ECHOES.PhaseF.tacticalShort"}}</span>
-            </button>
+            <div class="echoes-tactical-wrap">
+              <button
+                type="button"
+                class="echoes-btn echoes-btn-secondary echoes-btn-compact echoes-tactical-trigger {{#if tacticalPopoverOpen}}is-open{{/if}} {{#if hasTacticalAdvantage}}has-bonus{{/if}}"
+                data-action="toggleTacticalPopover"
+                data-testid="pc-tactical-popover-trigger"
+                aria-expanded="{{#if tacticalPopoverOpen}}true{{else}}false{{/if}}"
+                title="{{localize 'ECHOES.TacticalAnalysis.advantageLabel'}}"
+              >
+                <i class="fa-solid fa-chess-knight" aria-hidden="true"></i>
+                <span>{{localize "ECHOES.PhaseF.tacticalShort"}}</span>
+                {{#if hasTacticalAdvantage}}
+                  <span class="echoes-tac-btn-badge">+{{tacticalAdvantage}}</span>
+                {{/if}}
+              </button>
+
+              {{#if tacticalPopoverOpen}}
+                <div class="echoes-tactical-popover" data-testid="pc-tactical-advantage-card" role="dialog" aria-label="{{localize 'ECHOES.TacticalAnalysis.advantageLabel'}}">
+                  <div class="echoes-tac-pop-head">
+                    <div>
+                      <div class="echoes-tac-pop-title">{{localize "ECHOES.TacticalAnalysis.advantageLabel"}}</div>
+                      <div class="echoes-tac-pop-meta">{{localize "ECHOES.V31.tacticalPopoverMeta"}}</div>
+                    </div>
+                    <button
+                      type="button"
+                      class="echoes-icon-btn is-sm"
+                      data-action="closeTacticalPopover"
+                      aria-label="{{localize 'ECHOES.Common.close'}}"
+                    >✕</button>
+                  </div>
+                  <div class="echoes-tac-pop-body">
+                    <div class="echoes-tac-adv-readout">
+                      <strong
+                        class="echoes-tac-adv-val {{#if hasTacticalAdvantage}}is-active{{/if}}"
+                        data-testid="pc-tactical-advantage-value"
+                      >{{#if hasTacticalAdvantage}}+{{tacticalAdvantage}}{{else}}0{{/if}}</strong>
+                      <span class="echoes-item-meta" data-testid="pc-tactical-analysis-status">{{tacticalAnalysisStatusLabel}}</span>
+                    </div>
+                    <div class="echoes-tac-adv-gm-controls" data-testid="pc-tactical-advantage-gm-controls">
+                      <button
+                        type="button"
+                        class="echoes-step-btn"
+                        data-action="stepTacticalAdvantage"
+                        data-delta="-1"
+                        title="{{localize 'ECHOES.TacticalAnalysis.gmStepDown'}}"
+                        data-testid="pc-tactical-advantage-dec"
+                        {{#unless isGM}}disabled{{/unless}}
+                      >−</button>
+                      <button
+                        type="button"
+                        class="echoes-step-btn"
+                        data-action="stepTacticalAdvantage"
+                        data-delta="1"
+                        title="{{localize 'ECHOES.TacticalAnalysis.gmStepUp'}}"
+                        data-testid="pc-tactical-advantage-inc"
+                        {{#unless isGM}}disabled{{/unless}}
+                      >+</button>
+                    </div>
+                  </div>
+                  <div class="echoes-tac-pop-actions">
+                    <button
+                      type="button"
+                      class="echoes-btn echoes-btn-primary echoes-btn-xs"
+                      data-action="openTacticalAnalysis"
+                      data-testid="pc-open-tactical-analysis"
+                      {{#unless canOpenTacticalAnalysis}}disabled{{/unless}}
+                    >
+                      <i class="fa-solid fa-crosshairs" aria-hidden="true"></i>
+                      <span>{{localize "ECHOES.TacticalAnalysis.performButton"}}</span>
+                    </button>
+                    {{#if isGM}}
+                      <button
+                        type="button"
+                        class="echoes-btn echoes-btn-ghost echoes-btn-xs"
+                        data-action="clearTacticalAdvantage"
+                        data-testid="pc-clear-tactical-advantage"
+                        {{#unless hasTacticalAdvantage}}disabled{{/unless}}
+                      >{{localize "ECHOES.TacticalAnalysis.clearButton"}}</button>
+                    {{/if}}
+                    <button
+                      type="button"
+                      class="echoes-btn echoes-btn-secondary echoes-btn-xs"
+                      data-action="openTactical"
+                      data-testid="pc-open-tactical"
+                      title="{{localize 'ECHOES.PhaseF.openTacticalTooltip'}}"
+                    >{{localize "ECHOES.V31.openTacticalPanelBtn"}}</button>
+                  </div>
+                </div>
+              {{/if}}
+            </div>
 
             <button
               type="button"

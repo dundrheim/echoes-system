@@ -412,6 +412,28 @@ export function getConsequencePenalty(sequelasOrWounds = {}, skillId = null, { a
   return { penalty, sources, autoRecommended };
 }
 
+/** Aplica uma Sequela por categoria pertinente e acrescenta Aflito separadamente. */
+export function getActorHealthPenalty(actor, { attributeId = null, skillId = null, includeContextual = false } = {}) {
+  const system = actor?.system ?? {};
+  const sequelas = Array.isArray(system.sequelas) ? system.sequelas : [];
+  const active = sequelas.filter((sequela) => sequela && sequela.active !== false);
+  const breakdown = getConsequencePenalty(active.length ? active : system.wounds, skillId, { attributeId });
+  const applicable = breakdown.sources.filter((source) => source.matchesAttribute
+    || (includeContextual && source.affectedAttribute === "none"));
+  const physical = applicable.filter((source) => source.kind === "physical");
+  const mental = applicable.filter((source) => source.kind === "mental");
+  const byKind = (sources) => Math.min(0, ...sources.map((source) => source.penalty));
+  const sequelaPenalty = active.length
+    ? byKind(physical) + byKind(mental)
+    : includeContextual ? breakdown.penalty : 0;
+  const afflictionPenalty = system.mentalHealth?.affliction != null ? -2 : 0;
+  return {
+    ...breakdown,
+    autoRecommended: !active.length && breakdown.autoRecommended,
+    penalty: sequelaPenalty + afflictionPenalty
+  };
+}
+
 const EXTRA_ATTACK_TIER_RANK = Object.freeze({
   none: 0,
   minor: 1,

@@ -32,8 +32,8 @@ describe("Fase H1 — Compêndios oficiais (packs-src & system.json)", () => {
     }
   });
 
-  it("contém todas as 15 armas oficiais v2.0 com fórmulas, Letalidade e faixas canônicas e IDs estáveis de 16 caracteres", () => {
-    expect(arsenal).toHaveLength(15);
+  it("contém todas as 52 entradas oficiais v3.1 com fórmulas, Letalidade e faixas canônicas e IDs estáveis de 16 caracteres", () => {
+    expect(arsenal).toHaveLength(52);
     const byName = Object.fromEntries(arsenal.map((w) => [w.name, w]));
 
     expect(byName["Soco / Chute"].system).toMatchObject({
@@ -44,21 +44,21 @@ describe("Fase H1 — Compêndios oficiais (packs-src & system.json)", () => {
       usesAttributeInDamage: false,
       firearmSize: null
     });
-    expect(byName["Faca de Combate / Adaga"].system).toMatchObject({
-      damageFormula: "2d4",
-      flatDamageBonus: 3,
+    expect(byName["Faca / Adaga"].system).toMatchObject({
+      damageFormula: "1d6",
+      flatDamageBonus: 5,
       lethality: 4,
       range: "immediate",
       usesAttributeInDamage: false
     });
-    expect(byName["Espada / Machete / Machado"].system).toMatchObject({
+    expect(byName["Espada / Machete"].system).toMatchObject({
       damageFormula: "2d6",
       flatDamageBonus: 3,
       lethality: 4,
       range: "immediate",
       usesAttributeInDamage: false
     });
-    expect(byName["Pistola de Serviço (9mm / .45)"].system).toMatchObject({
+    expect(byName["Pistola de Serviço"].system).toMatchObject({
       damageFormula: "2d8",
       flatDamageBonus: 1,
       lethality: 5,
@@ -74,7 +74,7 @@ describe("Fase H1 — Compêndios oficiais (packs-src & system.json)", () => {
       firearmSize: "long",
       usesAttributeInDamage: false
     });
-    expect(byName["Escopeta (Calibre 12)"].system).toMatchObject({
+    expect(byName["Escopeta Convencional"].system).toMatchObject({
       damageFormula: "3d6",
       flatDamageBonus: 2,
       lethality: 4,
@@ -82,7 +82,7 @@ describe("Fase H1 — Compêndios oficiais (packs-src & system.json)", () => {
       firearmSize: "long",
       usesAttributeInDamage: false
     });
-    expect(byName["Rifle Antimaterial (.50)"].system).toMatchObject({
+    expect(byName["Rifle Antimaterial"].system).toMatchObject({
       damageFormula: "4d6",
       flatDamageBonus: 3,
       lethality: 8,
@@ -92,20 +92,29 @@ describe("Fase H1 — Compêndios oficiais (packs-src & system.json)", () => {
     });
 
     const ids = new Set(arsenal.map((w) => w._id));
-    expect(ids.size).toBe(15);
+    expect(ids.size).toBe(52);
     for (const id of ids) {
       expect(id).toMatch(/^[A-Za-z0-9]{16}$/);
     }
   });
 
-  it("contém 4 armaduras v0.3 (+0/+1/+2/+3 apenas nos limiares físicos, sem bônus de Defesa)", () => {
-    expect(armors).toHaveLength(4);
-    const bonuses = armors.map((a) => a.system.physicalThresholdBonus).sort((a, b) => a - b);
-    expect(bonuses).toEqual([0, 1, 2, 3]);
+  it("contém 10 armaduras v3.1 (preservando os 4 _ids legados, com defensiveAffinities e sem bônus de Defesa)", () => {
+    expect(armors).toHaveLength(10);
+    const ids = new Set(armors.map((a) => a._id));
+    expect(ids.size).toBe(10);
+    for (const legacyId of ["echArmCivilian01", "echArmLight00002", "echArmMedium0003", "echArmHeavy00004"]) {
+      expect(ids.has(legacyId)).toBe(true);
+    }
+    const withAffinities = armors.filter((a) => Array.isArray(a.system.defensiveAffinities) && a.system.defensiveAffinities.length > 0);
+    expect(withAffinities).toHaveLength(9);
+    const civilian = armors.find((a) => a._id === "echArmCivilian01");
+    expect(civilian?.system?.defensiveAffinities).toEqual([]);
     for (const a of armors) {
       expect(a.type).toBe("armor");
       expect(a._id).toMatch(/^[A-Za-z0-9]{16}$/);
       expect(a.system.defenseBonus).toBeUndefined();
+      expect(a.system.physicalDefenseBonus).toBe(0);
+      expect(a.system.physicalThresholdBonus).toBe(0);
     }
   });
 

@@ -9,97 +9,400 @@
       "description": "Vestimenta civil ou uniforme leve sem blindagem. Não altera Defesa nem Limiares.",
       "equipped": false,
       "quantity": 1,
+      "isPhysicalArmor": false,
       "physicalThresholdBonus": 0,
       "mentalThresholdBonus": 0,
       "physicalDefenseBonus": 0,
       "mentalDefenseBonus": 0,
       "coverage": [],
-      "weightNote": "Discreta",
-      "tags": ["armaduras-echoes"],
-      "notes": ""
+      "defensiveAffinities": [],
+      "unbreakableGuard": false,
+      "traits": ["armaduras-echoes", "civil"],
+      "notes": "Discreta"
     },
     "flags": {
       "echoes": {
         "compendiumPack": "armors",
-        "officialCatalog": true
+        "officialCatalog": true,
+        "v31ArmorMigrated": true
       }
     }
   },
   {
     "_id": "echArmLight00002",
-    "name": "Proteção Leve (Colete Oculto)",
+    "name": "Vestimenta reforçada",
     "type": "armor",
     "img": "systems/echoes/assets/icons/armor.svg",
     "system": {
       "schemaVersion": 2,
-      "description": "Colete leve de fibra sintética ou jaqueta reforçada para operações discretas. Aumenta em +1 os 4 Limiares Físicos aplicáveis (nunca altera Defesa).",
+      "description": "Jaqueta ou vestimenta reforçada para operações discretas. Concede Proteção +1 (CT, CO) de natureza Física.",
       "equipped": false,
       "quantity": 1,
-      "physicalThresholdBonus": 1,
+      "isPhysicalArmor": true,
+      "physicalThresholdBonus": 0,
       "mentalThresholdBonus": 0,
       "physicalDefenseBonus": 0,
       "mentalDefenseBonus": 0,
-      "coverage": ["ballistic", "melee", "impact"],
-      "weightNote": "Leve / ocultável sob casaco",
-      "tags": ["armaduras-echoes", "leve"],
-      "notes": ""
+      "coverage": ["impact", "melee"],
+      "defensiveAffinities": [
+        {
+          "id": "reinforced-clothing",
+          "name": "Vestimenta reforçada",
+          "kind": "protection",
+          "origin": "equipment",
+          "nature": "physical",
+          "value": 1,
+          "damageTags": ["CT", "CO"],
+          "requiresProperties": [],
+          "exceptProperties": [],
+          "wholeAttack": false
+        }
+      ],
+      "unbreakableGuard": false,
+      "traits": ["armaduras-echoes", "leve"],
+      "notes": "Leve / ocultável"
     },
     "flags": {
       "echoes": {
         "compendiumPack": "armors",
-        "officialCatalog": true
+        "officialCatalog": true,
+        "v31ArmorMigrated": true
       }
     }
   },
   {
     "_id": "echArmMedium0003",
-    "name": "Proteção Intermediária (Colete Tático MI13)",
+    "name": "Colete balístico",
     "type": "armor",
     "img": "systems/echoes/assets/icons/armor.svg",
     "system": {
       "schemaVersion": 2,
-      "description": "Colete tático com placas compostas padrão de campo. Aumenta em +2 os 4 Limiares Físicos aplicáveis (nunca altera Defesa).",
+      "description": "Colete de fibra sintética padrão de campo. Concede Proteção +2 (BA) de natureza Física.",
       "equipped": false,
       "quantity": 1,
-      "physicalThresholdBonus": 2,
+      "isPhysicalArmor": true,
+      "physicalThresholdBonus": 0,
       "mentalThresholdBonus": 0,
       "physicalDefenseBonus": 0,
       "mentalDefenseBonus": 0,
-      "coverage": ["ballistic", "melee", "impact"],
-      "weightNote": "Média / ostensiva",
-      "tags": ["armaduras-echoes", "intermediaria"],
-      "notes": ""
+      "coverage": ["ballistic"],
+      "defensiveAffinities": [
+        {
+          "id": "ballistic-vest",
+          "name": "Colete balístico",
+          "kind": "protection",
+          "origin": "equipment",
+          "nature": "physical",
+          "value": 2,
+          "damageTags": ["BA"],
+          "requiresProperties": [],
+          "exceptProperties": [],
+          "wholeAttack": false
+        }
+      ],
+      "unbreakableGuard": false,
+      "traits": ["armaduras-echoes", "intermediaria"],
+      "notes": "Padrão de campo"
     },
     "flags": {
       "echoes": {
         "compendiumPack": "armors",
-        "officialCatalog": true
+        "officialCatalog": true,
+        "v31ArmorMigrated": true
       }
     }
   },
   {
     "_id": "echArmHeavy00004",
-    "name": "Proteção Pesada (Blindagem de Contenção)",
+    "name": "Colete tático com placas",
     "type": "armor",
     "img": "systems/echoes/assets/icons/armor.svg",
     "system": {
       "schemaVersion": 2,
-      "description": "Armadura balística pesada para incursões de alto risco e contenção anômala. Aumenta em +3 os 4 Limiares Físicos aplicáveis (nunca altera Defesa).",
+      "description": "Colete tático ostensivo com placas balísticas rígidas. Concede Proteção +4 (BA, PE) de natureza Física.",
       "equipped": false,
       "quantity": 1,
-      "physicalThresholdBonus": 3,
+      "isPhysicalArmor": true,
+      "physicalThresholdBonus": 0,
       "mentalThresholdBonus": 0,
       "physicalDefenseBonus": 0,
       "mentalDefenseBonus": 0,
-      "coverage": ["ballistic", "melee", "impact", "environmental"],
-      "weightNote": "Pesada / ostensiva",
-      "tags": ["armaduras-echoes", "pesada"],
-      "notes": ""
+      "coverage": ["ballistic", "melee"],
+      "defensiveAffinities": [
+        {
+          "id": "tactical-plate-carrier",
+          "name": "Colete tático com placas",
+          "kind": "protection",
+          "origin": "equipment",
+          "nature": "physical",
+          "value": 4,
+          "damageTags": ["BA", "PE"],
+          "requiresProperties": [],
+          "exceptProperties": [],
+          "wholeAttack": false
+        }
+      ],
+      "unbreakableGuard": false,
+      "traits": ["armaduras-echoes", "pesada"],
+      "notes": "Ostensiva"
     },
     "flags": {
       "echoes": {
         "compendiumPack": "armors",
-        "officialCatalog": true
+        "officialCatalog": true,
+        "v31ArmorMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echArmPlate00005",
+    "name": "Armadura de placas",
+    "type": "armor",
+    "img": "systems/echoes/assets/icons/armor.svg",
+    "system": {
+      "schemaVersion": 2,
+      "description": "Conjunto articulado de placas rígidas para combate corpo a corpo. Concede Proteção +3 (CT, CO, PE) de natureza Física.",
+      "equipped": false,
+      "quantity": 1,
+      "isPhysicalArmor": true,
+      "physicalThresholdBonus": 0,
+      "mentalThresholdBonus": 0,
+      "physicalDefenseBonus": 0,
+      "mentalDefenseBonus": 0,
+      "coverage": ["impact", "melee"],
+      "defensiveAffinities": [
+        {
+          "id": "plate-armor",
+          "name": "Armadura de placas",
+          "kind": "protection",
+          "origin": "equipment",
+          "nature": "physical",
+          "value": 3,
+          "damageTags": ["CT", "CO", "PE"],
+          "requiresProperties": [],
+          "exceptProperties": [],
+          "wholeAttack": false
+        }
+      ],
+      "unbreakableGuard": false,
+      "traits": ["armaduras-echoes", "pesada"],
+      "notes": "Rígida"
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "armors",
+        "officialCatalog": true,
+        "v31ArmorMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echArmThermal006",
+    "name": "Traje de contenção térmica",
+    "type": "armor",
+    "img": "systems/echoes/assets/icons/armor.svg",
+    "system": {
+      "schemaVersion": 2,
+      "description": "Traje selado de isolamento térmico extremo. Concede Proteção +4 (IG, CR) de natureza Física.",
+      "equipped": false,
+      "quantity": 1,
+      "isPhysicalArmor": true,
+      "physicalThresholdBonus": 0,
+      "mentalThresholdBonus": 0,
+      "physicalDefenseBonus": 0,
+      "mentalDefenseBonus": 0,
+      "coverage": ["environmental"],
+      "defensiveAffinities": [
+        {
+          "id": "thermal-containment",
+          "name": "Traje de contenção térmica",
+          "kind": "protection",
+          "origin": "equipment",
+          "nature": "physical",
+          "value": 4,
+          "damageTags": ["IG", "CR"],
+          "requiresProperties": [],
+          "exceptProperties": [],
+          "wholeAttack": false
+        }
+      ],
+      "unbreakableGuard": false,
+      "traits": ["armaduras-echoes", "contencao"],
+      "notes": "Selado"
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "armors",
+        "officialCatalog": true,
+        "v31ArmorMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echArmChem000007",
+    "name": "Traje de contenção química",
+    "type": "armor",
+    "img": "systems/echoes/assets/icons/armor.svg",
+    "system": {
+      "schemaVersion": 2,
+      "description": "Traje hermético contra agentes corrosivos e toxinas. Concede Proteção +4 (AC, TO) de natureza Física.",
+      "equipped": false,
+      "quantity": 1,
+      "isPhysicalArmor": true,
+      "physicalThresholdBonus": 0,
+      "mentalThresholdBonus": 0,
+      "physicalDefenseBonus": 0,
+      "mentalDefenseBonus": 0,
+      "coverage": ["environmental"],
+      "defensiveAffinities": [
+        {
+          "id": "chemical-containment",
+          "name": "Traje de contenção química",
+          "kind": "protection",
+          "origin": "equipment",
+          "nature": "physical",
+          "value": 4,
+          "damageTags": ["AC", "TO"],
+          "requiresProperties": [],
+          "exceptProperties": [],
+          "wholeAttack": false
+        }
+      ],
+      "unbreakableGuard": false,
+      "traits": ["armaduras-echoes", "contencao"],
+      "notes": "Hermético"
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "armors",
+        "officialCatalog": true,
+        "v31ArmorMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echArmElec000008",
+    "name": "Traje de isolamento elétrico",
+    "type": "armor",
+    "img": "systems/echoes/assets/icons/armor.svg",
+    "system": {
+      "schemaVersion": 2,
+      "description": "Traje dielétrico de alta tensão. Concede Proteção +4 (EL) de natureza Física.",
+      "equipped": false,
+      "quantity": 1,
+      "isPhysicalArmor": true,
+      "physicalThresholdBonus": 0,
+      "mentalThresholdBonus": 0,
+      "physicalDefenseBonus": 0,
+      "mentalDefenseBonus": 0,
+      "coverage": ["environmental"],
+      "defensiveAffinities": [
+        {
+          "id": "electrical-insulation",
+          "name": "Traje de isolamento elétrico",
+          "kind": "protection",
+          "origin": "equipment",
+          "nature": "physical",
+          "value": 4,
+          "damageTags": ["EL"],
+          "requiresProperties": [],
+          "exceptProperties": [],
+          "wholeAttack": false
+        }
+      ],
+      "unbreakableGuard": false,
+      "traits": ["armaduras-echoes", "contencao"],
+      "notes": "Dielétrico"
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "armors",
+        "officialCatalog": true,
+        "v31ArmorMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echArmRitual0009",
+    "name": "Vestimenta ritualística",
+    "type": "armor",
+    "img": "systems/echoes/assets/icons/armor.svg",
+    "system": {
+      "schemaVersion": 2,
+      "description": "Vestimenta consagrada com proteção ritual. Concede Proteção +2 (ES, NE) de origem Sobrenatural e natureza Ambas.",
+      "equipped": false,
+      "quantity": 1,
+      "isPhysicalArmor": true,
+      "physicalThresholdBonus": 0,
+      "mentalThresholdBonus": 0,
+      "physicalDefenseBonus": 0,
+      "mentalDefenseBonus": 0,
+      "coverage": [],
+      "defensiveAffinities": [
+        {
+          "id": "ritual-vestment",
+          "name": "Vestimenta ritualística",
+          "kind": "protection",
+          "origin": "supernatural",
+          "nature": "both",
+          "value": 2,
+          "damageTags": ["ES", "NE"],
+          "requiresProperties": [],
+          "exceptProperties": [],
+          "wholeAttack": false
+        }
+      ],
+      "unbreakableGuard": false,
+      "traits": ["armaduras-echoes", "ritualistica"],
+      "notes": "Proteção ritual"
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "armors",
+        "officialCatalog": true,
+        "v31ArmorMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echArmEcho000010",
+    "name": "Traje de contenção de Eco",
+    "type": "armor",
+    "img": "systems/echoes/assets/icons/armor.svg",
+    "system": {
+      "schemaVersion": 2,
+      "description": "Traje especializado da MI13 contra emissões de Eco. Concede Proteção +4 (EC) de natureza Física.",
+      "equipped": false,
+      "quantity": 1,
+      "isPhysicalArmor": true,
+      "physicalThresholdBonus": 0,
+      "mentalThresholdBonus": 0,
+      "physicalDefenseBonus": 0,
+      "mentalDefenseBonus": 0,
+      "coverage": ["environmental"],
+      "defensiveAffinities": [
+        {
+          "id": "echo-containment",
+          "name": "Traje de contenção de Eco",
+          "kind": "protection",
+          "origin": "equipment",
+          "nature": "physical",
+          "value": 4,
+          "damageTags": ["EC"],
+          "requiresProperties": [],
+          "exceptProperties": [],
+          "wholeAttack": false
+        }
+      ],
+      "unbreakableGuard": false,
+      "traits": ["armaduras-echoes", "contencao", "eco"],
+      "notes": "Contenção de Eco"
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "armors",
+        "officialCatalog": true,
+        "v31ArmorMigrated": true
       }
     }
   }

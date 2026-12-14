@@ -709,3 +709,38 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
+.echoes-chat-card .echoes-lucide {
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.echoes-chat-card .echoes-affinity-icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.echoes-chat-card .echoes-affinity-icons .echoes-dmg-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--dmg-color, var(--e-text)) 35%, rgba(255, 255, 255, 0.14));
+  background: color-mix(in srgb, var(--dmg-color, var(--e-text)) 12%, rgba(255, 255, 255, 0.03));
+  border-radius: 999px;
+  color: var(--dmg-color, var(--e-text));
+  font-family: var(--e-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.echoes-chat-card .echoes-roll-history {
+  padding: 8px 12px;
+  border-top: 1px solid var(--e-line);
+  font-size: 12px;
+}
+
+.echoes-chat-card .echoes-roll-history summary {
+  cursor: pointer;
+}

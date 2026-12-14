@@ -19,19 +19,35 @@ import {
   EchoesManifestationSheet
 } from "./sheets/item-sheet.mjs";
 import { EFFECT_CATALOG, getIntensityLabel } from "./services/effects-catalog.mjs";
-import { DEFAULT_WEAPON_PRESETS, getWeaponPresetData } from "./services/ranges.mjs";
 import {
+  DEFAULT_WEAPON_PRESETS,
+  SUPERNATURAL_ATTACK_PRESETS,
+  getWeaponPresetData,
+  resolveWeaponPresetId
+} from "./services/ranges.mjs";
+import {
+  auditWorldV31Migration,
   buildV11ShotgunMigrationUpdate,
   buildV2ActorMigrationUpdate,
   buildV3ActorMigrationUpdate,
   buildV2ManifestationMigrationUpdate,
   buildV2WeaponMigrationUpdate,
+  buildV31ArmorMigrationUpdate,
+  buildV31ArsenalMigrationUpdate,
+  buildV31ManifestationAuditUpdate,
+  buildV31NpcBestiaryMigrationUpdate,
   migrateWorldToV03,
   migrateWorldToV1,
   migrateWorldToV2,
   migrateWorldToV3,
+  migrateWorldToV31,
   openLegacyHpMigrationWizard
 } from "./services/migrations.mjs";
+import {
+  collectEquipmentDefensiveAffinities,
+  getActivePhysicalArmor,
+  planPhysicalArmorEquipUpdates
+} from "./services/affinities.mjs";
 import {
   calculateMaxPV,
   calculateNpcDerived,
@@ -147,9 +163,15 @@ import {
 } from "./services/duel-engine.mjs";
 import { openDuelArena, refreshDuelArenaIfOpen } from "./ui/duel-app.mjs";
 import { resolveLiveDisplayName, sortLocalizedEntries } from "./services/rename-sync.mjs";
+import { DAMAGE_TYPE_BY_CODE, renderDamageIcon, renderElementIcon, renderLucideIcon } from "./ui/lucide-icons.mjs";
+import { registerMentalHealthQueries } from "./services/mental-health.mjs";
+import { registerWeaponReloadQuery } from "./services/ammunition.mjs";
 
 const PARTIAL_TEMPLATES = [
+  "systems/echoes/templates/parts/damage-affinity-picker.hbs",
+  "systems/echoes/templates/parts/damage-affinity-icons.hbs",
   "systems/echoes/templates/actor/parts/consequences.hbs",
+  "systems/echoes/templates/actor/parts/health.hbs",
   "systems/echoes/templates/actor/parts/determination.hbs",
   "systems/echoes/templates/dialogs/roll-test.hbs",
   "systems/echoes/templates/dialogs/attack.hbs",
@@ -169,6 +191,7 @@ const PARTIAL_TEMPLATES = [
   "systems/echoes/templates/chat/manifestation-card.hbs",
   "systems/echoes/templates/chat/tactical-card.hbs",
   "systems/echoes/templates/chat/duel-card.hbs",
+  "systems/echoes/templates/chat/collapse-card.hbs",
   "systems/echoes/templates/chat/gm-reroll-card.hbs"
 ];
 
@@ -245,7 +268,7 @@ Hooks.once("init", async () => {
     name: "ECHOES.Settings.maxShiftDamageBonus.name",
     hint: "ECHOES.Settings.maxShiftDamageBonus.hint",
     scope: "world",
-    config: true,
+    config: false,
     type: Number,
     default: RULES.maxShiftDamageBonus,
     range: { min: 0, max: 10, step: 1 }
@@ -259,6 +282,15 @@ Hooks.once("init", async () => {
     type: Number,
     default: RULES.recklessAttackBonusDefault,
     range: { min: 0, max: 6, step: 1 }
+  });
+
+  game.settings.register(SYSTEM_ID, "qualitativeAffinityFeedback", {
+    name: "ECHOES.Settings.qualitativeAffinityFeedback.name",
+    hint: "ECHOES.Settings.qualitativeAffinityFeedback.hint",
+    scope: "world",
+    config: true,
+    type: Boolean,
+    default: true
   });
 
   // Decisão D6 (v3.0): configuração legada depreciada e oculta, sem efeito operacional na v3.0
@@ -287,6 +319,8 @@ Hooks.once("init", async () => {
   registerAttackPdRerollQuery();
   registerCheckPdRerollQuery();
   registerTacticalAnalysisQuery();
+  registerMentalHealthQueries();
+  registerWeaponReloadQuery();
 
   // Registro dos hooks Echoes v1.0 (G3): Menu Rerrolar (GM) no Chat + Drag-to-Hotbar de Armas
   registerChatRerollHook();
@@ -300,6 +334,18 @@ Hooks.once("init", async () => {
 
   Handlebars.registerHelper("echoesEq", (a, b) => a === b);
 
+  Handlebars.registerHelper("echoesLucide", (name, options) => {
+    return new Handlebars.SafeString(renderLucideIcon(name, options?.hash ?? {}));
+  });
+
+  Handlebars.registerHelper("echoesDamageIcon", (code, options) => {
+    return new Handlebars.SafeString(renderDamageIcon(code, options?.hash ?? {}));
+  });
+
+  Handlebars.registerHelper("echoesElementIcon", (key, options) => {
+    return new Handlebars.SafeString(renderElementIcon(key, options?.hash ?? {}));
+  });
+
   // API pública utilitária do sistema para macros/GM/testes
   let resolveReadyPromise = null;
   const readyPromise = new Promise((resolve) => {
@@ -312,16 +358,27 @@ Hooks.once("init", async () => {
     _resolveReadyPromise: resolveReadyPromise,
     effectCatalog: EFFECT_CATALOG,
     weaponPresets: DEFAULT_WEAPON_PRESETS,
+    supernaturalAttackPresets: SUPERNATURAL_ATTACK_PRESETS,
     getWeaponPresetData,
+    resolveWeaponPresetId,
     migrateWorldToV03,
     migrateWorldToV1,
     migrateWorldToV2,
     migrateWorldToV3,
+    migrateWorldToV31,
+    auditWorldV31Migration,
+    buildV31ManifestationAuditUpdate,
+    buildV31NpcBestiaryMigrationUpdate,
     buildV11ShotgunMigrationUpdate,
     buildV2ActorMigrationUpdate,
     buildV3ActorMigrationUpdate,
     buildV2WeaponMigrationUpdate,
+    buildV31ArmorMigrationUpdate,
+    buildV31ArsenalMigrationUpdate,
     buildV2ManifestationMigrationUpdate,
+    collectEquipmentDefensiveAffinities,
+    getActivePhysicalArmor,
+    planPhysicalArmorEquipUpdates,
     calculateMaxPV,
     calculateResistance,
     calculateResistanceThreshold,
@@ -475,6 +532,36 @@ Hooks.on("renderChatMessageHTML", (message, html) => {
   const flags = message.flags?.echoes;
   if (!flags) return;
 
+  for (const chip of html.querySelectorAll(".echoes-dmg-chip[data-damage-tag]")) {
+    const code = chip.dataset.damageTag;
+    const dt = DAMAGE_TYPE_BY_CODE[code];
+    if (!dt) continue;
+    chip.style.setProperty("--dmg-color", dt.color);
+    const existingSvg = chip.querySelector("svg");
+    if (!existingSvg) {
+      chip.insertAdjacentHTML("afterbegin", renderDamageIcon(code, { size: 13, color: dt.color }));
+    } else {
+      existingSvg.style.color = dt.color;
+    }
+  }
+
+  const card = html.querySelector(".echoes-chat-card");
+  if (card && message.isContentVisible && Array.isArray(flags.rollHistory) && flags.rollHistory.length) {
+    const details = document.createElement("details");
+    details.className = "echoes-roll-history";
+    const summary = document.createElement("summary");
+    summary.textContent = game.i18n.localize("ECHOES.Rolls.history");
+    const attempts = document.createElement("ol");
+    for (const rolls of flags.rollHistory) {
+      const attempt = document.createElement("li");
+      attempt.textContent = rolls.map(({ formula, total, faces }) =>
+        `${formula} · [${faces.join(", ")}] = ${total}`).join(" / ");
+      attempts.append(attempt);
+    }
+    details.append(summary, attempts);
+    card.append(details);
+  }
+
   // 1. Botão principal (aplicação direta imediata) + Engrenagem ("Configurar aplicação") em cards de ataque
   const applyBtn = html.querySelector('[data-action="applyAttackConsequence"]');
   const gearBtn = html.querySelector('[data-action="configureAttackConsequence"]');
@@ -612,6 +699,7 @@ Hooks.on("renderChatMessageHTML", (message, html) => {
       damageState: flags.attackCard?.damageState || flags.damageState || "notRolled",
       consequenceApplied: Boolean(flags.consequenceApplied),
       isNaturalFumble: Boolean(flags.isNaturalFumble || flags.attackCard?.isNaturalFumble),
+      forceLimit: flags.attackCard?.forceLimit === true,
       canAct
     });
 

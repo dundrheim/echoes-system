@@ -212,9 +212,9 @@ export function evaluateDuelOutcome2d10({
 }
 
 export const BID_CONFIG = Object.freeze({
-  0: Object.freeze({ id: "prudent", tensionDelta: 0, initBonus: 0, rollBonus: 0 }),
-  1: Object.freeze({ id: "determined", tensionDelta: 1, initBonus: 1, rollBonus: 2 }),
-  2: Object.freeze({ id: "reckless", tensionDelta: 2, initBonus: 2, rollBonus: 4 })
+  0: Object.freeze({ id: "prudent", lucidityCost: 0, tensionDelta: 0, initBonus: 0, rollBonus: 0 }),
+  1: Object.freeze({ id: "determined", lucidityCost: 1, tensionDelta: 1, initBonus: 1, rollBonus: 2 }),
+  2: Object.freeze({ id: "reckless", lucidityCost: 2, tensionDelta: 2, initBonus: 2, rollBonus: 4 })
 });
 
 export function evaluateJokenpo(stanceA, stanceB) {
@@ -295,6 +295,7 @@ export function createDuelSessionState({
   competencyB = { attributeId: "physical", skillId: "melee", label: "Físico + Armas Brancas", bonus: 0 },
   showToAll = false,
   publishExchangeCards = true,
+  rulesVersion = "3.1",
   tensionLimit = RULES.duelTensionDefault,
   momentumMax = RULES.duelMomentumMax
 } = {}) {
@@ -303,11 +304,12 @@ export function createDuelSessionState({
   const initialPriority = initA > initB ? "A" : initB > initA ? "B" : null;
   const safeTensionLimit = normalizeDuelTensionLimit(tensionLimit);
   const safeMomentumMax = Math.max(1, Math.trunc(Number(momentumMax) || RULES.duelMomentumMax));
+  const safeRulesVersion = rulesVersion === "3.0" ? "3.0" : "3.1";
 
   return {
     id: id || `duel_${Date.now().toString(36)}`,
     resolutionEngine: "2d10",
-    rulesVersion: "3.0",
+    rulesVersion: safeRulesVersion,
     status: "waiting", // waiting | decisiveStrike | tiebreaker | finished | cancelled
     round: 1,
     momentumMax: safeMomentumMax,
@@ -409,24 +411,30 @@ export function resolveDuelExchange(
     facesB = [],
     competencyBonusB = 0,
     isNaturalCritB,
-    isNaturalFumbleB
+    isNaturalFumbleB,
+    collapseAfflictionA = false,
+    collapseAfflictionB = false
   }
 ) {
   if (!state || state.status !== "waiting") {
     throw new Error("resolveDuelExchange requer um duelo no estado 'waiting'.");
   }
 
+  const isV31 = state.rulesVersion !== "3.0";
   const momentumMax = Math.max(1, Math.trunc(Number(state.momentumMax) || RULES.duelMomentumMax));
   const tensionLimit = normalizeDuelTensionLimit(state.tensionLimit);
 
   const bidInfoA = getBidBonuses(bidA);
   const bidInfoB = getBidBonuses(bidB);
 
-  // 1 & 3. Tensão natural (+1 por troca) + Tensão da aposta (respeita tensionLimit)
-  const rawTensionA = (Number(state.tensionA) || 0) + 1 + bidInfoA.tensionDelta;
-  const rawTensionB = (Number(state.tensionB) || 0) + 1 + bidInfoB.tensionDelta;
-  const tensionA = Math.min(tensionLimit, rawTensionA);
-  const tensionB = Math.min(tensionLimit, rawTensionB);
+  // 1 & 3. Em v3.1 não existe recurso isolado Tensão nem drenagem automática por troca.
+  // Em v3.0 legado preserva Tensão (+1 natural + delta da aposta).
+  const rawTensionA = isV31 ? 0 : (Number(state.tensionA) || 0) + 1 + bidInfoA.tensionDelta;
+  const rawTensionB = isV31 ? 0 : (Number(state.tensionB) || 0) + 1 + bidInfoB.tensionDelta;
+  const tensionA = isV31 ? 0 : Math.min(tensionLimit, rawTensionA);
+  const tensionB = isV31 ? 0 : Math.min(tensionLimit, rawTensionB);
+  const luciditySpentA = isV31 ? bidInfoA.lucidityCost : 0;
+  const luciditySpentB = isV31 ? bidInfoB.lucidityCost : 0;
 
   // 3. Prioridade da Troca (Iniciativa-base + aposta)
   const prioInfo = resolveExchangePriority(
@@ -517,8 +525,35 @@ export function resolveDuelExchange(
     status = "decisiveStrike";
     winnerSide = "B";
     victoryReason = "momentum10";
+  } else if (isV31) {
+    // B8 §2.6: Ao zerar LUC em Duelo com resultado Aflição no Teste de Colapso,
+    // concede Golpe Decisivo ao adversário sem aplicar Aflito/Colapso e sem restaurar LUC.
+    const collA = Boolean(collapseAfflictionA);
+    const collB = Boolean(collapseAfflictionB);
+    if (collA && !collB) {
+      status = "decisiveStrike";
+      winnerSide = "B";
+      victoryReason = "duelCollapseA";
+    } else if (collB && !collA) {
+      status = "decisiveStrike";
+      winnerSide = "A";
+      victoryReason = "duelCollapseB";
+    } else if (collA && collB) {
+      if (exchangeWinner) {
+        status = "decisiveStrike";
+        winnerSide = exchangeWinner;
+        victoryReason = "doubleDuelCollapse";
+      } else if (priority) {
+        status = "decisiveStrike";
+        winnerSide = priority;
+        victoryReason = "doubleDuelCollapsePriority";
+      } else {
+        status = "tiebreaker";
+        victoryReason = "doubleDuelCollapseTiebreaker";
+      }
+    }
   } else {
-    // 10 & 11. Verificar Exposição por Tensão >= tensionLimit (9 padrão ou variante)
+    // 10 & 11 (Legado v3.0). Verificar Exposição por Tensão >= tensionLimit (9 padrão ou variante)
     const exposedA = rawTensionA >= tensionLimit;
     const exposedB = rawTensionB >= tensionLimit;
 
@@ -549,7 +584,7 @@ export function resolveDuelExchange(
   const exchangeResult = {
     exchangeId: `${state.id}:r${state.round}`,
     resolutionEngine: "2d10",
-    rulesVersion: "3.0",
+    rulesVersion: state.rulesVersion === "3.0" ? "3.0" : "3.1",
     round: state.round,
     momentumMax,
     tensionLimit,
@@ -600,6 +635,10 @@ export function resolveDuelExchange(
     nextStageBonusB,
     tensionA,
     tensionB,
+    luciditySpentA,
+    luciditySpentB,
+    collapseAfflictionA: Boolean(collapseAfflictionA),
+    collapseAfflictionB: Boolean(collapseAfflictionB),
     enteredStage1A,
     enteredStage1B,
     enteredStage2A,
@@ -620,6 +659,10 @@ export function resolveDuelExchange(
     momentumB,
     tensionA,
     tensionB,
+    luciditySpentA,
+    luciditySpentB,
+    collapseAfflictionA: Boolean(collapseAfflictionA),
+    collapseAfflictionB: Boolean(collapseAfflictionB),
     advantagePendingA: false,
     advantagePendingB: false,
     advantageGrantedA: false,
@@ -854,6 +897,18 @@ export function buildExchangeNarrativeSummary(
     parts.push(`Dupla Exposição (ambos em Tensão ${tLim}): ${champ} conquista o Golpe Decisivo!`);
   } else if (result.victoryReason === "doubleExposureTiebreaker") {
     parts.push("Dupla Exposição empatada sem Prioridade: Troca de Desempate em 2d10 necessária!");
+  } else if (result.victoryReason === "duelCollapseA") {
+    parts.push(`${nameA} cedeu ao Colapso durante a Troca — ${nameB} conquista o Golpe Decisivo!`);
+  } else if (result.victoryReason === "duelCollapseB") {
+    parts.push(`${nameB} cedeu ao Colapso durante a Troca — ${nameA} conquista o Golpe Decisivo!`);
+  } else if (
+    result.victoryReason === "doubleDuelCollapse" ||
+    result.victoryReason === "doubleDuelCollapsePriority"
+  ) {
+    const champ = result.winnerSide === "A" ? nameA : nameB;
+    parts.push(`Colapso simultâneo em Duelo: ${champ} conquista o Golpe Decisivo!`);
+  } else if (result.victoryReason === "doubleDuelCollapseTiebreaker") {
+    parts.push("Colapso simultâneo empatado sem Prioridade: Troca de Desempate em 2d10 necessária!");
   }
 
   return parts.join(" ");
@@ -889,18 +944,23 @@ export function validateCompetencyChange(
  */
 export function buildDuelQuickGuideData({
   tensionLimit = RULES.duelTensionDefault,
-  momentumMax = RULES.duelMomentumMax
+  momentumMax = RULES.duelMomentumMax,
+  rulesVersion = "3.1"
 } = {}) {
   const safeTensionLimit = normalizeDuelTensionLimit(tensionLimit);
   const safeMomentumMax = Math.max(1, Math.trunc(Number(momentumMax) || RULES.duelMomentumMax));
+  const isV31 = rulesVersion !== "3.0";
 
   return {
+    rulesVersion: isV31 ? "3.1" : "3.0",
+    isV31,
     stanceWinBonus: RULES.duelStanceBonus,
     bids: DUEL_BIDS.map((bidValue) => {
       const cfg = BID_CONFIG[bidValue];
       return {
         value: bidValue,
         id: cfg.id,
+        lucidityCost: cfg.lucidityCost,
         tensionDelta: cfg.tensionDelta,
         initBonus: cfg.initBonus,
         rollBonus: cfg.rollBonus
@@ -927,5 +987,22 @@ export function buildDuelQuickGuideData({
       decisiveAttackBonus: RULES.duelDecisiveAttackBonus,
       decisiveDamageBonus: RULES.duelDecisiveDamageBonus
     }
+  };
+}
+
+/**
+ * Migração idempotente de estado ativo de Duelo v3.0 (com Tensão) para v3.1 (sem Tensão).
+ * Preserva participantes, rodada, Momentum, Prioridade e histórico.
+ */
+export function migrateLegacyDuelState(state) {
+  if (!state || typeof state !== "object") return null;
+  if (state.rulesVersion === "3.1" && Number(state.tensionA) === 0 && Number(state.tensionB) === 0) {
+    return state;
+  }
+  return {
+    ...state,
+    rulesVersion: "3.1",
+    tensionA: 0,
+    tensionB: 0
   };
 }

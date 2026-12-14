@@ -1,0 +1,10 @@
+{{#if tags.length}}
+  <div class="echoes-affinity-icons" role="group" aria-label="{{localize 'ECHOES.AttackModes.damageTags'}}">
+    {{#each tags}}
+      <span class="echoes-dmg-chip" style="--dmg-color: {{color}};" title="{{localize labelKey}}" aria-label="{{localize labelKey}}" data-damage-tag="{{code}}">
+        {{echoesDamageIcon code size=13 color=color}}
+        <span aria-hidden="true">{{code}}</span>
+      </span>
+    {{/each}}
+  </div>
+{{/if}}

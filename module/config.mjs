@@ -8,6 +8,8 @@ import {
   MANIFESTATION_RANGE_OPTIONS,
   MANIFESTATION_DURATION_OPTIONS,
   NPC_CATEGORIES,
+  NPC_SIZES,
+  NPC_CAPACITY_ACTIVATIONS,
   WEAPON_CATEGORIES,
   FIREARM_SIZES,
   ARMOR_COVERAGES,
@@ -16,6 +18,8 @@ import {
   MANIFESTATION_ACTIVATIONS,
   MANIFESTATION_AREAS,
   MANIFESTATION_EFFECT_TYPES,
+  AMMO_CATEGORIES,
+  AMMO_SPECIAL_TYPES,
   RULES
 } from "./constants.mjs";
 import { EFFECT_CATEGORIES, EFFECT_CATALOG } from "./services/effects-catalog.mjs";
@@ -117,6 +121,14 @@ export const ECHOES_CONFIG = {
     NPC_CATEGORIES.map((id) => [id, `ECHOES.NpcCategories.${id}`])
   ),
 
+  npcSizes: Object.fromEntries(
+    NPC_SIZES.map((id) => [id, `ECHOES.NpcSizes.${id}`])
+  ),
+
+  npcCapacityActivations: Object.fromEntries(
+    NPC_CAPACITY_ACTIVATIONS.map((id) => [id, `ECHOES.NpcActivations.${id}`])
+  ),
+
   weaponCategories: Object.fromEntries(
     WEAPON_CATEGORIES.map((id) => [id, `ECHOES.WeaponCategories.${id}`])
   ),
@@ -147,6 +159,14 @@ export const ECHOES_CONFIG = {
 
   manifestationEffectTypes: Object.fromEntries(
     MANIFESTATION_EFFECT_TYPES.map((id) => [id, `ECHOES.ManifestationEffectTypes.${id}`])
+  ),
+
+  ammoCategories: Object.fromEntries(
+    AMMO_CATEGORIES.map((id) => [id, `ECHOES.Ammo.categories.${id}`])
+  ),
+
+  ammoSpecialTypes: Object.fromEntries(
+    AMMO_SPECIAL_TYPES.map((id) => [id, `ECHOES.Ammo.specialTypes.${id}`])
   ),
 
   effectCategories: EFFECT_CATEGORIES,

@@ -284,20 +284,20 @@ describe("Echoes v3.0.0 — M8: Migração v2 → v3, Idempotência e Paridade d
 
     const report1 = await migrateWorldToV3();
     expect(report1.executed).toBe(true);
-    expect(report1.version).toBe("3.0.0");
+    expect(report1.version).toBe(SYSTEM_VERSION);
     expect(report1.schemaVersion).toBe(6);
     expect(report1.migratedActors).toBe(2);
     expect(report1.migratedTokens).toBe(1);
     expect(report1.migratedItems).toBe(1);
     expect(report1.errors).toEqual([]);
-    expect(worldSettings.get(`${SYSTEM_ID}.systemMigrationVersion`)).toBe("3.0.0");
+    expect(worldSettings.get(`${SYSTEM_ID}.systemMigrationVersion`)).toBe(SYSTEM_VERSION);
 
     expect(worldPc.system.giftDegreeBudget).toBe(4);
     expect(worldPc.system.tacticalAdvantage).toBe(0);
     expect(worldNpc.system.defenses).toEqual({ physical: 15, mental: 14 });
     expect(synthTokenActor.system.defenses).toEqual({ physical: 13, mental: 13 });
 
-    // 2ª execução normal pula pois systemMigrationVersion === "3.0.0"
+    // 2ª execução normal pula pois systemMigrationVersion corresponde à versão corrente
     const report2 = await migrateWorldToV3();
     expect(report2.executed).toBe(false);
 
@@ -311,13 +311,13 @@ describe("Echoes v3.0.0 — M8: Migração v2 → v3, Idempotência e Paridade d
     expect(synthTokenActor.system.defenses).toEqual({ physical: 13, mental: 13 });
   });
 
-  it("mantém proteção D2 para cards/duelos históricos v2 e paridade completa de release 3.0.0", () => {
+  it("mantém proteção D2 para cards/duelos históricos v2 e paridade completa da versão corrente", () => {
     expect(isLegacy2d6ChatMessage({ rolls: [{ formula: "2d6 + 3" }], flags: { echoes: { cardType: "check" } } })).toBe(true);
     expect(isLegacy2d6ChatMessage({ rolls: [{ formula: "2d10 + 3" }], flags: { echoes: { cardType: "check", resolutionEngine: "2d10", rulesVersion: "3.0" } } })).toBe(false);
     expect(isLegacy2d6DuelState({ id: "d1", status: "waiting", history: [{ round: 1, roll2d6A: 7 }] })).toBe(true);
     expect(isLegacy2d6DuelState({ id: "d2", status: "waiting", resolutionEngine: "2d10", history: [] })).toBe(false);
 
-    expect(SYSTEM_VERSION).toBe("3.0.0");
+    expect(SYSTEM_VERSION).toBe("3.1.1");
     expect(SCHEMA_VERSION).toBe(6);
     expect(RULES_SCHEMA_VERSION).toBe(300);
     expect(RULES.resolutionDice).toBe("2d10");
@@ -327,10 +327,10 @@ describe("Echoes v3.0.0 — M8: Migração v2 → v3, Idempotência e Paridade d
     const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
     const changelog = fs.readFileSync(path.join(ROOT, "CHANGELOG.md"), "utf8");
 
-    expect(sysJson.version).toBe("3.0.0");
+    expect(sysJson.version).toBe(SYSTEM_VERSION);
     expect(sysJson.initiative).toBe("2d10 + @initiativeBonus");
-    expect(sysJson.download).toContain("echoes-v3.0.0.zip");
-    expect(pkgJson.version).toBe("3.0.0");
+    expect(sysJson.download).toContain(`echoes-v${SYSTEM_VERSION}.zip`);
+    expect(pkgJson.version).toBe(SYSTEM_VERSION);
     expect(changelog).toContain("## [3.0.0]");
   });
 });

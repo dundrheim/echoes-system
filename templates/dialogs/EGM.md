@@ -18,6 +18,8 @@
 
 ## Invariants & Rules (Hay)
 
+- `roll-test.hbs` e `attack.hbs` podem incluir a seleção de Sequela contextual. O serviço de rolagem combina essa seleção com as condições e associações do ator.
+
 - `attack-mode.hbs` é pré-carregado e usado no ataque e no dano manual. Apresenta um modo por vez, com tipos e propriedades intrínsecas em texto e opções permitidas em caixas de seleção. `attack.hbs` mostra o resumo do modo escolhido.
 
 - **Classificação ativo vs. secundário:** os templates possuem consumidor em `module/` e `death-save-panel.hbs` é alcançável somente via API `game.echoes.openDeathSavePanel(actor)` (testes E2E `11-phase-h2` e `21-v201` afirmam explicitamente que o botão da ficha **não** abre `[data-testid="death-save-panel"]`).

@@ -34,6 +34,7 @@ describe("Fase G — Engine Pura de Duelos 1.0 (Jokenpô, Apostas, Momentum, Ten
 
   it("aplica Prioridade +1 APENAS na 1ª Troca, Tensão natural +1/troca e bônus progressivo (+1 em 3–4, +2 em 5–9) apenas na Troca SEGUINTE", () => {
     const init = createDuelSessionState({
+      rulesVersion: "3.0",
       id: "d1",
       baseInitiativeA: 10,
       baseInitiativeB: 8
@@ -84,7 +85,7 @@ describe("Fase G — Engine Pura de Duelos 1.0 (Jokenpô, Apostas, Momentum, Ten
 
   it("Echoes v3.0 (D8): verifica vitória por 10 Momentum ANTES de punir exposição por Tensão >= 9", () => {
     const state = {
-      ...createDuelSessionState({ id: "d2", baseInitiativeA: 10, baseInitiativeB: 8 }),
+      ...createDuelSessionState({ id: "d2", rulesVersion: "3.0", baseInitiativeA: 10, baseInitiativeB: 8 }),
       round: 6,
       momentumA: 8,
       tensionA: 7,
@@ -112,7 +113,7 @@ describe("Fase G — Engine Pura de Duelos 1.0 (Jokenpô, Apostas, Momentum, Ten
 
   it("Exposição por Tensão padrão 9 e variante curta 6 (simples e dupla com tiebreaker) resolve corretamente", () => {
     const base9 = {
-      ...createDuelSessionState({ id: "d3", baseInitiativeA: 9, baseInitiativeB: 9 }),
+      ...createDuelSessionState({ id: "d3", rulesVersion: "3.0", baseInitiativeA: 9, baseInitiativeB: 9 }),
       round: 5,
       priority: null,
       tensionA: 8,
@@ -136,7 +137,7 @@ describe("Fase G — Engine Pura de Duelos 1.0 (Jokenpô, Apostas, Momentum, Ten
 
     // Variante curta (Tensão 6) também suportada via tensionLimit: 6
     const base6 = {
-      ...createDuelSessionState({ id: "d3-short", baseInitiativeA: 9, baseInitiativeB: 9, tensionLimit: 6 }),
+      ...createDuelSessionState({ id: "d3-short", rulesVersion: "3.0", baseInitiativeA: 9, baseInitiativeB: 9, tensionLimit: 6 }),
       round: 2,
       priority: null,
       tensionA: 5,

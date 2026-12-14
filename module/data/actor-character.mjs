@@ -3,6 +3,8 @@ import { calculateCharacterDerived } from "../services/calculations.mjs";
 import {
   createHealthSchemaField,
   createLuciditySchemaField,
+  createMentalHealthField,
+  createDefensiveProfileField,
   createGuardSchemaField,
   createSequelasField,
   createMigrationStateField,
@@ -90,22 +92,6 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
         initial: ""
       }),
 
-      // Vantagem Tática ativa (v3.0 M7; 0 = ausente; dura até uso ou fim da cena)
-      tacticalAdvantage: new fields.NumberField({
-        required: true,
-        nullable: false,
-        integer: true,
-        initial: 0,
-        min: 0
-      }),
-
-      // Chave de turno da última Análise Tática em combate (combatId:rX:tY:combatantId)
-      tacticalAnalysisLastTurnKey: new fields.StringField({
-        required: false,
-        blank: true,
-        initial: ""
-      }),
-
       bio: new fields.SchemaField({
         alias: new fields.StringField({ required: false, blank: true, initial: "" }),
         age: new fields.StringField({ required: false, blank: true, initial: "" }),
@@ -114,6 +100,8 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
         division: new fields.StringField({ required: false, blank: true, initial: "" }),
         affiliation: new fields.StringField({ required: false, blank: true, initial: "MI13" }),
         occupation: new fields.StringField({ required: false, blank: true, initial: "" }),
+        hobby: new fields.StringField({ required: false, blank: true, initial: "" }),
+        socialCircle: new fields.StringField({ required: false, blank: true, initial: "" }),
         appearance: new fields.StringField({ required: false, blank: true, initial: "" }),
         personality: new fields.StringField({ required: false, blank: true, initial: "" }),
         history: new fields.StringField({ required: false, blank: true, initial: "" }),
@@ -145,6 +133,8 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
 
       hp: createHealthSchemaField({ initialBase: RULES.hpBaseDefault }),
       lucidity: createLuciditySchemaField(),
+      mentalHealth: createMentalHealthField(),
+      defensiveProfile: createDefensiveProfileField(),
       pvGmBonus: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0 }),
       guard: createGuardSchemaField(),
       sequelas: createSequelasField(),

@@ -2,7 +2,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, it, expect } from "vitest";
 import {
-  SYSTEM_VERSION,
   RULES,
   AGENT_LEVEL_TABLE
 } from "../../module/constants.mjs";
@@ -52,7 +51,6 @@ const ROOT = path.resolve(import.meta.dirname, "..", "..");
 
 describe("Echoes v1.1.0 — 12.1 Escala de Atributos 0–5, Progressão 1–10 e Radar Chart", () => {
   it("expande escala convencional para 0–5, permite GM 6+ e valida tabela de níveis 1–10", () => {
-    expect(SYSTEM_VERSION).toBe("3.0.0");
     expect(RULES.attributeMax).toBe(5);
     expect(RULES.creationAttributeBudget).toBe(12);
     expect(RULES.creationMaxAttribute).toBe(4);
@@ -340,7 +338,7 @@ describe("Echoes v1.1/v2.0 — 12.4 Limiar de Resistência com Resistência Deri
 
 describe("Echoes v2.0 — 12.5 Letalidade e 33º Efeito Ampliar Letalidade (alias offensivePotential)", () => {
   it("registra Ampliar Letalidade no catálogo (33 efeitos, Ofensiva e Controle, custos 1/3/6 PM) com alias offensivePotential", () => {
-    expect(EFFECT_CATALOG).toHaveLength(33);
+    expect(EFFECT_CATALOG).toHaveLength(46);
     const def = getEffectDefinition("amplifyLethality");
     expect(def).toBeTruthy();
     expect(def.category).toBe("offensiveControl");

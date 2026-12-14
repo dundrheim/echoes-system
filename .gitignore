@@ -29,3 +29,9 @@ Thumbs.db
 
 # Artefatos locais de empacotamento de release
 dist/
+
+# Graphify (índice, caches e artefatos locais gerados)
+graphify-out/
+
+# Evidências visuais locais do Design Lab v3.1 (preservadas localmente)
+docs/evidence/v3.1-design-lab/*.png

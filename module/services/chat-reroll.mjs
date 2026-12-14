@@ -1,4 +1,5 @@
 import { RULES, SYSTEM_ID } from "../constants.mjs";
+import { archiveChatRolls, chatRollRerollLocks, extractMessageVisibility } from "./chat.mjs";
 import { isAttackNatureSupported } from "./attack-modes.mjs";
 import { applyDeathSaveOutcome, evaluateDeathSaveDie, renderDeathSaveCardHtml } from "./death-saves.mjs";
 import {
@@ -15,12 +16,16 @@ import {
   calculateHit,
   evaluateTargetConsequencePreview,
   formatResolvedDamageSummary,
+  getAttackDefenseOptions,
+  prepareAttackCardForChat,
   renderAttackCardContent,
   resolveAttackDamageFormula,
   resolveTargetDefense,
   resolveTargetThresholds,
   serializeRollsForChatUpdate
 } from "./combat.mjs";
+
+export { extractMessageVisibility };
 
 /**
  * Etapa 2.5 — Serviço de Rerrolagem pelo GM NO MESMO CARD (`ChatMessage` in-place — Foundry VTT v14):
@@ -39,7 +44,6 @@ import {
  * - Trava de concorrência por `message.id` impede duplo clique e sobrescritas concorrentes.
  */
 
-const activeRerollLocks = new Set();
 
 const REROLLABLE_ECHOES_CARD_TYPES = new Set([
   "check",
@@ -57,28 +61,10 @@ const REROLLABLE_ECHOES_CARD_TYPES = new Set([
 export function canUserGmRerollMessage(message, { isGM = false } = {}) {
   if (!isGM || !message) return false;
   const flags = message.flags?.[SYSTEM_ID];
-  if (!flags || !flags.cardType) return false;
+  if (!flags || !flags.cardType || flags.mentalConsequenceApplied) return false;
   if (!REROLLABLE_ECHOES_CARD_TYPES.has(flags.cardType)) return false;
   const rolls = message.rolls;
   return Array.isArray(rolls) && rolls.length > 0;
-}
-
-/**
- * Extrai a visibilidade exata de uma ChatMessage v14 para auditoria/preservação de privacidade.
- */
-export function extractMessageVisibility(message) {
-  const rawWhisper = message?.whisper;
-  const whisper = rawWhisper instanceof Set
-    ? Array.from(rawWhisper)
-    : Array.isArray(rawWhisper)
-      ? [...rawWhisper]
-      : [];
-  const blind = Boolean(message?.blind);
-  return {
-    whisper,
-    blind,
-    isPrivate: whisper.length > 0 || blind
-  };
 }
 
 /**
@@ -239,10 +225,10 @@ export async function gmRerollChatMessage(
     return null;
   }
 
-  if (activeRerollLocks.has(message.id)) {
+  if (chatRollRerollLocks.has(message.id)) {
     return null;
   }
-  activeRerollLocks.add(message.id);
+  chatRollRerollLocks.add(message.id);
 
   try {
     const flags = foundry.utils.deepClone(message.flags?.[SYSTEM_ID] ?? {});
@@ -497,9 +483,9 @@ export async function gmRerollChatMessage(
         flags.isNaturalFumble = natEval.isNaturalFumble;
         flags.critBonusFormula = null;
         flags.targetGuardOpenOnMiss = targetGuardOpenOnMiss;
-        flags.attackCard = card;
+        flags.attackCard = prepareAttackCardForChat(card, targetActor);
 
-        updatedContent = await renderAttackCardContent(card);
+        updatedContent = await renderAttackCardContent(flags.attackCard);
       } else {
         // safeIndex === 1: Rerrolar APENAS O DANO preservando resultado do ataque e Shifts (v3.0 dobra dados elegíveis se crítico)
         rollTypeLabel = "damage";
@@ -536,22 +522,10 @@ export async function gmRerollChatMessage(
         let targetThresholdsInfo = card.targetThresholdsInfo ?? null;
         let targetStateSnapshot = card.targetStateSnapshot ?? null;
         if (targetActor) {
-          targetThresholdsInfo = resolveTargetThresholds(targetActor, {
-            damageType: card.damageType || "physical",
-            weaponCategory: card.weaponCategory || "firearm",
-            armorApplicable: card.armorApplicable !== false
-          });
-          consequencePreview = evaluateTargetConsequencePreview(targetActor, damageCalc.total, {
-            damageType: card.damageType || "physical",
-            weaponCategory: card.weaponCategory || "firearm",
-            armorApplicable: card.armorApplicable !== false
-          });
+          targetThresholdsInfo = resolveTargetThresholds(targetActor, getAttackDefenseOptions(card));
+          consequencePreview = evaluateTargetConsequencePreview(targetActor, damageCalc.total, getAttackDefenseOptions(card));
           if (!isAppliedAttack) {
-            targetStateSnapshot = buildTargetStateSnapshot(targetActor, {
-              damageType: card.damageType || "physical",
-              weaponCategory: card.weaponCategory || "firearm",
-              armorApplicable: card.armorApplicable !== false
-            });
+            targetStateSnapshot = buildTargetStateSnapshot(targetActor, getAttackDefenseOptions(card));
           }
         }
 
@@ -586,15 +560,16 @@ export async function gmRerollChatMessage(
         flags.critBonusFormula = null;
         flags.critDamageTotal = 0;
         flags.isCriticalDamage = isCriticalDamage;
-        flags.predictedTier = consequencePreview?.tier ?? null;
-        flags.predictedSeverity = consequencePreview?.severity ?? null;
-        flags.isCritical = Boolean(consequencePreview?.isRupture || consequencePreview?.isCritical);
-        flags.attackCard = card;
+        flags.attackCard = prepareAttackCardForChat(card, targetActor);
+        const sharedPreview = flags.attackCard.consequencePreview;
+        flags.predictedTier = sharedPreview?.tier ?? null;
+        flags.predictedSeverity = sharedPreview?.severity ?? null;
+        flags.isCritical = Boolean(sharedPreview?.isRupture || sharedPreview?.isCritical);
         if (isAppliedAttack) {
           historyNote = game.i18n.localize("ECHOES.V1.gmRerollManualReconcileFlag");
         }
 
-        updatedContent = await renderAttackCardContent(card);
+        updatedContent = await renderAttackCardContent(flags.attackCard);
       }
 
     // ------------------------------------------------------------------
@@ -758,6 +733,9 @@ export async function gmRerollChatMessage(
     flags.gmRerollHistory = history;
     flags.gmRerolled = true;
     flags.gmRerollLast = entry;
+    if (flags.forceLimit || flags.attackCard?.forceLimit || flags.rollHistory?.length) {
+      flags.rollHistory = archiveChatRolls(message);
+    }
 
     // Atualização atômica IN-PLACE no MESMO ChatMessage (ZERO segunda mensagem!)
     // Preserva whisper, blind, author, speaker e ChatMessage.id!
@@ -789,7 +767,7 @@ export async function gmRerollChatMessage(
       historyCount: history.length
     };
   } finally {
-    activeRerollLocks.delete(message.id);
+    chatRollRerollLocks.delete(message.id);
   }
 }
 

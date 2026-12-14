@@ -1,9 +1,15 @@
 import { ECHOES_CONFIG } from "../config.mjs";
+import { hasUnbreakableGuard } from "../services/affinities.mjs";
+import {
+  collectActorSupernaturalAttackProjections,
+  resolveSupernaturalAttackSource
+} from "../services/attack-modes.mjs";
 import {
   ATTRIBUTE_IDS,
   SKILL_IDS,
   CONSEQUENCE_SLOTS,
   DAMAGE_TYPES,
+  INJURY_ZONES,
   PASSIVE_COMPETENCY_IDS,
   PASSIVE_COMPETENCY_TIERS,
   RULES,
@@ -21,7 +27,7 @@ import {
   getAgentLevelBudgets,
   getConventionalStatCaps,
   isTacticalAnalysisAvailableThisTurn,
-  normalizeLucidity
+  resolveActorLucidity
 } from "../services/calculations.mjs";
 import {
   validateCreationRules,
@@ -32,12 +38,44 @@ import {
 import { setActorTacticalAdvantageGM } from "../services/tactical-analysis.mjs";
 import {
   configureLucidity,
+  applyLucidityLossFromSheet,
+  expireActorMentalScene,
+  openManualAfflictionDialog,
+  activateVirtueFromSheet,
+  promptZeroLucidityCollapse,
+  prepareMentalHealthContext,
   openCharacterCheckDialog,
   openAttackDialog,
   openManualDamageDialog,
+  openReloadWeaponDialog,
   openTacticalAnalysisDialog
 } from "../ui/dialogs.mjs";
+import {
+  doesAttackModeUseAmmo,
+  findCompatibleAmmoItems,
+  getWeaponAmmoConfig,
+  resolveActorWeaponAmmoManifestations,
+  resolveEffectiveReloadActionCost
+} from "../services/ammunition.mjs";
+import {
+  getActiveEchoesCombat,
+  getCombatantResourceState
+} from "../services/tactics.mjs";
 import { openEffectPickerDialog } from "../ui/effect-picker.mjs";
+import {
+  buildLrSubthresholdPills,
+  deleteManualAffinity,
+  editNaturalProtection,
+  filterHealthRegion,
+  getSelectedHealthRegion,
+  prepareHealthPanel,
+  prepareProtectionsTabData,
+  setInventoryArmorEquipped,
+  toggleProtection,
+  saveManualAffinity,
+  toggleUnbreakableGuard
+} from "../ui/health.mjs";
+import { DAMAGE_TYPE_BY_CODE } from "../ui/lucide-icons.mjs";
 import { computeWeaponPreview } from "../services/combat.mjs";
 import {
   getEffectDefinition,
@@ -114,8 +152,27 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
   /** @type {string|null} Slot de consequência recém-marcado para receber foco pós-render */
   #focusConsequenceSlot = null;
 
-  /** @type {Map<string, number>} Preserva scrollTop das 4 abas durante re-renders de actor.update */
+  /** @type {Map<string, number>} Preserva scrollTop das abas durante re-renders de actor.update */
   #savedTabScroll = new Map();
+
+  /** @type {boolean} Estado local de UI do popover do botão Tática */
+  #tacticalPopoverOpen = false;
+
+  /** @type {AbortController|null} */
+  #popoverAbort = null;
+  #renderListenersAbort = null;
+
+  /** @type {object} Estado local do formulário inline de afinidade manual */
+  #affinityForm = {
+    open: false,
+    editingId: null,
+    name: "",
+    kind: "protection",
+    value: 2,
+    nature: "physical",
+    origin: "natural",
+    damageTags: ["BA"]
+  };
 
   /** @override */
   static DEFAULT_OPTIONS = {
@@ -137,6 +194,8 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       rollInitiative: EchoesCharacterSheet.#onRollInitiative,
       quickTest: EchoesCharacterSheet.#onQuickTest,
       openTactical: EchoesCharacterSheet.#onOpenTactical,
+      toggleTacticalPopover: EchoesCharacterSheet.#onToggleTacticalPopover,
+      closeTacticalPopover: EchoesCharacterSheet.#onCloseTacticalPopover,
       openDuel: EchoesCharacterSheet.#onOpenDuel,
       openTacticalAnalysis: EchoesCharacterSheet.#onOpenTacticalAnalysis,
       stepTacticalAdvantage: EchoesCharacterSheet.#onStepTacticalAdvantage,
@@ -153,6 +212,22 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       stepHp: EchoesCharacterSheet.#onStepHp,
       recoverAllHp: EchoesCharacterSheet.#onRecoverAllHp,
       configureLucidity,
+      setLucidity: EchoesCharacterSheet.#onSetLucidity,
+      stepLucidity: EchoesCharacterSheet.#onStepLucidity,
+      applyLucidityLoss: applyLucidityLossFromSheet,
+      rollAfflictionManual: openManualAfflictionDialog,
+      activateVirtue: activateVirtueFromSheet,
+      expireMentalScene: expireActorMentalScene,
+      filterHealthRegion,
+      editNaturalProtection,
+      toggleUnbreakableGuard,
+      openAffinityForm: EchoesCharacterSheet.#onOpenAffinityForm,
+      cancelAffinityForm: EchoesCharacterSheet.#onCancelAffinityForm,
+      toggleAffinityFormTag: EchoesCharacterSheet.#onToggleAffinityFormTag,
+      saveManualAffinity: EchoesCharacterSheet.#onSaveManualAffinity,
+      editManualAffinity: EchoesCharacterSheet.#onEditManualAffinity,
+      deleteManualAffinity: EchoesCharacterSheet.#onDeleteManualAffinity,
+      toggleProtection,
       toggleGuard: EchoesCharacterSheet.#onToggleGuard,
       addSequela: EchoesCharacterSheet.#onAddSequela,
       recoverSequela: EchoesCharacterSheet.#onRecoverSequela,
@@ -182,7 +257,8 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       stepItemQty: EchoesCharacterSheet.#onStepItemQty,
       toggleItemActive: EchoesCharacterSheet.#onToggleItemActive,
       attackWeapon: EchoesCharacterSheet.#onAttackWeapon,
-      rollDamage: EchoesCharacterSheet.#onRollDamage
+      rollDamage: EchoesCharacterSheet.#onRollDamage,
+      reloadWeapon: EchoesCharacterSheet.#onReloadWeapon
     }
   };
 
@@ -209,11 +285,15 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     inventory: {
       template: "systems/echoes/templates/actor/parts/character-inventory.hbs",
       scrollable: [""]
+    },
+    protections: {
+      template: "systems/echoes/templates/actor/parts/character-protections.hbs",
+      scrollable: [""]
     }
   };
 
   /**
-   * EXATAMENTE 4 abas principais obrigatórias, na ordem canônica da SPEC.
+   * 5 abas principais do PC (v3.1).
    * @override
    */
   static TABS = {
@@ -223,7 +303,8 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
         { id: "bio", group: "primary", label: "ECHOES.Tabs.bio", icon: "fa-solid fa-id-card" },
         { id: "stats", group: "primary", label: "ECHOES.Tabs.stats", icon: "fa-solid fa-sliders" },
         { id: "gifts", group: "primary", label: "ECHOES.Tabs.gifts", icon: "fa-solid fa-burst" },
-        { id: "inventory", group: "primary", label: "ECHOES.Tabs.inventory", icon: "fa-solid fa-briefcase" }
+        { id: "inventory", group: "primary", label: "ECHOES.Tabs.inventory", icon: "fa-solid fa-briefcase" },
+        { id: "protections", group: "primary", label: "ECHOES.Tabs.protections", icon: "fa-solid fa-shield-halved", lucideIcon: "protections" }
       ]
     }
   };
@@ -260,7 +341,9 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     context.isGM = isGM;
     context.isLimited = isLimited;
     context.showPcCombatMetrics = !isLimited;
-    context.lucidity = isLimited ? null : normalizeLucidity(system.lucidity);
+    context.lucidity = isLimited ? null : resolveActorLucidity(actor);
+    context.mentalHealth = isLimited ? null : prepareMentalHealthContext(actor);
+    context.healthPanel = prepareHealthPanel(actor);
 
     const preparedTabs = this._prepareTabs("primary");
     if (isLimited) {
@@ -340,6 +423,11 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
         : game.i18n.localize(`ECHOES.Attributes.${attrId}.label`)
     }));
 
+    context.injuryZoneOptions = INJURY_ZONES.map((zoneId) => ({
+      value: zoneId,
+      label: game.i18n.localize(`ECHOES.Health.zones.${zoneId}`)
+    }));
+
     const activeSequelas = Array.isArray(system.sequelas)
       ? system.sequelas.filter((s) => s && s.active !== false)
       : [];
@@ -347,11 +435,14 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       const affectedAttribute = SEQUELA_AFFECTED_ATTRIBUTES.includes(seq.affectedAttribute)
         ? seq.affectedAttribute
         : "none";
+      const zone = INJURY_ZONES.includes(seq.zone) ? seq.zone : "unlocated";
       return {
         id: seq.id,
         description: seq.description ?? "",
         kind: seq.kind === "mental" ? "mental" : "physical",
         kindLabel: game.i18n.localize(`ECHOES.DamageTypes.${seq.kind === "mental" ? "mental" : "physical"}`),
+        zone,
+        zoneLabel: game.i18n.localize(`ECHOES.Health.zones.${zone}`),
         affectedAttribute,
         affectedAttributeLabel: affectedAttribute === "none"
           ? game.i18n.localize("ECHOES.V1.sequelaAttrNone")
@@ -444,10 +535,86 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
 
     // Itens agrupados por tipo
     const allItems = Array.from(actor.items);
+    const activeCombat = getActiveEchoesCombat();
+    const activeCombatant = activeCombat?.combatants
+      ? Array.from(activeCombat.combatants).find((c) => c.actor?.id === actor.id || c.actor?.uuid === actor.uuid)
+      : null;
+    const inCombat = Boolean(activeCombat?.started && activeCombatant);
+    const combatResources = activeCombatant ? getCombatantResourceState(activeCombatant) : null;
+
     context.weapons = allItems
       .filter((i) => i.type === "weapon")
       .map((weapon) => {
         const preview = computeWeaponPreview(actor, weapon);
+        const ammoMods = resolveActorWeaponAmmoManifestations(this.document, weapon);
+        const ammoCfg = getWeaponAmmoConfig(weapon, { capBonus: ammoMods.capBonus });
+        const modeTags = Array.isArray(weapon.system?.attackModes)
+          ? [...new Set(weapon.system.attackModes.flatMap((m) => Array.isArray(m?.damageTags) ? m.damageTags : []))]
+          : [];
+        const snapshotTags = Array.isArray(ammoCfg.loadedSnapshot?.damageTags) ? ammoCfg.loadedSnapshot.damageTags : [];
+        const combinedTags = [...new Set([...modeTags, ...snapshotTags])];
+        const damageTagBadges = combinedTags
+          .filter((code) => DAMAGE_TYPE_BY_CODE[code])
+          .map((code) => ({
+            code,
+            label: game.i18n.localize(`ECHOES.AttackModes.tags.${code}`),
+            color: DAMAGE_TYPE_BY_CODE[code].color
+          }));
+        const supAuth = resolveSupernaturalAttackSource(this.document, weapon);
+
+        let ammoDisplay = { usesAmmo: false };
+        if (ammoCfg.usesAmmo) {
+          const compatible = findCompatibleAmmoItems(this.document, weapon);
+          const hasManifested = (ammoMods.manifestedOptions ?? []).length > 0;
+          const actionCost = resolveEffectiveReloadActionCost(ammoMods, combatResources);
+          const actionCostLabel = game.i18n.localize(`ECHOES.Ammo.actionCosts.${actionCost}`);
+          const actionUnavailable = inCombat && (
+            (actionCost === "action" && Boolean(combatResources?.mainActionUsed))
+            || (actionCost === "movement" && Boolean(combatResources?.movementUsed))
+          );
+          const canReload = Boolean(this.isEditable && ammoCfg.effectiveMax > 0 && (compatible.length > 0 || hasManifested) && !actionUnavailable);
+          let reloadTooltip = game.i18n.format("ECHOES.Ammo.reloadTooltip", { cost: actionCostLabel });
+          if (compatible.length === 0 && !hasManifested) {
+            reloadTooltip = game.i18n.localize("ECHOES.Ammo.reloadDisabledNoAmmo");
+          } else if (actionUnavailable) {
+            reloadTooltip = game.i18n.format("ECHOES.Ammo.reloadDisabledActionUsed", { cost: actionCostLabel });
+          }
+
+          const hasNonAmmoMode = Array.isArray(weapon.system?.attackModes)
+            && weapon.system.attackModes.some((m) => !doesAttackModeUseAmmo(weapon, m));
+          const canAttack = ammoCfg.current > 0 || hasNonAmmoMode;
+          const attackTooltip = canAttack
+            ? game.i18n.localize("ECHOES.Combat.clickToAttack")
+            : game.i18n.localize("ECHOES.Ammo.attackDisabledEmpty");
+          const specialType = ammoCfg.loadedSnapshot?.specialType;
+          const specialLabel = specialType && specialType !== "conventional"
+            ? game.i18n.localize(`ECHOES.Ammo.specialTypes.${specialType}`)
+            : "";
+
+          ammoDisplay = {
+            usesAmmo: true,
+            current: ammoCfg.current,
+            max: ammoCfg.effectiveMax,
+            isEmpty: ammoCfg.current <= 0,
+            showSlots: ammoCfg.effectiveMax > 0,
+            slots: ammoCfg.effectiveMax > 0
+              ? Array.from({ length: ammoCfg.effectiveMax }, (_, idx) => ({
+                  index: idx + 1,
+                  filled: idx < ammoCfg.current
+                }))
+              : [],
+            pct: ammoCfg.effectiveMax > 0 ? Math.min(100, Math.round((ammoCfg.current / ammoCfg.effectiveMax) * 100)) : 0,
+            categoryLabel: ammoCfg.category ? game.i18n.localize(`ECHOES.Ammo.categories.${ammoCfg.category}`) : "",
+            loadedAmmoLabel: ammoCfg.loadedSnapshot?.name || "",
+            specialLabel,
+            canReload,
+            reloadTooltip,
+            canAttack,
+            attackLabel: game.i18n.localize("ECHOES.Inventory.fire"),
+            attackTooltip
+          };
+        }
+
         return {
           item: weapon,
           id: weapon.id,
@@ -455,6 +622,9 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
           img: weapon.img,
           system: weapon.system,
           preview,
+          ammoDisplay,
+          damageTagBadges,
+          isUnauthorizedSupernatural: !supAuth.authorized,
           firearmSizeLabel: preview.firearmSize
             ? game.i18n.localize(`ECHOES.FirearmSizes.${preview.firearmSize}`)
             : null,
@@ -465,8 +635,73 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
           skillLabel: game.i18n.localize(`ECHOES.Skills.${weapon.system.skillId}`)
         };
       });
-    context.armors = allItems.filter((i) => i.type === "armor");
-    context.gears = allItems.filter((i) => i.type === "gear");
+    context.supernaturalProjections = collectActorSupernaturalAttackProjections(actor).map((proj) => {
+      const vw = proj.virtualWeapon;
+      const preview = computeWeaponPreview(actor, vw);
+      const modeTags = Array.isArray(vw.system?.attackModes)
+        ? [...new Set(vw.system.attackModes.flatMap((m) => Array.isArray(m?.damageTags) ? m.damageTags : []))]
+        : [];
+      const damageTagBadges = modeTags
+        .filter((code) => DAMAGE_TYPE_BY_CODE[code])
+        .map((code) => ({
+          code,
+          label: game.i18n.localize(`ECHOES.AttackModes.tags.${code}`),
+          color: DAMAGE_TYPE_BY_CODE[code].color
+        }));
+      return {
+        manifestationId: proj.manifestationId,
+        instanceId: proj.instanceId,
+        name: vw.name,
+        img: vw.img,
+        giftName: proj.giftName,
+        range: vw.system.range,
+        damageType: vw.system.damageType,
+        preview,
+        damageTagBadges,
+        available: proj.available,
+        unavailableReasonLabel: proj.reason
+          ? game.i18n.localize(`ECHOES.SupernaturalAttack.errors.${proj.reason}`)
+          : "",
+        attributeShort: game.i18n.localize(`ECHOES.Attributes.${vw.system.attributeId}.short`),
+        skillLabel: game.i18n.localize(`ECHOES.Skills.${vw.system.skillId}`)
+      };
+    });
+    context.armors = allItems
+      .filter((i) => i.type === "armor")
+      .map((armor) => {
+        const affs = Array.isArray(armor.system?.defensiveAffinities) ? armor.system.defensiveAffinities : [];
+        const affinityChips = affs.map((entry) => {
+          const tags = Array.isArray(entry.damageTags) ? entry.damageTags.join(", ") : "";
+          const kindPart = entry.kind === "protection"
+            ? `+${entry.value}`
+            : game.i18n.localize(`ECHOES.Health.affinityKinds.${entry.kind}`);
+          return `${kindPart}${tags ? ` (${tags})` : ""}`;
+        });
+        return {
+          id: armor.id,
+          name: armor.name,
+          img: armor.img,
+          system: armor.system,
+          hasDefensiveAffinities: affinityChips.length > 0,
+          affinitySummary: affinityChips.join(" · ")
+        };
+      });
+    context.gears = allItems
+      .filter((i) => i.type === "gear")
+      .map((gear) => {
+        const isAmmo = Boolean(gear.system?.ammo?.isAmmo);
+        const cat = gear.system?.ammo?.category;
+        const special = gear.system?.ammo?.specialType || "conventional";
+        return {
+          id: gear.id,
+          name: gear.name,
+          img: gear.img,
+          system: gear.system,
+          isAmmo,
+          ammoCategoryLabel: isAmmo && cat ? game.i18n.localize(`ECHOES.Ammo.categories.${cat}`) : "",
+          ammoSpecialLabel: isAmmo ? game.i18n.localize(`ECHOES.Ammo.specialTypes.${special}`) : ""
+        };
+      });
 
     const giftItems = allItems.filter((i) => i.type === "gift");
     const manifestationItems = allItems.filter((i) => i.type === "manifestation");
@@ -790,6 +1025,30 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       && !this.document.limited
       && pdCurrent >= RULES.tacticalAnalysisPdCost
       && !(tacTurn.inCombat && tacTurn.usedThisTurn);
+    context.tacticalPopoverOpen = this.#tacticalPopoverOpen;
+
+    context.lrPills = isLimited ? { physical: [], mental: [], hasAny: false } : buildLrSubthresholdPills(actor);
+    context.unbreakableGuard = hasUnbreakableGuard(actor);
+
+    const luc = context.lucidity;
+    context.showLuciditySegments = Boolean(luc && luc.max > 0 && luc.max <= 20);
+    context.luciditySegments = context.showLuciditySegments
+      ? Array.from({ length: luc.max }, (_, i) => ({ index: i + 1, filled: i < luc.value }))
+      : [];
+    context.lucidityPct = luc && luc.max > 0 ? Math.round((luc.value / luc.max) * 100) : 0;
+    const mh = context.mentalHealth;
+    context.lucidityStatusText = mh?.collapsed
+      ? game.i18n.localize("ECHOES.Health.collapsed")
+      : mh?.virtue
+        ? game.i18n.localize("ECHOES.Health.virtue")
+        : mh?.affliction
+          ? `${game.i18n.localize("ECHOES.Health.afflicted")} · ${mh.affliction.name}`
+          : game.i18n.localize("ECHOES.V31.lucidityStable");
+    context.lucidityStatusClass = mh?.collapsed ? "is-danger" : mh?.virtue ? "is-good" : mh?.affliction ? "is-warn" : "";
+
+    context.protectionsTab = isLimited
+      ? null
+      : prepareProtectionsTabData(actor, { isGM, isEditable: this.isEditable, affinityForm: this.#affinityForm });
 
     return context;
   }
@@ -797,7 +1056,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
   /** @override */
   async _preparePartContext(partId, context, options) {
     context = await super._preparePartContext(partId, context, options);
-    if (["bio", "stats", "gifts", "inventory"].includes(partId)) {
+    if (["bio", "stats", "gifts", "inventory", "protections"].includes(partId)) {
       context.tab = context.tabs[partId];
     }
     return context;
@@ -835,13 +1094,17 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       }
     }
 
+    this.#renderListenersAbort?.abort();
+    this.#renderListenersAbort = new AbortController();
+    const { signal } = this.#renderListenersAbort;
+
     // Drag-and-drop de itens embutidos entre fichas / Compêndios (Foundry v14)
     for (const row of this.element.querySelectorAll(".draggable[data-item-id]")) {
       row.addEventListener("dragstart", (event) => {
         const item = this.document.items.get(row.dataset.itemId);
         if (!item) return;
         event.dataTransfer.setData("text/plain", JSON.stringify(item.toDragData()));
-      });
+      }, { signal });
     }
 
     if (!this.isEditable) return;
@@ -852,20 +1115,81 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     // Persistência inline para campos editáveis de Dons embutidos sem colidir com FormData do Actor
     const embeddedInputs = this.element.querySelectorAll("[data-embedded-item-id][data-embedded-field]");
     for (const input of embeddedInputs) {
-      input.addEventListener("change", this.#onEmbeddedFieldChange.bind(this));
+      input.addEventListener("change", this.#onEmbeddedFieldChange.bind(this), { signal });
     }
 
     // Persistência inline para descrições de Sequelas v1.0
     const sequelaInputs = this.element.querySelectorAll("[data-sequela-id][data-sequela-field]");
     for (const input of sequelaInputs) {
-      input.addEventListener("change", this.#onSequelaFieldChange.bind(this));
+      input.addEventListener("change", this.#onSequelaFieldChange.bind(this), { signal });
     }
 
     // Clique direito (GM) nos botões + / - de PV ajusta PV máximo (pvGmBonus; piso 1; nunca cura)
     const hpStepButtons = this.element.querySelectorAll('[data-action="stepHp"]');
     for (const btn of hpStepButtons) {
-      btn.addEventListener("contextmenu", this.#onStepHpMaxContextMenu.bind(this));
+      btn.addEventListener("contextmenu", this.#onStepHpMaxContextMenu.bind(this), { signal });
     }
+
+    // Clique direito (GM) no botão de Guarda alterna Guarda Inquebrável
+    const guardBtn = this.element.querySelector('[data-action="toggleGuard"]');
+    if (guardBtn && game.user?.isGM && !this.document.limited) {
+      guardBtn.addEventListener("contextmenu", (event) => {
+        event.preventDefault();
+        void toggleUnbreakableGuard.call(this, event, guardBtn);
+      }, { signal });
+    }
+
+    // Sincronização inline do formulário de Afinidade Manual
+    for (const fieldEl of this.element.querySelectorAll("[data-affinity-form-field]")) {
+      fieldEl.addEventListener("change", (event) => {
+        event.stopPropagation();
+        const key = fieldEl.dataset.affinityFormField;
+        if (!key) return;
+        if (key === "value") {
+          this.#affinityForm.value = Math.max(1, Math.trunc(Number(fieldEl.value) || 1));
+        } else if (key === "playerToggle") {
+          this.#affinityForm.playerToggle = fieldEl.checked;
+        } else {
+          this.#affinityForm[key] = fieldEl.value;
+          if (key === "kind") {
+            void this.render({ parts: ["protections"] });
+          }
+        }
+      }, { signal });
+    }
+
+    // Fechar popover Tática com Escape ou clique fora (compatível com pop-out windows)
+    this.#popoverAbort?.abort();
+    this.#popoverAbort = null;
+    if (this.#tacticalPopoverOpen && this.element?.ownerDocument) {
+      const ac = new AbortController();
+      this.#popoverAbort = ac;
+      const doc = this.element.ownerDocument;
+      doc.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && this.#tacticalPopoverOpen) {
+          this.#tacticalPopoverOpen = false;
+          void this.render({ parts: ["header"] });
+        }
+      }, { signal: ac.signal });
+      doc.addEventListener("pointerdown", (event) => {
+        if (!this.#tacticalPopoverOpen) return;
+        const wrap = this.element?.querySelector(".echoes-tactical-wrap");
+        if (wrap && !wrap.contains(event.target)) {
+          this.#tacticalPopoverOpen = false;
+          void this.render({ parts: ["header"] });
+        }
+      }, { signal: ac.signal });
+    }
+  }
+
+  /** @override */
+  async close(options = {}) {
+    this.#popoverAbort?.abort();
+    this.#popoverAbort = null;
+    this.#renderListenersAbort?.abort();
+    this.#renderListenersAbort = null;
+    this.#tacticalPopoverOpen = false;
+    return super.close(options);
   }
 
   async #onStepHpMaxContextMenu(event) {
@@ -1013,6 +1337,9 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       target.kind = el.value === "mental" ? "mental" : "physical";
     } else if (field === "affectedAttribute") {
       target.affectedAttribute = SEQUELA_AFFECTED_ATTRIBUTES.includes(el.value) ? el.value : "none";
+    } else if (field === "zone") {
+      if (!INJURY_ZONES.includes(el.value)) return;
+      target.zone = el.value;
     } else {
       target[field] = el.value;
     }
@@ -1241,7 +1568,130 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
 
   static #onOpenTactical() {
     if (this.document.limited) return;
+    this.#tacticalPopoverOpen = false;
     openTacticalPanel();
+  }
+
+  static #onToggleTacticalPopover() {
+    if (this.document.limited) return;
+    this.#tacticalPopoverOpen = !this.#tacticalPopoverOpen;
+    return this.render({ parts: ["header"] });
+  }
+
+  static #onCloseTacticalPopover() {
+    if (!this.#tacticalPopoverOpen) return;
+    this.#tacticalPopoverOpen = false;
+    return this.render({ parts: ["header"] });
+  }
+
+  static async #onSetLucidity(event, target) {
+    if (!game.user?.isGM || !this.isEditable || this.document.limited) return;
+    const current = resolveActorLucidity(this.document);
+    if (!current) return;
+    const clicked = Math.trunc(Number(target.dataset.value) || 0);
+    const nextValue = (clicked === 1 && current.value === 1) ? 0 : clampNumber(clicked, 0, current.max);
+    await this.document.update({ "system.lucidity": { value: nextValue, max: current.max } });
+    if (current.value > 0 && nextValue === 0) {
+      await promptZeroLucidityCollapse(this.document);
+    }
+  }
+
+  static async #onStepLucidity(event, target) {
+    if (!game.user?.isGM || !this.isEditable || this.document.limited) return;
+    const current = resolveActorLucidity(this.document);
+    if (!current) return;
+    const delta = Math.trunc(Number(target.dataset.delta) || 0);
+    if (!delta) return;
+    const nextValue = clampNumber(current.value + delta, 0, current.max);
+    if (nextValue === current.value) return;
+    await this.document.update({ "system.lucidity": { value: nextValue, max: current.max } });
+    if (current.value > 0 && nextValue === 0) {
+      await promptZeroLucidityCollapse(this.document);
+    }
+  }
+
+  static #onOpenAffinityForm() {
+    if (!game.user?.isGM || !this.isEditable || this.document.limited) return;
+    const opening = !(this.#affinityForm.open || this.#affinityForm.editingId);
+    this.#affinityForm = {
+      open: opening,
+      editingId: null,
+      name: "",
+      kind: "protection",
+      value: 2,
+      nature: "physical",
+      origin: "natural",
+      damageTags: ["BA"]
+    };
+    return this.render({ parts: ["protections"] });
+  }
+
+  static #onCancelAffinityForm() {
+    this.#affinityForm.open = false;
+    this.#affinityForm.editingId = null;
+    return this.render({ parts: ["protections"] });
+  }
+
+  static #onToggleAffinityFormTag(event, target) {
+    if (!game.user?.isGM || !this.isEditable || this.document.limited) return;
+    const code = target.dataset.code;
+    if (!code) return;
+    const tags = new Set(this.#affinityForm.damageTags ?? []);
+    if (tags.has(code)) {
+      if (tags.size > 1 || this.#affinityForm.kind === "immune") tags.delete(code);
+    } else {
+      tags.add(code);
+    }
+    this.#affinityForm.damageTags = [...tags];
+    return this.render({ parts: ["protections"] });
+  }
+
+  static async #onSaveManualAffinity() {
+    if (!game.user?.isGM || !this.isEditable || this.document.limited) return;
+    const root = this.element;
+    const readField = (name) => root?.querySelector(`[data-affinity-form-field="${name}"]`)?.value;
+    const payload = {
+      editingId: this.#affinityForm.editingId,
+      name: readField("name") ?? this.#affinityForm.name,
+      kind: readField("kind") ?? this.#affinityForm.kind,
+      value: readField("value") ?? this.#affinityForm.value,
+      nature: readField("nature") ?? this.#affinityForm.nature,
+      origin: readField("origin") ?? this.#affinityForm.origin,
+      playerToggle: root?.querySelector('[data-affinity-form-field="playerToggle"]')?.checked
+        ?? this.#affinityForm.playerToggle,
+      damageTags: this.#affinityForm.damageTags
+    };
+    const updated = await saveManualAffinity(this.document, payload);
+    if (updated) {
+      this.#affinityForm.open = false;
+      this.#affinityForm.editingId = null;
+    }
+  }
+
+  static #onEditManualAffinity(event, target) {
+    if (!game.user?.isGM || !this.isEditable || this.document.limited) return;
+    const id = target.dataset.affinityId;
+    const entry = this.document.system?.defensiveProfile?.affinities?.find((a) => a.id === id);
+    if (!entry || entry.sourceItemId) return;
+    this.#affinityForm = {
+      open: true,
+      editingId: entry.id,
+      name: entry.name ?? "",
+      kind: entry.kind ?? "protection",
+      value: Number(entry.value) || 2,
+      nature: entry.nature ?? "both",
+      origin: entry.origin ?? "natural",
+      playerToggle: entry.playerToggle === true,
+      damageTags: [...(entry.damageTags ?? [])]
+    };
+    return this.render({ parts: ["protections"] });
+  }
+
+  static async #onDeleteManualAffinity(event, target) {
+    if (!game.user?.isGM || !this.isEditable || this.document.limited) return;
+    const id = target.dataset.affinityId;
+    if (!id) return;
+    return deleteManualAffinity(this.document, id);
   }
 
   static #onOpenDuel() {
@@ -1442,13 +1892,14 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     await this.document.update({ "system.guard.high": !current });
   }
 
-  static async #onAddSequela() {
+  static async #onAddSequela(event, target) {
     if (!this.isEditable) return;
     const list = foundry.utils.deepClone(Array.isArray(this.document.system.sequelas) ? this.document.system.sequelas : []);
     list.push({
       id: `seq_${foundry.utils.randomID(6)}`,
       description: "",
       kind: "physical",
+      zone: getSelectedHealthRegion(target),
       affectedAttribute: "none",
       source: "Manual",
       active: true,
@@ -1665,8 +2116,9 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     if (this.document.limited) return;
     const item = this.document.items.get(target.dataset.itemId);
     if (!item || item.type !== "manifestation") return;
+    const attackInstanceId = target.dataset.instanceId || null;
     try {
-      await triggerManifestationUse(this.document, item);
+      await triggerManifestationUse(this.document, item, { attackInstanceId });
     } catch (err) {
       console.error("Echoes | Erro ao acionar Manifestação:", err);
       ui.notifications.error(err.message);
@@ -1774,6 +2226,28 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     const weapon = this.document.items.get(target.dataset.itemId);
     if (!weapon) return;
     try {
+      const ammoMods = resolveActorWeaponAmmoManifestations(this.document, weapon);
+      const ammoCfg = getWeaponAmmoConfig(weapon, { capBonus: ammoMods.capBonus });
+      if (ammoCfg.usesAmmo && ammoCfg.current <= 0) {
+        const compatible = findCompatibleAmmoItems(this.document, weapon);
+        const hasManifested = (ammoMods.manifestedOptions ?? []).length > 0;
+        if (compatible.length > 0 || hasManifested) {
+          const reloadNow = await foundry.applications.api.DialogV2.confirm({
+            classes: ["echoes-sheet", "echoes-dialog"],
+            window: { title: game.i18n.localize("ECHOES.Ammo.reloadTitle") },
+            content: `<p>${game.i18n.format("ECHOES.Ammo.reloadNowConfirm", {
+              weapon: foundry.utils.escapeHTML(weapon.name)
+            })}</p>`,
+            rejectClose: false
+          });
+          if (reloadNow) {
+            await openReloadWeaponDialog(this.document, weapon);
+          }
+          return;
+        }
+        ui.notifications?.warn?.(game.i18n.localize("ECHOES.Ammo.errors.noCompatibleAmmo"));
+        return;
+      }
       await openAttackDialog(this.document, weapon);
     } catch (err) {
       console.error("Echoes | Erro ao abrir ataque:", err);
@@ -1789,6 +2263,18 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       await openManualDamageDialog(this.document, weapon);
     } catch (err) {
       console.error("Echoes | Erro ao rolar dano manual:", err);
+      ui.notifications.error(err.message);
+    }
+  }
+
+  static async #onReloadWeapon(event, target) {
+    if (!this.isEditable || this.document.limited) return;
+    const weapon = this.document.items.get(target.dataset.itemId);
+    if (!weapon) return;
+    try {
+      await openReloadWeaponDialog(this.document, weapon, { quickWhenEmpty: true });
+    } catch (err) {
+      console.error("Echoes | Erro ao recarregar arma:", err);
       ui.notifications.error(err.message);
     }
   }
@@ -1852,6 +2338,13 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     const item = this.document.items.get(itemId);
     if (!item) return;
     const current = Boolean(foundry.utils.getProperty(item, field));
-    await item.update({ [field]: !current });
+    return this.#setItemActive(item, field, !current);
+  }
+
+  async #setItemActive(item, field, nextValue) {
+    if (field === "system.equipped" && item.type === "armor") {
+      return setInventoryArmorEquipped(this.document, item, nextValue);
+    }
+    await item.update({ [field]: nextValue });
   }
 }

@@ -12,6 +12,7 @@ const LEGACY_ROLL_MODE_MAP = Object.freeze({
 });
 
 const DEFAULT_VISIBILITY_MODES = Object.freeze(["public", "gm", "blind", "self"]);
+export const chatRollRerollLocks = new Set();
 
 /**
  * Normaliza chaves legadas de rollMode (v13) para chaves v14 de CONFIG.ChatMessage.modes.
@@ -71,11 +72,46 @@ export function getMessageModeOptions() {
   );
 }
 
+/** Extrai a visibilidade exata do documento de chat v14. */
+export function extractMessageVisibility(message) {
+  const rawWhisper = message?.whisper;
+  const whisper = rawWhisper instanceof Set
+    ? Array.from(rawWhisper)
+    : Array.isArray(rawWhisper)
+      ? [...rawWhisper]
+      : [];
+  const blind = Boolean(message?.blind);
+  return { whisper, blind, isPrivate: whisper.length > 0 || blind };
+}
+
+export function canReadChatRoll(message, user) {
+  if (user.isGM) return true;
+  const { whisper, blind } = extractMessageVisibility(message);
+  if (blind) return false;
+  return !whisper.length || whisper.includes(user.id) || message.author?.id === user.id;
+}
+
+export function serializeRollsForChatUpdate(rolls = []) {
+  return rolls.filter(Boolean)
+    .map((roll) => typeof roll === "string" ? roll : JSON.stringify(roll.toJSON?.() ?? roll));
+}
+
+/** Arquiva os resultados substituídos sem adicioná-los às rolagens vigentes do documento. */
+export function archiveChatRolls(message) {
+  const history = message.flags?.echoes?.rollHistory ?? [];
+  const current = Array.from(message.rolls ?? [], (roll) => ({
+    formula: roll.formula,
+    total: roll.total,
+    faces: (roll.dice ?? []).flatMap((die) => die.results.filter((result) => result.active !== false).map((result) => result.result))
+  }));
+  return current.length ? [...history, current] : history;
+}
+
 /**
  * Cria uma ChatMessage no Foundry VTT v14 usando `foundry.documents.ChatMessage`,
  * campo `author`, e `ChatMessage#applyMode(messageMode)` sem APIs obsoletas da v13.
  */
-export async function createEchoesChatMessage(chatData, messageMode = null) {
+export async function createEchoesChatMessage(chatData, messageMode = null, visibility = null) {
   const ChatMessageCls = foundry.documents.ChatMessage.implementation ?? foundry.documents.ChatMessage;
   const activeMode = normalizeMessageMode(messageMode || getCurrentMessageMode());
 
@@ -86,15 +122,20 @@ export async function createEchoesChatMessage(chatData, messageMode = null) {
   delete baseData.user;
 
   // Instancia temporariamente para aplicar a lógica oficial v14 de `ChatMessage#applyMode`
-  const previewMessage = new ChatMessageCls(baseData);
-  if (typeof previewMessage.applyMode === "function") {
-    previewMessage.applyMode(activeMode);
+  if (!visibility) {
+    const previewMessage = new ChatMessageCls(baseData);
+    if (typeof previewMessage.applyMode === "function") {
+      previewMessage.applyMode(activeMode);
+    }
+    visibility = previewMessage;
+  } else {
+    visibility = extractMessageVisibility(visibility);
   }
 
   const finalData = {
     ...baseData,
-    whisper: previewMessage.whisper,
-    blind: previewMessage.blind
+    whisper: visibility.whisper,
+    blind: visibility.blind
   };
 
   return ChatMessageCls.create(finalData);

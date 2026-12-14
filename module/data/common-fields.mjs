@@ -1,4 +1,15 @@
-import { DAMAGE_TYPES, RULES, SEQUELA_AFFECTED_ATTRIBUTES, SKILL_IDS } from "../constants.mjs";
+import {
+  AFFINITY_NATURES,
+  ATTACK_PROPERTIES,
+  DAMAGE_AFFINITY_KINDS,
+  DAMAGE_TAG_CODES,
+  DAMAGE_TYPES,
+  INJURY_ZONES,
+  PROTECTION_ORIGINS,
+  RULES,
+  SEQUELA_AFFECTED_ATTRIBUTES,
+  SKILL_IDS
+} from "../constants.mjs";
 
 /**
  * Fábricas de campos reutilizáveis para DataModels do Foundry VTT v14 (Echoes v1.0.0).
@@ -22,6 +33,58 @@ export function createLuciditySchemaField() {
   }, { nullable: true, initial: null });
 }
 
+export function createMentalHealthField() {
+  const fields = foundry.data.fields;
+  return new fields.SchemaField({
+    affliction: new fields.NumberField({ nullable: true, integer: true, min: 1, max: 20, initial: null }),
+    virtue: new fields.BooleanField({ initial: false }),
+    collapsed: new fields.BooleanField({ initial: false }),
+    processedEvents: new fields.ArrayField(new fields.StringField({ blank: false }), { initial: [] })
+  });
+}
+
+function createAffinityEntryFields(fields, { originInitial = "natural", natureInitial = "both", includeSourceItemId = true } = {}) {
+  const choices = (values) => new fields.ArrayField(
+    new fields.StringField({ choices: values }), { initial: [] }
+  );
+  const schema = {
+    id: new fields.StringField({ required: true, blank: false }),
+    name: new fields.StringField({ initial: "" }),
+    kind: new fields.StringField({ required: true, choices: DAMAGE_AFFINITY_KINDS, initial: "protection" }),
+    origin: new fields.StringField({ choices: PROTECTION_ORIGINS, initial: originInitial }),
+    nature: new fields.StringField({ choices: AFFINITY_NATURES, initial: natureInitial }),
+    value: new fields.NumberField({ integer: true, min: 1, nullable: true, initial: null }),
+    damageTags: choices(DAMAGE_TAG_CODES),
+    requiresProperties: choices(ATTACK_PROPERTIES),
+    exceptProperties: choices(ATTACK_PROPERTIES),
+    wholeAttack: new fields.BooleanField({ initial: false })
+  };
+  if (includeSourceItemId) {
+    schema.sourceItemId = new fields.StringField({ initial: "" });
+    schema.playerToggle = new fields.BooleanField({ initial: false });
+  }
+  return new fields.SchemaField(schema);
+}
+
+export function createItemDefensiveAffinitiesField() {
+  const fields = foundry.data.fields;
+  return new fields.ArrayField(
+    createAffinityEntryFields(fields, { originInitial: "equipment", natureInitial: "physical", includeSourceItemId: false }),
+    { initial: [] }
+  );
+}
+
+export function createDefensiveProfileField() {
+  const fields = foundry.data.fields;
+  return new fields.SchemaField({
+    unbreakableGuard: new fields.BooleanField({ initial: false }),
+    affinities: new fields.ArrayField(
+      createAffinityEntryFields(fields, { originInitial: "natural", natureInitial: "both", includeSourceItemId: true }),
+      { initial: [] }
+    )
+  }, { nullable: true, initial: null });
+}
+
 export function createGuardSchemaField() {
   const fields = foundry.data.fields;
   return new fields.SchemaField({
@@ -38,6 +101,7 @@ export function createSequelasField() {
       id: new fields.StringField({ required: true, blank: false, initial: "seq" }),
       description: new fields.StringField({ required: false, blank: true, initial: "" }),
       kind: new fields.StringField({ required: true, choices: DAMAGE_TYPES, initial: "physical" }),
+      zone: new fields.StringField({ choices: INJURY_ZONES, initial: "unlocated" }),
       affectedAttribute: new fields.StringField({
         required: true,
         choices: SEQUELA_AFFECTED_ATTRIBUTES,

@@ -1,9 +1,11 @@
 import { RULES, SYSTEM_ID } from "../constants.mjs";
 import {
   evaluateTacticalAnalysisOutcome,
+  resolveActorLucidity,
   resolveNextTacticalAdvantage
 } from "./calculations.mjs";
-import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
+import { archiveChatRolls, canReadChatRoll, chatRollRerollLocks, createEchoesChatMessage, getCurrentMessageMode, serializeRollsForChatUpdate } from "./chat.mjs";
+import { applyLucidityLoss, getForceLimitPayment, isMentalHealthAuthority, warnIfMentallyCollapsed } from "./mental-health.mjs";
 import { authorizeQuerySender } from "./query-auth.mjs";
 import {
   evaluateCheckResult,
@@ -101,8 +103,32 @@ async function postDeterminationLog(actor, { cost = 0, added = 0, reason = "", d
   );
 }
 
-const checkPdRerollLocks = new Set();
 export const CHECK_PD_REROLL_QUERY_KEY = `${SYSTEM_ID}.rerollCheckPd`;
+
+function buildCheckRerollConfirmDialogData({ actor, originalFormula, forceLimit, checkSpend }) {
+  const safeName = foundry.utils.escapeHTML(actor.name);
+  const safeFormula = foundry.utils.escapeHTML(originalFormula);
+  if (forceLimit) {
+    const cost = Number(checkSpend?.cost ?? 0);
+    const curLuc = Math.max(0, Math.trunc(Number(resolveActorLucidity(actor)?.value ?? 0)));
+    const nextLuc = Math.max(0, curLuc - cost);
+    const content = cost === 0
+      ? game.i18n.format("ECHOES.Health.forceLimitConfirmFree", { name: safeName, formula: safeFormula })
+      : game.i18n.format("ECHOES.Health.forceLimitConfirmLuc", { name: safeName, formula: safeFormula, cost, nextLuc });
+    return {
+      title: game.i18n.localize("ECHOES.Health.forceLimit"),
+      content: `<p>${content}</p>`
+    };
+  }
+  return {
+    title: game.i18n.localize("ECHOES.PhaseD.rerollCheckTitle"),
+    content: `<p>${game.i18n.format("ECHOES.PhaseD.rerollCheckConfirm", {
+      name: safeName,
+      formula: safeFormula,
+      nextPd: checkSpend.next
+    })}</p>`
+  };
+}
 
 /**
  * Constrói o estado completo `checkCard` para um card de teste 2d10 rerrolado com 1 PD,
@@ -187,11 +213,11 @@ async function resolveCheckActorFromFlags(flags) {
 async function executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm = false } = {}) {
   if (!chatMessage) return null;
   const lockKey = chatMessage.id;
-  if (checkPdRerollLocks.has(lockKey)) return null;
+  if (chatRollRerollLocks.has(lockKey)) return null;
 
-  checkPdRerollLocks.add(lockKey);
+  chatRollRerollLocks.add(lockKey);
   try {
-    const flags = chatMessage.flags?.echoes;
+    let flags = chatMessage.flags?.echoes;
     if (!flags || flags.cardType !== "check") return null;
 
     // Decisão D2 (M1.5): bloquear rerrolagem de cards históricos 2d6 sem consumir PD
@@ -219,24 +245,23 @@ async function executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm = fa
       return null;
     }
 
-    const checkSpend = spendDeterminationPoints(actor.system?.determination?.value ?? 0, 1);
+    const forceLimit = flags.forceLimit === true;
+    if (warnIfMentallyCollapsed(actor) || (forceLimit && !isMentalHealthAuthority())) return null;
+    const checkSpend = forceLimit ? getForceLimitPayment(actor) : spendDeterminationPoints(actor.system?.determination?.value ?? 0, 1);
     if (!checkSpend.allowed) {
       if (!skipConfirm) {
-        ui.notifications?.warn?.(game.i18n.localize("ECHOES.PhaseD.insufficientPd"));
+        ui.notifications?.warn?.(game.i18n.localize(forceLimit ? `ECHOES.Health.${checkSpend.reason}` : "ECHOES.PhaseD.insufficientPd"));
       }
       return null;
     }
 
-    const originalFormula = chatMessage.rolls?.[0]?.formula || flags.checkCard?.formula || RULES.resolutionDice;
+    const readFormula = () => chatMessage.rolls?.[0]?.formula || flags.checkCard?.formula || RULES.resolutionDice;
     if (!skipConfirm) {
+      const dialogData = buildCheckRerollConfirmDialogData({ actor, originalFormula: readFormula(), forceLimit, checkSpend });
       const confirmed = await foundry.applications.api.DialogV2.confirm({
         classes: ["echoes-sheet", "echoes-dialog"],
-        window: { title: game.i18n.localize("ECHOES.PhaseD.rerollCheckTitle") },
-        content: `<p>${game.i18n.format("ECHOES.PhaseD.rerollCheckConfirm", {
-          name: foundry.utils.escapeHTML(actor.name),
-          formula: foundry.utils.escapeHTML(originalFormula),
-          nextPd: checkSpend.next
-        })}</p>`,
+        window: { title: dialogData.title },
+        content: dialogData.content,
         rejectClose: false
       });
       if (!confirmed) return null;
@@ -244,22 +269,30 @@ async function executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm = fa
       // Revalidação atômica após retorno do diálogo de confirmação
       const freshFlags = chatMessage.flags?.echoes;
       if (!freshFlags || freshFlags.pdRerolled || isLegacy2d6ChatMessage(chatMessage)) return null;
-      const freshSpend = spendDeterminationPoints(actor.system?.determination?.value ?? 0, 1);
+      flags = freshFlags;
+      const freshSpend = forceLimit ? getForceLimitPayment(actor) : spendDeterminationPoints(actor.system?.determination?.value ?? 0, 1);
       if (!freshSpend.allowed) {
-        ui.notifications?.warn?.(game.i18n.localize("ECHOES.PhaseD.insufficientPd"));
+        ui.notifications?.warn?.(game.i18n.localize(forceLimit ? `ECHOES.Health.${freshSpend.reason}` : "ECHOES.PhaseD.insufficientPd"));
         return null;
       }
     }
 
-    const finalSpend = spendDeterminationPoints(actor.system?.determination?.value ?? 0, 1);
+    const finalSpend = forceLimit ? getForceLimitPayment(actor) : spendDeterminationPoints(actor.system?.determination?.value ?? 0, 1);
     if (!finalSpend.allowed) return null;
 
-    // Marca primeiro a mensagem original para impedir segunda intervenção de PD, depois debita 1 PD
-    await chatMessage.setFlag("echoes", "pdRerolled", true);
-    await actor.update({ "system.determination.value": finalSpend.next });
-
+    const originalFormula = readFormula();
     const roll = new foundry.dice.Roll(originalFormula);
     await roll.evaluate();
+    let luciditySpent = 0;
+    if (forceLimit) {
+      const result = await applyLucidityLoss(actor, { eventId: `reroll:${chatMessage.id}`, forceLimit: true, visibility: chatMessage });
+      if (!result.applied) return null;
+      luciditySpent = result.cost;
+    } else {
+      await chatMessage.setFlag("echoes", "pdRerolled", true);
+      await actor.update({ "system.determination.value": finalSpend.next });
+    }
+
     const faces = [];
     for (const die of roll.dice ?? []) {
       for (const r of die.results ?? []) {
@@ -313,8 +346,10 @@ async function executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm = fa
     const rerolledCheckCard = buildPdRerolledCheckCardState({
       actorName: actor.name,
       actorImg: actor.img,
-      checkTitle: game.i18n.localize("ECHOES.PhaseD.rerollCardTitle"),
-      subtitle: `${game.i18n.localize("ECHOES.Header.determination")} (−1 PD · ${finalSpend.next}/${actor.system.determination.max})`,
+      checkTitle: forceLimit ? flags.checkCard?.checkTitle : game.i18n.localize("ECHOES.PhaseD.rerollCardTitle"),
+      subtitle: forceLimit
+        ? game.i18n.localize(luciditySpent ? "ECHOES.Health.forceLimitCost" : "ECHOES.Health.forceLimitFree")
+        : `${game.i18n.localize("ECHOES.Header.determination")} (−1 PD · ${finalSpend.next}/${actor.system.determination.max})`,
       formula: originalFormula,
       faces,
       critBonusFaces: [],
@@ -330,49 +365,61 @@ async function executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm = fa
     if (tacticalAnalysisNote) {
       rerolledCheckCard.tacticalAnalysisNote = tacticalAnalysisNote;
     }
+    if (forceLimit && flags.checkCard) {
+      const breakdown = (flags.checkCard.baseBreakdown ?? []).filter((entry) => !entry.isCritBonus);
+      rerolledCheckCard.baseBreakdown = breakdown;
+      rerolledCheckCard.breakdown = breakdown;
+      rerolledCheckCard.suppressedModifiers = flags.checkCard.suppressedModifiers ?? [];
+      rerolledCheckCard.hasGmReroll = flags.gmRerolled === true;
+    }
 
     const content = await foundry.applications.handlebars.renderTemplate(
       "systems/echoes/templates/chat/roll-card.hbs",
       rerolledCheckCard
     );
 
-    const message = await createEchoesChatMessage(
-      {
+    const nextFlags = {
+      cardType: "check",
+      resolutionEngine: RULES.resolutionDice,
+      rulesVersion: "3.0",
+      ...(isTacticalAnalysis ? { isTacticalAnalysis: true, tacticalAnalysis: tacticalMeta } : {}),
+      tacticalAdvantageBonus: Number(flags.checkCard?.tacticalAdvantageBonus ?? 0) || 0,
+      actorId: actor.id,
+      actorUuid: actor.uuid,
+      difficulty: evaluation.difficulty,
+      baseTotal: roll.total,
+      critBonusTotal: 0,
+      total: finalTotal,
+      naturalFaces: natEval.naturalFaces,
+      naturalSum: natEval.naturalSum,
+      isNaturalCrit: natEval.isNaturalCrit,
+      isNaturalFumble: natEval.isNaturalFumble,
+      critBonusFormula: null,
+      success: evaluation.success,
+      shifts: evaluation.shifts,
+      pdRerolled: true,
+      checkCard: rerolledCheckCard
+    };
+    let message;
+    if (forceLimit) {
+      await chatMessage.update({
+        content,
+        rolls: serializeRollsForChatUpdate([roll]),
+        "flags.echoes": { ...flags, ...nextFlags, rollHistory: archiveChatRolls(chatMessage) }
+      });
+      message = chatMessage;
+    } else {
+      message = await createEchoesChatMessage({
         speaker: foundry.documents.ChatMessage.getSpeaker({ actor }),
         rolls: [roll],
         content,
-        flags: {
-          echoes: {
-            cardType: "check",
-            resolutionEngine: RULES.resolutionDice,
-            rulesVersion: "3.0",
-            ...(isTacticalAnalysis ? { isTacticalAnalysis: true, tacticalAnalysis: tacticalMeta } : {}),
-            tacticalAdvantageBonus: Number(flags.checkCard?.tacticalAdvantageBonus ?? 0) || 0,
-            actorId: actor.id,
-            actorUuid: actor.uuid,
-            difficulty: evaluation.difficulty,
-            baseTotal: roll.total,
-            critBonusTotal: 0,
-            total: finalTotal,
-            naturalFaces: natEval.naturalFaces,
-            naturalSum: natEval.naturalSum,
-            isNaturalCrit: natEval.isNaturalCrit,
-            isNaturalFumble: natEval.isNaturalFumble,
-            critBonusFormula: null,
-            success: evaluation.success,
-            shifts: evaluation.shifts,
-            pdRerolled: true,
-            sourceMessageId: chatMessage.id,
-            checkCard: rerolledCheckCard
-          }
-        }
-      },
-      getCurrentMessageMode()
-    );
+        flags: { echoes: { ...nextFlags, sourceMessageId: chatMessage.id } }
+      }, getCurrentMessageMode());
+    }
 
     return { roll, evaluation, message, nextPd: finalSpend.next };
   } finally {
-    checkPdRerollLocks.delete(lockKey);
+    chatRollRerollLocks.delete(lockKey);
   }
 }
 
@@ -397,7 +444,8 @@ export function registerCheckPdRerollQuery() {
     const auth = await authorizeQuerySender({
       payload,
       queryOptions,
-      canExecute: (user) => Boolean(user.isGM || actor.testUserPermission?.(user, "OWNER"))
+      canExecute: (user) => (!flags.forceLimit || canReadChatRoll(chatMessage, user))
+        && Boolean(user.isGM || actor.testUserPermission?.(user, "OWNER"))
     });
     if (!auth.ok) return { ok: false, reason: auth.reason };
 
@@ -443,16 +491,18 @@ export async function rerollCheckWithDetermination(chatMessage) {
     return null;
   }
 
-  const checkSpend = spendDeterminationPoints(actor.system?.determination?.value ?? 0, 1);
+  const forceLimit = flags.forceLimit === true;
+  if (warnIfMentallyCollapsed(actor)) return null;
+  const checkSpend = forceLimit ? getForceLimitPayment(actor) : spendDeterminationPoints(actor.system?.determination?.value ?? 0, 1);
   if (!checkSpend.allowed) {
-    ui.notifications?.warn?.(game.i18n.localize("ECHOES.PhaseD.insufficientPd"));
+    ui.notifications?.warn?.(game.i18n.localize(forceLimit ? `ECHOES.Health.${checkSpend.reason}` : "ECHOES.PhaseD.insufficientPd"));
     return null;
   }
 
   // Se o jogador é dono do personagem mas não pode gravar `pdRerolled` no card original, delega ao GM ativo
-  if (!game.user.isGM && !chatMessage.isAuthor) {
+  if (forceLimit ? !isMentalHealthAuthority() : !game.user.isGM && !chatMessage.isAuthor) {
     const lockKey = chatMessage.id;
-    if (checkPdRerollLocks.has(lockKey)) return null;
+    if (chatRollRerollLocks.has(lockKey)) return null;
 
     const activeGM = game.users?.activeGM;
     if (!activeGM) {
@@ -461,16 +511,13 @@ export async function rerollCheckWithDetermination(chatMessage) {
     }
 
     const originalFormula = chatMessage.rolls?.[0]?.formula || flags.checkCard?.formula || RULES.resolutionDice;
-    checkPdRerollLocks.add(lockKey);
+    chatRollRerollLocks.add(lockKey);
     try {
+      const dialogData = buildCheckRerollConfirmDialogData({ actor, originalFormula, forceLimit, checkSpend });
       const confirmed = await foundry.applications.api.DialogV2.confirm({
         classes: ["echoes-sheet", "echoes-dialog"],
-        window: { title: game.i18n.localize("ECHOES.PhaseD.rerollCheckTitle") },
-        content: `<p>${game.i18n.format("ECHOES.PhaseD.rerollCheckConfirm", {
-          name: foundry.utils.escapeHTML(actor.name),
-          formula: foundry.utils.escapeHTML(originalFormula),
-          nextPd: checkSpend.next
-        })}</p>`,
+        window: { title: dialogData.title },
+        content: dialogData.content,
         rejectClose: false
       });
       if (!confirmed) return null;
@@ -481,7 +528,7 @@ export async function rerollCheckWithDetermination(chatMessage) {
       });
       return qRes?.ok ? { ok: true, nextPd: qRes.nextPd, message: chatMessage } : null;
     } finally {
-      checkPdRerollLocks.delete(lockKey);
+      chatRollRerollLocks.delete(lockKey);
     }
   }
 

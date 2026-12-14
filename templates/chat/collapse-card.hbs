@@ -1,0 +1,47 @@
+<div class="echoes-chat-card echoes-collapse-card" data-testid="chat-collapse-card" data-outcome="{{outcome}}">
+  <header class="echoes-chat-card-header">
+    <div class="echoes-chat-actor">
+      {{#if actorImg}}
+        <img class="echoes-chat-portrait" src="{{actorImg}}" alt="{{actorName}}" />
+      {{/if}}
+      <div class="echoes-chat-titles">
+        <span class="echoes-chat-subtitle">{{title}}</span>
+        <strong class="echoes-chat-title">{{actorName}}</strong>
+      </div>
+    </div>
+    <div class="echoes-chat-meta-tags">
+      <span class="echoes-chat-tag {{badgeClass}}" data-testid="chat-collapse-outcome-badge">{{outcomeLabel}}</span>
+    </div>
+  </header>
+
+  <div class="echoes-chat-roll-body">
+    {{#if hasRoll}}
+      <div class="echoes-chat-dice-row">
+        <div class="echoes-chat-faces">
+          <span class="echoes-die-face is-d20" data-testid="chat-collapse-die">{{dieResult}}</span>
+        </div>
+        <div class="echoes-chat-total-box {{totalBoxClass}}">
+          <span class="echoes-chat-total-label">{{rollLabel}}</span>
+          <strong class="echoes-chat-total-value" data-testid="chat-collapse-total">{{dieResult}}</strong>
+        </div>
+      </div>
+    {{/if}}
+
+    <p class="echoes-chat-narrative" data-testid="chat-collapse-summary">{{summary}}</p>
+
+    {{#if affliction}}
+      <div class="echoes-chat-crit-banner is-fumble" data-testid="chat-collapse-affliction">
+        <strong>{{affliction.name}}</strong>
+        <span>{{affliction.description}}</span>
+      </div>
+    {{/if}}
+  </div>
+
+  {{#if lucidityText}}
+    <footer class="echoes-chat-footer">
+      <span class="echoes-chat-muted-result" data-testid="chat-collapse-lucidity">
+        {{localize "ECHOES.Lucidity.label"}}: <strong>{{lucidityText}}</strong>
+      </span>
+    </footer>
+  {{/if}}
+</div>

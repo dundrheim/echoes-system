@@ -1,12 +1,13 @@
 import { ATTRIBUTE_IDS, SKILL_IDS, RULES, SYSTEM_ID } from "../constants.mjs";
+import { warnIfMentallyCollapsed } from "./mental-health.mjs";
 import { ECHOES_CONFIG } from "../config.mjs";
 import {
   collectActiveManifestationModifiers,
   resolveStackedModifiers,
-  getConsequencePenalty
+  getActorHealthPenalty
 } from "./modifiers.mjs";
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
-import { consumeTacticalAdvantageAtomic, getConventionalStatCaps } from "./calculations.mjs";
+import { consumeTacticalAdvantageAtomic, getConventionalStatCaps, resolveActorLucidity } from "./calculations.mjs";
 
 /**
  * Serviço de rolagens 2d10, dificuldades, regras de criação 12/18, validação de stats
@@ -567,6 +568,8 @@ export async function rollCharacterCheck(
   if (!actor || actor.type !== "character") {
     throw new Error("rollCharacterCheck requer um Actor do tipo 'character'.");
   }
+  if (warnIfMentallyCollapsed(actor)) return null;
+  const forceLimit = resolveActorLucidity(actor) != null;
 
   const attrValue = attributeId ? validateAttributeValue(actor.system.attributes[attributeId] ?? 0) : 0;
   const skillValue = skillId ? validateSkillValue(actor.system.skills[skillId] ?? 0) : 0;
@@ -588,13 +591,9 @@ export async function rollCharacterCheck(
     : [];
   const stacked = resolveStackedModifiers(rawMods);
 
-  const activeSequelas = Array.isArray(actor.system.sequelas)
-    ? actor.system.sequelas.filter((s) => s && s.active !== false)
-    : [];
-  const woundData = activeSequelas.length > 0
-    ? getConsequencePenalty(activeSequelas, skillId, { attributeId })
-    : getConsequencePenalty(actor.system.wounds, skillId, { attributeId });
-  const consequencePenalty = applyConsequencePenalty ? woundData.penalty : 0;
+  const { penalty: consequencePenalty } = getActorHealthPenalty(actor, {
+    attributeId, skillId, includeContextual: applyConsequencePenalty
+  });
 
   const sitBonus = Number.isFinite(Number(situationalBonus)) ? Math.trunc(Number(situationalBonus)) : 0;
   let tacticalAdvantageBonus = 0;
@@ -663,6 +662,7 @@ export async function rollCharacterCheck(
     success: evaluation.success,
     shifts: evaluation.shifts,
     canRerollWithPd: true,
+    forceLimit,
     hasGmReroll: false,
     resolutionEngine: RULES.resolutionDice
   };
@@ -679,6 +679,7 @@ export async function rollCharacterCheck(
       flags: {
         echoes: {
           cardType: "check",
+          forceLimit,
           resolutionEngine: RULES.resolutionDice,
           rulesVersion: "3.0",
           actorId: actor.id,
@@ -714,6 +715,7 @@ export async function rollNpcBonusCheck(
     bonus = 0,
     difficulty = RULES.defaultDifficulty,
     situationalBonus = 0,
+    applyConsequencePenalty = false,
     messageMode = null,
     rollMode = null
   } = {}
@@ -721,10 +723,12 @@ export async function rollNpcBonusCheck(
   if (!actor || actor.type !== "npc") {
     throw new Error("rollNpcBonusCheck requer um Actor do tipo 'npc'.");
   }
+  if (warnIfMentallyCollapsed(actor)) return null;
 
   const flatBonus = Math.trunc(Number(bonus) || 0);
   const sitBonus = Math.trunc(Number(situationalBonus) || 0);
-  const formula = buildCheckFormula([flatBonus, sitBonus]);
+  const { penalty: consequencePenalty } = getActorHealthPenalty(actor, { includeContextual: applyConsequencePenalty });
+  const formula = buildCheckFormula([flatBonus, consequencePenalty, sitBonus]);
 
   const roll = new foundry.dice.Roll(formula);
   await roll.evaluate();
@@ -742,6 +746,8 @@ export async function rollNpcBonusCheck(
   const breakdown = buildBreakdownEntries({
     flatLabel: checkTitle,
     flatBonus,
+    consequencePenalty,
+    consequenceLabel: game.i18n.localize("ECHOES.Health.label"),
     situationalBonus: sitBonus,
     situationalLabel: game.i18n.localize("ECHOES.Rolls.situationalBonus")
   });
@@ -810,7 +816,7 @@ export async function rollNpcBonusCheck(
 }
 
 export async function rollActorInitiative(actor) {
-  if (!actor) return null;
+  if (!actor || warnIfMentallyCollapsed(actor)) return null;
 
   const combat = game.combat;
   if (combat) {

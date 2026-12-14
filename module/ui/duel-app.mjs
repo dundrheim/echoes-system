@@ -1,4 +1,5 @@
 import { ATTRIBUTE_IDS, SKILL_IDS, DUEL_STANCES, DUEL_BIDS, RULES } from "../constants.mjs";
+import { resolveActorLucidity } from "../services/calculations.mjs";
 import {
   resolveLiveActorSync,
   resolveLiveDisplayName,
@@ -252,10 +253,14 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
         selected: this.#draft[side].stance === s
       }));
 
+    const isV31 = state.rulesVersion !== "3.0";
+    const lucidityA = resolveActorLucidity(liveA.actor);
+    const lucidityB = resolveActorLucidity(liveB.actor);
+
     const buildBidOpts = (side) =>
       DUEL_BIDS.map((b) => ({
         value: b,
-        label: game.i18n.localize(`ECHOES.PhaseG.bids.${b}`),
+        label: game.i18n.localize(isV31 ? `ECHOES.PhaseG.v31Bids.${b}` : `ECHOES.PhaseG.bids.${b}`),
         selected: this.#draft[side].bid === b
       }));
 
@@ -365,6 +370,9 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
 
     return {
       hasDuel: true,
+      isV31,
+      lucidityA,
+      lucidityB,
       isGM,
       isSpectator,
       isLegacy2d6Duel,
@@ -715,7 +723,8 @@ export class EchoesDuelApp extends HandlebarsApplicationMixin(ApplicationV2) {
     const state = getActiveDuelState();
     const rawGuide = buildDuelQuickGuideData({
       tensionLimit: state?.tensionLimit ?? getConfiguredDuelTensionLimit(),
-      momentumMax: state?.momentumMax ?? RULES.duelMomentumMax
+      momentumMax: state?.momentumMax ?? RULES.duelMomentumMax,
+      rulesVersion: state?.rulesVersion ?? "3.1"
     });
     const guide = {
       ...rawGuide,

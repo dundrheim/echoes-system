@@ -1,8 +1,17 @@
-import { NPC_CATEGORIES, CONSEQUENCE_SLOTS, RULES, SCHEMA_VERSION } from "../constants.mjs";
+import {
+  CONSEQUENCE_SLOTS,
+  NPC_CAPACITY_ACTIVATIONS,
+  NPC_CATEGORIES,
+  NPC_SIZES,
+  RULES,
+  SCHEMA_VERSION
+} from "../constants.mjs";
 import { calculateNpcDerived } from "../services/calculations.mjs";
 import {
   createHealthSchemaField,
   createLuciditySchemaField,
+  createMentalHealthField,
+  createDefensiveProfileField,
   createGuardSchemaField,
   createSequelasField,
   createMigrationStateField,
@@ -41,10 +50,47 @@ export class NpcData extends foundry.abstract.TypeDataModel {
           initial: "moderate"
         }),
         creatureType: new fields.StringField({ required: false, blank: true, initial: "" }),
+        classification: new fields.StringField({ required: false, blank: true, initial: "" }),
+        size: new fields.StringField({
+          required: false,
+          blank: true,
+          choices: ["", ...NPC_SIZES],
+          initial: "medium"
+        }),
+        humanoid: new fields.BooleanField({ initial: false }),
         supernaturalResilience: new fields.BooleanField({ required: true, initial: false }),
         description: new fields.StringField({ required: false, blank: true, initial: "" }),
+        destructionCondition: new fields.StringField({ required: false, blank: true, initial: "" }),
         notes: new fields.StringField({ required: false, blank: true, initial: "" }),
-        gmNotes: new fields.StringField({ required: false, blank: true, initial: "" })
+        gmNotes: new fields.StringField({ required: false, blank: true, initial: "" }),
+        genericCheckBonus: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0 }),
+        specialCapacities: new fields.ArrayField(
+          new fields.SchemaField({
+            id: new fields.StringField({ required: true, blank: false, initial: "cap" }),
+            name: new fields.StringField({ required: true, blank: true, initial: "" }),
+            activation: new fields.StringField({
+              required: true,
+              choices: NPC_CAPACITY_ACTIVATIONS,
+              initial: "active"
+            }),
+            description: new fields.StringField({ required: false, blank: true, initial: "" })
+          }),
+          { initial: [] }
+        ),
+        traits: new fields.ArrayField(
+          new fields.SchemaField({
+            id: new fields.StringField({ required: true, blank: false, initial: "trait" }),
+            name: new fields.StringField({ required: true, blank: true, initial: "" }),
+            icon: new fields.StringField({ required: false, blank: true, initial: "shield" }),
+            kind: new fields.StringField({
+              required: true,
+              choices: ["passive", "active"],
+              initial: "passive"
+            }),
+            description: new fields.StringField({ required: false, blank: true, initial: "" })
+          }),
+          { initial: [] }
+        )
       }),
 
       initiativeBonus: new fields.NumberField({
@@ -92,6 +138,8 @@ export class NpcData extends foundry.abstract.TypeDataModel {
 
       hp: createHealthSchemaField({ initialBase: RULES.npcHpBaseDefault }),
       lucidity: createLuciditySchemaField(),
+      mentalHealth: createMentalHealthField(),
+      defensiveProfile: createDefensiveProfileField(),
       guard: createGuardSchemaField(),
       sequelas: createSequelasField(),
       permanentScars: new fields.StringField({ required: false, blank: true, initial: "" }),

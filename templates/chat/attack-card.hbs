@@ -32,9 +32,18 @@
       {{#if surprise}}
         <span class="echoes-chat-tag is-alert" data-testid="chat-surprise-tag">{{localize "ECHOES.Combat.surprise"}} +4</span>
       {{/if}}
+      {{#if ammoSpent}}
+        <span class="echoes-chat-tag" data-testid="chat-ammo-tag">
+          {{localize "ECHOES.Ammo.capLabel"}}: {{ammoRemaining}}/{{ammoMax}}{{#if loadedAmmo.name}} · {{loadedAmmo.name}}{{/if}}
+        </span>
+      {{/if}}
       {{#if pdUsed}}
         <span class="echoes-chat-tag echoes-pd-rerolled-tag" data-testid="chat-pd-rerolled-badge">
-          {{localize "ECHOES.V1.pdRerolledBadge"}}
+          {{#if forceLimit}}
+            {{#if luciditySpent}}{{localize "ECHOES.Health.forceLimitCost"}}{{else}}{{localize "ECHOES.Health.forceLimitFree"}}{{/if}}
+          {{else}}
+            {{localize "ECHOES.V1.pdRerolledBadge"}}
+          {{/if}}
         </span>
       {{/if}}
       {{#if hasGmReroll}}
@@ -143,6 +152,7 @@
 
   {{#if hasDamage}}
     <section class="echoes-chat-damage-section" data-testid="chat-damage-section">
+      {{> "systems/echoes/templates/parts/damage-affinity-icons.hbs" tags=damageAffinities}}
       <div class="echoes-chat-dice-row">
         <div class="echoes-chat-faces">
           {{#each damageFaces as |face|}}
@@ -171,7 +181,21 @@
       </ul>
 
       <footer class="echoes-chat-footer">
-        {{#if resolvedSummary.headline}}
+        {{#if qualitativeFeedback.length}}
+          <div class="echoes-chat-qualitative-cues" data-testid="chat-qualitative-feedback">
+            {{#each qualitativeFeedback as |cue|}}
+              <p class="echoes-chat-detail-line echoes-qualitative-cue" data-cue-id="{{cue.id}}">
+                <i class="fa-solid fa-eye" aria-hidden="true"></i>
+                <span>{{cue.text}}</span>
+              </p>
+            {{/each}}
+          </div>
+        {{/if}}
+        {{#if indifferentHit}}
+          <p class="echoes-chat-detail-line" data-testid="chat-indifferent-hit">
+            <em>{{localize resolvedSummary.headline}}</em>
+          </p>
+        {{else if resolvedSummary.headline}}
           <div class="echoes-chat-resolved-summary is-{{resolvedSummary.tone}}" data-testid="chat-resolved-damage-summary">
             <strong>{{resolvedSummary.headline}}</strong>
           </div>
@@ -182,6 +206,7 @@
             <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
             <span>{{localize "ECHOES.V1.cardState.applied"}}: <strong>{{appliedSummaryText}}</strong></span>
           </div>
+          {{#unless indifferentHit}}
           <button
             type="button"
             class="echoes-chat-apply-btn is-applied"
@@ -192,6 +217,7 @@
             <i class="fa-solid fa-check" aria-hidden="true"></i>
             <span>{{localize "ECHOES.V1.cardState.applied"}}</span>
           </button>
+          {{/unless}}
         {{else}}
           {{#if canAssignTargetLate}}
             <button
@@ -218,6 +244,7 @@
                 <i class="{{resolvedSummary.applyButtonIcon}}" aria-hidden="true"></i>
                 <span>{{resolvedSummary.applyButtonLabel}}</span>
               </button>
+              {{#unless resolvedSummary.mentalOnly}}
               <button
                 type="button"
                 class="echoes-chat-gear-btn"
@@ -228,6 +255,7 @@
               >
                 <i class="fa-solid fa-gear" aria-hidden="true"></i>
               </button>
+              {{/unless}}
             </div>
           {{/if}}
         {{/if}}
@@ -322,10 +350,10 @@
               class="echoes-chat-apply-btn is-secondary"
               data-action="rerollAttackWithPD"
               data-testid="chat-reroll-attack-pd"
-              title="{{localize 'ECHOES.V1.rerollAttackPdTooltip'}}"
+              title="{{#if forceLimit}}{{localize 'ECHOES.Health.forceLimit'}}{{else}}{{localize 'ECHOES.V1.rerollAttackPdTooltip'}}{{/if}}"
             >
               <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
-              <span>{{localize "ECHOES.V1.rerollAttackPdBtn"}}</span>
+              <span>{{#if forceLimit}}{{localize "ECHOES.Health.forceLimit"}}{{else}}{{localize "ECHOES.V1.rerollAttackPdBtn"}}{{/if}}</span>
             </button>
           {{/if}}
         </div>

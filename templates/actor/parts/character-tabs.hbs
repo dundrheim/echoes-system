@@ -1,4 +1,4 @@
-<nav class="sheet-tabs tabs echoes-tabs" data-group="primary" data-testid="pc-tabs" role="tablist" aria-label="{{localize 'ECHOES.Tabs.ariaLabel'}}">
+<nav class="sheet-tabs tabs echoes-tabs {{#unless isLimited}}echoes-tabs-v31{{/unless}}" data-group="primary" data-testid="pc-tabs" role="tablist" aria-label="{{localize 'ECHOES.Tabs.ariaLabel'}}">
   {{#each tabs as |tab|}}
     <a
       class="item echoes-tab-link {{tab.cssClass}}"
@@ -9,7 +9,11 @@
       role="tab"
       aria-selected="{{#if tab.active}}true{{else}}false{{/if}}"
     >
-      {{#if tab.icon}}<i class="{{tab.icon}}" aria-hidden="true"></i>{{/if}}
+      {{#if tab.lucideIcon}}
+        {{echoesElementIcon tab.lucideIcon size=14}}
+      {{else if tab.icon}}
+        <i class="{{tab.icon}}" aria-hidden="true"></i>
+      {{/if}}
       <span>{{localize tab.label}}</span>
     </a>
   {{/each}}

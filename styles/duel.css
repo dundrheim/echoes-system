@@ -63,6 +63,7 @@
   font-family: var(--e-font-mono);
   font-size: 10.5px;
   font-weight: 600;
+  line-height: 1.3;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--e-red-bright);
@@ -226,9 +227,17 @@
   gap: 5px;
 }
 
-.echoes-duel-btn-row .echoes-btn {
+.echoes-duel-btn-row .echoes-btn,
+.echoes-duel-btn-row .echoes-btn.echoes-btn-compact {
   flex: 1 1 0;
-  min-width: 84px;
+  min-width: 96px;
+  height: auto;
+  min-height: 28px;
+  padding: 5px 8px;
+  white-space: normal;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: break-word;
 }
 
 .echoes-duel-locked-notice {

@@ -23,7 +23,7 @@
 
 ## Invariants & Rules (Hay)
 - **Compilação LevelDB sem WAL órfão (`build-packs.mjs`):**
-  - `OFFICIAL_PACK_SPECS` exige exatamente `arsenal: 15 (weapon)`, `armors: 4 (armor)`, `gear: 8 (gear)` e `_id` único `/^[A-Za-z0-9]{16}$/`. (Nota: o comentário JSDoc na linha 10 ainda menciona `(8/4/8)`, legado anterior à v2.0.)
+  - `OFFICIAL_PACK_SPECS` exige exatamente `arsenal: 52 (weapon)`, `armors: 10 (armor)`, `gear: 18 (gear)` e `_id` único `/^[A-Za-z0-9]{16}$/`. (Nota: o comentário JSDoc na linha 10 ainda menciona `(8/4/8)`, legado anterior à v2.0.)
   - Grava chaves `!items!<_id>` com `sort = (sortIndex + 1) * 100000`, `ownership: { default: 0 }`, `effects: []`, `folder: null` e `_stats` determinístico (`createdTime`/`modifiedTime: 1732800000000`, `lastModifiedBy: "echoesBuilder000"`, `coreVersion` e `systemVersion` lidos de `system.json`).
   - Executa `db.compactRange("\x00", "\xff")` antes de `db.close()` e valida via `verifyCompiledPack`: presença de `CURRENT`, ausência de diretório `lost/`, existência de `.ldb` ou `.sst` e contagem exata de `!items!`.
 - **Regras de empacotamento (`build-release.mjs`):**

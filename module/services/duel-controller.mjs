@@ -1,6 +1,7 @@
 import { SYSTEM_ID, RULES, DUEL_STANCES, DUEL_BIDS } from "../constants.mjs";
 import { ECHOES_CONFIG } from "../config.mjs";
 import {
+  BID_CONFIG,
   buildExchangeNarrativeSummary,
   createDuelSessionState,
   isLegacy2d6DuelState,
@@ -11,6 +12,8 @@ import {
   validateCompetencyChange
 } from "./duel-engine.mjs";
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
+import { resolveActorLucidity } from "./calculations.mjs";
+import { applyLucidityLoss } from "./mental-health.mjs";
 import { authorizeQuerySender } from "./query-auth.mjs";
 import { resolveLiveActorSync, resolveLiveDisplayName } from "./rename-sync.mjs";
 import { buildCheckFormula, evaluateNatural2d10Faces } from "./rolls.mjs";
@@ -160,7 +163,7 @@ export function registerDuelSettingsAndQueries() {
     name: "ECHOES.Settings.duelTensionLimit.name",
     hint: "ECHOES.Settings.duelTensionLimit.hint",
     scope: "world",
-    config: true,
+    config: false,
     type: Number,
     default: RULES.duelTensionDefault,
     choices: {
@@ -333,6 +336,7 @@ export async function startDuelSession({
     competencyB: { attributeId: attributeB, skillId: skillB, ...compB },
     showToAll: Boolean(showToAll),
     publishExchangeCards: publishExchangeCards !== false,
+    rulesVersion: "3.1",
     tensionLimit: getConfiguredDuelTensionLimit(),
     momentumMax: RULES.duelMomentumMax
   });
@@ -642,6 +646,44 @@ async function resolveCurrentDuelRoundAuthoritative(state, choiceA, choiceB) {
   const compA = computeDuelCompetencyBonus(actorA, state.competencyA);
   const compB = computeDuelCompetencyBonus(actorB, state.competencyB);
 
+  const isV31 = state.rulesVersion !== "3.0";
+  let effectiveBidA = Math.trunc(Number(choiceA.bid) || 0);
+  let effectiveBidB = Math.trunc(Number(choiceB.bid) || 0);
+  let collapseAfflictionA = false;
+  let collapseAfflictionB = false;
+
+  if (isV31) {
+    const resolveVoluntaryDuelSpend = async (actor, bid, side) => {
+      const cfg = BID_CONFIG[bid] ?? BID_CONFIG[0];
+      const cost = cfg.lucidityCost;
+      if (cost <= 0) return { effectiveBid: 0, collapseAffliction: false };
+      const luc = resolveActorLucidity(actor);
+      if (!luc || luc.value < cost || typeof actor?.update !== "function") {
+        return { effectiveBid: 0, collapseAffliction: false };
+      }
+      const lossRes = await applyLucidityLoss(actor, {
+        eventId: `duel:${state.id}:r${state.round}:${side}`,
+        amount: cost,
+        involuntary: false,
+        duelContext: true
+      });
+      if (!lossRes?.applied) {
+        return { effectiveBid: 0, collapseAffliction: false };
+      }
+      return {
+        effectiveBid: bid,
+        collapseAffliction: lossRes.outcome === "duelAffliction"
+      };
+    };
+
+    const spendA = await resolveVoluntaryDuelSpend(actorA, effectiveBidA, "A");
+    const spendB = await resolveVoluntaryDuelSpend(actorB, effectiveBidB, "B");
+    effectiveBidA = spendA.effectiveBid;
+    effectiveBidB = spendB.effectiveBid;
+    collapseAfflictionA = spendA.collapseAffliction;
+    collapseAfflictionB = spendB.collapseAffliction;
+  }
+
   const rollA = new foundry.dice.Roll(RULES.resolutionDice);
   const rollB = new foundry.dice.Roll(RULES.resolutionDice);
   await rollA.evaluate();
@@ -656,19 +698,21 @@ async function resolveCurrentDuelRoundAuthoritative(state, choiceA, choiceB) {
 
   const { state: resolvedState, result } = resolveDuelExchange(state, {
     stanceA: choiceA.stance,
-    bidA: choiceA.bid,
+    bidA: effectiveBidA,
     roll2d10A: rollA.total,
     facesA,
     competencyBonusA: compA.bonus,
     isNaturalCritA: natA.isNaturalCrit,
     isNaturalFumbleA: natA.isNaturalFumble,
     stanceB: choiceB.stance,
-    bidB: choiceB.bid,
+    bidB: effectiveBidB,
     roll2d10B: rollB.total,
     facesB,
     competencyBonusB: compB.bonus,
     isNaturalCritB: natB.isNaturalCrit,
-    isNaturalFumbleB: natB.isNaturalFumble
+    isNaturalFumbleB: natB.isNaturalFumble,
+    collapseAfflictionA,
+    collapseAfflictionB
   });
 
   await saveActiveDuelState(resolvedState);
@@ -995,6 +1039,7 @@ async function postDuelExchangeChat(state, result, rolls = []) {
     "systems/echoes/templates/chat/duel-card.hbs",
     {
       isExchange: true,
+      isV31: state.rulesVersion !== "3.0",
       state: liveState,
       result,
       isDoubleCrit: result.outcome === "doubleCrit",

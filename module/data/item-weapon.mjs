@@ -7,6 +7,9 @@ import {
   DAMAGE_TYPES,
   DAMAGE_TAG_CODES,
   ATTACK_PROPERTIES,
+  PROTECTION_ORIGINS,
+  AMMO_CATEGORIES,
+  SUPERNATURAL_SOURCE_TYPES,
   RULES,
   SCHEMA_VERSION
 } from "../constants.mjs";
@@ -76,12 +79,42 @@ export class WeaponData extends foundry.abstract.TypeDataModel {
           damageTags: new fields.ArrayField(new fields.StringField({ choices: DAMAGE_TAG_CODES }), { initial: [] }),
           optionalDamageTags: new fields.ArrayField(new fields.StringField({ choices: DAMAGE_TAG_CODES }), { initial: [] }),
           properties: new fields.ArrayField(new fields.StringField({ choices: ATTACK_PROPERTIES }), { initial: [] }),
-          optionalProperties: new fields.ArrayField(new fields.StringField({ choices: ATTACK_PROPERTIES }), { initial: [] })
+          optionalProperties: new fields.ArrayField(new fields.StringField({ choices: ATTACK_PROPERTIES }), { initial: [] }),
+          penetrationOrigins: new fields.ArrayField(new fields.StringField({ choices: PROTECTION_ORIGINS }), { initial: [] }),
+          bypassImmunityIds: new fields.ArrayField(new fields.StringField({ blank: false }), { initial: [] }),
+          usesAmmo: new fields.BooleanField({ required: false, nullable: true, initial: null })
         }),
         { nullable: true, initial: null }
       ),
+      ammo: new fields.SchemaField({
+        usesAmmo: new fields.BooleanField({ required: true, initial: false }),
+        category: new fields.StringField({ required: false, nullable: true, choices: AMMO_CATEGORIES, initial: null }),
+        max: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0, min: 0 }),
+        current: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0, min: 0 }),
+        loadedSnapshot: new fields.SchemaField(
+          {
+            sourceItemId: new fields.StringField({ required: false, blank: true, initial: "" }),
+            name: new fields.StringField({ required: false, blank: true, initial: "" }),
+            category: new fields.StringField({ required: false, nullable: true, choices: AMMO_CATEGORIES, initial: null }),
+            specialType: new fields.StringField({ required: false, blank: true, initial: "conventional" }),
+            damageTags: new fields.ArrayField(new fields.StringField({ choices: DAMAGE_TAG_CODES }), { initial: [] }),
+            properties: new fields.ArrayField(new fields.StringField({ choices: ATTACK_PROPERTIES }), { initial: [] }),
+            penetrationOrigins: new fields.ArrayField(new fields.StringField({ choices: PROTECTION_ORIGINS }), { initial: [] }),
+            bypassImmunityIds: new fields.ArrayField(new fields.StringField({ blank: false }), { initial: [] }),
+            loadedAt: new fields.NumberField({ required: false, nullable: true, integer: true, initial: null })
+          },
+          { required: false, nullable: true, initial: null }
+        )
+      }),
       // Depreciado na v0.3.0: mantido no schema para compatibilidade de carga, NUNCA aplicado ao dano
       usesAttributeInDamage: new fields.BooleanField({ required: true, initial: false }),
+      supernatural: new fields.SchemaField({
+        sourceType: new fields.StringField({ required: false, blank: true, choices: SUPERNATURAL_SOURCE_TYPES, initial: "" }),
+        manifestationId: new fields.StringField({ required: false, blank: true, initial: "" }),
+        attackInstanceId: new fields.StringField({ required: false, blank: true, initial: "" }),
+        gmAuthorized: new fields.BooleanField({ required: true, initial: false }),
+        presetKey: new fields.StringField({ required: false, blank: true, initial: "" })
+      }),
       traits: new fields.ArrayField(new fields.StringField({ blank: false }), { initial: [] }),
       tags: new fields.ArrayField(new fields.StringField({ blank: false }), { initial: [] }),
       notes: new fields.StringField({ required: false, blank: true, initial: "" })

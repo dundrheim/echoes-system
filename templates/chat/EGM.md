@@ -19,6 +19,9 @@
 
 ## Invariants & Rules (Hay)
 
+- Cards elegíveis com `forceLimit` reutilizam as ações de rerrolagem e atualizam a mesma mensagem. As rolagens substituídas aparecem em Rolagens anteriores para quem pode ler o card. A lista de rolagens do Foundry contém os resultados vigentes. Cards de Teste de Colapso ficam fora da rerrolagem. Cards de ataque mascaram consequências de NPC privado em mensagens compartilhadas.
+- As seções de dano usam os ícones oficiais das afinidades do snapshot de ataque, com nomes localizados nos tooltips. As mesmas informações alimentam o dano manual e os ataques de Manifestações.
+
 - `attack-card.hbs` exibe o rótulo do modo registrado em `attackMode.label` quando disponível no card.
 
 - **Todos os 10 arquivos estão em `PARTIAL_TEMPLATES` (`module/main.mjs`):** pré-carregados no hook `init` via `foundry.applications.handlebars.loadTemplates`.
@@ -37,6 +40,7 @@
 - **Dependências (Outbound):** [lang/EGM.md](../../lang/EGM.md) (`ECHOES.Rolls.*`, `ECHOES.Combat.*`, `ECHOES.PhaseD.*`, `ECHOES.PhaseE.*`, `ECHOES.PhaseF.*`, `ECHOES.PhaseG.*`, `ECHOES.V1.*`, `ECHOES.V2.*`, `ECHOES.DeathSaveCard.*`), [styles/EGM.md](../../styles/EGM.md) (`chat.css`, `base.css`).
 - **Fronteiras de Segurança/Permissão:**
   - `attack-card.hbs`: `{{#if canRevealTargetStats}}` impede vazamento de Defesa e LR de NPCs não observáveis para jogadores (validado em `tests/validate-phase-a.py` via `testUserPermission` em `combat.mjs`).
+  - Em acertos anulados, GM e jogador veem o acerto e a reação narrativa do alvo, sem explicação mecânica, gravidade ou controles de aplicação.
   - `consequence-card.hbs`: `{{#if revealDetails}}` oculta PV exatos, faixa e Sequela de NPCs secretos, revelando apenas o status `DOWNED` quando aplicável.
   - `renderChatMessageHTML`: remove do DOM o botão `rerollAttackWithPD` se `evaluateAttackPdRerollEligibility` falhar (inclui checagem `isGM || attackerActor.isOwner`), trava botões já aplicados/registrados (`consequenceApplied`, `pdRerolled`, `registered`) contra duplo clique e só injeta `openGmRerollHistory` para `game.user.isGM`.
   - Ações de jogadores sem permissão de `update` em `ChatMessage` de terceiros ou no ator alvo delegam para queries autoritativas do GM registradas em `module/main.mjs` (`registerGuardRestoreQuery`, `registerDeathSaveCardQuery`, `registerAttackPdRerollQuery`, `registerCheckPdRerollQuery`).

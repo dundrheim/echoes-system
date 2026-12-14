@@ -36,7 +36,11 @@
           <span class="echoes-chat-muted-result">{{localize "ECHOES.PhaseG.tieShort"}}</span>
         {{/if}}
         <span class="echoes-chat-muted-result">
-          Mom. {{result.momentumA}}–{{result.momentumB}} · Tens. {{result.tensionA}}–{{result.tensionB}}
+          {{#if isV31}}
+            Mom. {{result.momentumA}}–{{result.momentumB}}
+          {{else}}
+            Mom. {{result.momentumA}}–{{result.momentumB}} · Tens. {{result.tensionA}}–{{result.tensionB}}
+          {{/if}}
         </span>
       </div>
 

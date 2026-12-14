@@ -1,6 +1,8 @@
 # B7 — Equipamentos defensivos
 
-**Consultar somente quando necessário:** B02 §§4–5; B04 §6; PIN P10. Numeração § preservada; mapa no README.
+**Consultar somente quando necessário:** B02 §§4–5; B3.1 (aba Proteções); B04.1 §6; PIN P10. Numeração § preservada; mapa no README.
+
+> **Ordem técnica:** Inclui migração idempotente incremental de armaduras legadas para fontes de Proteção (sem duplicar LR legado) e testes incrementais ao concluir.
 
 ## 10. Equipamentos defensivos e exemplos de Proteções
 
@@ -17,6 +19,8 @@
 | Traje de contenção de Eco | +4 | EC | Física, salvo efeito específico |
 
 Origem Equipamento para proteção concedida pela estrutura do item; se a defesa vem de encantamento/efeito sobrenatural, origem Sobrenatural (ex.: vestimenta ritualística pode ser uma fonte de ambas). Valores de jogo experimentais. Uma armadura física por vez; Proteções de outras origens coexistem sem somar valores. Não atribuir automaticamente Natureza pela tag.
+
+As fichas de Agente e NPC exibem cada armadura do inventário na aba Proteções. As duas interfaces usam o mesmo estado de equipamento. A troca de armadura física pede confirmação. A remoção do item retira as Proteções vinculadas da ficha e do cálculo. O GM pode alternar Proteções manuais e suspender Proteções provenientes de Manifestações ativas. O proprietário pode alternar Proteções manuais que o GM autorizou.
 
 | Exemplo de proteção natural/sobrenatural | Valor | Cobertura |
 |---|---:|---|

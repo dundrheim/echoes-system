@@ -13,8 +13,9 @@ import {
 export async function openEffectPickerDialog(manifestationItem) {
   if (!manifestationItem || manifestationItem.type !== "manifestation") return null;
 
+  const activeCatalog = EFFECT_CATALOG.filter((e) => !e.deprecated);
   const categories = EFFECT_CATEGORIES.map((cat) => {
-    const items = EFFECT_CATALOG.filter((e) => e.category === cat.id).map((entry) => {
+    const items = activeCatalog.filter((e) => e.category === cat.id).map((entry) => {
       const label = game.i18n.has(entry.labelKey) ? game.i18n.localize(entry.labelKey) : entry.label;
       const description = game.i18n.has(entry.descriptionKey)
         ? game.i18n.localize(entry.descriptionKey)
@@ -40,7 +41,7 @@ export async function openEffectPickerDialog(manifestationItem) {
     "systems/echoes/templates/dialogs/effect-picker.hbs",
     {
       manifestationName: manifestationItem.name,
-      totalCount: EFFECT_CATALOG.length,
+      totalCount: activeCatalog.length,
       categories
     }
   );

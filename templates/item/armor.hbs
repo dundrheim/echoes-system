@@ -1,4 +1,4 @@
-<div class="echoes-item-body">
+<div class="echoes-item-body echoes-equipment-editor">
   <header class="echoes-item-header">
     <img class="echoes-item-portrait" src="{{item.img}}" alt="{{item.name}}" data-action="editImage" data-field="img" />
     <div class="echoes-item-title-block">
@@ -44,18 +44,57 @@
         <input type="checkbox" name="system.equipped" {{checked system.equipped}} />
         <span>{{localize "ECHOES.Items.equipped"}}</span>
       </label>
+      <label class="echoes-checkbox-inline">
+        <input type="checkbox" name="system.isPhysicalArmor" {{checked system.isPhysicalArmor}} />
+        <span>{{localize "ECHOES.Equipment.isPhysicalArmor"}}</span>
+      </label>
+      {{#if isGM}}
+        <label class="echoes-checkbox-inline">
+          <input type="checkbox" name="system.unbreakableGuard" {{checked system.unbreakableGuard}} />
+          <span>{{localize "ECHOES.Health.unbreakableGuard"}}</span>
+        </label>
+      {{/if}}
     </div>
 
-    <div class="echoes-field echoes-span-2">
-      <span>{{localize "ECHOES.Items.coverage"}}</span>
-      <div class="echoes-checkbox-grid">
-        {{#each armorCoverageOptions as |cov|}}
-          <label class="echoes-checkbox-inline">
-            <input type="checkbox" name="coverageChoice" value="{{cov.value}}" {{checked cov.checked}} />
-            <span>{{cov.label}}</span>
-          </label>
-        {{/each}}
+    <div class="echoes-card echoes-span-2" data-testid="armor-defensive-affinities">
+      <div class="echoes-subsection-head">
+        <h3 class="echoes-section-title">{{localize "ECHOES.Equipment.defensiveSectionTitle"}} ({{itemDefensiveAffinities.length}})</h3>
+        {{#if isGM}}
+          <button type="button" class="echoes-btn echoes-btn-secondary echoes-btn-xs" data-action="addItemDefensiveAffinity" data-testid="add-item-affinity-btn">
+            <i class="fa-solid fa-plus" aria-hidden="true"></i>
+            <span>{{localize "ECHOES.Equipment.addAffinity"}}</span>
+          </button>
+        {{/if}}
       </div>
+      {{#if itemDefensiveAffinities.length}}
+        <ul class="echoes-item-list">
+          {{#each itemDefensiveAffinities as |af|}}
+            <li class="echoes-item-row" data-affinity-id="{{af.id}}">
+              <div class="echoes-item-main">
+                <div class="echoes-man-title-row">
+                  <strong>{{af.name}}</strong>
+                  {{#if af.value}}<span class="echoes-badge is-good">+{{af.value}} {{localize "ECHOES.V2.lrShort"}}</span>{{else}}<span class="echoes-badge is-accent">{{af.kindLabel}}</span>{{/if}}
+                  <span class="echoes-badge">{{af.natureLabel}}</span>
+                  <span class="echoes-badge">{{af.originLabel}}</span>
+                </div>
+                {{> "systems/echoes/templates/parts/damage-affinity-icons.hbs" tags=af.damageAffinities}}
+              </div>
+              {{#if ../isGM}}
+                <div class="echoes-row-actions">
+                  <button type="button" class="echoes-icon-btn is-sm" data-action="editItemDefensiveAffinity" data-affinity-id="{{af.id}}" title="{{localize 'ECHOES.Common.edit'}}" aria-label="{{localize 'ECHOES.Equipment.editAffinityTitle'}}">
+                    <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+                  </button>
+                  <button type="button" class="echoes-icon-btn is-sm echoes-icon-danger" data-action="removeItemDefensiveAffinity" data-affinity-id="{{af.id}}" title="{{localize 'ECHOES.Common.delete'}}">
+                    <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                  </button>
+                </div>
+              {{/if}}
+            </li>
+          {{/each}}
+        </ul>
+      {{else}}
+        <p class="echoes-empty-state">{{localize "ECHOES.Equipment.noAffinities"}}</p>
+      {{/if}}
     </div>
 
     <label class="echoes-field echoes-span-2">

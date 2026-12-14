@@ -1,0 +1,116 @@
+{{#if healthPanel}}
+<details class="echoes-card" data-health-panel>
+  <summary><strong>{{localize "ECHOES.Health.label"}}</strong></summary>
+  <p class="echoes-item-meta">
+    {{localize "ECHOES.V1.hpShortLabel"}} <strong>{{hpSummary.value}} / {{hpSummary.max}}</strong>
+    · {{localize "ECHOES.Lucidity.short"}}
+    {{#if lucidity}}<strong>{{lucidity.value}} / {{lucidity.max}}</strong>{{else}}{{localize "ECHOES.Lucidity.unconfigured"}}{{/if}}
+    · {{#if guardHigh}}{{localize "ECHOES.V1.guardHighLabel"}}{{else}}{{localize "ECHOES.V1.guardOpenLabel"}}{{/if}}
+    {{#if healthPanel.unbreakableGuard}}<span class="echoes-badge">{{localize "ECHOES.Health.unbreakableGuard"}}</span>{{/if}}
+  </p>
+  {{#if isGM}}
+    {{#if isEditable}}
+      <button type="button" class="echoes-btn echoes-btn-xs" data-action="toggleUnbreakableGuard"
+        aria-pressed="{{#if healthPanel.unbreakableGuard}}true{{else}}false{{/if}}">
+        {{localize "ECHOES.Health.unbreakableGuard"}}
+      </button>
+    {{/if}}
+  {{/if}}
+  <div class="echoes-form-grid echoes-cols-2">
+    {{#each healthPanel.columns}}
+      <div>
+        <h4>{{label}} · {{localize "ECHOES.V2.lrShort"}} {{lr}}</h4>
+        {{#each exceptions}}
+          <span class="echoes-badge {{tone}}" title="{{label}} · {{localize 'ECHOES.V2.lrShort'}} {{lr}} · {{localize 'ECHOES.V2.debilitatingShort'}} {{debilitating}}{{#if conditional}} · {{localize 'ECHOES.Health.conditional'}}{{/if}} · {{sources}}">
+            {{label}} {{lr}} {{state}}
+          </span>
+        {{/each}}
+      </div>
+    {{/each}}
+  </div>
+  {{#if healthPanel.entries.length}}
+    <p class="echoes-item-meta">{{localize "ECHOES.Health.affinityLegend"}}</p>
+    <ul>
+      {{#each healthPanel.entries}}
+        <li>
+          <strong>{{name}}</strong> · {{kind}} {{#if bonus}}+{{bonus}}{{/if}} · {{origin}} · {{nature}} {{#if tags}}· {{tags}}{{/if}}
+          {{#if source}}· {{source}}{{/if}}
+          {{#unless active}}· {{localize "ECHOES.Health.inactive"}}{{/unless}}
+          {{#if requires}}· {{localize "ECHOES.Health.requires"}} {{requires}}{{/if}}
+          {{#if except}}· {{localize "ECHOES.Health.except"}} {{except}}{{/if}}
+          {{#if ../isEditable}}
+            {{#if sourceId}}
+              <button type="button" class="echoes-btn echoes-btn-xs" data-action="editItem" data-item-id="{{sourceId}}">
+                {{localize "ECHOES.Health.openSource"}}
+              </button>
+            {{/if}}
+            {{#if ../isGM}}
+              {{#if editableNatural}}
+                <button type="button" class="echoes-btn echoes-btn-xs" data-action="editNaturalProtection" data-affinity-id="{{id}}">
+                  {{localize "ECHOES.Health.editNaturalProtection"}}
+                </button>
+              {{/if}}
+            {{/if}}
+          {{/if}}
+        </li>
+      {{/each}}
+    </ul>
+  {{/if}}
+  <h4>{{localize "ECHOES.V1.sequelasTitle"}}</h4>
+  {{#if healthPanel.body.length}}
+    <svg class="echoes-health-map" viewBox="0 0 96 136" aria-label="{{localize 'ECHOES.Health.bodyMap'}}">
+      {{#each healthPanel.body}}
+        <a href="#" role="button" data-action="filterHealthRegion" data-health-region="{{id}}" aria-label="{{label}} ({{count}})" aria-pressed="false">
+          <title>{{label}} ({{count}})</title>
+          <path class="{{#if injured}}is-injured{{else}}{{#if count}}is-scarred{{/if}}{{/if}}" d="{{path}}" />
+        </a>
+      {{/each}}
+    </svg>
+  {{/if}}
+  <div class="echoes-health-regions" role="group" aria-label="{{localize 'ECHOES.Health.filterInjuries'}}">
+    <button type="button" class="echoes-btn echoes-btn-xs" data-action="filterHealthRegion" data-health-region="" aria-pressed="true">
+      {{localize "ECHOES.Health.allRegions"}}
+    </button>
+    {{#each healthPanel.regions}}
+      <button type="button" class="echoes-btn echoes-btn-xs" data-action="filterHealthRegion" data-health-region="{{id}}" aria-pressed="false">
+        {{label}}{{#if count}} ({{count}}){{/if}}
+      </button>
+    {{/each}}
+  </div>
+  {{#if isEditable}}
+    <button type="button" class="echoes-btn echoes-btn-xs" data-action="addSequela">
+      <i class="fa-solid fa-plus" aria-hidden="true"></i> {{localize "ECHOES.V1.addSequelaBtn"}}
+    </button>
+  {{/if}}
+  <ul>
+    {{#each healthPanel.injuries}}
+      <li data-health-entry="{{zone}}">
+        <span class="echoes-badge {{#if active}}is-alert{{/if}}">{{kindLabel}}</span>
+        {{#unless active}}<span class="echoes-item-meta">{{localize "ECHOES.Health.recovered"}}</span>{{/unless}}
+        {{#if ../isEditable}}
+          <label class="echoes-field">
+            <span>{{localize "ECHOES.Health.injuryRegion"}}</span>
+            <select data-sequela-id="{{id}}" data-sequela-field="zone">
+              {{#each ../healthPanel.regions}}
+                <option value="{{id}}" {{#if (echoesEq id ../zone)}}selected{{/if}}>{{label}}</option>
+              {{/each}}
+            </select>
+          </label>
+          <label class="echoes-field">
+            <span>{{localize "ECHOES.Common.description"}}</span>
+            <input type="text" data-sequela-id="{{id}}" data-sequela-field="description" value="{{description}}" />
+          </label>
+        {{else}}
+          <span>{{description}}</span>
+        {{/if}}
+      </li>
+    {{/each}}
+    {{#if healthPanel.scars}}
+      <li data-health-entry="unlocated">
+        <strong>{{localize "ECHOES.V1.permanentScarsTitle"}}</strong>
+        <p>{{healthPanel.scars}}</p>
+      </li>
+    {{/if}}
+  </ul>
+</details>
+{{/if}}

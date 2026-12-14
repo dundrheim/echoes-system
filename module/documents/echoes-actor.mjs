@@ -1,6 +1,7 @@
 import { ECHOES_CONFIG } from "../config.mjs";
 import { ATTRIBUTE_IDS, RULES, SKILL_IDS } from "../constants.mjs";
-import { calculateMaxPV, normalizeLucidity } from "../services/calculations.mjs";
+import { calculateMaxLucidity, calculateMaxPV, clampNumber, normalizeLucidity } from "../services/calculations.mjs";
+import { collectManifestationDefensiveAffinities, isPlayerToggleProtection, isProtectionToggleId, isValidDefensiveProfile } from "../services/affinities.mjs";
 import { enforceStatChangePolicy } from "../services/rolls.mjs";
 import { syncPrototypeTokenNameOnRename } from "../services/rename-sync.mjs";
 
@@ -14,6 +15,13 @@ export class EchoesActor extends foundry.documents.Actor {
     if (allowed === false) return false;
 
     const updates = {};
+    const mental = data.system?.mentalHealth;
+    if (!user?.isGM && (mental?.collapsed || mental?.virtue || mental?.affliction != null
+      || mental?.processedEvents?.length)) return false;
+    const defensiveProfile = data.system?.defensiveProfile;
+    if (defensiveProfile != null && (user?.isGM !== true || !isValidDefensiveProfile(defensiveProfile))) {
+      return false;
+    }
     const lucidity = data.system?.lucidity;
     if (lucidity != null) {
       if (user?.isGM !== true) return false;
@@ -51,6 +59,17 @@ export class EchoesActor extends foundry.documents.Actor {
       if (data.system?.giftDegreeBudget === undefined) {
         updates["system.giftDegreeBudget"] = RULES.giftDegreeBudgetDefault;
       }
+      if (lucidity == null && data.system?.schemaVersion === undefined) {
+        const lucModel = calculateMaxLucidity({
+          level: data.system?.level ?? RULES.agentLevelMin,
+          espirito: espirito
+        });
+        updates["system.lucidity"] = { value: lucModel.baseAuto, max: lucModel.baseAuto };
+      }
+    }
+
+    if (data.type === "npc" && lucidity == null && data.system?.schemaVersion === undefined) {
+      updates["system.lucidity"] = { value: 3, max: 3 };
     }
 
     if (Object.keys(updates).length > 0) {
@@ -67,13 +86,68 @@ export class EchoesActor extends foundry.documents.Actor {
     const allowed = await super._preUpdate(changed, options, user);
     if (allowed === false) return false;
 
+    const systemChanges = changed?.system ?? {};
+    if (!user?.isGM && (Object.hasOwn(systemChanges, "mentalHealth") || Object.hasOwn(systemChanges, "-=mentalHealth"))) {
+      return false;
+    }
+    if (Object.hasOwn(systemChanges, "-=defensiveProfile") && user?.isGM !== true) return false;
+    if (Object.hasOwn(systemChanges, "defensiveProfile")) {
+      if (user?.isGM !== true) return false;
+      const profile = systemChanges.defensiveProfile;
+      if (profile !== null && (!profile || typeof profile !== "object" || Array.isArray(profile)
+        || !isValidDefensiveProfile({ ...this._source.system?.defensiveProfile, ...profile }))) return false;
+    }
+    const echoesFlags = changed?.flags?.echoes ?? {};
+    if (Object.hasOwn(echoesFlags, "disabledProtections")) {
+      const toggles = echoesFlags.disabledProtections;
+      const entries = systemChanges.defensiveProfile?.affinities ?? this.system?.defensiveProfile?.affinities ?? [];
+      const manifestations = user?.isGM ? collectManifestationDefensiveAffinities(this, { includeInactive: true }) : [];
+      if (!user || (!user.isGM && (this.type !== "character" || !this.testUserPermission(user, "OWNER")))
+        || !toggles || typeof toggles !== "object" || Array.isArray(toggles)
+        || !Object.entries(toggles).every(([id, disabled]) => {
+          if (typeof disabled !== "boolean" || !isProtectionToggleId(id)) return false;
+          return user.isGM
+            ? [...entries, ...manifestations].some((entry) => entry.id === id
+              && (!entry.sourceItemId || this.items?.get(entry.sourceItemId)?.type === "manifestation"))
+            : entries.some((entry) => entry.id === id && isPlayerToggleProtection(entry));
+        })) return false;
+    }
+
     if (Object.hasOwn(changed?.system ?? {}, "-=lucidity")) return false;
     if (Object.hasOwn(changed?.system ?? {}, "lucidity")) {
       const lucidity = changed.system.lucidity;
       if (user?.isGM !== true || !lucidity || typeof lucidity !== "object" || Array.isArray(lucidity)) return false;
-      const configured = normalizeLucidity({ ...this._source.system?.lucidity, ...lucidity });
+      const baseSource = this._source.system?.lucidity;
+      const fallbackMax = this.type === "character" && baseSource == null && lucidity.max === undefined
+        ? calculateMaxLucidity({
+            level: changed.system?.level ?? this._source.system?.level ?? RULES.agentLevelMin,
+            espirito: changed.system?.attributes?.spirit ?? this._source.system?.attributes?.spirit ?? 0
+          }).baseAuto
+        : undefined;
+      const configured = normalizeLucidity({
+        ...(fallbackMax !== undefined ? { max: fallbackMax } : {}),
+        ...baseSource,
+        ...lucidity
+      });
       if (!configured) return false;
       changed.system.lucidity = configured;
+    } else if (
+      this.type === "character"
+      && (changed?.system?.attributes?.spirit !== undefined || changed?.system?.level !== undefined)
+    ) {
+      const oldLevel = this._source.system?.level ?? RULES.agentLevelMin;
+      const newLevel = changed.system?.level ?? oldLevel;
+      const oldSpirit = this._source.system?.attributes?.spirit ?? 0;
+      const newSpirit = changed.system?.attributes?.spirit ?? oldSpirit;
+      const oldAuto = calculateMaxLucidity({ level: oldLevel, espirito: oldSpirit }).baseAuto;
+      const newAuto = calculateMaxLucidity({ level: newLevel, espirito: newSpirit }).baseAuto;
+      const sourceLuc = normalizeLucidity(this._source.system?.lucidity);
+      if (oldAuto !== newAuto && sourceLuc && sourceLuc.max === oldAuto) {
+        changed.system.lucidity = {
+          value: clampNumber(sourceLuc.value, 0, newAuto),
+          max: newAuto
+        };
+      }
     }
 
     // Ao renomear o Actor do mundo, atualiza prototypeToken.name para futuros tokens (sem mexer em tokens já na cena)
@@ -104,6 +178,18 @@ export class EchoesActor extends foundry.documents.Actor {
           ? Math.max(minBase, Math.trunc(parsedBase))
           : Math.max(minBase, Math.trunc(Number(this._source.system.hp?.base ?? RULES.npcHpBaseDefault)));
       }
+    }
+
+    if (changed?.system?.hp && "modifier" in changed.system.hp && !user?.isGM) {
+      delete changed.system.hp.modifier;
+    }
+
+    if (changed?.system && "overrides" in changed.system && !user?.isGM) {
+      delete changed.system.overrides;
+    }
+
+    if (changed?.system && "characterCreation" in changed.system && !user?.isGM) {
+      delete changed.system.characterCreation;
     }
 
     // 1. Valida/sanitiza Nível (exclusivo do GM), Atributos e Skills ANTES do cálculo/clamp de PV
@@ -163,9 +249,10 @@ export class EchoesActor extends foundry.documents.Actor {
       };
 
       if (changed.system.attributes) {
+        const workingAttributes = { ...this._source.system.attributes };
         for (const id of ATTRIBUTE_IDS) {
           if (!(id in changed.system.attributes)) continue;
-          const currentValue = this._source.system.attributes[id];
+          const currentValue = workingAttributes[id];
           const res = enforceStatChangePolicy({
             currentValue,
             nextValue: changed.system.attributes[id],
@@ -173,20 +260,24 @@ export class EchoesActor extends foundry.documents.Actor {
             statId: id,
             isGM,
             creationMode,
-            attributes: this._source.system.attributes,
+            attributes: workingAttributes,
             skills: this._source.system.skills,
             budgets
           });
           if (!res.allowed) {
             changed.system.attributes[id] = res.sanitizedValue;
+            workingAttributes[id] = res.sanitizedValue;
+          } else {
+            workingAttributes[id] = res.sanitizedValue ?? changed.system.attributes[id];
           }
         }
       }
 
       if (changed.system.skills) {
+        const workingSkills = { ...this._source.system.skills };
         for (const id of SKILL_IDS) {
           if (!(id in changed.system.skills)) continue;
-          const currentValue = this._source.system.skills[id];
+          const currentValue = workingSkills[id];
           const res = enforceStatChangePolicy({
             currentValue,
             nextValue: changed.system.skills[id],
@@ -195,11 +286,14 @@ export class EchoesActor extends foundry.documents.Actor {
             isGM,
             creationMode,
             attributes: this._source.system.attributes,
-            skills: this._source.system.skills,
+            skills: workingSkills,
             budgets
           });
           if (!res.allowed) {
             changed.system.skills[id] = res.sanitizedValue;
+            workingSkills[id] = res.sanitizedValue;
+          } else {
+            workingSkills[id] = res.sanitizedValue ?? changed.system.skills[id];
           }
         }
       }
@@ -283,8 +377,8 @@ export class EchoesActor extends foundry.documents.Actor {
     if (this.type === "character") {
       data.initiativeBonus = this.system.derived?.initiativeBonus ?? this.system.initiativeBonus ?? 0;
       data.defenses = this.system.derived?.defenses ?? {
-        physical: { total: 9 },
-        mental: { total: 9 }
+        physical: { total: RULES.defenseBase },
+        mental: { total: RULES.defenseBase }
       };
       data.thresholds = this.system.derived?.thresholds ?? {
         physical: { major: 9, severe: 12, rupture: 15, moderate: 9, critical: 15 },

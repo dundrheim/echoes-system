@@ -11,7 +11,7 @@ import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
 import { spendDeterminationPoints } from "./determination.mjs";
 import {
   collectActiveManifestationModifiers,
-  getConsequencePenalty,
+  getActorHealthPenalty,
   resolveStackedModifiers
 } from "./modifiers.mjs";
 import { authorizeQuerySender } from "./query-auth.mjs";
@@ -94,6 +94,8 @@ export async function executeTacticalAnalysisAuthoritative(payload = {}, queryOp
     return { ok: false, reason: auth.reason === "noPermission" ? "unauthorized" : auth.reason };
   }
 
+  if (analystActor.system?.mentalHealth?.collapsed === true) return { ok: false, reason: "mentalCollapse" };
+
   const lockKey = getActorLockKey(analystActor);
   if (tacticalAnalysisLocks.has(lockKey)) {
     return { ok: false, reason: "inProgress" };
@@ -150,13 +152,9 @@ export async function executeTacticalAnalysisAuthoritative(payload = {}, queryOp
       : [];
     const stacked = resolveStackedModifiers(rawMods);
 
-    const activeSequelas = Array.isArray(analystActor.system?.sequelas)
-      ? analystActor.system.sequelas.filter((s) => s && s.active !== false)
-      : [];
-    const woundData = activeSequelas.length > 0
-      ? getConsequencePenalty(activeSequelas, skillId, { attributeId: "intellect" })
-      : getConsequencePenalty(analystActor.system?.wounds, skillId, { attributeId: "intellect" });
-    const consequencePenalty = payload.applyConsequencePenalty ? woundData.penalty : 0;
+    const { penalty: consequencePenalty } = getActorHealthPenalty(analystActor, {
+      attributeId: "intellect", skillId, includeContextual: payload.applyConsequencePenalty
+    });
 
     const sitBonus = Number.isFinite(Number(payload.situationalBonus))
       ? Math.max(-20, Math.min(20, Math.trunc(Number(payload.situationalBonus))))
@@ -241,6 +239,7 @@ export async function executeTacticalAnalysisAuthoritative(payload = {}, queryOp
       success: evaluation.success,
       shifts: evaluation.shifts,
       canRerollWithPd: true,
+      forceLimit: true,
       hasGmReroll: false,
       resolutionEngine: RULES.resolutionDice,
       tacticalAnalysisNote: outcomeText
@@ -260,6 +259,7 @@ export async function executeTacticalAnalysisAuthoritative(payload = {}, queryOp
         flags: {
           echoes: {
             cardType: "check",
+            forceLimit: true,
             resolutionEngine: RULES.resolutionDice,
             rulesVersion: "3.0",
             isTacticalAnalysis: true,

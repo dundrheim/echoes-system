@@ -174,5 +174,315 @@
         "officialCatalog": true
       }
     }
+  },
+  {
+    "_id": "echAmmoLight0001",
+    "name": "Munição Leve (Pistolas / SMG)",
+    "type": "gear",
+    "img": "systems/echoes/assets/icons/gear.svg",
+    "system": {
+      "schemaVersion": 2,
+      "description": "Cartuchos padrão para pistolas, submetralhadoras e armas curtas de baixo calibre.",
+      "equipped": false,
+      "quantity": 12,
+      "category": "Munição",
+      "weightNote": "Carregador",
+      "tags": ["equipamentos-echoes", "municao", "light"],
+      "notes": "",
+      "ammo": {
+        "isAmmo": true,
+        "category": "light",
+        "specialType": "conventional",
+        "damageTags": [],
+        "properties": [],
+        "penetrationOrigins": [],
+        "bypassImmunityIds": []
+      }
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "gear",
+        "officialCatalog": true
+      }
+    }
+  },
+  {
+    "_id": "echAmmoHeavy0002",
+    "name": "Munição Pesada (Revólveres / Magnum)",
+    "type": "gear",
+    "img": "systems/echoes/assets/icons/gear.svg",
+    "system": {
+      "schemaVersion": 2,
+      "description": "Cartuchos de grosso calibre para revólveres pesados e pistolas magnum.",
+      "equipped": false,
+      "quantity": 6,
+      "category": "Munição",
+      "weightNote": "Tambor / Caixa",
+      "tags": ["equipamentos-echoes", "municao", "heavy"],
+      "notes": "",
+      "ammo": {
+        "isAmmo": true,
+        "category": "heavy",
+        "specialType": "conventional",
+        "damageTags": [],
+        "properties": [],
+        "penetrationOrigins": [],
+        "bypassImmunityIds": []
+      }
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "gear",
+        "officialCatalog": true
+      }
+    }
+  },
+  {
+    "_id": "echAmmoShell0003",
+    "name": "Cartuchos de Escopeta",
+    "type": "gear",
+    "img": "systems/echoes/assets/icons/gear.svg",
+    "system": {
+      "schemaVersion": 2,
+      "description": "Cartuchos calibre 12 padrão para escopetas de combate e caça.",
+      "equipped": false,
+      "quantity": 8,
+      "category": "Munição",
+      "weightNote": "Cartucheira",
+      "tags": ["equipamentos-echoes", "municao", "shells"],
+      "notes": "",
+      "ammo": {
+        "isAmmo": true,
+        "category": "shells",
+        "specialType": "conventional",
+        "damageTags": [],
+        "properties": [],
+        "penetrationOrigins": [],
+        "bypassImmunityIds": []
+      }
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "gear",
+        "officialCatalog": true
+      }
+    }
+  },
+  {
+    "_id": "echAmmoRifle0004",
+    "name": "Munição de Fuzil / Carabina",
+    "type": "gear",
+    "img": "systems/echoes/assets/icons/gear.svg",
+    "system": {
+      "schemaVersion": 2,
+      "description": "Munição intermediária para carabinas e rifles de assalto táticos.",
+      "equipped": false,
+      "quantity": 12,
+      "category": "Munição",
+      "weightNote": "Carregador",
+      "tags": ["equipamentos-echoes", "municao", "rifle"],
+      "notes": "",
+      "ammo": {
+        "isAmmo": true,
+        "category": "rifle",
+        "specialType": "conventional",
+        "damageTags": [],
+        "properties": [],
+        "penetrationOrigins": [],
+        "bypassImmunityIds": []
+      }
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "gear",
+        "officialCatalog": true
+      }
+    }
+  },
+  {
+    "_id": "echAmmoPreci0005",
+    "name": "Munição de Precisão",
+    "type": "gear",
+    "img": "systems/echoes/assets/icons/gear.svg",
+    "system": {
+      "schemaVersion": 2,
+      "description": "Projéteis de longo alcance e alta potência para rifles de precisão e antimaterial.",
+      "equipped": false,
+      "quantity": 6,
+      "category": "Munição",
+      "weightNote": "Caixa tática",
+      "tags": ["equipamentos-echoes", "municao", "precision"],
+      "notes": "",
+      "ammo": {
+        "isAmmo": true,
+        "category": "precision",
+        "specialType": "conventional",
+        "damageTags": [],
+        "properties": [],
+        "penetrationOrigins": [],
+        "bypassImmunityIds": []
+      }
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "gear",
+        "officialCatalog": true
+      }
+    }
+  },
+  {
+    "_id": "echAmmoBolts0006",
+    "name": "Flechas / Virotes",
+    "type": "gear",
+    "img": "systems/echoes/assets/icons/gear.svg",
+    "system": {
+      "schemaVersion": 2,
+      "description": "Aljava com flechas ou virotes balanceados para arcos e bestas.",
+      "equipped": false,
+      "quantity": 10,
+      "category": "Munição",
+      "weightNote": "Aljava",
+      "tags": ["equipamentos-echoes", "municao", "bolts"],
+      "notes": "",
+      "ammo": {
+        "isAmmo": true,
+        "category": "bolts",
+        "specialType": "conventional",
+        "damageTags": [],
+        "properties": [],
+        "penetrationOrigins": [],
+        "bypassImmunityIds": []
+      }
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "gear",
+        "officialCatalog": true
+      }
+    }
+  },
+  {
+    "_id": "echAmmoCells0007",
+    "name": "Células de Energia",
+    "type": "gear",
+    "img": "systems/echoes/assets/icons/gear.svg",
+    "system": {
+      "schemaVersion": 2,
+      "description": "Células de descarga estabilizada para armas experimentais e equipamentos energéticos.",
+      "equipped": false,
+      "quantity": 6,
+      "category": "Munição",
+      "weightNote": "Compacto",
+      "tags": ["equipamentos-echoes", "municao", "cells"],
+      "notes": "",
+      "ammo": {
+        "isAmmo": true,
+        "category": "cells",
+        "specialType": "conventional",
+        "damageTags": [],
+        "properties": [],
+        "penetrationOrigins": [],
+        "bypassImmunityIds": []
+      }
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "gear",
+        "officialCatalog": true
+      }
+    }
+  },
+  {
+    "_id": "echAmmoSilv00008",
+    "name": "Munição Leve (Prata)",
+    "type": "gear",
+    "img": "systems/echoes/assets/icons/gear.svg",
+    "system": {
+      "schemaVersion": 2,
+      "description": "Projéteis leves revestidos em prata pura para lidar com criaturas vulneráveis ao metal.",
+      "equipped": false,
+      "quantity": 6,
+      "category": "Munição",
+      "weightNote": "Carregador especial",
+      "tags": ["equipamentos-echoes", "municao", "light", "silver"],
+      "notes": "",
+      "ammo": {
+        "isAmmo": true,
+        "category": "light",
+        "specialType": "silver",
+        "damageTags": [],
+        "properties": ["silver"],
+        "penetrationOrigins": [],
+        "bypassImmunityIds": []
+      }
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "gear",
+        "officialCatalog": true
+      }
+    }
+  },
+  {
+    "_id": "echAmmoInce00009",
+    "name": "Cartuchos de Escopeta (Incendiária)",
+    "type": "gear",
+    "img": "systems/echoes/assets/icons/gear.svg",
+    "system": {
+      "schemaVersion": 2,
+      "description": "Cartuchos incendiários de magnésio que adicionam o tipo de dano Fogo ao disparo.",
+      "equipped": false,
+      "quantity": 4,
+      "category": "Munição",
+      "weightNote": "Cartucheira especial",
+      "tags": ["equipamentos-echoes", "municao", "shells", "incendiary"],
+      "notes": "",
+      "ammo": {
+        "isAmmo": true,
+        "category": "shells",
+        "specialType": "incendiary",
+        "damageTags": ["IG"],
+        "properties": [],
+        "penetrationOrigins": [],
+        "bypassImmunityIds": []
+      }
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "gear",
+        "officialCatalog": true
+      }
+    }
+  },
+  {
+    "_id": "echAmmoPier00010",
+    "name": "Munição de Fuzil (Perfurante)",
+    "type": "gear",
+    "img": "systems/echoes/assets/icons/gear.svg",
+    "system": {
+      "schemaVersion": 2,
+      "description": "Projéteis de núcleo endurecido capazes de penetrar armaduras físicas.",
+      "equipped": false,
+      "quantity": 6,
+      "category": "Munição",
+      "weightNote": "Carregador especial",
+      "tags": ["equipamentos-echoes", "municao", "rifle", "armorPiercing"],
+      "notes": "",
+      "ammo": {
+        "isAmmo": true,
+        "category": "rifle",
+        "specialType": "armorPiercing",
+        "damageTags": [],
+        "properties": [],
+        "penetrationOrigins": ["physicalArmor"],
+        "bypassImmunityIds": []
+      }
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "gear",
+        "officialCatalog": true
+      }
+    }
   }
 ]

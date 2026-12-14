@@ -99,6 +99,9 @@
                   />
                   <strong>{{eff.label}}</strong>
                 </label>
+                {{#if eff.deprecated}}
+                  <span class="echoes-auto-badge is-manual" title="{{localize 'ECHOES.Effects.deprecatedNotice'}}">{{localize "ECHOES.Effects.deprecatedBadge"}}</span>
+                {{/if}}
                 <span class="echoes-auto-badge is-{{eff.automationStatus}}" title="{{eff.automationTooltip}}">{{eff.automationLabel}}</span>
               </div>
               {{#if ../isEditable}}
@@ -225,6 +228,18 @@
                 </label>
               {{/if}}
 
+              {{#if eff.showPresetKey}}
+                <label class="echoes-field">
+                  <span>{{localize "ECHOES.SupernaturalAttack.presetLabel"}}</span>
+                  <select data-effect-instance-id="{{eff.id}}" data-effect-field="config.presetKey">
+                    <option value="">— {{localize "ECHOES.SupernaturalAttack.noPreset"}} —</option>
+                    {{#each ../supernaturalPresetOptions as |opt|}}
+                      <option value="{{opt.value}}" {{#if (echoesEq opt.value eff.config.presetKey)}}selected{{/if}}>{{opt.label}}</option>
+                    {{/each}}
+                  </select>
+                </label>
+              {{/if}}
+
               {{#if eff.showDamageFormula}}
                 <label class="echoes-field">
                   <span>{{localize "ECHOES.Items.damageFormula"}}</span>
@@ -234,6 +249,19 @@
                     placeholder="2d6"
                     data-effect-instance-id="{{eff.id}}"
                     data-effect-field="config.damageFormula"
+                  />
+                </label>
+              {{/if}}
+
+              {{#if eff.showFlatDamageBonus}}
+                <label class="echoes-field">
+                  <span>{{localize "ECHOES.Items.flatDamageBonus"}}</span>
+                  <input
+                    type="number"
+                    step="1"
+                    value="{{eff.config.flatDamageBonus}}"
+                    data-effect-instance-id="{{eff.id}}"
+                    data-effect-field="config.flatDamageBonus"
                   />
                 </label>
               {{/if}}
@@ -362,6 +390,249 @@
                   />
                   <span>{{localize "ECHOES.Header.lethal"}}</span>
                 </label>
+              {{/if}}
+
+              {{#if eff.showOrigin}}
+                <label class="echoes-field">
+                  <span>{{localize "ECHOES.Effects.Fields.origin"}}</span>
+                  <select data-effect-instance-id="{{eff.id}}" data-effect-field="config.origin">
+                    {{#each ../originOptions as |opt|}}
+                      <option value="{{opt.value}}" {{#if (echoesEq opt.value eff.config.origin)}}selected{{/if}}>{{opt.label}}</option>
+                    {{/each}}
+                  </select>
+                </label>
+              {{/if}}
+
+              {{#if eff.showNature}}
+                <label class="echoes-field">
+                  <span>{{localize "ECHOES.Effects.Fields.nature"}}</span>
+                  <select data-effect-instance-id="{{eff.id}}" data-effect-field="config.nature">
+                    {{#each ../natureOptions as |opt|}}
+                      <option value="{{opt.value}}" {{#if (echoesEq opt.value eff.config.nature)}}selected{{/if}}>{{opt.label}}</option>
+                    {{/each}}
+                  </select>
+                </label>
+              {{/if}}
+
+              {{#if eff.showSeverity}}
+                <label class="echoes-field">
+                  <span>{{localize "ECHOES.Effects.Fields.severity"}}</span>
+                  <select data-effect-instance-id="{{eff.id}}" data-effect-field="config.severity">
+                    {{#each ../vulnerabilitySeverityOptions as |opt|}}
+                      <option value="{{opt.value}}" {{#if (echoesEq opt.value eff.config.severity)}}selected{{/if}}>{{opt.label}}</option>
+                    {{/each}}
+                  </select>
+                </label>
+              {{/if}}
+
+              {{#if eff.showFrequency}}
+                <label class="echoes-field">
+                  <span>{{localize "ECHOES.Effects.Fields.frequency"}}</span>
+                  <select data-effect-instance-id="{{eff.id}}" data-effect-field="config.frequency">
+                    {{#each ../regenerationFrequencyOptions as |opt|}}
+                      <option value="{{opt.value}}" {{#if (echoesEq opt.value eff.config.frequency)}}selected{{/if}}>{{opt.label}}</option>
+                    {{/each}}
+                  </select>
+                </label>
+              {{/if}}
+
+              {{#if eff.showAllowWhileDowned}}
+                <label class="echoes-checkbox-inline">
+                  <input
+                    type="checkbox"
+                    {{checked eff.config.allowWhileDowned}}
+                    data-effect-instance-id="{{eff.id}}"
+                    data-effect-field="config.allowWhileDowned"
+                  />
+                  <span>{{localize "ECHOES.Effects.Fields.allowWhileDowned"}}</span>
+                </label>
+              {{/if}}
+
+              {{#if eff.showWholeAttack}}
+                <label class="echoes-checkbox-inline">
+                  <input
+                    type="checkbox"
+                    {{checked eff.config.wholeAttack}}
+                    data-effect-instance-id="{{eff.id}}"
+                    data-effect-field="config.wholeAttack"
+                  />
+                  <span>{{localize "ECHOES.Effects.Fields.wholeAttack"}}</span>
+                </label>
+              {{/if}}
+
+              {{#if eff.showImmunityId}}
+                <label class="echoes-field">
+                  <span>{{localize "ECHOES.Effects.Fields.immunityId"}}</span>
+                  <input
+                    type="text"
+                    value="{{eff.config.immunityId}}"
+                    placeholder="{{localize 'ECHOES.Effects.Fields.immunityIdPlaceholder'}}"
+                    data-effect-instance-id="{{eff.id}}"
+                    data-effect-field="config.immunityId"
+                  />
+                </label>
+              {{/if}}
+
+              {{#if eff.showBypassImmunityIds}}
+                <label class="echoes-field echoes-span-2">
+                  <span>{{localize "ECHOES.Effects.Fields.bypassImmunityIds"}}</span>
+                  <input
+                    type="text"
+                    value="{{eff.bypassImmunityIdsText}}"
+                    placeholder="{{localize 'ECHOES.Effects.Fields.bypassImmunityIdsPlaceholder'}}"
+                    data-effect-instance-id="{{eff.id}}"
+                    data-effect-field="config.bypassImmunityIds"
+                  />
+                </label>
+              {{/if}}
+
+              {{#if eff.showGiftOnly}}
+                <label class="echoes-checkbox-inline">
+                  <input
+                    type="checkbox"
+                    {{checked eff.config.giftOnly}}
+                    data-effect-instance-id="{{eff.id}}"
+                    data-effect-field="config.giftOnly"
+                  />
+                  <span>{{localize "ECHOES.Effects.Fields.giftOnly"}}</span>
+                </label>
+              {{/if}}
+
+              {{#if eff.showCapBonus}}
+                <label class="echoes-field">
+                  <span>{{localize "ECHOES.Effects.Fields.capBonus"}}</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value="{{eff.config.capBonus}}"
+                    data-effect-instance-id="{{eff.id}}"
+                    data-effect-field="config.capBonus"
+                  />
+                </label>
+              {{/if}}
+
+              {{#if eff.showAmmoCategory}}
+                <label class="echoes-field">
+                  <span>{{localize "ECHOES.Effects.Fields.ammoCategory"}}</span>
+                  <select data-effect-instance-id="{{eff.id}}" data-effect-field="config.ammoCategory">
+                    <option value="">— {{localize "ECHOES.Effects.Fields.anyCategory"}} —</option>
+                    {{#each ../ammoCategoryOptions as |opt|}}
+                      <option value="{{opt.value}}" {{#if (echoesEq opt.value eff.config.ammoCategory)}}selected{{/if}}>{{opt.label}}</option>
+                    {{/each}}
+                  </select>
+                </label>
+              {{/if}}
+
+              {{#if eff.showSpecialType}}
+                <label class="echoes-field">
+                  <span>{{localize "ECHOES.Effects.Fields.specialType"}}</span>
+                  <select data-effect-instance-id="{{eff.id}}" data-effect-field="config.specialType">
+                    {{#each ../ammoSpecialTypeOptions as |opt|}}
+                      <option value="{{opt.value}}" {{#if (echoesEq opt.value eff.config.specialType)}}selected{{/if}}>{{opt.label}}</option>
+                    {{/each}}
+                  </select>
+                </label>
+              {{/if}}
+
+              {{#if eff.showDamageTags}}
+                <div class="echoes-field echoes-span-2">
+                  <span>{{localize "ECHOES.Effects.Fields.damageTags"}}</span>
+                  <div class="echoes-checkbox-grid">
+                    {{#each eff.damageTagChoices as |tag|}}
+                      <label class="echoes-checkbox-inline">
+                        <input
+                          type="checkbox"
+                          {{checked tag.checked}}
+                          data-effect-instance-id="{{../id}}"
+                          data-effect-field="config.damageTags"
+                          data-effect-array-value="{{tag.value}}"
+                        />
+                        <span>{{tag.value}} — {{tag.label}}</span>
+                      </label>
+                    {{/each}}
+                  </div>
+                </div>
+              {{/if}}
+
+              {{#if eff.showPenetrationOrigins}}
+                <div class="echoes-field echoes-span-2">
+                  <span>{{localize "ECHOES.Effects.Fields.penetrationOrigins"}}</span>
+                  <div class="echoes-checkbox-grid">
+                    {{#each eff.penetrationOriginChoices as |orig|}}
+                      <label class="echoes-checkbox-inline">
+                        <input
+                          type="checkbox"
+                          {{checked orig.checked}}
+                          data-effect-instance-id="{{../id}}"
+                          data-effect-field="config.penetrationOrigins"
+                          data-effect-array-value="{{orig.value}}"
+                        />
+                        <span>{{orig.label}}</span>
+                      </label>
+                    {{/each}}
+                  </div>
+                </div>
+              {{/if}}
+
+              {{#if eff.showProperties}}
+                <div class="echoes-field echoes-span-2">
+                  <span>{{localize "ECHOES.Effects.Fields.properties"}}</span>
+                  <div class="echoes-checkbox-grid">
+                    {{#each eff.propertyChoices as |prop|}}
+                      <label class="echoes-checkbox-inline">
+                        <input
+                          type="checkbox"
+                          {{checked prop.checked}}
+                          data-effect-instance-id="{{../id}}"
+                          data-effect-field="config.properties"
+                          data-effect-array-value="{{prop.value}}"
+                        />
+                        <span>{{prop.label}}</span>
+                      </label>
+                    {{/each}}
+                  </div>
+                </div>
+              {{/if}}
+
+              {{#if eff.showRequiresProperties}}
+                <div class="echoes-field echoes-span-2">
+                  <span>{{localize "ECHOES.Effects.Fields.requiresProperties"}}</span>
+                  <div class="echoes-checkbox-grid">
+                    {{#each eff.requiresPropertyChoices as |prop|}}
+                      <label class="echoes-checkbox-inline">
+                        <input
+                          type="checkbox"
+                          {{checked prop.checked}}
+                          data-effect-instance-id="{{../id}}"
+                          data-effect-field="config.requiresProperties"
+                          data-effect-array-value="{{prop.value}}"
+                        />
+                        <span>{{prop.label}}</span>
+                      </label>
+                    {{/each}}
+                  </div>
+                </div>
+              {{/if}}
+
+              {{#if eff.showExceptProperties}}
+                <div class="echoes-field echoes-span-2">
+                  <span>{{localize "ECHOES.Effects.Fields.exceptProperties"}}</span>
+                  <div class="echoes-checkbox-grid">
+                    {{#each eff.exceptPropertyChoices as |prop|}}
+                      <label class="echoes-checkbox-inline">
+                        <input
+                          type="checkbox"
+                          {{checked prop.checked}}
+                          data-effect-instance-id="{{../id}}"
+                          data-effect-field="config.exceptProperties"
+                          data-effect-array-value="{{prop.value}}"
+                        />
+                        <span>{{prop.label}}</span>
+                      </label>
+                    {{/each}}
+                  </div>
+                </div>
               {{/if}}
 
               {{#if eff.showScope}}

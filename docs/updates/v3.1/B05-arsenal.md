@@ -1,6 +1,8 @@
 # B5 — Arsenal e ataque sobrenatural
 
-**Consultar somente quando necessário:** B01 §3; B04 §6; B06 §7; PIN P09. Numeração § preservada; mapa no README.
+**Consultar somente quando necessário:** B01 §3; B04 (B4.1/B4.2) §6; B06 §7 (infraestrutura final de munição/CAP); PIN P09. Numeração § preservada; mapa no README.
+
+> **Ordem técnica:** Executado após `B6` e `B4.2`, consumindo diretamente os schemas e serviços finais de munição/recarga/CAP (sem campos provisórios), com migração idempotente incremental de itens/compêndios e validação do bloco ao final.
 
 ## 8. Arsenal expandido — dados para playtest
 

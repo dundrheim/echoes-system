@@ -32,6 +32,48 @@ export function normalizeLucidity(lucidity) {
   return { value: clampNumber(value, 0, max), max };
 }
 
+/**
+ * Calcula a Lucidez natural máxima de Personagens Completos: `2 + Nível + Espírito` (sem teto natural).
+ */
+export function calculateMaxLucidity({
+  level = RULES.agentLevelMin,
+  espirito = 0,
+  bonusDons = 0,
+  gmOverrideMax = null
+} = {}) {
+  const safeLevel = Math.max(RULES.agentLevelMin, Math.trunc(Number(level) || RULES.agentLevelMin));
+  const safeEspirito = Math.max(0, Math.trunc(Number(espirito) || 0));
+  const safeDons = Math.trunc(Number(bonusDons) || 0);
+  const baseAuto = RULES.lucidityBase + safeLevel + safeEspirito;
+  const hasOverride = Number.isSafeInteger(gmOverrideMax) && gmOverrideMax >= 0;
+  return {
+    baseAuto,
+    bonusDons: safeDons,
+    max: hasOverride ? gmOverrideMax : Math.max(0, baseAuto + safeDons),
+    hasOverride
+  };
+}
+
+/**
+ * Resolve a reserva efetiva de Lucidez de um ator.
+ * - Para `character`: retorna a reserva configurada ou o padrão natural cheio (`2 + Nível + Espírito`).
+ * - Para `npc` ou outros: retorna `normalizeLucidity(system.lucidity)` (ou `null` se não configurada).
+ */
+export function resolveActorLucidity(actorOrSystem, { type } = {}) {
+  const actorType = type ?? actorOrSystem?.type ?? null;
+  const system = actorOrSystem?.system ?? actorOrSystem ?? {};
+  const configured = normalizeLucidity(system?.lucidity);
+  if (actorType === "character") {
+    if (configured) return configured;
+    const { baseAuto } = calculateMaxLucidity({
+      level: system?.level ?? RULES.agentLevelMin,
+      espirito: system?.attributes?.spirit ?? 0
+    });
+    return { value: baseAuto, max: baseAuto };
+  }
+  return configured;
+}
+
 export function calculateDefenseBase(attributeValue) {
   const attr = Number(attributeValue) || 0;
   return RULES.defenseBase + attr;
@@ -445,6 +487,9 @@ export function enforceGiftDegreePolicy({
  */
 export function getArmorThresholdBonusValue(armorItem, kind = "physical") {
   const sys = armorItem?.system ?? {};
+  if (Array.isArray(sys.defensiveAffinities) && sys.defensiveAffinities.length > 0) {
+    return 0;
+  }
   if (kind === "mental") {
     if (sys.mentalThresholdBonus !== undefined && sys.mentalThresholdBonus !== null) {
       return Math.max(0, Number(sys.mentalThresholdBonus) || 0);
@@ -541,6 +586,11 @@ export function calculateCharacterDerived(system, items = []) {
     ? Math.trunc(Number(system.hp.value))
     : hpMax;
   const hpCurrent = clampNumber(Number.isFinite(hpRawVal) ? hpRawVal : hpMax, 0, hpMax);
+  const lucidityModel = calculateMaxLucidity({
+    level: system?.level ?? RULES.agentLevelMin,
+    espirito: spirit
+  });
+  const resolvedLucidity = resolveActorLucidity(system, { type: "character" });
   const activeSequelas = Array.isArray(system?.sequelas)
     ? system.sequelas.filter((s) => s && s.active !== false)
     : [];
@@ -687,6 +737,11 @@ export function calculateCharacterDerived(system, items = []) {
     },
     rf: physicalThresholdsBase.resistance,
     rm: mentalThresholdsBase.resistance,
+    lucidity: {
+      baseAuto: lucidityModel.baseAuto,
+      value: resolvedLucidity.value,
+      max: resolvedLucidity.max
+    },
     lr: {
       physical: physicalThresholds.lr,
       mental: mentalThresholds.lr

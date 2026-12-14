@@ -1,6 +1,15 @@
 import { ATTRIBUTE_IDS, SKILL_IDS, RANGE_BANDS, RULES } from "../constants.mjs";
+import {
+  applyLucidityLoss,
+  describeAffliction,
+  expireMentalSceneConditions,
+  isMentalHealthAuthority,
+  MANUAL_COLLAPSE_QUERY_KEY,
+  readMentalHealth,
+  rollManualCollapseTest
+} from "../services/mental-health.mjs";
 import { ECHOES_CONFIG } from "../config.mjs";
-import { normalizeLucidity, resolveTacticalAdvantageForRoll } from "../services/calculations.mjs";
+import { normalizeLucidity, resolveActorLucidity, resolveTacticalAdvantageForRoll } from "../services/calculations.mjs";
 import {
   isTacticalAnalysisAvailableThisTurn,
   performTacticalAnalysis
@@ -10,7 +19,7 @@ import {
   evaluateExtraAttackAvailability,
   resolveActorExtraAttackCapability,
   resolveStackedModifiers,
-  getConsequencePenalty
+  getActorHealthPenalty
 } from "../services/modifiers.mjs";
 import {
   buildCheckFormula,
@@ -23,8 +32,18 @@ import { evaluateRange } from "../services/ranges.mjs";
 import {
   getLiveAttackWeapon,
   getWeaponAttackModes,
+  resolveSupernaturalAttackSource,
   resolveWeaponAttackMode
 } from "../services/attack-modes.mjs";
+import {
+  doesAttackModeUseAmmo,
+  evaluateWeaponAmmoForAttack,
+  findCompatibleAmmoItems,
+  getWeaponAmmoConfig,
+  requestWeaponReload,
+  resolveActorWeaponAmmoManifestations,
+  resolveEffectiveReloadActionCost
+} from "../services/ammunition.mjs";
 import {
   collectWeaponAttackManifestations,
   computeWeaponPreview,
@@ -36,7 +55,11 @@ import {
   rollWeaponDamageManual
 } from "../services/combat.mjs";
 import { getCurrentMessageMode } from "../services/chat.mjs";
-import { resolveCombatTacticalContextForAttack } from "../services/tactics.mjs";
+import {
+  getActiveEchoesCombat,
+  getCombatantResourceState,
+  resolveCombatTacticalContextForAttack
+} from "../services/tactics.mjs";
 import {
   bindDialogRenameHooks,
   resolveLiveDisplayName,
@@ -48,7 +71,7 @@ export async function configureLucidity() {
   const actor = this.document;
   if (!game.user?.isGM || !this.isEditable || actor.limited) return;
 
-  const current = normalizeLucidity(actor.system.lucidity);
+  const current = resolveActorLucidity(actor);
   const localize = (key) => game.i18n.localize(key);
   const configuration = await foundry.applications.api.DialogV2.prompt({
     classes: ["echoes-sheet", "echoes-dialog"],
@@ -80,8 +103,139 @@ export async function configureLucidity() {
   });
 
   if (configuration && game.user?.isGM && this.isEditable && !actor.limited) {
-    return actor.update({ system: { lucidity: configuration } });
+    await actor.update({ system: { lucidity: configuration } });
+    if ((current?.value ?? 0) > 0 && configuration.value === 0) {
+      await promptZeroLucidityCollapse(actor);
+    }
+    return true;
   }
+}
+
+async function executeManualCollapseOrQuery(actor, mode) {
+  if (!actor) return null;
+  if (isMentalHealthAuthority()) {
+    const res = await rollManualCollapseTest(actor, { mode });
+    if (!res?.applied && res?.reason) {
+      ui.notifications?.warn?.(game.i18n.localize(`ECHOES.Health.${res.reason}`));
+    }
+    return res;
+  }
+  const activeGM = game.users?.activeGM;
+  if (!activeGM) {
+    ui.notifications?.warn?.(game.i18n.localize("ECHOES.Health.gmOnly"));
+    return null;
+  }
+  const qRes = await activeGM.query(MANUAL_COLLAPSE_QUERY_KEY, {
+    actorUuid: actor.uuid,
+    mode
+  });
+  if (!qRes?.ok && qRes?.reason) {
+    ui.notifications?.warn?.(game.i18n.localize(`ECHOES.Health.${qRes.reason}`));
+  }
+  return qRes;
+}
+
+export async function promptZeroLucidityCollapse(actor) {
+  if (!actor || !resolveActorLucidity(actor)) return null;
+  const confirmed = await foundry.applications.api.DialogV2.confirm({
+    classes: ["echoes-sheet", "echoes-dialog"],
+    window: { title: game.i18n.localize("ECHOES.Health.zeroLucidityTitle") },
+    content: `<p>${game.i18n.format("ECHOES.Health.zeroLucidityConfirm", {
+      name: foundry.utils.escapeHTML(actor.name)
+    })}</p>`,
+    rejectClose: false
+  });
+  if (!confirmed) return null;
+  return executeManualCollapseOrQuery(actor, "collapse");
+}
+
+export async function openManualAfflictionDialog() {
+  const actor = this?.document ?? this;
+  if (!actor || !this.isEditable || actor.limited) return null;
+  if (!resolveActorLucidity(actor)) {
+    ui.notifications?.warn?.(game.i18n.localize("ECHOES.Health.unconfigured"));
+    return null;
+  }
+
+  const choice = await foundry.applications.api.DialogV2.wait({
+    classes: ["echoes-sheet", "echoes-dialog"],
+    window: { title: game.i18n.localize("ECHOES.Health.manualRollTitle") },
+    content: `<p>${game.i18n.format("ECHOES.Health.manualRollHint", {
+      name: foundry.utils.escapeHTML(actor.name)
+    })}</p>`,
+    rejectClose: false,
+    buttons: [
+      {
+        action: "collapse",
+        label: game.i18n.localize("ECHOES.Health.manualCollapseBtn"),
+        icon: "fa-solid fa-dice-d20",
+        default: true,
+        callback: () => "collapse"
+      },
+      {
+        action: "affliction",
+        label: game.i18n.localize("ECHOES.Health.manualAfflictionBtn"),
+        icon: "fa-solid fa-skull",
+        callback: () => "affliction"
+      },
+      {
+        action: "cancel",
+        label: game.i18n.localize("ECHOES.Common.cancel"),
+        callback: () => null
+      }
+    ]
+  });
+
+  if (!choice) return null;
+  return executeManualCollapseOrQuery(actor, choice);
+}
+
+export async function activateVirtueFromSheet() {
+  if (!game.user?.isGM || !this.isEditable || this.document.limited) return null;
+  return executeManualCollapseOrQuery(this.document, "virtue");
+}
+
+export function prepareMentalHealthContext(actor) {
+  const mental = readMentalHealth(actor);
+  return {
+    affliction: describeAffliction(mental.affliction),
+    virtue: mental.virtue,
+    collapsed: mental.collapsed,
+    hasConditions: mental.affliction != null || mental.virtue || mental.collapsed
+  };
+}
+
+export async function applyLucidityLossFromSheet() {
+  if (!this.isEditable || this.document.limited || !game.user?.isGM) return;
+  if (!isMentalHealthAuthority()) {
+    ui.notifications.warn(game.i18n.localize("ECHOES.Health.gmOnly"));
+    return;
+  }
+  const amount = await foundry.applications.api.DialogV2.prompt({
+    window: { title: game.i18n.localize("ECHOES.Health.applyLoss") },
+    classes: ["echoes-sheet", "echoes-dialog"],
+    content: `<label class="echoes-field"><span>${game.i18n.localize("ECHOES.Health.lossAmount")}</span><input type="number" name="loss" min="1" step="1" required></label>`,
+    rejectClose: false,
+    ok: {
+      label: game.i18n.localize("ECHOES.Common.save"),
+      callback: (event, button, dialog) => {
+        const form = button.form ?? dialog.form;
+        return form?.checkValidity() ? Number(new FormData(form).get("loss")) : null;
+      }
+    }
+  });
+  if (amount == null) return;
+  const result = await applyLucidityLoss(this.document, { amount, eventId: foundry.utils.randomID() });
+  if (!result.applied) ui.notifications.warn(game.i18n.localize(`ECHOES.Health.${result.reason}`));
+}
+
+export async function expireActorMentalScene() {
+  if (!this.isEditable || this.document.limited || !game.user?.isGM) return;
+  if (!isMentalHealthAuthority()) {
+    ui.notifications.warn(game.i18n.localize("ECHOES.Health.gmOnly"));
+    return;
+  }
+  await expireMentalSceneConditions(this.document);
 }
 
 function getDifficultyOptions(defaultDifficulty = RULES.defaultDifficulty) {
@@ -143,14 +297,9 @@ export async function openCharacterCheckDialog(
     }))
   );
 
-  const activeSequelas = Array.isArray(actor.system.sequelas)
-    ? actor.system.sequelas.filter((s) => s && s.active !== false)
-    : [];
-  const woundData = getConsequencePenalty(
-    activeSequelas.length > 0 ? activeSequelas : actor.system.wounds,
-    initialSkill || null,
-    { attributeId: initialAttr || null }
-  );
+  const woundData = getActorHealthPenalty(actor, {
+    attributeId: initialAttr || null, skillId: initialSkill || null, includeContextual: true
+  });
   const items = Array.from(actor.items ?? []);
   const initialMods = resolveStackedModifiers(
     collectActiveManifestationModifiers(items, {
@@ -185,7 +334,9 @@ export async function openCharacterCheckDialog(
         initialAttr ? Number(actor.system.attributes[initialAttr]) || 0 : 0,
         initialSkill ? Number(actor.system.skills[initialSkill]) || 0 : 0,
         initialMods.total,
-        woundData.autoRecommended ? woundData.penalty : 0
+        getActorHealthPenalty(actor, {
+          attributeId: initialAttr || null, skillId: initialSkill || null, includeContextual: woundData.autoRecommended
+        }).penalty
       ])
     }
   );
@@ -227,15 +378,13 @@ export async function openCharacterCheckDialog(
         const skillVal = curSkill ? Number(actor.system.skills[curSkill]) || 0 : 0;
         const sitVal = Math.max(-20, Math.min(20, Math.trunc(Number(sitEl?.value) || 0)));
 
-        const curWound = getConsequencePenalty(
-          activeSequelas.length > 0 ? activeSequelas : actor.system.wounds,
-          curSkill,
-          { attributeId: curAttr }
-        );
+        const curWound = getActorHealthPenalty(actor, { attributeId: curAttr, skillId: curSkill });
         if (woundEl && !userToggledWound) {
           woundEl.checked = Boolean(curWound.autoRecommended);
         }
-        const woundPen = woundEl?.checked ? curWound.penalty : 0;
+        const woundPen = getActorHealthPenalty(actor, {
+          attributeId: curAttr, skillId: curSkill, includeContextual: Boolean(woundEl?.checked)
+        }).penalty;
         const tacAdvApplied = tacAdvEl?.checked ? tacticalAdvantageBonus : 0;
 
         const useMan = includeManEl ? includeManEl.checked : true;
@@ -339,6 +488,8 @@ export async function openNpcCheckDialog(
   if (!actor || actor.type !== "npc") return null;
 
   const flatBonus = Math.trunc(Number(bonus) || 0);
+  const { penalty: healthPenalty } = getActorHealthPenalty(actor);
+  const { penalty: contextualPenalty } = getActorHealthPenalty(actor, { includeContextual: true });
   const content = await foundry.applications.handlebars.renderTemplate(
     "systems/echoes/templates/dialogs/roll-test.hbs",
     {
@@ -349,7 +500,9 @@ export async function openNpcCheckDialog(
       npcFlatBonusSigned: formatSigned(flatBonus),
       difficultyOptions: getDifficultyOptions(difficulty),
       customDifficulty: RULES.defaultDifficulty,
-      initialPreview: buildCheckFormula([flatBonus])
+      initialPreview: buildCheckFormula([flatBonus, healthPenalty]),
+      hasConsequencePenalty: contextualPenalty !== healthPenalty,
+      consequencePenalty: contextualPenalty - healthPenalty
     }
   );
 
@@ -369,23 +522,25 @@ export async function openNpcCheckDialog(
       const diffEl = root.querySelector('[name="difficultyPreset"]');
       const customWrap = root.querySelector("[data-custom-difficulty-wrap]");
       const sitEl = root.querySelector('[name="situationalBonus"]');
+      const woundEl = root.querySelector('[name="applyConsequencePenalty"]');
       const previewEl = root.querySelector("[data-roll-preview]");
       const totalModEl = root.querySelector("[data-roll-total-mod]");
 
       const updatePreview = () => {
         const sitVal = Math.max(-20, Math.min(20, Math.trunc(Number(sitEl?.value) || 0)));
+        const penalty = woundEl?.checked ? contextualPenalty : healthPenalty;
         if (customWrap && diffEl) {
           customWrap.hidden = diffEl.value !== "custom";
         }
         if (previewEl) {
-          previewEl.textContent = buildCheckFormula([flatBonus, sitVal]);
+          previewEl.textContent = buildCheckFormula([flatBonus, penalty, sitVal]);
         }
         if (totalModEl) {
-          totalModEl.textContent = `${RULES.resolutionDice} ${formatSigned(flatBonus + sitVal)}`;
+          totalModEl.textContent = `${RULES.resolutionDice} ${formatSigned(flatBonus + penalty + sitVal)}`;
         }
       };
 
-      for (const el of [diffEl, sitEl]) {
+      for (const el of [diffEl, sitEl, woundEl]) {
         el?.addEventListener("change", updatePreview);
         el?.addEventListener("input", updatePreview);
       }
@@ -414,6 +569,7 @@ export async function openNpcCheckDialog(
           return {
             label,
             bonus: flatBonus,
+            applyConsequencePenalty: fd.get("applyConsequencePenalty") === "on",
             difficulty: parseDifficultyFromForm(fd.get("difficultyPreset"), fd.get("customDifficulty")),
             situationalBonus: Number.isFinite(rawSit) ? Math.max(-20, Math.min(20, Math.trunc(rawSit))) : 0,
             messageMode: getCurrentMessageMode()
@@ -482,18 +638,25 @@ async function chooseWeaponAttackMode(weapon) {
   }));
 
   if (modes.length > 1 || modes[0]?.optionalDamageTags.length || modes[0]?.optionalProperties.length) {
+    const ammoCfg = getWeaponAmmoConfig(weapon);
     const content = await foundry.applications.handlebars.renderTemplate(
       "systems/echoes/templates/dialogs/attack-mode.hbs",
       {
-        modes: modes.map((mode, index) => ({
-          id: mode.id,
-          label: mode.label,
-          active: index === 0,
-          intrinsic: [...labelChoices(mode.damageTags, "tags"), ...labelChoices(mode.properties, "properties")]
-            .map(({ label }) => label).join(", "),
-          optionalDamageTags: labelChoices(mode.optionalDamageTags, "tags"),
-          optionalProperties: labelChoices(mode.optionalProperties, "properties")
-        }))
+        modes: modes.map((mode, index) => {
+          const modeUsesAmmo = doesAttackModeUseAmmo(weapon, mode);
+          const modeLabel = modeUsesAmmo && ammoCfg.current <= 0
+            ? `${mode.label} (${game.i18n.localize("ECHOES.Ammo.emptyShort")})`
+            : mode.label;
+          return {
+            id: mode.id,
+            label: modeLabel,
+            active: index === 0,
+            intrinsic: [...labelChoices(mode.damageTags, "tags"), ...labelChoices(mode.properties, "properties")]
+              .map(({ label }) => label).join(", "),
+            optionalDamageTags: labelChoices(mode.optionalDamageTags, "tags"),
+            optionalProperties: labelChoices(mode.optionalProperties, "properties")
+          };
+        })
       }
     );
     selection = await foundry.applications.api.DialogV2.wait({
@@ -546,6 +709,7 @@ async function chooseWeaponAttackMode(weapon) {
   const snapshot = resolved.snapshot;
   return {
     weapon: resolved.weapon,
+    snapshot,
     selection: { ...selection, modeId: snapshot?.id ?? null },
     modeLabel: snapshot?.label ?? null,
     modeTags: snapshot
@@ -570,11 +734,24 @@ export async function openAttackDialog(
 ) {
   if (!actor || !weapon) return null;
 
-  const mode = await chooseWeaponAttackMode(weapon);
+  const supAuth = resolveSupernaturalAttackSource(actor, weapon);
+  if (!supAuth.authorized) {
+    const errKey = supAuth.reason
+      ? `ECHOES.SupernaturalAttack.errors.${supAuth.reason}`
+      : "ECHOES.AttackModes.unavailable";
+    ui?.notifications?.warn?.(game.i18n.localize(errKey));
+    return null;
+  }
+
+  const mode = await chooseWeaponAttackMode(supAuth.weapon);
   if (!mode) return null;
   const attackWeapon = mode.weapon;
   const sys = attackWeapon.system;
   const preview = computeWeaponPreview(actor, attackWeapon);
+  const contextualPenalty = getActorHealthPenalty(actor, {
+    attributeId: actor.type === "npc" ? null : sys.attributeId,
+    includeContextual: true
+  }).penalty;
   const { options: targetOptions, lookup: targetLookup } = buildTargetOptions(actor);
 
   // Se houver alvo pré-selecionado (ex.: AoO ou Golpe Decisivo) fora do canvas, garante opção na lista
@@ -651,12 +828,21 @@ export async function openAttackDialog(
         available: actor.system?.tacticalAdvantage ?? 0
       }).bonus
     : 0;
+  const ammoMods = resolveActorWeaponAmmoManifestations(actor, weapon);
+  const ammoStatus = evaluateWeaponAmmoForAttack(weapon, {
+    mode: mode.snapshot,
+    attackContext,
+    capBonus: ammoMods.capBonus
+  });
   const content = await foundry.applications.handlebars.renderTemplate(
     "systems/echoes/templates/dialogs/attack.hbs",
     {
       weapon,
       modeLabel: mode.modeLabel,
       modeTags: mode.modeTags,
+      ammoStatus,
+      ammoOutOfCharge: Boolean(ammoStatus.usesAmmo && !ammoStatus.canAttack),
+      ammoLoadedName: ammoStatus.loadedSnapshot?.name || "",
       isGM: game.user.isGM,
       isNpcMonsterGm,
       isMeleeWeapon,
@@ -677,6 +863,8 @@ export async function openAttackDialog(
       damageTypeLabel: game.i18n.localize(`ECHOES.DamageTypes.${sys.damageType}`),
       weaponRangeLabel: game.i18n.localize(`ECHOES.Ranges.${effectiveRange}`),
       initialAttackPreview: preview.attackFormula,
+      hasConsequencePenalty: contextualPenalty !== preview.healthPenalty,
+      consequencePenalty: contextualPenalty - preview.healthPenalty,
       damagePreview: preview.damagePreview,
       lethality: preview.lethality,
       effectiveLethality: preview.effectiveLethality
@@ -714,6 +902,7 @@ export async function openAttackDialog(
       const flankEl = root.querySelector('[name="flankBonus"]');
       const surpriseEl = root.querySelector('[name="surprise"]');
       const sitAtkEl = root.querySelector('[name="situationalAttackBonus"]');
+      const woundEl = root.querySelector('[name="applyConsequencePenalty"]');
       const sitDmgEl = root.querySelector('[name="situationalDamageBonus"]');
       const tacAdvEl = root.querySelector('[name="useTacticalAdvantage"]');
       const manCheckEls = Array.from(root.querySelectorAll('input[name="attackManifestationIds"]'));
@@ -766,6 +955,7 @@ export async function openAttackDialog(
           } else {
             atkPreviewEl.textContent = buildCheckFormula([
               preview.attackBonus,
+              woundEl?.checked ? contextualPenalty : preview.healthPenalty,
               rangeEval.penalty,
               engPen,
               extraAtkPenalty,
@@ -795,7 +985,9 @@ export async function openAttackDialog(
             const thr = resolveTargetThresholds(tgt, {
               damageType: sys.damageType,
               weaponCategory: sys.category,
-              armorApplicable
+              armorApplicable,
+              useAffinityRules: true,
+              attackMode: mode.snapshot
             });
             const armorNote = thr.armorBonus > 0
               ? ` (${game.i18n.localize("ECHOES.Header.armorShort")} +${thr.armorBonus})`
@@ -839,7 +1031,7 @@ export async function openAttackDialog(
         }
       });
 
-      for (const el of [targetEl, rangeEl, gmOverrideEl, engagedEl, recklessEl, extraAttackEl, gmExtraOverrideEl, armorAppEl, flankEl, surpriseEl, sitAtkEl, sitDmgEl, tacAdvEl, ...manCheckEls]) {
+      for (const el of [targetEl, rangeEl, gmOverrideEl, engagedEl, recklessEl, extraAttackEl, gmExtraOverrideEl, armorAppEl, flankEl, surpriseEl, sitAtkEl, sitDmgEl, woundEl, tacAdvEl, ...manCheckEls]) {
         el?.addEventListener("change", updatePreview);
         el?.addEventListener("input", updatePreview);
       }
@@ -864,6 +1056,10 @@ export async function openAttackDialog(
         }
         updatePreview();
       });
+      if (ammoStatus.usesAmmo && !ammoStatus.canAttack) {
+        const atkBtn = root.querySelector('button[data-action="attack"]');
+        if (atkBtn) atkBtn.disabled = true;
+      }
     },
     buttons: [
       {
@@ -894,6 +1090,7 @@ export async function openAttackDialog(
             defenseOverride: rawDefOverride !== null && rawDefOverride !== "" ? Number(rawDefOverride) : null,
             situationalAttackBonus: Math.trunc(Number(fd.get("situationalAttackBonus") ?? 0)),
             situationalDamageBonus: Math.trunc(Number(fd.get("situationalDamageBonus") ?? 0)),
+            applyConsequencePenalty: fd.get("applyConsequencePenalty") === "on",
             selectedManifestationIds: fd.getAll("attackManifestationIds").map(String).filter(Boolean),
             useTacticalAdvantage: fd.get("useTacticalAdvantage") === "on",
             messageMode: getCurrentMessageMode()
@@ -918,12 +1115,128 @@ export async function openAttackDialog(
 }
 
 /**
+ * Abre o diálogo de recarga da arma selecionando uma unidade de munição compatível no inventário.
+ */
+export async function openReloadWeaponDialog(actor, weapon, { quickWhenEmpty = false } = {}) {
+  if (!actor || !weapon) return null;
+  const ammoMods = resolveActorWeaponAmmoManifestations(actor, weapon);
+  const cfg = getWeaponAmmoConfig(weapon, { capBonus: ammoMods.capBonus });
+  if (!cfg.usesAmmo || cfg.effectiveMax <= 0) {
+    ui.notifications.warn(game.i18n.localize("ECHOES.Ammo.errors.weaponUsesNoAmmo"));
+    return null;
+  }
+
+  const compatible = findCompatibleAmmoItems(actor, weapon);
+  const manifestedOptions = ammoMods.manifestedOptions ?? [];
+  const expected = {
+    current: weapon.system.ammo.current,
+    loadedAt: cfg.loadedSnapshot?.loadedAt ?? null
+  };
+  if (compatible.length === 0 && manifestedOptions.length === 0) {
+    ui.notifications.warn(game.i18n.localize("ECHOES.Ammo.errors.noCompatibleAmmo"));
+    return null;
+  }
+  if (quickWhenEmpty && cfg.current === 0 && compatible.length === 1 && !manifestedOptions.length) {
+    return requestWeaponReload(actor, weapon, { ammoItem: compatible[0], expected });
+  }
+
+  const activeCombat = getActiveEchoesCombat();
+  const combatant = activeCombat?.combatants
+    ? Array.from(activeCombat.combatants).find((c) => c.actor?.id === actor.id || c.actor?.uuid === actor.uuid)
+    : null;
+  const combatResources = combatant ? getCombatantResourceState(combatant) : null;
+  const effectiveActionCost = resolveEffectiveReloadActionCost(ammoMods, combatResources);
+  const actionCostLabel = game.i18n.localize(`ECHOES.Ammo.actionCosts.${effectiveActionCost}`);
+  const freeReloadUsedNotice = ammoMods.hasInstantReload && combatResources?.freeReloadUsed
+    ? `<p class="echoes-creation-alerts">${game.i18n.localize("ECHOES.Ammo.freeReloadUsedNotice")}</p>`
+    : "";
+
+  const catLabel = cfg.category ? game.i18n.localize(`ECHOES.Ammo.categories.${cfg.category}`) : "";
+  const escapeHtml = foundry.utils.escapeHTML;
+  const gearOptionsHtml = compatible
+    .map((item) => {
+      const stKey = `ECHOES.Ammo.specialTypes.${item.system?.ammo?.specialType || "conventional"}`;
+      const stLabel = game.i18n.has(stKey) ? game.i18n.localize(stKey) : "";
+      const qty = Math.trunc(Number(item.system?.quantity ?? 0));
+      return `<option value="gear:${escapeHtml(item.id)}">${escapeHtml(item.name)} (${stLabel} · ×${qty})</option>`;
+    })
+    .join("");
+  const manifestedBadge = game.i18n.localize("ECHOES.Ammo.manifestedBadge");
+  const manifestedOptionsHtml = manifestedOptions
+    .map((opt) => {
+      const stKey = `ECHOES.Ammo.specialTypes.${opt.snapshot?.specialType || "conventional"}`;
+      const stLabel = game.i18n.has(stKey) ? game.i18n.localize(stKey) : "";
+      return `<option value="manifest:${escapeHtml(opt.optionId)}">${escapeHtml(opt.name)} (${stLabel} · ${escapeHtml(manifestedBadge)})</option>`;
+    })
+    .join("");
+  const optionsHtml = `${manifestedOptionsHtml}${gearOptionsHtml}`;
+  const discardNote = cfg.current > 0
+    ? `<p class="echoes-creation-alerts">${game.i18n.format("ECHOES.Ammo.reloadDiscardNotice", { remaining: cfg.current })}</p>`
+    : "";
+
+  const chosenChoice = await foundry.applications.api.DialogV2.wait({
+    classes: ["echoes-sheet", "echoes-dialog"],
+    window: { title: `${game.i18n.localize("ECHOES.Ammo.reloadTitle")} — ${weapon.name}` },
+    rejectClose: false,
+    content: `
+      <div class="echoes-dialog-form">
+        <p class="echoes-item-meta">${escapeHtml(catLabel)} · ${game.i18n.localize("ECHOES.Ammo.capLabel")}: <strong>${cfg.current}/${cfg.effectiveMax}</strong></p>
+        <p class="echoes-item-meta">${game.i18n.localize("ECHOES.Ammo.reloadActionCostLabel")}: <strong>${escapeHtml(actionCostLabel)}</strong></p>
+        ${freeReloadUsedNotice}
+        ${discardNote}
+        <label class="echoes-field">
+          <span>${game.i18n.localize("ECHOES.Ammo.selectAmmo")}</span>
+          <select name="ammoChoice" required>${optionsHtml}</select>
+        </label>
+      </div>
+    `,
+    buttons: [
+      {
+        action: "reload",
+        label: game.i18n.localize("ECHOES.Ammo.reloadBtn"),
+        icon: "fa-solid fa-rotate",
+        default: true,
+        callback: (event, button, dialog) => {
+          const form = button.form ?? dialog.element.querySelector("form");
+          return form ? new FormData(form).get("ammoChoice") : null;
+        }
+      },
+      {
+        action: "cancel",
+        label: game.i18n.localize("ECHOES.Common.cancel"),
+        callback: () => null
+      }
+    ]
+  });
+
+  if (!chosenChoice) return null;
+  const choiceStr = String(chosenChoice);
+  if (choiceStr.startsWith("manifest:")) {
+    const manifestedOptionId = choiceStr.slice("manifest:".length);
+    return requestWeaponReload(actor, weapon, { manifestedOptionId, expected });
+  }
+  const ammoId = choiceStr.startsWith("gear:") ? choiceStr.slice("gear:".length) : choiceStr;
+  const ammoItem = actor.items.get(ammoId);
+  if (!ammoItem) return null;
+  return requestWeaponReload(actor, weapon, { ammoItem, expected });
+}
+
+/**
  * Abre dialog rápido para rolagem de dano manual (v0.3.0: sem Atributo no dano).
  */
 export async function openManualDamageDialog(actor, weapon) {
   if (!actor || !weapon) return null;
 
-  const mode = await chooseWeaponAttackMode(weapon);
+  const supAuth = resolveSupernaturalAttackSource(actor, weapon);
+  if (!supAuth.authorized) {
+    const errKey = supAuth.reason
+      ? `ECHOES.SupernaturalAttack.errors.${supAuth.reason}`
+      : "ECHOES.AttackModes.unavailable";
+    ui?.notifications?.warn?.(game.i18n.localize(errKey));
+    return null;
+  }
+
+  const mode = await chooseWeaponAttackMode(supAuth.weapon);
   if (!mode) return null;
   const preview = computeWeaponPreview(actor, mode.weapon);
   const content = `
@@ -1051,12 +1364,9 @@ export async function openTacticalAnalysisDialog(
     ...sortLocalizedEntries(allyEntries)
   ];
 
-  const activeSequelas = Array.isArray(actor.system?.sequelas)
-    ? actor.system.sequelas.filter((s) => s && s.active !== false)
-    : [];
-  const woundData = activeSequelas.length > 0
-    ? getConsequencePenalty(activeSequelas, defaultSkill, { attributeId: "intellect" })
-    : getConsequencePenalty(actor.system?.wounds, defaultSkill, { attributeId: "intellect" });
+  const woundData = getActorHealthPenalty(actor, {
+    attributeId: "intellect", skillId: defaultSkill, includeContextual: true
+  });
 
   const initialMods = resolveStackedModifiers(
     collectActiveManifestationModifiers(items, {
@@ -1083,7 +1393,9 @@ export async function openTacticalAnalysisDialog(
   }
 
   const initialSkillVal = Number(actor.system?.skills?.[defaultSkill]) || 0;
-  const initialWoundPen = woundData.autoRecommended ? woundData.penalty : 0;
+  const initialWoundPen = getActorHealthPenalty(actor, {
+    attributeId: "intellect", skillId: defaultSkill, includeContextual: woundData.autoRecommended
+  }).penalty;
   const initialTotal = intellectValue + initialSkillVal + initialMods.total + initialWoundPen;
 
   const content = await foundry.applications.handlebars.renderTemplate(
@@ -1146,15 +1458,13 @@ export async function openTacticalAnalysisDialog(
         const skillVal = Number(actor.system?.skills?.[curSkill]) || 0;
         const sitVal = Math.max(-20, Math.min(20, Math.trunc(Number(sitEl?.value) || 0)));
 
-        const curWound = getConsequencePenalty(
-          activeSequelas.length > 0 ? activeSequelas : actor.system?.wounds,
-          curSkill,
-          { attributeId: "intellect" }
-        );
+        const curWound = getActorHealthPenalty(actor, { attributeId: "intellect", skillId: curSkill });
         if (woundEl && !userToggledWound) {
           woundEl.checked = Boolean(curWound.autoRecommended);
         }
-        const woundPen = woundEl?.checked ? curWound.penalty : 0;
+        const woundPen = getActorHealthPenalty(actor, {
+          attributeId: "intellect", skillId: curSkill, includeContextual: Boolean(woundEl?.checked)
+        }).penalty;
 
         const useMan = includeManEl ? includeManEl.checked : true;
         const stacked = useMan

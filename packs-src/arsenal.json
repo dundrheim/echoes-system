@@ -5,9 +5,9 @@
     "type": "weapon",
     "img": "systems/echoes/assets/icons/weapon.svg",
     "system": {
-      "schemaVersion": 4,
+      "schemaVersion": 6,
       "presetId": "unarmedStrike",
-      "description": "Golpe desarmado convencional (soco, chute, cotovelada ou joelhada). Não-letal opcional.",
+      "description": "Soco / Chute — perfil canônico v3.1.",
       "equipped": true,
       "quantity": 1,
       "category": "unarmed",
@@ -17,102 +17,432 @@
       "damageFormula": "1d6",
       "flatDamageBonus": 4,
       "lethality": 3,
-      "attackBonus": null,
+      "attackBonus": 0,
       "range": "immediate",
       "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "CT"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": null
+        }
+      ],
+      "ammo": {
+        "usesAmmo": false,
+        "category": null,
+        "max": 0,
+        "current": 0,
+        "loadedSnapshot": null
+      },
       "usesAttributeInDamage": false,
-      "traits": ["desarmado", "nao-letal-opcional"],
-      "tags": ["arsenal-echoes", "corpo-a-corpo"],
-      "notes": "Não-letal opcional."
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "corpo-a-corpo"
+      ],
+      "notes": ""
     },
     "flags": {
       "echoes": {
         "compendiumPack": "arsenal",
         "officialCatalog": true,
         "catalogId": "echWpnUnarmed001",
-        "v2WeaponMigrated": true
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
       }
     }
   },
   {
     "_id": "echWpnKnuckle009",
-    "name": "Soco Inglês / Luva Tática",
+    "name": "Soco Inglês / Manopla",
     "type": "weapon",
     "img": "systems/echoes/assets/icons/weapon.svg",
     "system": {
-      "schemaVersion": 4,
+      "schemaVersion": 6,
       "presetId": "brassKnuckles",
-      "description": "Manopla metálica ou luva reforçada com proteção de impacto para Combate Desarmado.",
+      "description": "Soco Inglês / Manopla — perfil canônico v3.1.",
       "equipped": false,
       "quantity": 1,
       "category": "unarmed",
       "firearmSize": null,
       "skillId": "unarmed",
       "attributeId": "physical",
-      "damageFormula": "2d4",
-      "flatDamageBonus": 4,
+      "damageFormula": "1d6",
+      "flatDamageBonus": 5,
       "lethality": 3,
-      "attackBonus": null,
+      "attackBonus": 0,
       "range": "immediate",
       "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "CT"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": null
+        }
+      ],
+      "ammo": {
+        "usesAmmo": false,
+        "category": null,
+        "max": 0,
+        "current": 0,
+        "loadedSnapshot": null
+      },
       "usesAttributeInDamage": false,
-      "traits": ["desarmado", "contundente"],
-      "tags": ["arsenal-echoes", "corpo-a-corpo"],
-      "notes": "Combate Desarmado."
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "corpo-a-corpo"
+      ],
+      "notes": ""
     },
     "flags": {
       "echoes": {
         "compendiumPack": "arsenal",
         "officialCatalog": true,
         "catalogId": "echWpnKnuckle009",
-        "v2WeaponMigrated": true
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
       }
     }
   },
   {
-    "_id": "echWpnKnife00002",
-    "name": "Faca de Combate / Adaga",
+    "_id": "echWpnBottle0017",
+    "name": "Garrafa Quebrada",
     "type": "weapon",
     "img": "systems/echoes/assets/icons/weapon.svg",
     "system": {
-      "schemaVersion": 4,
-      "presetId": "combatKnife",
-      "description": "Lâmina tática curta de emprego rápido. Discreta; pode ser arremessada em alcance Curta.",
+      "schemaVersion": 6,
+      "presetId": "brokenBottle",
+      "description": "Garrafa Quebrada — perfil canônico v3.1.",
       "equipped": false,
       "quantity": 1,
       "category": "melee",
       "firearmSize": null,
       "skillId": "melee",
       "attributeId": "physical",
-      "damageFormula": "2d4",
+      "damageFormula": "1d6",
       "flatDamageBonus": 3,
-      "lethality": 4,
-      "attackBonus": null,
+      "lethality": 3,
+      "attackBonus": 0,
       "range": "immediate",
       "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "CO",
+            "PE"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": null
+        }
+      ],
+      "ammo": {
+        "usesAmmo": false,
+        "category": null,
+        "max": 0,
+        "current": 0,
+        "loadedSnapshot": null
+      },
       "usesAttributeInDamage": false,
-      "traits": ["discreta", "arremesso-curta"],
-      "tags": ["arsenal-echoes", "arma-branca"],
-      "notes": "Discreta; arremesso Curta."
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "corpo-a-corpo"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnBottle0017",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnImpLgt0018",
+    "name": "Objeto Improvisado Leve",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "improvisedLight",
+      "description": "Objeto Improvisado Leve — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "melee",
+      "firearmSize": null,
+      "skillId": "melee",
+      "attributeId": "physical",
+      "damageFormula": "1d6",
+      "flatDamageBonus": 3,
+      "lethality": 2,
+      "attackBonus": 0,
+      "range": "immediate",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "CT"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": null
+        }
+      ],
+      "ammo": {
+        "usesAmmo": false,
+        "category": null,
+        "max": 0,
+        "current": 0,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "corpo-a-corpo"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnImpLgt0018",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnImpHvy0019",
+    "name": "Objeto Improvisado Pesado",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "improvisedHeavy",
+      "description": "Objeto Improvisado Pesado — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "melee",
+      "firearmSize": null,
+      "skillId": "melee",
+      "attributeId": "physical",
+      "damageFormula": "2d6",
+      "flatDamageBonus": 1,
+      "lethality": 3,
+      "attackBonus": 0,
+      "range": "immediate",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "CT"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": null
+        }
+      ],
+      "ammo": {
+        "usesAmmo": false,
+        "category": null,
+        "max": 0,
+        "current": 0,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "corpo-a-corpo"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnImpHvy0019",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnKnife00002",
+    "name": "Faca / Adaga",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "combatKnife",
+      "description": "Faca / Adaga — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "melee",
+      "firearmSize": null,
+      "skillId": "melee",
+      "attributeId": "physical",
+      "damageFormula": "1d6",
+      "flatDamageBonus": 5,
+      "lethality": 4,
+      "attackBonus": 0,
+      "range": "immediate",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "slash",
+          "label": "Corte",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "CO"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": null
+        },
+        {
+          "id": "thrust",
+          "label": "Estocada",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "PE"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": null
+        }
+      ],
+      "ammo": {
+        "usesAmmo": false,
+        "category": null,
+        "max": 0,
+        "current": 0,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "arma-branca"
+      ],
+      "notes": ""
     },
     "flags": {
       "echoes": {
         "compendiumPack": "arsenal",
         "officialCatalog": true,
         "catalogId": "echWpnKnife00002",
-        "v2WeaponMigrated": true
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
       }
     }
   },
   {
-    "_id": "echWpnBaton00010",
-    "name": "Bastão Tático / Porrete",
+    "_id": "echWpnTonfa00020",
+    "name": "Bastão Curto / Tonfa",
     "type": "weapon",
     "img": "systems/echoes/assets/icons/weapon.svg",
     "system": {
-      "schemaVersion": 4,
-      "presetId": "tacticalBaton",
-      "description": "Bastão retrátil policial ou porrete contundente. Não-letal opcional.",
+      "schemaVersion": 6,
+      "presetId": "shortBaton",
+      "description": "Bastão Curto / Tonfa — perfil canônico v3.1.",
       "equipped": false,
       "quantity": 1,
       "category": "melee",
@@ -122,32 +452,135 @@
       "damageFormula": "1d8",
       "flatDamageBonus": 4,
       "lethality": 3,
-      "attackBonus": null,
+      "attackBonus": 0,
       "range": "immediate",
       "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "CT"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": null
+        }
+      ],
+      "ammo": {
+        "usesAmmo": false,
+        "category": null,
+        "max": 0,
+        "current": 0,
+        "loadedSnapshot": null
+      },
       "usesAttributeInDamage": false,
-      "traits": ["contundente", "nao-letal-opcional"],
-      "tags": ["arsenal-echoes", "arma-branca"],
-      "notes": "Não-letal opcional."
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "arma-branca"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnTonfa00020",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnBaton00010",
+    "name": "Bastão Longo",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "tacticalBaton",
+      "description": "Bastão Longo — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "melee",
+      "firearmSize": null,
+      "skillId": "melee",
+      "attributeId": "physical",
+      "damageFormula": "2d6",
+      "flatDamageBonus": 2,
+      "lethality": 3,
+      "attackBonus": 0,
+      "range": "immediate",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "CT"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": null
+        }
+      ],
+      "ammo": {
+        "usesAmmo": false,
+        "category": null,
+        "max": 0,
+        "current": 0,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "arma-branca"
+      ],
+      "notes": ""
     },
     "flags": {
       "echoes": {
         "compendiumPack": "arsenal",
         "officialCatalog": true,
         "catalogId": "echWpnBaton00010",
-        "v2WeaponMigrated": true
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
       }
     }
   },
   {
     "_id": "echWpnSword00003",
-    "name": "Espada / Machete / Machado",
+    "name": "Espada / Machete",
     "type": "weapon",
     "img": "systems/echoes/assets/icons/weapon.svg",
     "system": {
-      "schemaVersion": 4,
+      "schemaVersion": 6,
       "presetId": "longsword",
-      "description": "Arma branca balanceada de uma mão para combate corpo a corpo intenso.",
+      "description": "Espada / Machete — perfil canônico v3.1.",
       "equipped": false,
       "quantity": 1,
       "category": "melee",
@@ -157,32 +590,86 @@
       "damageFormula": "2d6",
       "flatDamageBonus": 3,
       "lethality": 4,
-      "attackBonus": null,
+      "attackBonus": 0,
       "range": "immediate",
       "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "slash",
+          "label": "Corte",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "CO"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": null
+        },
+        {
+          "id": "thrust",
+          "label": "Estocada",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "PE"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": null
+        }
+      ],
+      "ammo": {
+        "usesAmmo": false,
+        "category": null,
+        "max": 0,
+        "current": 0,
+        "loadedSnapshot": null
+      },
       "usesAttributeInDamage": false,
-      "traits": ["uma-mao", "cortante"],
-      "tags": ["arsenal-echoes", "arma-branca"],
-      "notes": "Uma mão."
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "arma-branca"
+      ],
+      "notes": ""
     },
     "flags": {
       "echoes": {
         "compendiumPack": "arsenal",
         "officialCatalog": true,
         "catalogId": "echWpnSword00003",
-        "v2WeaponMigrated": true
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
       }
     }
   },
   {
-    "_id": "echWpnAxe0000004",
-    "name": "Machado 2M / Marreta / Lança",
+    "_id": "echWpnRapier0021",
+    "name": "Rapieira",
     "type": "weapon",
     "img": "systems/echoes/assets/icons/weapon.svg",
     "system": {
-      "schemaVersion": 4,
-      "presetId": "twoHandedWeapon",
-      "description": "Arma branca pesada de duas mãos de alto impacto físico.",
+      "schemaVersion": 6,
+      "presetId": "rapier",
+      "description": "Rapieira — perfil canônico v3.1.",
       "equipped": false,
       "quantity": 1,
       "category": "melee",
@@ -190,34 +677,729 @@
       "skillId": "melee",
       "attributeId": "physical",
       "damageFormula": "2d6",
-      "flatDamageBonus": 4,
-      "lethality": 4,
-      "attackBonus": null,
+      "flatDamageBonus": 2,
+      "lethality": 5,
+      "attackBonus": 0,
       "range": "immediate",
       "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "PE"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": null
+        }
+      ],
+      "ammo": {
+        "usesAmmo": false,
+        "category": null,
+        "max": 0,
+        "current": 0,
+        "loadedSnapshot": null
+      },
       "usesAttributeInDamage": false,
-      "traits": ["duas-maos", "pesada"],
-      "tags": ["arsenal-echoes", "arma-branca"],
-      "notes": "Duas mãos."
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "arma-branca"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnRapier0021",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnKatana0022",
+    "name": "Katana / Sabre",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "katana",
+      "description": "Katana / Sabre — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "melee",
+      "firearmSize": null,
+      "skillId": "melee",
+      "attributeId": "physical",
+      "damageFormula": "2d6",
+      "flatDamageBonus": 3,
+      "lethality": 4,
+      "attackBonus": 0,
+      "range": "immediate",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "slash",
+          "label": "Corte",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "CO"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": null
+        },
+        {
+          "id": "thrust",
+          "label": "Estocada",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "PE"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": null
+        }
+      ],
+      "ammo": {
+        "usesAmmo": false,
+        "category": null,
+        "max": 0,
+        "current": 0,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "arma-branca"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnKatana0022",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnAxe0000004",
+    "name": "Machado de Combate",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "battleAxe",
+      "description": "Machado de Combate — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "melee",
+      "firearmSize": null,
+      "skillId": "melee",
+      "attributeId": "physical",
+      "damageFormula": "2d8",
+      "flatDamageBonus": 2,
+      "lethality": 3,
+      "attackBonus": 0,
+      "range": "immediate",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "CO"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": null
+        }
+      ],
+      "ammo": {
+        "usesAmmo": false,
+        "category": null,
+        "max": 0,
+        "current": 0,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "arma-branca"
+      ],
+      "notes": ""
     },
     "flags": {
       "echoes": {
         "compendiumPack": "arsenal",
         "officialCatalog": true,
         "catalogId": "echWpnAxe0000004",
-        "v2WeaponMigrated": true
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnHammer0023",
+    "name": "Martelo de Combate",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "warhammer",
+      "description": "Martelo de Combate — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "melee",
+      "firearmSize": null,
+      "skillId": "melee",
+      "attributeId": "physical",
+      "damageFormula": "2d8",
+      "flatDamageBonus": 2,
+      "lethality": 3,
+      "attackBonus": 0,
+      "range": "immediate",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "CT"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": null
+        }
+      ],
+      "ammo": {
+        "usesAmmo": false,
+        "category": null,
+        "max": 0,
+        "current": 0,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "arma-branca"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnHammer0023",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnSpear00024",
+    "name": "Lança",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "spear",
+      "description": "Lança — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "melee",
+      "firearmSize": null,
+      "skillId": "melee",
+      "attributeId": "physical",
+      "damageFormula": "2d6",
+      "flatDamageBonus": 3,
+      "lethality": 5,
+      "attackBonus": 0,
+      "range": "immediate",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "PE"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": null
+        }
+      ],
+      "ammo": {
+        "usesAmmo": false,
+        "category": null,
+        "max": 0,
+        "current": 0,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "arma-branca"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnSpear00024",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnHalberd025",
+    "name": "Alabarda / Arma de Haste",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "halberd",
+      "description": "Alabarda / Arma de Haste — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "melee",
+      "firearmSize": null,
+      "skillId": "melee",
+      "attributeId": "physical",
+      "damageFormula": "3d6",
+      "flatDamageBonus": 1,
+      "lethality": 4,
+      "attackBonus": 0,
+      "range": "immediate",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "cleave",
+          "label": "Golpe Cortante",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "CO"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": null
+        },
+        {
+          "id": "thrust",
+          "label": "Estocada",
+          "damageType": null,
+          "damageFormula": "2d6",
+          "flatDamageBonus": 3,
+          "lethality": 5,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "PE"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": null
+        }
+      ],
+      "ammo": {
+        "usesAmmo": false,
+        "category": null,
+        "max": 0,
+        "current": 0,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "arma-branca"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnHalberd025",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnGreatSw026",
+    "name": "Espada Pesada",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "greatsword",
+      "description": "Espada Pesada — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "melee",
+      "firearmSize": null,
+      "skillId": "melee",
+      "attributeId": "physical",
+      "damageFormula": "3d6",
+      "flatDamageBonus": 1,
+      "lethality": 4,
+      "attackBonus": 0,
+      "range": "immediate",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "CO"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": null
+        }
+      ],
+      "ammo": {
+        "usesAmmo": false,
+        "category": null,
+        "max": 0,
+        "current": 0,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "arma-branca"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnGreatSw026",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnChnsaw0027",
+    "name": "Motosserra (Ficcional)",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "chainsaw",
+      "description": "Motosserra (Ficcional) — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "melee",
+      "firearmSize": null,
+      "skillId": "melee",
+      "attributeId": "physical",
+      "damageFormula": "3d6",
+      "flatDamageBonus": 2,
+      "lethality": 3,
+      "attackBonus": 0,
+      "range": "immediate",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "CO"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": true
+        }
+      ],
+      "ammo": {
+        "usesAmmo": true,
+        "category": "cells",
+        "max": 4,
+        "current": 4,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "arma-branca"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnChnsaw0027",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnThrKnf0028",
+    "name": "Faca de Arremesso",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "throwingKnife",
+      "description": "Faca de Arremesso — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "rangedSpecial",
+      "firearmSize": null,
+      "skillId": "ranged",
+      "attributeId": "reflexes",
+      "damageFormula": "1d6",
+      "flatDamageBonus": 4,
+      "lethality": 3,
+      "attackBonus": 0,
+      "range": "short",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "PE"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": null
+        }
+      ],
+      "ammo": {
+        "usesAmmo": false,
+        "category": null,
+        "max": 0,
+        "current": 0,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "a-distancia"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnThrKnf0028",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnThrAxe0029",
+    "name": "Machadinha de Arremesso",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "throwingAxe",
+      "description": "Machadinha de Arremesso — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "rangedSpecial",
+      "firearmSize": null,
+      "skillId": "ranged",
+      "attributeId": "reflexes",
+      "damageFormula": "2d6",
+      "flatDamageBonus": 1,
+      "lethality": 3,
+      "attackBonus": 0,
+      "range": "short",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "CO"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": null
+        }
+      ],
+      "ammo": {
+        "usesAmmo": false,
+        "category": null,
+        "max": 0,
+        "current": 0,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "a-distancia"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnThrAxe0029",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
       }
     }
   },
   {
     "_id": "echWpnBow0000012",
-    "name": "Arco Composto / Besta",
+    "name": "Arco",
     "type": "weapon",
     "img": "systems/echoes/assets/icons/weapon.svg",
     "system": {
-      "schemaVersion": 4,
-      "presetId": "compoundBow",
-      "description": "Arma de projéteis silenciosa de alcance Médio (−2 no acerto se Engajado).",
+      "schemaVersion": 6,
+      "presetId": "bow",
+      "description": "Arco — perfil canônico v3.1.",
       "equipped": false,
       "quantity": 1,
       "category": "rangedSpecial",
@@ -225,34 +1407,206 @@
       "skillId": "ranged",
       "attributeId": "reflexes",
       "damageFormula": "2d6",
-      "flatDamageBonus": 3,
-      "lethality": 5,
-      "attackBonus": null,
+      "flatDamageBonus": 2,
+      "lethality": 4,
+      "attackBonus": 0,
       "range": "medium",
       "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "PE"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": null
+        }
+      ],
+      "ammo": {
+        "usesAmmo": false,
+        "category": null,
+        "max": 0,
+        "current": 0,
+        "loadedSnapshot": null
+      },
       "usesAttributeInDamage": false,
-      "traits": ["silenciosa", "duas-maos"],
-      "tags": ["arsenal-echoes", "a-distancia"],
-      "notes": "Silenciosa; −2 Engajado."
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "a-distancia"
+      ],
+      "notes": ""
     },
     "flags": {
       "echoes": {
         "compendiumPack": "arsenal",
         "officialCatalog": true,
         "catalogId": "echWpnBow0000012",
-        "v2WeaponMigrated": true
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnXbow000030",
+    "name": "Besta",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "crossbow",
+      "description": "Besta — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "rangedSpecial",
+      "firearmSize": "long",
+      "skillId": "ranged",
+      "attributeId": "reflexes",
+      "damageFormula": "2d8",
+      "flatDamageBonus": 3,
+      "lethality": 5,
+      "attackBonus": 0,
+      "range": "medium",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "PE"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": true
+        }
+      ],
+      "ammo": {
+        "usesAmmo": true,
+        "category": "bolts",
+        "max": 1,
+        "current": 1,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "a-distancia"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnXbow000030",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnDerrgr0031",
+    "name": "Derringer",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "derringer",
+      "description": "Derringer — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "firearm",
+      "firearmSize": "short",
+      "skillId": "ranged",
+      "attributeId": "reflexes",
+      "damageFormula": "1d8",
+      "flatDamageBonus": 4,
+      "lethality": 3,
+      "attackBonus": 0,
+      "range": "short",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "BA"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": true
+        }
+      ],
+      "ammo": {
+        "usesAmmo": true,
+        "category": "light",
+        "max": 2,
+        "current": 2,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "arma-de-fogo"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnDerrgr0031",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
       }
     }
   },
   {
     "_id": "echWpnCompact013",
-    "name": "Pistola Compacta / Revólver .38",
+    "name": "Pistola Compacta",
     "type": "weapon",
     "img": "systems/echoes/assets/icons/weapon.svg",
     "system": {
-      "schemaVersion": 4,
+      "schemaVersion": 6,
       "presetId": "compactPistol",
-      "description": "Arma curta ocultável para porte velado em alcance Curto (−1 no acerto se Engajado).",
+      "description": "Pistola Compacta — perfil canônico v3.1.",
       "equipped": false,
       "quantity": 1,
       "category": "firearm",
@@ -260,34 +1614,68 @@
       "skillId": "ranged",
       "attributeId": "reflexes",
       "damageFormula": "2d6",
-      "flatDamageBonus": 2,
-      "lethality": 5,
-      "attackBonus": null,
+      "flatDamageBonus": 3,
+      "lethality": 4,
+      "attackBonus": 0,
       "range": "short",
       "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "BA"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": true
+        }
+      ],
+      "ammo": {
+        "usesAmmo": true,
+        "category": "light",
+        "max": 4,
+        "current": 4,
+        "loadedSnapshot": null
+      },
       "usesAttributeInDamage": false,
-      "traits": ["arma-curta", "ocultavel"],
-      "tags": ["arsenal-echoes", "arma-de-fogo"],
-      "notes": "Ocultável; −1 Engajado."
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "arma-de-fogo"
+      ],
+      "notes": ""
     },
     "flags": {
       "echoes": {
         "compendiumPack": "arsenal",
         "officialCatalog": true,
         "catalogId": "echWpnCompact013",
-        "v2WeaponMigrated": true
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
       }
     }
   },
   {
     "_id": "echWpnPistol0005",
-    "name": "Pistola de Serviço (9mm / .45)",
+    "name": "Pistola de Serviço",
     "type": "weapon",
     "img": "systems/echoes/assets/icons/weapon.svg",
     "system": {
-      "schemaVersion": 4,
+      "schemaVersion": 6,
       "presetId": "servicePistol",
-      "description": "Pistola semiautomática padrão de agentes MI13/C.O.P.S. Arma curta (−1 no acerto se Engajado).",
+      "description": "Pistola de Serviço — perfil canônico v3.1.",
       "equipped": false,
       "quantity": 1,
       "category": "firearm",
@@ -297,32 +1685,135 @@
       "damageFormula": "2d8",
       "flatDamageBonus": 1,
       "lethality": 5,
-      "attackBonus": null,
+      "attackBonus": 0,
       "range": "medium",
       "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "BA"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": true
+        }
+      ],
+      "ammo": {
+        "usesAmmo": true,
+        "category": "light",
+        "max": 5,
+        "current": 5,
+        "loadedSnapshot": null
+      },
       "usesAttributeInDamage": false,
-      "traits": ["arma-curta", "semiautomatica"],
-      "tags": ["arsenal-echoes", "arma-de-fogo"],
-      "notes": "−1 Engajado."
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "arma-de-fogo"
+      ],
+      "notes": ""
     },
     "flags": {
       "echoes": {
         "compendiumPack": "arsenal",
         "officialCatalog": true,
         "catalogId": "echWpnPistol0005",
-        "v2WeaponMigrated": true
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnHvyPst0032",
+    "name": "Pistola Pesada",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "heavyPistol",
+      "description": "Pistola Pesada — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "firearm",
+      "firearmSize": "short",
+      "skillId": "ranged",
+      "attributeId": "reflexes",
+      "damageFormula": "2d8",
+      "flatDamageBonus": 3,
+      "lethality": 4,
+      "attackBonus": 0,
+      "range": "medium",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "BA"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": true
+        }
+      ],
+      "ammo": {
+        "usesAmmo": true,
+        "category": "heavy",
+        "max": 3,
+        "current": 3,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "arma-de-fogo"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnHvyPst0032",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
       }
     }
   },
   {
     "_id": "echWpnMagnum0014",
-    "name": "Pistola Magnum (.357 / .44)",
+    "name": "Revólver",
     "type": "weapon",
     "img": "systems/echoes/assets/icons/weapon.svg",
     "system": {
-      "schemaVersion": 4,
-      "presetId": "magnumPistol",
-      "description": "Revólver ou pistola pesada de alto poder de parada. Arma curta (−1 no acerto se Engajado).",
+      "schemaVersion": 6,
+      "presetId": "revolver",
+      "description": "Revólver — perfil canônico v3.1.",
       "equipped": false,
       "quantity": 1,
       "category": "firearm",
@@ -332,32 +1823,66 @@
       "damageFormula": "2d8",
       "flatDamageBonus": 2,
       "lethality": 5,
-      "attackBonus": null,
+      "attackBonus": 0,
       "range": "medium",
       "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "BA"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": true
+        }
+      ],
+      "ammo": {
+        "usesAmmo": true,
+        "category": "heavy",
+        "max": 3,
+        "current": 3,
+        "loadedSnapshot": null
+      },
       "usesAttributeInDamage": false,
-      "traits": ["arma-curta", "alto-calibre"],
-      "tags": ["arsenal-echoes", "arma-de-fogo"],
-      "notes": "−1 Engajado."
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "arma-de-fogo"
+      ],
+      "notes": ""
     },
     "flags": {
       "echoes": {
         "compendiumPack": "arsenal",
         "officialCatalog": true,
         "catalogId": "echWpnMagnum0014",
-        "v2WeaponMigrated": true
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
       }
     }
   },
   {
     "_id": "echWpnSmg0000015",
-    "name": "Submetralhadora (SMG)",
+    "name": "Submetralhadora",
     "type": "weapon",
     "img": "systems/echoes/assets/icons/weapon.svg",
     "system": {
-      "schemaVersion": 4,
+      "schemaVersion": 6,
       "presetId": "submachineGun",
-      "description": "Submetralhadora tática de alta cadência para distância Curta / Média (−2 no acerto se Engajado).",
+      "description": "Submetralhadora — perfil canônico v3.1.",
       "equipped": false,
       "quantity": 1,
       "category": "firearm",
@@ -366,33 +1891,136 @@
       "attributeId": "reflexes",
       "damageFormula": "2d8",
       "flatDamageBonus": 2,
-      "lethality": 6,
-      "attackBonus": null,
+      "lethality": 4,
+      "attackBonus": 0,
       "range": "medium",
       "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "BA"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": true
+        }
+      ],
+      "ammo": {
+        "usesAmmo": true,
+        "category": "light",
+        "max": 4,
+        "current": 4,
+        "loadedSnapshot": null
+      },
       "usesAttributeInDamage": false,
-      "traits": ["arma-longa", "rajada"],
-      "tags": ["arsenal-echoes", "arma-de-fogo"],
-      "notes": "Alcance Curta / Média; −2 Engajado."
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "arma-de-fogo"
+      ],
+      "notes": ""
     },
     "flags": {
       "echoes": {
         "compendiumPack": "arsenal",
         "officialCatalog": true,
         "catalogId": "echWpnSmg0000015",
-        "v2WeaponMigrated": true
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnDblSht0033",
+    "name": "Escopeta de Cano Duplo",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "doubleBarrelShotgun",
+      "description": "Escopeta de Cano Duplo — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "firearm",
+      "firearmSize": "long",
+      "skillId": "ranged",
+      "attributeId": "reflexes",
+      "damageFormula": "3d6",
+      "flatDamageBonus": 3,
+      "lethality": 4,
+      "attackBonus": 0,
+      "range": "short",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "BA"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": true
+        }
+      ],
+      "ammo": {
+        "usesAmmo": true,
+        "category": "shells",
+        "max": 2,
+        "current": 2,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "arma-de-fogo"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnDblSht0033",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
       }
     }
   },
   {
     "_id": "echWpnShotgun007",
-    "name": "Escopeta (Calibre 12)",
+    "name": "Escopeta Convencional",
     "type": "weapon",
     "img": "systems/echoes/assets/icons/weapon.svg",
     "system": {
-      "schemaVersion": 4,
+      "schemaVersion": 6,
       "presetId": "shotgun",
-      "description": "Espingarda tática calibre 12 de alto impacto em alcance Curto. Arma longa (−2 no acerto se Engajado).",
+      "description": "Escopeta Convencional — perfil canônico v3.1.",
       "equipped": false,
       "quantity": 1,
       "category": "firearm",
@@ -402,20 +2030,123 @@
       "damageFormula": "3d6",
       "flatDamageBonus": 2,
       "lethality": 4,
-      "attackBonus": null,
+      "attackBonus": 0,
       "range": "short",
       "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "BA"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": true
+        }
+      ],
+      "ammo": {
+        "usesAmmo": true,
+        "category": "shells",
+        "max": 4,
+        "current": 4,
+        "loadedSnapshot": null
+      },
       "usesAttributeInDamage": false,
-      "traits": ["arma-longa", "duas-maos"],
-      "tags": ["arsenal-echoes", "arma-de-fogo"],
-      "notes": "−2 Engajado."
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "arma-de-fogo"
+      ],
+      "notes": ""
     },
     "flags": {
       "echoes": {
         "compendiumPack": "arsenal",
         "officialCatalog": true,
         "catalogId": "echWpnShotgun007",
-        "v2WeaponMigrated": true
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnCarbine034",
+    "name": "Carabina",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "carbine",
+      "description": "Carabina — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "firearm",
+      "firearmSize": "long",
+      "skillId": "ranged",
+      "attributeId": "reflexes",
+      "damageFormula": "2d8",
+      "flatDamageBonus": 2,
+      "lethality": 5,
+      "attackBonus": 0,
+      "range": "medium",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "BA"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": true
+        }
+      ],
+      "ammo": {
+        "usesAmmo": true,
+        "category": "rifle",
+        "max": 4,
+        "current": 4,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "arma-de-fogo"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnCarbine034",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
       }
     }
   },
@@ -425,9 +2156,9 @@
     "type": "weapon",
     "img": "systems/echoes/assets/icons/weapon.svg",
     "system": {
-      "schemaVersion": 4,
+      "schemaVersion": 6,
       "presetId": "assaultRifle",
-      "description": "Carabina/rifle tático de alcance Longo. Arma longa (−2 no acerto se Engajado).",
+      "description": "Rifle de Assalto — perfil canônico v3.1.",
       "equipped": false,
       "quantity": 1,
       "category": "firearm",
@@ -437,32 +2168,204 @@
       "damageFormula": "3d6",
       "flatDamageBonus": 1,
       "lethality": 6,
-      "attackBonus": null,
+      "attackBonus": 0,
       "range": "long",
       "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "BA"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": true
+        }
+      ],
+      "ammo": {
+        "usesAmmo": true,
+        "category": "rifle",
+        "max": 5,
+        "current": 5,
+        "loadedSnapshot": null
+      },
       "usesAttributeInDamage": false,
-      "traits": ["arma-longa", "duas-maos"],
-      "tags": ["arsenal-echoes", "arma-de-fogo"],
-      "notes": "−2 Engajado."
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "arma-de-fogo"
+      ],
+      "notes": ""
     },
     "flags": {
       "echoes": {
         "compendiumPack": "arsenal",
         "officialCatalog": true,
         "catalogId": "echWpnRifle00006",
-        "v2WeaponMigrated": true
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnBatRfl0035",
+    "name": "Rifle de Batalha",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "battleRifle",
+      "description": "Rifle de Batalha — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "firearm",
+      "firearmSize": "long",
+      "skillId": "ranged",
+      "attributeId": "reflexes",
+      "damageFormula": "3d6",
+      "flatDamageBonus": 2,
+      "lethality": 6,
+      "attackBonus": 0,
+      "range": "long",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "BA"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": true
+        }
+      ],
+      "ammo": {
+        "usesAmmo": true,
+        "category": "rifle",
+        "max": 4,
+        "current": 4,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "arma-de-fogo"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnBatRfl0035",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnMachGn0036",
+    "name": "Metralhadora",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "machineGun",
+      "description": "Metralhadora — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "firearm",
+      "firearmSize": "long",
+      "skillId": "ranged",
+      "attributeId": "reflexes",
+      "damageFormula": "3d6",
+      "flatDamageBonus": 2,
+      "lethality": 5,
+      "attackBonus": 0,
+      "range": "long",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "BA"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": true
+        }
+      ],
+      "ammo": {
+        "usesAmmo": true,
+        "category": "rifle",
+        "max": 8,
+        "current": 8,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "arma-de-fogo"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnMachGn0036",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
       }
     }
   },
   {
     "_id": "echWpnSniper0016",
-    "name": "Rifle de Precisão (Sniper)",
+    "name": "Rifle de Precisão",
     "type": "weapon",
     "img": "systems/echoes/assets/icons/weapon.svg",
     "system": {
-      "schemaVersion": 4,
+      "schemaVersion": 6,
       "presetId": "sniperRifle",
-      "description": "Rifle de precisão de longo alcance equipado com óptica tática (−2 no acerto se Engajado).",
+      "description": "Rifle de Precisão — perfil canônico v3.1.",
       "equipped": false,
       "quantity": 1,
       "category": "firearm",
@@ -472,32 +2375,66 @@
       "damageFormula": "3d6",
       "flatDamageBonus": 3,
       "lethality": 7,
-      "attackBonus": null,
+      "attackBonus": 0,
       "range": "veryLong",
       "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "BA"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": true
+        }
+      ],
+      "ammo": {
+        "usesAmmo": true,
+        "category": "precision",
+        "max": 3,
+        "current": 3,
+        "loadedSnapshot": null
+      },
       "usesAttributeInDamage": false,
-      "traits": ["arma-longa", "precisao", "duas-maos"],
-      "tags": ["arsenal-echoes", "arma-de-fogo"],
-      "notes": "−2 Engajado."
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "arma-de-fogo"
+      ],
+      "notes": ""
     },
     "flags": {
       "echoes": {
         "compendiumPack": "arsenal",
         "officialCatalog": true,
         "catalogId": "echWpnSniper0016",
-        "v2WeaponMigrated": true
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
       }
     }
   },
   {
     "_id": "echWpnAntiMat008",
-    "name": "Rifle Antimaterial (.50)",
+    "name": "Rifle Antimaterial",
     "type": "weapon",
     "img": "systems/echoes/assets/icons/weapon.svg",
     "system": {
-      "schemaVersion": 4,
+      "schemaVersion": 6,
       "presetId": "antimaterielRifle",
-      "description": "Rifle antimaterial calibre .50 para alvos extremos em distância Muito Longa. Pesada / apoio; −2 Engajado.",
+      "description": "Rifle Antimaterial — perfil canônico v3.1.",
       "equipped": false,
       "quantity": 1,
       "category": "firearm",
@@ -507,20 +2444,1245 @@
       "damageFormula": "4d6",
       "flatDamageBonus": 3,
       "lethality": 8,
-      "attackBonus": null,
+      "attackBonus": 0,
       "range": "veryLong",
       "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "BA"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": true
+        }
+      ],
+      "ammo": {
+        "usesAmmo": true,
+        "category": "precision",
+        "max": 2,
+        "current": 2,
+        "loadedSnapshot": null
+      },
       "usesAttributeInDamage": false,
-      "traits": ["arma-longa", "pesada", "apoio", "duas-maos"],
-      "tags": ["arsenal-echoes", "arma-de-fogo"],
-      "notes": "Pesada / apoio; −2 Engajado."
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "arma-de-fogo"
+      ],
+      "notes": ""
     },
     "flags": {
       "echoes": {
         "compendiumPack": "arsenal",
         "officialCatalog": true,
         "catalogId": "echWpnAntiMat008",
-        "v2WeaponMigrated": true
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnStunBn0037",
+    "name": "Bastão de Eletrochoque",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "stunBaton",
+      "description": "Bastão de Eletrochoque — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "melee",
+      "firearmSize": null,
+      "skillId": "melee",
+      "attributeId": "physical",
+      "damageFormula": "2d6",
+      "flatDamageBonus": 2,
+      "lethality": 3,
+      "attackBonus": 0,
+      "range": "immediate",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "shock",
+          "label": "Descarga Elétrica",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "CT",
+            "EL"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": true
+        },
+        {
+          "id": "unpowered",
+          "label": "Impacto Desligado",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "CT"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": false
+        }
+      ],
+      "ammo": {
+        "usesAmmo": true,
+        "category": "cells",
+        "max": 4,
+        "current": 4,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "tecnologia-especial"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnStunBn0037",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnElcPrj0038",
+    "name": "Projetor de Eletrochoque",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "electroshockProjector",
+      "description": "Projetor de Eletrochoque — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "rangedSpecial",
+      "firearmSize": null,
+      "skillId": "ranged",
+      "attributeId": "reflexes",
+      "damageFormula": "2d6",
+      "flatDamageBonus": 2,
+      "lethality": 4,
+      "attackBonus": 0,
+      "range": "short",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "EL"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": true
+        }
+      ],
+      "ammo": {
+        "usesAmmo": true,
+        "category": "cells",
+        "max": 3,
+        "current": 3,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "tecnologia-especial"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnElcPrj0038",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnThmPrj0039",
+    "name": "Projetor Térmico",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "thermalProjector",
+      "description": "Projetor Térmico — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "rangedSpecial",
+      "firearmSize": null,
+      "skillId": "ranged",
+      "attributeId": "reflexes",
+      "damageFormula": "3d6",
+      "flatDamageBonus": 1,
+      "lethality": 3,
+      "attackBonus": 0,
+      "range": "short",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "IG"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": true
+        }
+      ],
+      "ammo": {
+        "usesAmmo": true,
+        "category": "cells",
+        "max": 3,
+        "current": 3,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "tecnologia-especial"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnThmPrj0039",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnCryPrj0040",
+    "name": "Projetor Criogênico",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "cryogenicProjector",
+      "description": "Projetor Criogênico — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "rangedSpecial",
+      "firearmSize": null,
+      "skillId": "ranged",
+      "attributeId": "reflexes",
+      "damageFormula": "2d8",
+      "flatDamageBonus": 1,
+      "lethality": 4,
+      "attackBonus": 0,
+      "range": "short",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "CR"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": true
+        }
+      ],
+      "ammo": {
+        "usesAmmo": true,
+        "category": "cells",
+        "max": 4,
+        "current": 4,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "tecnologia-especial"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnCryPrj0040",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnAcoEmt0041",
+    "name": "Emissor Acústico",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "acousticEmitter",
+      "description": "Emissor Acústico — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "rangedSpecial",
+      "firearmSize": null,
+      "skillId": "ranged",
+      "attributeId": "reflexes",
+      "damageFormula": "2d6",
+      "flatDamageBonus": 3,
+      "lethality": 4,
+      "attackBonus": 0,
+      "range": "medium",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "SO"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": true
+        }
+      ],
+      "ammo": {
+        "usesAmmo": true,
+        "category": "cells",
+        "max": 4,
+        "current": 4,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "tecnologia-especial"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnAcoEmt0041",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnCorPrj0042",
+    "name": "Projetor Corrosivo",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "corrosiveProjector",
+      "description": "Projetor Corrosivo — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "rangedSpecial",
+      "firearmSize": null,
+      "skillId": "ranged",
+      "attributeId": "reflexes",
+      "damageFormula": "2d8",
+      "flatDamageBonus": 1,
+      "lethality": 4,
+      "attackBonus": 0,
+      "range": "short",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "AC"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": true
+        }
+      ],
+      "ammo": {
+        "usesAmmo": true,
+        "category": "cells",
+        "max": 3,
+        "current": 3,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "tecnologia-especial"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnCorPrj0042",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnToxInj0043",
+    "name": "Injetor de Toxina Fictícia",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "toxinInjector",
+      "description": "Injetor de Toxina Fictícia — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "melee",
+      "firearmSize": null,
+      "skillId": "melee",
+      "attributeId": "physical",
+      "damageFormula": "2d6",
+      "flatDamageBonus": 2,
+      "lethality": 3,
+      "attackBonus": 0,
+      "range": "immediate",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "TO"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": true
+        }
+      ],
+      "ammo": {
+        "usesAmmo": true,
+        "category": "cells",
+        "max": 3,
+        "current": 3,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "tecnologia-especial"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnToxInj0043",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnRadEmt0044",
+    "name": "Emissor Radiante",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "radiantEmitter",
+      "description": "Emissor Radiante — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "rangedSpecial",
+      "firearmSize": null,
+      "skillId": "ranged",
+      "attributeId": "reflexes",
+      "damageFormula": "2d8",
+      "flatDamageBonus": 2,
+      "lethality": 4,
+      "attackBonus": 0,
+      "range": "medium",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "RA"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": true
+        }
+      ],
+      "ammo": {
+        "usesAmmo": true,
+        "category": "cells",
+        "max": 3,
+        "current": 3,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "tecnologia-especial"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnRadEmt0044",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnEspPrj0045",
+    "name": "Projetor de Contenção Espiritual",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "spiritualContainmentProjector",
+      "description": "Projetor de Contenção Espiritual — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "rangedSpecial",
+      "firearmSize": null,
+      "skillId": "ranged",
+      "attributeId": "reflexes",
+      "damageFormula": "2d6",
+      "flatDamageBonus": 3,
+      "lethality": 4,
+      "attackBonus": 0,
+      "range": "medium",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "ES"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": true
+        }
+      ],
+      "ammo": {
+        "usesAmmo": true,
+        "category": "cells",
+        "max": 4,
+        "current": 4,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "tecnologia-especial"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnEspPrj0045",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnEcoEmt0046",
+    "name": "Emissor de Radiação Eco",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "echoRadiationEmitter",
+      "description": "Emissor de Radiação Eco — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "rangedSpecial",
+      "firearmSize": null,
+      "skillId": "ranged",
+      "attributeId": "reflexes",
+      "damageFormula": "3d6",
+      "flatDamageBonus": 2,
+      "lethality": 5,
+      "attackBonus": 0,
+      "range": "medium",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "EC"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": true
+        }
+      ],
+      "ammo": {
+        "usesAmmo": true,
+        "category": "cells",
+        "max": 2,
+        "current": 2,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "tecnologia-especial"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnEcoEmt0046",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnNatClw0047",
+    "name": "Garras",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "naturalClaws",
+      "description": "Garras — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "melee",
+      "firearmSize": null,
+      "skillId": "melee",
+      "attributeId": "physical",
+      "damageFormula": "2d6",
+      "flatDamageBonus": 3,
+      "lethality": 4,
+      "attackBonus": 0,
+      "range": "immediate",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "CO"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": null
+        }
+      ],
+      "ammo": {
+        "usesAmmo": false,
+        "category": null,
+        "max": 0,
+        "current": 0,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "ataque-natural",
+        "npc"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnNatClw0047",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnNatBit0048",
+    "name": "Presas / Mordida",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "naturalBite",
+      "description": "Presas / Mordida — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "melee",
+      "firearmSize": null,
+      "skillId": "melee",
+      "attributeId": "physical",
+      "damageFormula": "2d6",
+      "flatDamageBonus": 4,
+      "lethality": 4,
+      "attackBonus": 0,
+      "range": "immediate",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "PE"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": null
+        }
+      ],
+      "ammo": {
+        "usesAmmo": false,
+        "category": null,
+        "max": 0,
+        "current": 0,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "ataque-natural",
+        "npc"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnNatBit0048",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnNatTal0049",
+    "name": "Cauda / Tentáculo",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "naturalTail",
+      "description": "Cauda / Tentáculo — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "melee",
+      "firearmSize": null,
+      "skillId": "melee",
+      "attributeId": "physical",
+      "damageFormula": "2d6",
+      "flatDamageBonus": 3,
+      "lethality": 3,
+      "attackBonus": 0,
+      "range": "immediate",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "CT"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": null
+        }
+      ],
+      "ammo": {
+        "usesAmmo": false,
+        "category": null,
+        "max": 0,
+        "current": 0,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "ataque-natural",
+        "npc"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnNatTal0049",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnNatCol0050",
+    "name": "Investida / Esmagamento Colossal",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "naturalColossalCharge",
+      "description": "Investida / Esmagamento Colossal — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "melee",
+      "firearmSize": null,
+      "skillId": "melee",
+      "attributeId": "physical",
+      "damageFormula": "4d6",
+      "flatDamageBonus": 3,
+      "lethality": 6,
+      "attackBonus": 0,
+      "range": "immediate",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "CT"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": null
+        }
+      ],
+      "ammo": {
+        "usesAmmo": false,
+        "category": null,
+        "max": 0,
+        "current": 0,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "ataque-natural",
+        "npc"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnNatCol0050",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnNatAcd0051",
+    "name": "Cuspe Ácido",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "naturalAcidSpit",
+      "description": "Cuspe Ácido — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "rangedSpecial",
+      "firearmSize": null,
+      "skillId": "ranged",
+      "attributeId": "reflexes",
+      "damageFormula": "2d6",
+      "flatDamageBonus": 2,
+      "lethality": 3,
+      "attackBonus": 0,
+      "range": "short",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "AC"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": null
+        }
+      ],
+      "ammo": {
+        "usesAmmo": false,
+        "category": null,
+        "max": 0,
+        "current": 0,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "ataque-natural",
+        "npc"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnNatAcd0051",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnNatStg0052",
+    "name": "Ferrão Venenoso",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/weapon.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "naturalVenomSting",
+      "description": "Ferrão Venenoso — perfil canônico v3.1.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "melee",
+      "firearmSize": null,
+      "skillId": "melee",
+      "attributeId": "physical",
+      "damageFormula": "2d6",
+      "flatDamageBonus": 3,
+      "lethality": 4,
+      "attackBonus": 0,
+      "range": "immediate",
+      "damageType": "physical",
+      "attackModes": [
+        {
+          "id": "standard",
+          "label": "Padrão",
+          "damageType": null,
+          "damageFormula": null,
+          "flatDamageBonus": null,
+          "lethality": null,
+          "range": null,
+          "attributeId": null,
+          "skillId": null,
+          "damageTags": [
+            "PE",
+            "TO"
+          ],
+          "optionalDamageTags": [],
+          "properties": [],
+          "optionalProperties": [],
+          "penetrationOrigins": [],
+          "bypassImmunityIds": [],
+          "usesAmmo": null
+        }
+      ],
+      "ammo": {
+        "usesAmmo": false,
+        "category": null,
+        "max": 0,
+        "current": 0,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "traits": [],
+      "tags": [
+        "arsenal-echoes",
+        "ataque-natural",
+        "npc"
+      ],
+      "notes": ""
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnNatStg0052",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
+      }
+    }
+  },
+  {
+    "_id": "echWpnSupernat01",
+    "name": "Ataque Sobrenatural Modular",
+    "type": "weapon",
+    "img": "systems/echoes/assets/icons/manifestation.svg",
+    "system": {
+      "schemaVersion": 6,
+      "presetId": "supernaturalStandard",
+      "description": "Entrada genérica editável para ataques sobrenaturais vinculados a Dom, Manifestação, Relíquia, ataque inato ou autorização do GM. Configure ao menos um tipo de dano antes de rolar.",
+      "equipped": false,
+      "quantity": 1,
+      "category": "supernatural",
+      "firearmSize": null,
+      "skillId": "channeling",
+      "attributeId": "spirit",
+      "damageFormula": "2d6",
+      "flatDamageBonus": 3,
+      "lethality": 4,
+      "attackBonus": 0,
+      "range": "medium",
+      "damageType": "physical",
+      "attackModes": [],
+      "ammo": {
+        "usesAmmo": false,
+        "category": null,
+        "max": 0,
+        "current": 0,
+        "loadedSnapshot": null
+      },
+      "usesAttributeInDamage": false,
+      "supernatural": {
+        "sourceType": "",
+        "manifestationId": "",
+        "attackInstanceId": "",
+        "gmAuthorized": false,
+        "presetKey": "supernaturalStandard"
+      },
+      "traits": [
+        "sobrenatural",
+        "modular"
+      ],
+      "tags": [
+        "arsenal-echoes",
+        "sobrenatural",
+        "modular"
+      ],
+      "notes": "Não concede um Dom nem substitui orçamento de PM."
+    },
+    "flags": {
+      "echoes": {
+        "compendiumPack": "arsenal",
+        "officialCatalog": true,
+        "catalogId": "echWpnSupernat01",
+        "v2WeaponMigrated": true,
+        "v31AmmoMigrated": true,
+        "v31ArsenalMigrated": true
       }
     }
   }

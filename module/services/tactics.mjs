@@ -1,5 +1,6 @@
 import { RANGE_BANDS } from "../constants.mjs";
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
+import { warnIfMentallyCollapsed } from "./mental-health.mjs";
 
 /**
  * Serviços puros e adapters Foundry VTT v14 da Fase F — Tática e Iniciativa.
@@ -160,6 +161,7 @@ export function normalizeCombatResources(raw = {}) {
     mainActionUsed: Boolean(raw?.mainActionUsed),
     movementUsed: Boolean(raw?.movementUsed),
     reactionUsed: Boolean(raw?.reactionUsed),
+    ...(raw?.freeReloadUsed ? { freeReloadUsed: true } : {}),
     extraActionsTotal: extraTotal,
     extraActionsUsed: extraUsed
   };
@@ -177,7 +179,7 @@ export function resetTurnResources(raw = {}) {
 }
 
 /**
- * Consome um recurso da economia de ações (`action` | `movement` | `reaction` | `sprint` | `carefulDisengage`).
+ * Consome um recurso da economia de ações (`action` | `movement` | `reaction` | `freeReload` | `sprint` | `carefulDisengage`).
  * Suporta ações extras concedidas por Dons quando `action` principal já foi gasta.
  */
 export function consumeCombatResource(rawResources = {}, kind) {
@@ -210,6 +212,14 @@ export function consumeCombatResource(rawResources = {}, kind) {
       return { allowed: true, reason: null, next };
     }
     return { allowed: false, reason: "reactionUnavailable", next: cur };
+  }
+
+  if (kind === "freeReload") {
+    if (!cur.freeReloadUsed) {
+      next.freeReloadUsed = true;
+      return { allowed: true, reason: null, next };
+    }
+    return { allowed: false, reason: "freeReloadUnavailable", next: cur };
   }
 
   if (kind === "sprint" || kind === "carefulDisengage") {
@@ -342,7 +352,7 @@ export async function updateCombatantResources(combatant, nextResources) {
       "system.combatResources.movementUsed": normalized.movementUsed,
       "system.combatResources.reactionUsed": normalized.reactionUsed
     };
-    if (normalized.resetExtraAttackTurn) {
+    if (nextResources?.resetExtraAttackTurn) {
       upd["system.combatResources.extraAttackUsedThisTurn"] = false;
     }
     await actor.update(upd);
@@ -407,7 +417,7 @@ async function postTacticalCard(actor, { title, badge, summary, details = [] }) 
 }
 
 export async function performSprintAction(combat, combatant) {
-  if (!combat || !combatant) return null;
+  if (!combat || !combatant || warnIfMentallyCollapsed(combatant.actor)) return null;
   const cur = getCombatantResourceState(combatant);
   const attempt = consumeCombatResource(cur, "sprint");
   if (!attempt.allowed) {
@@ -438,7 +448,7 @@ export async function performSprintAction(combat, combatant) {
 }
 
 export async function performCarefulDisengage(combat, combatant) {
-  if (!combat || !combatant) return null;
+  if (!combat || !combatant || warnIfMentallyCollapsed(combatant.actor)) return null;
   const cur = getCombatantResourceState(combatant);
   const attempt = consumeCombatResource(cur, "carefulDisengage");
   if (!attempt.allowed) {
@@ -466,7 +476,7 @@ export async function performCarefulDisengage(combat, combatant) {
 }
 
 export async function performCarelessDisengage(combat, combatant) {
-  if (!combat || !combatant) return null;
+  if (!combat || !combatant || warnIfMentallyCollapsed(combatant.actor)) return null;
   const cur = getCombatantResourceState(combatant);
   const attempt = consumeCombatResource(cur, "movement");
   if (!attempt.allowed) {
@@ -512,7 +522,7 @@ export async function performCarelessDisengage(combat, combatant) {
 }
 
 export async function performOpportunityAttack(combat, reactorCombatant, targetCombatant, { openDialog = false } = {}) {
-  if (!combat || !reactorCombatant || !targetCombatant) return null;
+  if (!combat || !reactorCombatant || !targetCombatant || warnIfMentallyCollapsed(reactorCombatant.actor)) return null;
   const engagements = getCombatEngagements(combat);
   const isEngaged = areCombatantsEngaged(engagements, reactorCombatant.id, targetCombatant.id);
   const curResources = getCombatantResourceState(reactorCombatant);

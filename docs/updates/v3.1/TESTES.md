@@ -20,7 +20,7 @@ Os critérios abaixo correspondem à Rev12, seção 16.1. Consulte também o ace
 1. Na retomada, registre branch, diferenças preexistentes, comandos, resultados e falhas do baseline. Identifique os contratos e testes afetados antes de editar.
 2. Execute regressões direcionadas para regras aprovadas, limites, permissões e concorrência aplicáveis. Use dados fixos ou mocks do runner. Preserve os testes históricos quando necessários para migração e compatibilidade.
 3. Execute validação estrutural e verificações estáticas ou build pertinentes. Revise o diff, repita os testes após correções e registre separadamente falhas novas e preexistentes.
-4. Rode a suíte unitária completa em B2/B3, nas alterações transversais de serviço ou schema, em migrações e no gate B9. O gate final também inclui E2E em cópia de mundo com backup, GM e jogador, tokens vinculados e sintéticos, cliques concorrentes e migração reexecutada.
+4. Execute testes incrementais direcionados ao final de cada bloco (`B3.1`, `B4.1`, `B6`, `B4.2`, `B5`, `B7`, `B8`), sem postergar a validação para B9. Em `B6`, valide a infraestrutura central de munição, recarga, `CAP` e snapshots com um subconjunto representativo de armas existentes antes de `B5`. Rode a suíte unitária completa em `B2/B3`, nas alterações transversais de serviço ou schema (`B6`, `B5`, `B7`), em migrações incrementais e no gate `B9`. O gate final também inclui E2E em cópia de mundo com backup, GM e jogador, tokens vinculados e sintéticos, cliques concorrentes e migração reexecutada.
 5. Execute E2E somente após pré-checagem aprovada em mundo isolado. Quando a trava `FOUNDRY_WORLD` bloquear, registre o motivo e marque E2E como **PENDENTE**. Consulte o [STATUS.md](STATUS.md) para o resultado efetivo de cada entrega.
 
 ## Matriz prioritária da Rev12
@@ -33,7 +33,7 @@ Os critérios abaixo correspondem à Rev12, seção 16.1. Consulte também o ace
 | R04 | Ataque Mental PS, dano 16 com LR16, Guarda Alta | Consequência de VIT, LUC intacta, não abre Guarda |
 | R05 | Ataque multitag CO+IG, natureza Física | Uma rolagem/acerto, uma rolagem/dano, um LR, maior Proteção/Vulnerabilidade entre tags válidas, sem duplicar perdas |
 | R06 | Escopo de Proteção Mental; ataque Físico, e vice-versa | Não se aplica; Ambas aplica à natureza selecionada; tipo não determina natureza |
-| R07 | Imunidade total; Extrema; Penetração por origem | Total preserva Guarda/VIT; Extrema em acerto não anulado garante no mínimo 1 VIT sem perda extra; Penetração recalcula maior Proteção válida |
+| R07 | Imunidade total; Extrema; Penetração por origem | Total preserva Guarda/VIT e o card mantém acerto e reação narrativa para GM e jogador. Extrema em acerto não anulado garante no mínimo 1 VIT sem perda extra. Penetração recalcula maior Proteção válida. |
 | R08 | Guarda Aberta, erro, Inquebrável, Debilitante | Uma transição pela regra vigente; sem distribuição por dois recursos |
 | R09 | Virtude + ataque Mental PS válido, inclusive Debilitante | Dano à VIT e consequências permitidos; LUC não muda por dano; Debilitante não é bloqueado por Virtude |
 | R10 | Desgaste explícito de LUC com Guarda Alta/Aberta | Não calcula dano/LET/LR/Proteções; Guarda intacta; VIT intacta; Virtude impede perda involuntária |
@@ -49,6 +49,7 @@ Os critérios abaixo correspondem à Rev12, seção 16.1. Consulte também o ace
 | R20 | Dados antigos de natureza dupla/dano à LUC, snapshots e cards | Nenhuma nova ação com natureza removida; dados preservados, revisão GM se ambíguo; histórico não recalculado, migração idempotente |
 | R21 | Ataque/recarga/rerrolagem/Colapso duplicados, player sem permissão, token sintético | Operações autorizadas aplicadas uma vez; sem gasto ou mutação por falha de autorização; segredos não enviados ao jogador |
 | R22 | Arsenal e Manifestações | 56 perfis/presets e 7 âncoras reconciliados, sem alterar números aprovados, template único e sem contornar PM; naturezas válidas somente Física/Mental |
+| R23 | Controle de Proteções na ficha de Agente | O proprietário ativa e desativa uma fonte elegível ou uma Proteção manual autorizada pelo GM. As linhas inativas permanecem disponíveis e o LR reage ao estado. Equipar respeita uma armadura física por vez. Inatas obrigatórias, observadores e LIMITED respeitam as permissões vigentes. |
 
 Os valores numéricos são fixtures ilustrativas, não novos atributos/limiares padrão. Casos R01–R04 assumem resultados não críticos, sem modificadores extras e afinidades neutras. Acrescente casos locais de inventário, modos, alcance, efeitos, UI e investigação conforme §16/B09. Preserve cobertura dos comportamentos da v3.0 não modificados.
 

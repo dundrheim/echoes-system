@@ -181,11 +181,11 @@ describe("Echoes v3.0 — M6: Iniciativa (REF + INT) e Competências Passivas", 
   });
 
   it("interface exibe seção somente leitura de Competências Passivas e preserva sistema de abas/LIMITED", () => {
-    const statsHbs = fs.readFileSync(path.resolve("templates/actor/parts/character-stats.hbs"), "utf8");
-    expect(statsHbs).toContain('data-testid="pc-passive-competencies"');
-    expect(statsHbs).toContain('data-testid="pc-passive-{{pc.id}}"');
-    expect(statsHbs).toContain('data-testid="pc-passive-val-{{pc.id}}"');
-    expect(statsHbs).toContain('data-testid="pc-passive-tier-{{pc.id}}"');
-    expect(statsHbs).not.toContain("passiveCompetencies.poise"); // somente derivado em memória, sem input editável
+    const consHbs = fs.readFileSync(path.resolve("templates/actor/parts/consequences.hbs"), "utf8");
+    expect(consHbs).toContain('data-testid="pc-passive-competencies"');
+    expect(consHbs).toContain('data-testid="pc-passive-{{pc.id}}"');
+    expect(consHbs).toContain('data-testid="pc-passive-val-{{pc.id}}"');
+    expect(consHbs).toContain('data-testid="pc-passive-tier-{{pc.id}}"');
+    expect(consHbs).not.toContain("passiveCompetencies.poise"); // somente derivado em memória, sem input editável
   });
 });

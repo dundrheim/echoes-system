@@ -10,9 +10,26 @@ Todas as alterações notáveis no sistema **Echoes** para Foundry VTT serão do
 
 - **B1.2:** exibe HP como Vitalidade e adiciona Lucidez configurável pelo GM em PCs e NPCs. Preserva saldos legados, ajustes de HP e custos de Ampliar Vitalidade.
 
+- **B2:** aplica Proteções, Vulnerabilidades, imunidades, Penetração e Guarda Inquebrável ao fluxo de combate. Preserva a VIT como único destino do dano e isola os desfechos Mentais pendentes.
+
+- **B3:** aplica desgaste explícito de Lucidez, Teste de Colapso, Quebra de Moral de figurantes e Forçar o Limite. O GM pode encerrar condições de cena e registrar Colapso e Sequela obrigatória por Debilitante Mental. O painel Proteções e Saúde reúne defesas, reservas e ferimentos. A Bio inclui Hobby e Ciclo Social.
+
+- **Ficha do jogador:** a aba Proteções permite alternar equipamentos defensivos, Manifestações passivas elegíveis e Proteções manuais autorizadas pelo GM. As Proteções inativas continuam na lista e o LR acompanha o estado da fonte.
+
+### Corrigido
+
+- **Imunidades no combate:** disparos de armas legadas preservam os tipos da munição carregada. A resolução elimina as tags imunizadas antes de calcular consequências e reavalia a defesa do alvo na aplicação. Acertos anulados mantêm o acerto no card e exibem a reação narrativa do alvo para todos os perfis.
+
 ### Documentação
 
 - Sincroniza a especificação modular da v3.1 com a Rev12. Registra o checkpoint, o baseline, os critérios de teste e os PINs vigentes.
+
+## [3.1.1] — Refinamento de combate, Proteções e equipamentos
+
+- O GM pode ativar Virtude pela ficha. Forçar o Limite rerrola com a fórmula original, preserva o histórico no card e usa o novo resultado.
+- Armas podem ser recarregadas com carga restante. A recarga mantém os custos vigentes e o GM pode ajustar a carga até a CAP efetiva.
+- A aba Proteções de Agentes e NPCs alterna armaduras vinculadas ao inventário e Proteções, Vulnerabilidades e Imunidades conforme as permissões. Trocar de armadura física exige confirmação.
+- Os editores de armas e armaduras usam pílulas interativas para afinidades comuns/exóticas e propriedades de ataque, exibem ícones coloridos no modal de afinidade defensiva e removem os seletores legados de cobertura e perfil oficial da armadura. Os cards de dano exibem e hidratam as afinidades da rolagem com ícones Lucide coloridos e tooltips.
 
 ## [3.0.0] — Evolution Update (`2d10`, Progressão, Dons & Análise Tática — Foundry VTT v14)
 

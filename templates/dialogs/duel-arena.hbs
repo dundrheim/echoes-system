@@ -300,14 +300,20 @@
               {{/each}}
             </div>
           </div>
-          <div class="echoes-ds-track">
-            <span class="echoes-label-caps">{{localize "ECHOES.PhaseG.tensionLabel"}} (<span data-testid="duel-tension-A">{{state.tensionA}}</span>/{{tensionLimit}})</span>
-            <div class="echoes-ds-pips">
-              {{#each tensionPipsA as |pip|}}
-                <span class="echoes-ds-pip is-failure {{#if pip.filled}}is-filled{{/if}}"></span>
-              {{/each}}
+          {{#if isV31}}
+            <div class="echoes-ds-track" data-testid="duel-lucidity-A">
+              <span class="echoes-label-caps">{{localize "ECHOES.Lucidity.label"}}: {{#if lucidityA}}{{lucidityA.value}}/{{lucidityA.max}}{{else}}—{{/if}}</span>
             </div>
-          </div>
+          {{else}}
+            <div class="echoes-ds-track">
+              <span class="echoes-label-caps">{{localize "ECHOES.PhaseG.tensionLabel"}} (<span data-testid="duel-tension-A">{{state.tensionA}}</span>/{{tensionLimit}})</span>
+              <div class="echoes-ds-pips">
+                {{#each tensionPipsA as |pip|}}
+                  <span class="echoes-ds-pip is-failure {{#if pip.filled}}is-filled{{/if}}"></span>
+                {{/each}}
+              </div>
+            </div>
+          {{/if}}
         </div>
 
         <div class="echoes-duel-choice-box" data-testid="duel-choice-box-A">
@@ -418,14 +424,20 @@
               {{/each}}
             </div>
           </div>
-          <div class="echoes-ds-track">
-            <span class="echoes-label-caps">{{localize "ECHOES.PhaseG.tensionLabel"}} (<span data-testid="duel-tension-B">{{state.tensionB}}</span>/{{tensionLimit}})</span>
-            <div class="echoes-ds-pips">
-              {{#each tensionPipsB as |pip|}}
-                <span class="echoes-ds-pip is-failure {{#if pip.filled}}is-filled{{/if}}"></span>
-              {{/each}}
+          {{#if isV31}}
+            <div class="echoes-ds-track" data-testid="duel-lucidity-B">
+              <span class="echoes-label-caps">{{localize "ECHOES.Lucidity.label"}}: {{#if lucidityB}}{{lucidityB.value}}/{{lucidityB.max}}{{else}}—{{/if}}</span>
             </div>
-          </div>
+          {{else}}
+            <div class="echoes-ds-track">
+              <span class="echoes-label-caps">{{localize "ECHOES.PhaseG.tensionLabel"}} (<span data-testid="duel-tension-B">{{state.tensionB}}</span>/{{tensionLimit}})</span>
+              <div class="echoes-ds-pips">
+                {{#each tensionPipsB as |pip|}}
+                  <span class="echoes-ds-pip is-failure {{#if pip.filled}}is-filled{{/if}}"></span>
+                {{/each}}
+              </div>
+            </div>
+          {{/if}}
         </div>
 
         <div class="echoes-duel-choice-box" data-testid="duel-choice-box-B">
@@ -562,7 +574,11 @@
                   <span class="{{#if h.isWinnerB}}is-winning-score{{/if}}">{{../state.actorBName}} <strong>{{h.totalB}}</strong></span>
                 </span>
                 <span class="echoes-item-meta">
-                  Mom. {{h.momentumA}}–{{h.momentumB}} · Tens. {{h.tensionA}}–{{h.tensionB}}
+                  {{#if ../isV31}}
+                    Mom. {{h.momentumA}}–{{h.momentumB}}
+                  {{else}}
+                    Mom. {{h.momentumA}}–{{h.momentumB}} · Tens. {{h.tensionA}}–{{h.tensionB}}
+                  {{/if}}
                 </span>
               </div>
               <p class="echoes-duel-history-narrative" data-testid="duel-history-narrative-{{h.round}}">

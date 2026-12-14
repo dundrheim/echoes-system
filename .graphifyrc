@@ -1,0 +1,4 @@
+# Configuração local do Graphify para o Echoes System
+# Mantém orçamento inicial compacto em consultas temáticas (sobreponível via --budget)
+query_budget=1000
+query_depth=2

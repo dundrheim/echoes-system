@@ -5,6 +5,7 @@
 ### 2.2. Forçar o Limite [DECIDIDO]
 
 - Rerrolagem convencional: custo **2 LUC**, uma por teste elegível (limite existente). Não gastar mais que saldo; pagar últimos pontos dispara Teste de Colapso. Virtude zera custo, inclusive em 0 LUC, sem conceder rerrolagens extras.
+- Na v3.1.1, Forçar o Limite avalia de novo a fórmula com seus modificadores e atualiza a mensagem original. O histórico do card conserva fórmulas, faces e totais substituídos. Somente as rolagens vigentes entram na resolução.
 - Teste de Colapso não é elegível para rerrolagem convencional. Preservar outras restrições da regra base, snapshot de ataque e consumo único de munição. Não criar fluxo paralelo por Virtude.
 - [PIN] Ordem quando o pagamento da rerrolagem provoca incapacitação antes de concluir o teste; preservar fluxo compatível ou bloquear o caso específico até decisão. Determinação permanece inalterada nesta versão; não inferir nova função.
 
@@ -20,7 +21,7 @@ Gatilho: perda válida leva LUC a 0 ou nova perda válida ocorre com LUC já em 
 
 **Aflito:** −2 genérico nos testes convencionais até fim da cena. Uma condição + descrição narrativa, sem slots, stacks ou ações compulsórias. Segunda Aflição na mesma cena: Colapso Mental e LUC atual = máxima (extravasamento). Não sortear outra Aflição nem aplicar −4. **Colapso Mental:** incapacitação até fim da cena; recuperar LUC não remove a condição antecipadamente. Não criar Sequela automática por Aflição comum; [PIN] gatilhos adicionais, exceto Debilitante mental obrigatório (§2.1).
 
-**Virtude:** 20 natural exclusivamente. Remove Aflito (não retorna após expiração), impede perdas involuntárias de LUC, zera custo de rerrolagem. Não recupera LUC, remove Sequelas, concede bônus adicionais, Guarda Inquebrável ou imunidade a controle mental independente. Virtude não protege VIT, não anula ataques de natureza Mental ou tipo Psíquico, seus Debilitantes ou Sequelas, nem concede imunidade geral a efeitos independentes. Gasto ofensivo voluntário em Duelo não é automaticamente gratuito; ver §2.6.
+**Virtude:** em um Teste de Colapso, surge com 20 natural. Na v3.1.1, o GM também pode acionar a mesma transição pelo botão Ativar Virtude, que registra o resultado narrativo no chat e conserva a Lucidez. Remove Aflito (não retorna após expiração), impede perdas involuntárias de LUC, zera custo de rerrolagem. Não recupera LUC, remove Sequelas, concede bônus adicionais, Guarda Inquebrável ou imunidade a controle mental independente. Virtude não protege VIT, não anula ataques de natureza Mental ou tipo Psíquico, seus Debilitantes ou Sequelas, nem concede imunidade geral a efeitos independentes. Gasto ofensivo voluntário em Duelo não é automaticamente gratuito; ver §2.6.
 
 **Figurantes:** não rolam Teste de Colapso. Ao zerar LUC, encaminhar **Quebra de Moral** ao GM: rendição, fuga, submissão, deserção, pânico, paralisia, ação desesperada, incapacitação ou outra reação coerente. Não impor incapacitação automática, tabela obrigatória, recurso Moral separado ou repetir adjudicação por mero saldo 0. Sem Virtude/Aflito via este fluxo. Identificar figurante/relevante por configuração GM e reutilizar classificação existente se disponível.
 
@@ -69,6 +70,7 @@ Aba compartilhada entre PC e NPC, nome completo **Proteções e Saúde**, rótul
 - Tooltip contém tipo, escopo, LR efetivo e debilitante, Proteção/Vulnerabilidade aplicada, condição e origem/fonte permitidas. Exceções com efeito qualitativo permanecem visíveis mesmo quando número = LR base. Exibir legenda acessível, não depender apenas de cor.
 - Lista unificada de Proteções (nome, origem, valor, cobertura, condição, estado, fonte). Ativar/desativar pela aba usa o mesmo fluxo do documento de origem, com estado bidirecional. Equipar itens respeita uma armadura física; ativar Manifestações respeita ação, manutenção, duração, custos e gatilhos. Uma Manifestação com vários efeitos não pode ser parcialmente desligada por toggle de Proteção, salvo previsão explícita.
 - Proteções naturais são editáveis pelo GM conforme permissões; inatas obrigatórias não recebem toggle livre de jogador. Proteções temporárias expiram pela fonte. Mostrar motivo de bloqueio quando ação não é possível. Vulnerabilidades e imunidades agrupadas na mesma aba, não como novas cópias.
+- Na ficha de Agente editável, o proprietário alterna o equipamento defensivo ou a Manifestação passiva inteira quando esta não é automática, não tem limite de usos e tem duração permanente ou indefinida. As demais Manifestações seguem o fluxo de Dons. Para uma Proteção manual opcional, o GM marca **Permitir que o jogador ative ou desative** no editor da afinidade. As Proteções desligadas continuam visíveis para reativação e saem do cálculo de LR enquanto estiverem inativas.
 
 ### 12.2. Mapa corporal e saúde
 
@@ -86,7 +88,7 @@ Exibir Aflito (com descrição sorteada), Virtude, Colapso Mental, VIT/LUC e Seq
 
 ## Aceite local
 
-- **LUC:** Zera, nova perda em 0, perda excedente = um teste, saldo 0 sem evento não dispara, perda involuntária anulada não dispara, dano convencional não dispara, tetos naturais 7 VIT/10 LUC e overrides preservados
+- **LUC:** Zera, nova perda em 0, perda excedente = um teste, saldo 0 sem evento não dispara, perda involuntária anulada não dispara, dano convencional não dispara, `2 + Nível + Espírito` sem teto natural (teto 7 VIT preservado) e overrides preservados
 - **Colapso:** 1/11 = Aflição; 12/19 = Perseverança; 20 = Virtude; sem modificadores/rerrolagem; primeira Aflição −2/+2 LUC/sorteio único; segunda incapacita e restaura LUC integralmente; Debilitante mental causa Colapso imediato + Sequela obrigatória sem teste
 - **Virtude:** Remove Aflito sem LUC/Sequelas, imunidade a perdas involuntárias de LUC (não protege contra dano à VIT), rerrolagem gratuita em 0, mantém limite, não concede imunidade geral; expiração sem recuperação
 - **Rerrolagem:** 2 LUC exatamente uma vez, saldo insuficiente bloqueia, último gasto dispara Colapso, rerrolar de novo bloqueia, não consome CAP extra

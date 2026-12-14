@@ -1,6 +1,8 @@
-# B4 — Manifestações
+# B4 — Manifestações (B4.1 e B4.2)
 
-**Consultar somente quando necessário:** B01 §2.1/§3; B02 §§4–5; PINs P01/P08/P10. Numeração § preservada; mapa no README.
+**Consultar somente quando necessário:** B01 §2.1/§3; B02 §§4–5; B06 §7 (para B4.2); PINs P01/P08/P10. Numeração § preservada; mapa no README.
+
+> **Divisão técnica:** **B4.1** (após `B3.1`) implementa §§6.1–6.3, efeitos independentes de munição e depreciação incremental de efeitos legados preservando Dons existentes. **B4.2** (após `B6`) implementa as Manifestações dependentes de munição descritas em `B06 §7` (`Recarga Rápida`, `Recarga Instantânea`, `Capacidade Ampliada` e `Munição Manifestada`) diretamente sobre os serviços centrais de `B6`, sem regras provisórias ou duplicadas. Validação incremental obrigatória ao fim de cada sub-bloco.
 
 ## 6. Manifestações e PM
 
@@ -59,4 +61,5 @@ Regeneração experimental (recupera 1 VIT até o máximo): 3 PM uma vez por cen
 
 ## Aceite local
 
-- **Proteções:** Máximo e não soma, escopo, condição, origem, Penetração, empate, imunidade total/parcial, Extrema, piso LR, multitag, Guarda Inquebrável
+- **B4.1 (Proteções e traços):** Máximo e não soma, escopo, condição, origem, Penetração, empate, imunidade total/parcial, Extrema, piso LR, multitag, Guarda Inquebrável, depreciação incremental não destrutiva e testes unitários/estruturais.
+- **B4.2 (Munição em Manifestações):** Integração direta com o serviço central de `B6` para Recarga Rápida/Instantânea, Capacidade Ampliada (+2 CAP) e Munição Manifestada (sem munição infinita gratuita, sem duplicar consumo/recarga em concorrência ou rerrolagem).

@@ -86,3 +86,18 @@ Evitar dois motores para arma/ataque natural/sobrenatural. Manter proteção con
 - **Proteções:** Máximo e não soma, escopo, condição, origem, Penetração, empate, imunidade total/parcial, Extrema, piso LR, multitag, Guarda Inquebrável
 - **Naturezas e separação VIT/LUC:** Física usa DEF/LR Físicos; Mental usa DEF/LR Mentais; ambas afetam exclusivamente VIT; uma resolução de Guarda; Virtude não protege VIT; nenhuma perda direta de LUC passa pelo resolvedor de dano
 - **Segurança:** GM autoritativo, sem segredos em flags/payloads/HTML, validação de remetente, operações idempotentes, falha de autorização não muda estado
+
+## Configuração no recorte B2
+
+Em cópia de teste, o GM configura o perfil no documento do ator. O exemplo abaixo declara uma Proteção natural contra dano Cortante.
+
+```js
+await actor.update({
+  "system.defensiveProfile": {
+    unbreakableGuard: true,
+    affinities: [{ id: "carapaca", kind: "protection", damageTags: ["CO"], value: 4 }]
+  }
+});
+```
+
+Use `origin` com `equipment`, `natural` ou `supernatural` e `nature` com `physical`, `mental` ou `both`. Sem configuração, uma defesa do ator tem origem Natural e vale para ambas as naturezas. `sourceItemId` avalia a defesa junto da fonte equipada ou ativa. `requiresProperties` exige as propriedades listadas e `exceptProperties` exclui a defesa se alguma delas estiver presente. Uma entrada `immune` com `wholeAttack: true` anula o ataque se a cobertura for aplicável. `penetrationOrigins` e `bypassImmunityIds` são autorizações do modo configuradas pelo GM. O catálogo, o editor de Proteções e a conversão de equipamento continuam nos módulos correspondentes.

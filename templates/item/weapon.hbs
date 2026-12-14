@@ -1,4 +1,4 @@
-<div class="echoes-item-body">
+<div class="echoes-item-body echoes-equipment-editor">
   <header class="echoes-item-header">
     <img class="echoes-item-portrait" src="{{item.img}}" alt="{{item.name}}" data-action="editImage" data-field="img" />
     <div class="echoes-item-title-block">
@@ -120,6 +120,102 @@
       <p class="echoes-muted-note">{{localize "ECHOES.Items.noAttributeInDamageNote"}}</p>
     </div>
 
+    {{#if isSupernaturalWeapon}}
+      <div class="echoes-card echoes-span-2 echoes-form-grid echoes-cols-2" data-testid="weapon-supernatural-section">
+        <div class="echoes-subsection-head echoes-span-2">
+          <span class="echoes-label-caps">{{localize "ECHOES.SupernaturalAttack.sectionTitle"}}</span>
+          {{#if canApplySupernaturalPreset}}
+            <button type="button" class="echoes-btn echoes-btn-secondary echoes-btn-compact" data-action="applySupernaturalPreset">
+              <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
+              <span>{{localize "ECHOES.SupernaturalAttack.applyPreset"}}</span>
+            </button>
+          {{/if}}
+        </div>
+
+        <label class="echoes-field">
+          <span>{{localize "ECHOES.SupernaturalAttack.presetLabel"}}</span>
+          <select name="system.supernatural.presetKey">
+            <option value="">— {{localize "ECHOES.SupernaturalAttack.noPreset"}} —</option>
+            {{#each supernaturalPresetOptions as |opt|}}
+              <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.supernatural.presetKey)}}selected{{/if}}>{{opt.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+
+        <label class="echoes-field">
+          <span>{{localize "ECHOES.SupernaturalAttack.sourceTypeLabel"}}</span>
+          <select name="system.supernatural.sourceType">
+            <option value="">— {{localize "ECHOES.SupernaturalAttack.noSource"}} —</option>
+            {{#each supernaturalSourceTypeOptions as |opt|}}
+              <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.supernatural.sourceType)}}selected{{/if}}>{{opt.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+
+        {{#if isGM}}
+          <div class="echoes-field echoes-span-2">
+            <label class="echoes-checkbox-inline">
+              <input type="checkbox" name="system.supernatural.gmAuthorized" {{checked system.supernatural.gmAuthorized}} />
+              <span>{{localize "ECHOES.SupernaturalAttack.gmAuthorized"}}</span>
+            </label>
+          </div>
+        {{/if}}
+
+        {{#if isSupernaturalProjectionLocked}}
+          <p class="echoes-muted-note echoes-span-2">{{localize "ECHOES.SupernaturalAttack.projectionLockedNote"}}</p>
+        {{/if}}
+        <p class="echoes-muted-note echoes-span-2">{{localize "ECHOES.SupernaturalAttack.noFreeGiftNotice"}}</p>
+      </div>
+    {{/if}}
+
+    <div class="echoes-card echoes-span-2 echoes-form-grid echoes-cols-2" data-testid="weapon-ammo-section">
+      <div class="echoes-subsection-head echoes-span-2">
+        <span class="echoes-label-caps">{{localize "ECHOES.Ammo.sectionTitle"}}</span>
+        {{#if showWeaponReloadBtn}}
+          <button type="button" class="echoes-btn echoes-btn-secondary echoes-btn-compact" data-action="reloadWeapon">
+            <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+            <span>{{localize "ECHOES.Ammo.reloadBtn"}}</span>
+          </button>
+        {{/if}}
+      </div>
+      <div class="echoes-field echoes-span-2">
+        <label class="echoes-checkbox-inline">
+          <input type="checkbox" name="system.ammo.usesAmmo" {{checked system.ammo.usesAmmo}} />
+          <span>{{localize "ECHOES.Ammo.usesAmmo"}}</span>
+        </label>
+      </div>
+      {{#if system.ammo.usesAmmo}}
+        <label class="echoes-field">
+          <span>{{localize "ECHOES.Ammo.category"}}</span>
+          <select name="system.ammo.category">
+            <option value="">— {{localize "ECHOES.Ammo.noCategory"}} —</option>
+            {{#each ammoCategoryOptions as |opt|}}
+              <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.ammo.category)}}selected{{/if}}>{{opt.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="echoes-field">
+          <span>{{localize "ECHOES.Ammo.max"}}</span>
+          <input type="number" name="system.ammo.max" value="{{system.ammo.max}}" min="0" step="1" />
+        </label>
+        <div class="echoes-field echoes-span-2">
+          {{#if canEditWeaponCharge}}
+            <label class="echoes-field">
+              <span>{{localize "ECHOES.Ammo.current"}} ({{localize "ECHOES.Ammo.capLabel"}} {{weaponAmmoConfig.effectiveMax}})</span>
+              <input type="number" data-ammo-current value="{{weaponAmmoConfig.current}}" min="0" max="{{weaponAmmoConfig.effectiveMax}}" step="1" />
+            </label>
+          {{else}}
+            <span>{{localize "ECHOES.Ammo.current"}} <strong>{{weaponAmmoConfig.current}} / {{weaponAmmoConfig.effectiveMax}}</strong></span>
+          {{/if}}
+        </div>
+        {{#if weaponLoadedAmmoName}}
+          <p class="echoes-muted-note echoes-span-2">
+            {{localize "ECHOES.Ammo.loadedSnapshotLabel"}}: <strong>{{weaponLoadedAmmoName}}</strong>
+          </p>
+        {{/if}}
+      {{/if}}
+    </div>
+
     <label class="echoes-field echoes-span-2">
       <span>{{localize "ECHOES.Items.traits"}}</span>
       <input type="text" name="system.traitsText" value="{{traitsText}}" placeholder="{{localize 'ECHOES.Items.commaSeparated'}}" />
@@ -130,23 +226,30 @@
       <input type="text" name="system.tagsText" value="{{tagsText}}" placeholder="{{localize 'ECHOES.Items.commaSeparated'}}" />
     </label>
 
+    <section class="echoes-card echoes-span-2 echoes-editor-affinities">
+      <h2 class="echoes-section-title">{{localize "ECHOES.AttackModes.damageTags"}}</h2>
+      {{#each weaponAffinityModes}}
+        <div class="echoes-editor-affinity-mode" data-weapon-affinity-mode="{{index}}">
+          {{#if label}}<h3>{{label}}</h3>{{/if}}
+          {{> "systems/echoes/templates/parts/damage-affinity-picker.hbs" groups=groups fieldName="weaponDamageTag"}}
+        </div>
+      {{/each}}
+    </section>
     {{#if editStandardMode}}
-      <label class="echoes-field">
-        <span>{{localize "ECHOES.AttackModes.damageTags"}}</span>
-        <select multiple size="4" name="standardDamageTags">
-          {{#each damageTagChoices}}
-            <option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>
-          {{/each}}
-        </select>
-      </label>
-      <label class="echoes-field">
-        <span>{{localize "ECHOES.AttackModes.propertyLabel"}}</span>
-        <select multiple size="4" name="standardAttackProperties">
+      <section class="echoes-card echoes-span-2 echoes-editor-properties" data-testid="weapon-attack-properties">
+        <h2 class="echoes-section-title">{{localize "ECHOES.AttackModes.propertyLabel"}}</h2>
+        <div class="echoes-affinity-choices">
           {{#each attackPropertyChoices}}
-            <option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>
+            <label class="echoes-affinity-choice" title="{{label}}">
+              <input type="checkbox" name="standardAttackProperties" value="{{value}}" {{checked selected}} />
+              <span class="echoes-affinity-pill">
+                <span>{{label}}</span>
+                <i class="fa-solid fa-check" aria-hidden="true"></i>
+              </span>
+            </label>
           {{/each}}
-        </select>
-      </label>
+        </div>
+      </section>
     {{/if}}
 
     <label class="echoes-field echoes-span-2">

@@ -11,7 +11,7 @@
 ## Local Files Contract
 
 ### `templates/actor/npc.hbs`
-- **Consumidor:** `EchoesNpcSheet.PARTS.sheet` em `module/sheets/npc-sheet.mjs` ([module/sheets/EGM.md](../../module/sheets/EGM.md)), janela `680×720`, `scrollable: [".echoes-npc-body"]`, `submitOnChange: true`, `closeOnSubmit: false`, raiz `<div class="echoes-npc-body" data-testid="npc-sheet-body">`.
+- **Consumidor:** `EchoesNpcSheet.PARTS.sheet` em `module/sheets/npc-sheet.mjs` ([module/sheets/EGM.md](../../module/sheets/EGM.md)), janela `720×780`, `scrollable: [".echoes-npc-body"]`, `submitOnChange: true`, `closeOnSubmit: false`, raiz `<div class="echoes-npc-body" data-testid="npc-sheet-body">`, 5 abas (`main`, `gifts`, `protections`, `inventory`, `description`; sem aba `Saúde` nem mapa corporal humanoide).
 - **Ciclo de renderização e persistência em `EchoesNpcSheet`:**
   - `_prepareSubmitData` converte o mapa indexado `system.bonusChecks.{{idx}}` de volta para array antes de persistir no `Actor`.
   - `async _onRender` conecta `dragstart` em `.draggable[data-item-id]`, drop de `Item` (`#bindItemDropHandlers`), edição inline de Sequelas (`[data-sequela-id][data-sequela-field]`) e `contextmenu` em `[data-action="stepHp"]` (GM ajusta `system.hp.base` com clamping não-curativo).

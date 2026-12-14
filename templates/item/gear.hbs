@@ -35,6 +35,121 @@
       <input type="text" name="system.traitsText" value="{{traitsText}}" placeholder="{{localize 'ECHOES.Items.commaSeparated'}}" />
     </label>
 
+    <div class="echoes-card echoes-span-2 echoes-form-grid echoes-cols-2" data-testid="gear-ammo-section">
+      <div class="echoes-field echoes-span-2">
+        <label class="echoes-checkbox-inline">
+          <input type="checkbox" name="system.ammo.isAmmo" {{checked system.ammo.isAmmo}} />
+          <span>{{localize "ECHOES.Ammo.isAmmoUnit"}}</span>
+        </label>
+      </div>
+      {{#if system.ammo.isAmmo}}
+        <label class="echoes-field">
+          <span>{{localize "ECHOES.Ammo.category"}}</span>
+          <select name="system.ammo.category">
+            <option value="">— {{localize "ECHOES.Ammo.noCategory"}} —</option>
+            {{#each ammoCategoryOptions as |opt|}}
+              <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.ammo.category)}}selected{{/if}}>{{opt.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="echoes-field">
+          <span>{{localize "ECHOES.Ammo.specialType"}}</span>
+          <select name="system.ammo.specialType">
+            {{#each ammoSpecialTypeOptions as |opt|}}
+              <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.ammo.specialType)}}selected{{/if}}>{{opt.label}}</option>
+            {{/each}}
+          </select>
+        </label>
+        {{#if isGM}}
+          <div class="echoes-field echoes-span-2">
+            <span>{{localize "ECHOES.AttackModes.damageTags"}}</span>
+            <div class="echoes-checkbox-grid">
+              {{#each gearAmmoDamageTags as |tag|}}
+                <label class="echoes-checkbox-inline">
+                  <input type="checkbox" name="gearAmmoDamageTag" value="{{tag.value}}" {{checked tag.checked}} />
+                  <span>{{tag.label}}</span>
+                </label>
+              {{/each}}
+            </div>
+          </div>
+          <div class="echoes-field echoes-span-2">
+            <span>{{localize "ECHOES.AttackModes.propertyLabel"}}</span>
+            <div class="echoes-checkbox-grid">
+              {{#each gearAmmoProperties as |prop|}}
+                <label class="echoes-checkbox-inline">
+                  <input type="checkbox" name="gearAmmoProperty" value="{{prop.value}}" {{checked prop.checked}} />
+                  <span>{{prop.label}}</span>
+                </label>
+              {{/each}}
+            </div>
+          </div>
+          <div class="echoes-field echoes-span-2">
+            <span>{{localize "ECHOES.Effects.Fields.penetrationOrigins"}}</span>
+            <div class="echoes-checkbox-grid">
+              {{#each gearAmmoPenetrationOrigins as |orig|}}
+                <label class="echoes-checkbox-inline">
+                  <input type="checkbox" name="gearAmmoPenetrationOrigin" value="{{orig.value}}" {{checked orig.checked}} />
+                  <span>{{orig.label}}</span>
+                </label>
+              {{/each}}
+            </div>
+          </div>
+          <label class="echoes-field echoes-span-2">
+            <span>{{localize "ECHOES.Effects.Fields.bypassImmunityIds"}}</span>
+            <input type="text" name="gearAmmoBypassIdsText" value="{{gearAmmoBypassIdsText}}" placeholder="{{localize 'ECHOES.Items.commaSeparated'}}" />
+          </label>
+        {{/if}}
+      {{/if}}
+    </div>
+
+    {{#if showDefensiveSection}}
+      <div class="echoes-card echoes-span-2" data-testid="gear-defensive-section">
+        <div class="echoes-subsection-head">
+          <h3 class="echoes-section-title">{{localize "ECHOES.Equipment.relicDefensiveTitle"}} ({{itemDefensiveAffinities.length}})</h3>
+          {{#if isGM}}
+            <button type="button" class="echoes-btn echoes-btn-secondary echoes-btn-xs" data-action="addItemDefensiveAffinity" data-testid="gear-add-affinity-btn">
+              <i class="fa-solid fa-plus" aria-hidden="true"></i>
+              <span>{{localize "ECHOES.Equipment.addAffinity"}}</span>
+            </button>
+          {{/if}}
+        </div>
+        {{#if isGM}}
+          <label class="echoes-checkbox-inline" style="margin-bottom:6px">
+            <input type="checkbox" name="system.unbreakableGuard" {{checked system.unbreakableGuard}} />
+            <span>{{localize "ECHOES.Health.unbreakableGuard"}}</span>
+          </label>
+        {{else if system.unbreakableGuard}}
+          <span class="echoes-badge is-accent">{{localize "ECHOES.Health.unbreakableGuard"}}</span>
+        {{/if}}
+        {{#if itemDefensiveAffinities.length}}
+          <ul class="echoes-item-list">
+            {{#each itemDefensiveAffinities as |af|}}
+              <li class="echoes-item-row" data-affinity-id="{{af.id}}">
+                <div class="echoes-item-main">
+                  <div class="echoes-man-title-row">
+                    <strong>{{af.name}}</strong>
+                    {{#if af.value}}<span class="echoes-badge is-good">+{{af.value}} {{localize "ECHOES.V2.lrShort"}}</span>{{else}}<span class="echoes-badge is-accent">{{af.kindLabel}}</span>{{/if}}
+                    <span class="echoes-badge">{{af.natureLabel}}</span>
+                    <span class="echoes-badge">{{af.originLabel}}</span>
+                    {{#if af.tagsText}}<span class="echoes-badge">{{af.tagsText}}</span>{{/if}}
+                  </div>
+                </div>
+                {{#if ../isGM}}
+                  <div class="echoes-row-actions">
+                    <button type="button" class="echoes-icon-btn is-sm echoes-icon-danger" data-action="removeItemDefensiveAffinity" data-affinity-id="{{af.id}}" title="{{localize 'ECHOES.Common.delete'}}">
+                      <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                    </button>
+                  </div>
+                {{/if}}
+              </li>
+            {{/each}}
+          </ul>
+        {{else}}
+          <p class="echoes-empty-state">{{localize "ECHOES.Equipment.noAffinities"}}</p>
+        {{/if}}
+      </div>
+    {{/if}}
+
     <label class="echoes-field echoes-span-2">
       <span>{{localize "ECHOES.Common.description"}}</span>
       <textarea name="system.description" rows="3">{{system.description}}</textarea>

@@ -1,301 +1,1304 @@
 <div class="echoes-npc-body" data-testid="npc-sheet-body">
-  <header class="echoes-npc-header">
-    <img
-      class="echoes-portrait echoes-npc-portrait"
-      src="{{actor.img}}"
-      alt="{{actor.name}}"
-      data-action="editImage"
-      data-field="img"
-      title="{{localize 'ECHOES.Common.changeImage'}}"
-    />
-
-    <div class="echoes-npc-ident">
-      <span class="echoes-dossier-tag">{{localize "ECHOES.Npc.compactTag"}}</span>
-      <input
-        type="text"
-        name="name"
-        value="{{actor.name}}"
-        class="echoes-name-input"
-        data-testid="npc-name-input"
-        placeholder="{{localize 'ECHOES.Npc.namePlaceholder'}}"
+  <header class="echoes-npc-hero" data-testid="npc-header">
+    <div class="echoes-npc-hero-top">
+      <img
+        class="echoes-portrait echoes-npc-portrait"
+        src="{{actor.img}}"
+        alt="{{actor.name}}"
+        data-action="editImage"
+        data-field="img"
+        title="{{localize 'ECHOES.Common.changeImage'}}"
       />
-      <div class="echoes-form-grid echoes-cols-2">
-        <label class="echoes-field">
-          <span>{{localize "ECHOES.Npc.creatureType"}}</span>
-          <input type="text" name="system.npc.creatureType" value="{{system.npc.creatureType}}" />
-        </label>
+
+      <div class="echoes-npc-ident">
+        <input
+          type="text"
+          name="name"
+          value="{{actor.name}}"
+          class="echoes-name-input echoes-npc-name-input"
+          data-testid="npc-name-input"
+          placeholder="{{localize 'ECHOES.Npc.namePlaceholder'}}"
+          {{#unless isEditable}}readonly{{/unless}}
+        />
+        <div class="echoes-npc-subtitle">
+          <span>{{selectedCategoryLabel}}</span>
+          {{#if npcSubtitle}}
+            <span>· {{npcSubtitle}}</span>
+          {{/if}}
+        </div>
+
         {{#unless isLimited}}
-          <label class="echoes-field">
-            <span>{{localize "ECHOES.Npc.category"}}</span>
-            <select name="system.npc.category">
-              {{#each categoryOptions as |opt|}}
-                <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.npc.category)}}selected{{/if}}>
-                  {{opt.label}}
-                </option>
-              {{/each}}
-            </select>
-          </label>
+          <div class="echoes-npc-meta-row">
+            <button
+              type="button"
+              class="echoes-npc-init-trigger"
+              data-action="rollInitiative"
+              title="{{localize 'ECHOES.Header.rollInitiativeTooltip'}}"
+            >
+              <span>{{localize "ECHOES.Npc.initShort"}}</span>
+              <strong>{{initiativeSigned}}</strong>
+            </button>
+          </div>
         {{/unless}}
       </div>
+
+      {{#unless isLimited}}
+        {{#if isGM}}
+          {{#if isEditable}}
+            <button
+              type="button"
+              class="echoes-icon-btn is-sm {{#if gmConfigOpen}}is-active{{/if}}"
+              data-action="toggleGmConfig"
+              title="{{localize 'ECHOES.Npc.gmConfig'}}"
+            >
+              <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+            </button>
+          {{/if}}
+        {{/if}}
+      {{/unless}}
     </div>
+
+    {{#unless isLimited}}
+      {{#if gmConfigOpen}}
+        {{#if isGM}}
+          {{#if isEditable}}
+            <section class="echoes-npc-gm-drawer" data-testid="npc-gm-drawer">
+              <div class="echoes-form-grid echoes-cols-3">
+                <label class="echoes-field">
+                  <span>{{localize "ECHOES.Npc.category"}}</span>
+                  <select name="system.npc.category">
+                    {{#each categoryOptions as |opt|}}
+                      <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.npc.category)}}selected{{/if}}>{{opt.label}}</option>
+                    {{/each}}
+                  </select>
+                </label>
+                <label class="echoes-field">
+                  <span>{{localize "ECHOES.Npc.classification"}}</span>
+                  <input type="text" name="system.npc.classification" value="{{system.npc.classification}}" placeholder="{{localize 'ECHOES.Npc.classificationPlaceholder'}}" />
+                </label>
+                <label class="echoes-field">
+                  <span>{{localize "ECHOES.Npc.creatureType"}}</span>
+                  <input type="text" name="system.npc.creatureType" value="{{system.npc.creatureType}}" />
+                </label>
+                <label class="echoes-field">
+                  <span>{{localize "ECHOES.Npc.size"}}</span>
+                  <select name="system.npc.size">
+                    {{#each sizeOptions as |opt|}}
+                      <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.npc.size)}}selected{{/if}}>{{opt.label}}</option>
+                    {{/each}}
+                  </select>
+                </label>
+                <label class="echoes-field">
+                  <span>{{localize "ECHOES.Header.initiative"}}</span>
+                  <input type="number" name="system.initiativeBonus" value="{{system.initiativeBonus}}" step="1" />
+                </label>
+                <label class="echoes-field">
+                  <span>{{localize "ECHOES.Npc.vitalityMax"}}</span>
+                  <input type="number" name="system.hp.base" value="{{system.hp.base}}" min="1" step="1" />
+                </label>
+              </div>
+            </section>
+          {{/if}}
+        {{/if}}
+      {{/if}}
+
+      <!-- Microbarras empilhadas de Vitalidade e Lucidez (3px) -->
+      <div class="echoes-npc-bars-stack">
+        <section class="echoes-npc-bar-block is-vitality" data-testid="hp-box">
+          <div class="echoes-npc-bar-head">
+            <span class="echoes-npc-bar-label is-vitality">{{localize "ECHOES.Npc.vitalityUpper"}}</span>
+            <div class="echoes-npc-bar-right">
+              {{#if isEditable}}
+                <div class="echoes-npc-bar-actions">
+                  {{#if hpSummary.canRecover}}
+                    <button
+                      type="button"
+                      class="echoes-icon-btn is-xs"
+                      data-action="recoverAllHp"
+                      data-testid="hp-recover-all"
+                      title="{{localize 'ECHOES.V1.recoverHpTooltip'}}"
+                    >
+                      <i class="fa-solid fa-kit-medical" aria-hidden="true"></i>
+                    </button>
+                  {{/if}}
+                  <button type="button" class="echoes-step-btn is-xs" data-action="stepHp" data-delta="-1" data-testid="hp-dec" title="{{hpSummary.stepTooltip}}">−</button>
+                  <strong class="echoes-npc-bar-count" data-testid="hp-count" title="{{hpSummary.breakdownTooltip}}">{{hpSummary.value}}/{{hpSummary.max}}</strong>
+                  <button type="button" class="echoes-step-btn is-xs" data-action="stepHp" data-delta="1" data-testid="hp-inc" title="{{hpSummary.stepTooltip}}">+</button>
+                </div>
+              {{else}}
+                <strong class="echoes-npc-bar-count" data-testid="hp-count" title="{{hpSummary.breakdownTooltip}}">{{hpSummary.value}}/{{hpSummary.max}}</strong>
+              {{/if}}
+            </div>
+          </div>
+          {{#if showHpHearts}}
+            <div class="echoes-resource-segments" style="grid-template-columns: repeat({{hpSummary.max}}, minmax(0, 1fr));" role="group" aria-label="{{localize 'ECHOES.V1.hpLabel'}}" data-testid="hp-hearts">
+              {{#each hpHearts as |heart|}}
+                <button
+                  type="button"
+                  class="echoes-res-seg is-vitality {{#if heart.filled}}is-filled{{else}}is-empty{{/if}}"
+                  data-action="setHp"
+                  data-value="{{heart.index}}"
+                  data-testid="hp-heart-{{heart.index}}"
+                  aria-label="{{localize 'ECHOES.V1.hpHeartAria' value=heart.index}}"
+                  {{#unless ../isEditable}}disabled{{/unless}}
+                ></button>
+              {{/each}}
+            </div>
+          {{else}}
+            <div class="echoes-hp-compact-bar" data-testid="hp-compact-bar">
+              <div class="echoes-hp-bar-track" aria-hidden="true">
+                <div class="echoes-hp-bar-fill" style="width: {{hpSummary.pct}}%;"></div>
+              </div>
+            </div>
+          {{/if}}
+        </section>
+
+        <section class="echoes-npc-bar-block is-lucidity" data-testid="lucidity">
+          <div class="echoes-npc-bar-head">
+            <div class="echoes-tags-row">
+              <span class="echoes-npc-bar-label is-lucidity">{{localize "ECHOES.Npc.lucidityUpper"}}</span>
+              {{#if lucidityStatusText}}
+                <span class="echoes-badge {{lucidityStatusClass}}" {{#if mentalHealth.affliction}}title="{{mentalHealth.affliction.description}}"{{/if}}>{{lucidityStatusText}}</span>
+              {{/if}}
+            </div>
+            <div class="echoes-npc-bar-right">
+              {{#if isGM}}
+                {{#if isEditable}}
+                  <div class="echoes-npc-bar-actions">
+                    {{#if lucidity}}
+                      <button type="button" class="echoes-icon-btn is-xs" data-action="rollAfflictionManual" data-testid="roll-affliction-manual" title="{{localize 'ECHOES.Health.manualRollTooltip'}}">
+                        <i class="fa-solid fa-dice-d20" aria-hidden="true"></i>
+                      </button>
+                      {{#unless mentalHealth.virtue}}
+                        <button type="button" class="echoes-icon-btn is-xs" data-action="activateVirtue"
+                          title="{{localize 'ECHOES.Health.manualVirtue'}}" aria-label="{{localize 'ECHOES.Health.manualVirtue'}}">
+                                                {{echoesElementIcon "lucidity" size=14}}
+                        </button>
+                      {{/unless}}
+                      <button type="button" class="echoes-icon-btn is-xs" data-action="applyLucidityLoss" title="{{localize 'ECHOES.Health.applyLoss'}}">
+                        <i class="fa-solid fa-bolt" aria-hidden="true"></i>
+                      </button>
+                    {{/if}}
+                    {{#if mentalHealth.hasConditions}}
+                      <button type="button" class="echoes-btn echoes-btn-xs" data-action="expireMentalScene" title="{{localize 'ECHOES.Health.expireScene'}}">{{localize "ECHOES.V31.expireSceneShort"}}</button>
+                    {{/if}}
+                    <button type="button" class="echoes-icon-btn is-xs" data-action="configureLucidity" title="{{localize 'ECHOES.Lucidity.configure'}}">
+                      <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                    </button>
+                    {{#if lucidity}}
+                      <button type="button" class="echoes-step-btn is-xs" data-action="stepLucidity" data-delta="-1" aria-label="{{localize 'ECHOES.Common.decrease'}}">−</button>
+                      <strong class="echoes-npc-bar-count">{{lucidity.value}}/{{lucidity.max}}</strong>
+                      <button type="button" class="echoes-step-btn is-xs" data-action="stepLucidity" data-delta="1" aria-label="{{localize 'ECHOES.Common.increase'}}">+</button>
+                    {{else}}
+                      <span class="echoes-item-meta">{{localize "ECHOES.Lucidity.unconfigured"}}</span>
+                    {{/if}}
+                  </div>
+                {{/if}}
+              {{else if lucidity}}
+                <strong class="echoes-npc-bar-count">{{lucidity.value}}/{{lucidity.max}}</strong>
+              {{/if}}
+            </div>
+          </div>
+          {{#if showLuciditySegments}}
+            <div class="echoes-resource-segments" style="grid-template-columns: repeat({{lucidity.max}}, minmax(0, 1fr));" role="group" aria-label="{{localize 'ECHOES.Lucidity.label'}}">
+              {{#each luciditySegments as |seg|}}
+                <button
+                  type="button"
+                  class="echoes-res-seg is-lucidity {{#if seg.filled}}is-filled{{else}}is-empty{{/if}}"
+                  data-action="setLucidity"
+                  data-value="{{seg.index}}"
+                  aria-label="{{localize 'ECHOES.Lucidity.label'}} {{seg.index}}"
+                  {{#unless ../isGM}}disabled{{else}}{{#unless ../isEditable}}disabled{{/unless}}{{/unless}}
+                ></button>
+              {{/each}}
+            </div>
+          {{else if lucidity}}
+            <div class="echoes-hp-compact-bar">
+              <div class="echoes-hp-bar-track" aria-hidden="true">
+                <div class="echoes-hp-bar-fill is-lucidity" style="width: {{lucidityPct}}%;"></div>
+              </div>
+            </div>
+          {{/if}}
+        </section>
+      </div>
+
+      <!-- 4 Cards de Defesas & Limiares -->
+      <div class="echoes-npc-metrics-grid">
+        <label class="echoes-npc-metric-card">
+          <span class="echoes-npc-metric-label">{{localize "ECHOES.Npc.defPhysShort"}}</span>
+          <input type="number" name="system.defenses.physical" value="{{system.defenses.physical}}" min="0" step="1" class="echoes-npc-metric-input" {{#unless isEditable}}readonly{{/unless}} />
+        </label>
+
+        <label class="echoes-npc-metric-card">
+          <span class="echoes-npc-metric-label">{{localize "ECHOES.Npc.defMentShort"}}</span>
+          <input type="number" name="system.defenses.mental" value="{{system.defenses.mental}}" min="0" step="1" class="echoes-npc-metric-input" {{#unless isEditable}}readonly{{/unless}} />
+        </label>
+
+        <div class="echoes-npc-metric-card" title="{{localize 'ECHOES.V2.debilitatingTooltip'}}">
+          <label class="echoes-npc-metric-label" for="npc-phys-lr-{{actor.id}}">{{localize "ECHOES.Npc.lrPhysShort"}}</label>
+          <input id="npc-phys-lr-{{actor.id}}" type="number" name="system.thresholds.physical.lr" value="{{system.thresholds.physical.lr}}" min="0" step="1" class="echoes-npc-metric-input" data-testid="npc-phys-lr" {{#unless isEditable}}readonly{{/unless}} />
+          <span class="echoes-npc-deb-hint">{{localize "ECHOES.V2.debilitatingShort"}} <strong data-testid="npc-phys-debilitating">{{derived.debilitating.physical}}</strong></span>
+          {{#if lrPills.physical.length}}
+            <div class="echoes-npc-metric-pills">
+              {{#each lrPills.physical as |pill|}}
+                <span class="echoes-lr-pill is-compact {{#if pill.isImmune}}is-immune{{/if}}" style="--pill-color: {{pill.color}};" title="{{pill.tooltip}}">
+                  {{echoesLucide pill.icon size=11 color=pill.color}}
+                  <span>{{pill.compactDisplay}}</span>
+                </span>
+              {{/each}}
+            </div>
+          {{/if}}
+        </div>
+
+        <div class="echoes-npc-metric-card" title="{{localize 'ECHOES.V2.debilitatingTooltip'}}">
+          <label class="echoes-npc-metric-label" for="npc-ment-lr-{{actor.id}}">{{localize "ECHOES.Npc.lrMentShort"}}</label>
+          <input id="npc-ment-lr-{{actor.id}}" type="number" name="system.thresholds.mental.lr" value="{{system.thresholds.mental.lr}}" min="0" step="1" class="echoes-npc-metric-input" data-testid="npc-ment-lr" {{#unless isEditable}}readonly{{/unless}} />
+          <span class="echoes-npc-deb-hint">{{localize "ECHOES.V2.debilitatingShort"}} <strong data-testid="npc-ment-debilitating">{{derived.debilitating.mental}}</strong></span>
+          {{#if lrPills.mental.length}}
+            <div class="echoes-npc-metric-pills">
+              {{#each lrPills.mental as |pill|}}
+                <span class="echoes-lr-pill is-compact {{#if pill.isImmune}}is-immune{{/if}}" style="--pill-color: {{pill.color}};" title="{{pill.tooltip}}">
+                  {{echoesLucide pill.icon size=11 color=pill.color}}
+                  <span>{{pill.compactDisplay}}</span>
+                </span>
+              {{/each}}
+            </div>
+          {{/if}}
+        </div>
+      </div>
+
+      <!-- Painel Operacional (2x3) -->
+      <section class="echoes-npc-ops-container" data-testid="npc-ops-panel">
+        <div class="echoes-npc-ops-grid">
+          <button type="button" class="echoes-npc-op-btn {{#if system.combatResources.mainActionUsed}}is-used{{else}}is-ready{{/if}}" data-action="toggleResource" data-resource="mainActionUsed">
+            {{echoesLucide "zap" size=14}}
+            <span>{{localize "ECHOES.Header.mainAction"}}</span>
+          </button>
+          <button type="button" class="echoes-npc-op-btn {{#if system.combatResources.movementUsed}}is-used{{else}}is-ready{{/if}}" data-action="toggleResource" data-resource="movementUsed">
+            <i class="fa-solid fa-shoe-prints" aria-hidden="true"></i>
+            <span>{{localize "ECHOES.Header.movement"}}</span>
+          </button>
+          <button type="button" class="echoes-npc-op-btn {{#if system.combatResources.reactionUsed}}is-used{{else}}is-ready{{/if}}" data-action="toggleResource" data-resource="reactionUsed">
+            <i class="fa-solid fa-stopwatch" aria-hidden="true"></i>
+            <span>{{localize "ECHOES.Header.reaction"}}</span>
+          </button>
+
+          <button
+            type="button"
+            class="echoes-npc-op-btn is-guard {{#if unbreakableGuard}}is-unbreakable{{else if guardHigh}}is-high{{else}}is-open{{/if}}"
+            data-action="toggleGuard"
+            data-testid="guard-status-toggle"
+            aria-pressed="{{#if guardHigh}}true{{else}}false{{/if}}"
+            title="{{localize 'ECHOES.V31.guardTooltip'}}"
+            {{#unless isEditable}}disabled{{/unless}}
+          >
+            {{#if unbreakableGuard}}
+              {{echoesElementIcon "guardUnbreakable" size=14}}
+              <span>{{localize "ECHOES.Health.unbreakableGuard"}}</span>
+            {{else if guardHigh}}
+              {{echoesElementIcon "guardHigh" size=14}}
+              <span>{{localize "ECHOES.V1.guardHighLabel"}}</span>
+            {{else}}
+              {{echoesElementIcon "guardOpen" size=14}}
+              <span>{{localize "ECHOES.V1.guardOpenLabel"}}</span>
+            {{/if}}
+          </button>
+
+          <button
+            type="button"
+            class="echoes-npc-op-btn is-downed {{#if actorStatus.isIncapacitated}}is-active-danger{{/if}}"
+            data-action="toggleDowned"
+            data-testid="actor-status-btn"
+            {{#unless isEditable}}disabled{{/unless}}
+          >
+            {{echoesElementIcon "vitality" size=14}}
+            <span>{{localize "ECHOES.Npc.incapacitated"}}</span>
+          </button>
+
+          <button
+            type="button"
+            class="echoes-npc-op-btn is-ds {{#if actorStatus.isIncapacitated}}is-active-danger{{/if}}"
+            data-action="openDeathSave"
+            data-testid="open-death-save"
+          >
+            {{echoesLucide "skull" size=14}}
+            {{#if actorStatus.isIncapacitated}}
+              <span>{{system.deathSaves.successes}}/3 · {{system.deathSaves.failures}}/3</span>
+            {{else}}
+              <span>{{localize "ECHOES.Header.deathSave"}}</span>
+            {{/if}}
+          </button>
+        </div>
+      </section>
+
+      <!-- Sequelas Compactas (logo abaixo do Painel Operacional) -->
+      <section class="echoes-npc-sequelas-bar" data-testid="sequelas-section">
+        <div class="echoes-npc-sec-head">
+          <span class="echoes-npc-micro-heading">{{localize "ECHOES.V1.sequelasTitle"}}</span>
+          {{#if isEditable}}
+            <button type="button" class="echoes-npc-plus-btn" data-action="addSequela" data-testid="add-sequela-btn" title="{{localize 'ECHOES.V1.addSequelaBtn'}}">
+              <i class="fa-solid fa-plus" aria-hidden="true"></i>
+            </button>
+          {{/if}}
+        </div>
+
+        {{#if sequelaList.length}}
+          <div class="echoes-npc-seq-chips" data-testid="sequelas-list">
+            {{#each sequelaList as |seq|}}
+              <button
+                type="button"
+                class="echoes-npc-seq-chip is-{{seq.kind}} {{#if seq.selected}}is-selected{{/if}}"
+                data-action="selectSequela"
+                data-sequela-id="{{seq.id}}"
+                data-testid="sequela-chip-{{seq.id}}"
+                title="{{seq.kindLabel}}{{#if seq.zone}} · {{seq.zone}}{{/if}}"
+              >
+                {{#if (echoesEq seq.kind "physical")}}
+                  {{echoesElementIcon "sequelaPhysical" size=12}}
+                {{else}}
+                  {{echoesElementIcon "sequelaMental" size=12}}
+                {{/if}}
+                <span>{{#if seq.description}}{{seq.description}}{{else}}{{seq.kindLabel}}{{/if}} · {{seq.penaltyMax}}</span>
+              </button>
+            {{/each}}
+          </div>
+        {{else}}
+          <span class="echoes-npc-empty-inline">{{localize "ECHOES.V1.noSequelas"}}</span>
+        {{/if}}
+
+        {{#if selectedSequela}}
+          <div class="echoes-npc-seq-detail" data-testid="sequela-row-{{selectedSequela.id}}">
+            <div class="echoes-form-grid echoes-cols-3">
+              <label class="echoes-field">
+                <span>{{localize "ECHOES.V31.affinityScope"}}</span>
+                <select data-sequela-id="{{selectedSequela.id}}" data-sequela-field="kind" {{#unless isEditable}}disabled{{/unless}}>
+                  {{#each sequelaKindOptions as |opt|}}
+                    <option value="{{opt.value}}" {{#if (echoesEq opt.value ../selectedSequela.kind)}}selected{{/if}}>{{opt.label}}</option>
+                  {{/each}}
+                </select>
+              </label>
+              <label class="echoes-field">
+                <span>{{localize "ECHOES.V1.sequelaAttrLabel"}}</span>
+                <select data-sequela-id="{{selectedSequela.id}}" data-sequela-field="affectedAttribute" {{#unless isEditable}}disabled{{/unless}}>
+                  {{#each sequelaAffectedAttributeOptions as |opt|}}
+                    <option value="{{opt.value}}" {{#if (echoesEq opt.value ../selectedSequela.affectedAttribute)}}selected{{/if}}>{{opt.label}}</option>
+                  {{/each}}
+                </select>
+              </label>
+              <label class="echoes-field">
+                <span>{{localize "ECHOES.Common.description"}}</span>
+                <input type="text" value="{{selectedSequela.description}}" data-sequela-id="{{selectedSequela.id}}" data-sequela-field="description" placeholder="{{localize 'ECHOES.V1.sequelaPlaceholder'}}" {{#unless isEditable}}readonly{{/unless}} />
+              </label>
+            </div>
+            {{#if isEditable}}
+              <div class="echoes-npc-seq-detail-actions">
+                <button type="button" class="echoes-btn echoes-btn-ghost echoes-btn-xs" data-action="recoverSequela" data-sequela-id="{{selectedSequela.id}}"><i class="fa-solid fa-bandage" aria-hidden="true"></i><span>{{localize "ECHOES.V1.recoverSequelaTooltip"}}</span></button>
+                <button type="button" class="echoes-btn echoes-btn-xs echoes-icon-danger" data-action="deleteSequela" data-sequela-id="{{selectedSequela.id}}"><i class="fa-solid fa-trash" aria-hidden="true"></i><span>{{localize "ECHOES.Common.delete"}}</span></button>
+              </div>
+            {{/if}}
+          </div>
+        {{/if}}
+      </section>
+
+      {{#if needsHpMigration}}
+        <div class="echoes-migration-pending-banner" data-testid="hp-migration-pending-banner">
+          <div>
+            <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+            <strong>{{localize "ECHOES.V1.migrationPendingTitle"}}</strong>
+            <span>{{localize "ECHOES.V1.migrationPendingHint"}}</span>
+          </div>
+          {{#if isGM}}
+            <button type="button" class="echoes-btn echoes-btn-primary echoes-btn-xs" data-action="openMigrationWizard" data-testid="open-hp-migration-wizard">
+              <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
+              <span>{{localize "ECHOES.V1.openMigrationWizardBtn"}}</span>
+            </button>
+          {{/if}}
+        </div>
+      {{/if}}
+
+      {{#if pendingCriticalInjuries.length}}
+        <div class="echoes-critical-pending-bar" data-testid="critical-injuries-bar">
+          <span class="echoes-label-caps">
+            <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+            {{localize "ECHOES.PhaseD.pendingPermanentInjuries"}} ({{pendingCriticalInjuries.length}}):
+          </span>
+          <div class="echoes-critical-pending-list">
+            {{#each pendingCriticalInjuries as |inj|}}
+              <span class="echoes-critical-pending-chip">
+                <span>{{inj.source}} ({{inj.damage}})</span>
+                {{#if ../isGM}}
+                  <button type="button" class="echoes-btn echoes-btn-primary echoes-btn-xs" data-action="resolveCriticalInjury" data-injury-id="{{inj.id}}">
+                    {{localize "ECHOES.PhaseD.resolveBtn"}}
+                  </button>
+                {{/if}}
+              </span>
+            {{/each}}
+          </div>
+        </div>
+      {{/if}}
+    {{/unless}}
   </header>
 
   {{#unless isLimited}}
-  <section class="echoes-card echoes-npc-stats-grid">
-    <div class="echoes-field">
-      <span>{{localize "ECHOES.Header.initiative"}}</span>
-      <div class="echoes-npc-init-input-row">
-        <input type="number" name="system.initiativeBonus" value="{{system.initiativeBonus}}" step="1" />
+    <!-- Navegação das 5 Abas (alinhada ao PC) -->
+    <nav class="echoes-tabs is-v31 echoes-npc-tabs" role="tablist" data-testid="npc-tabs">
+      {{#each npcTabs as |tab|}}
         <button
           type="button"
-          class="echoes-icon-btn echoes-roll-btn"
-          data-action="rollInitiative"
-          title="{{localize 'ECHOES.Header.rollInitiativeTooltip'}}"
-        >
-          <i class="fa-solid fa-dice" aria-hidden="true"></i>
-        </button>
-      </div>
-    </div>
-    <label class="echoes-field">
-      <span>{{localize "ECHOES.Header.physicalDefense"}}</span>
-      <input type="number" name="system.defenses.physical" value="{{system.defenses.physical}}" min="0" step="1" />
-    </label>
-    <label class="echoes-field">
-      <span>{{localize "ECHOES.Header.mentalDefense"}}</span>
-      <input type="number" name="system.defenses.mental" value="{{system.defenses.mental}}" min="0" step="1" />
-    </label>
+          role="tab"
+          class="echoes-tab-btn {{#if tab.active}}active{{/if}}"
+          data-action="switchNpcTab"
+          data-tab="{{tab.id}}"
+          data-testid="npc-tab-{{tab.id}}"
+          aria-selected="{{#if tab.active}}true{{else}}false{{/if}}"
+        >{{tab.label}}</button>
+      {{/each}}
+    </nav>
 
-    <div class="echoes-npc-resources">
-      <button
-        type="button"
-        class="echoes-resource-toggle {{#if system.combatResources.mainActionUsed}}is-used{{/if}}"
-        data-action="toggleResource"
-        data-resource="mainActionUsed"
-      >
-        <span class="echoes-dot"></span><span>{{localize "ECHOES.Header.mainAction"}}</span>
-      </button>
-      <button
-        type="button"
-        class="echoes-resource-toggle {{#if system.combatResources.movementUsed}}is-used{{/if}}"
-        data-action="toggleResource"
-        data-resource="movementUsed"
-      >
-        <span class="echoes-dot"></span><span>{{localize "ECHOES.Header.movement"}}</span>
-      </button>
-      <button
-        type="button"
-        class="echoes-resource-toggle {{#if system.combatResources.reactionUsed}}is-used{{/if}}"
-        data-action="toggleResource"
-        data-resource="reactionUsed"
-      >
-        <span class="echoes-dot"></span><span>{{localize "ECHOES.Header.reaction"}}</span>
-      </button>
-    </div>
-  </section>
-
-  <section class="echoes-card">
-    <div class="echoes-subsection-head">
-      <h2 class="echoes-section-title">{{localize "ECHOES.V2.lrSectionTitle"}}</h2>
-      <label class="echoes-checkbox-inline echoes-npc-resilience-toggle" title="{{localize 'ECHOES.V2.supernaturalResilienceTooltip'}}">
-        <input
-          type="checkbox"
-          name="system.npc.supernaturalResilience"
-          {{checked system.npc.supernaturalResilience}}
-          data-testid="npc-supernatural-resilience"
-        />
-        <span>{{localize "ECHOES.V2.supernaturalResilienceLabel"}}</span>
-      </label>
-    </div>
-    <div class="echoes-npc-thresholds">
-      <div class="echoes-threshold-group">
-        <label class="echoes-field">
-          <span>{{localize "ECHOES.V2.physicalLrLabel"}}</span>
-          <input type="number" name="system.thresholds.physical.lr" value="{{system.thresholds.physical.lr}}" min="0" step="1" data-testid="npc-phys-lr" />
-        </label>
-        <div class="echoes-npc-debilitating-box" title="{{localize 'ECHOES.V2.debilitatingTooltip'}}">
-          <strong data-testid="npc-phys-debilitating">{{derived.debilitating.physical}}</strong>
-        </div>
-      </div>
-
-      <div class="echoes-threshold-group">
-        <label class="echoes-field">
-          <span>{{localize "ECHOES.V2.mentalLrLabel"}}</span>
-          <input type="number" name="system.thresholds.mental.lr" value="{{system.thresholds.mental.lr}}" min="0" step="1" data-testid="npc-ment-lr" />
-        </label>
-        <div class="echoes-npc-debilitating-box" title="{{localize 'ECHOES.V2.debilitatingTooltip'}}">
-          <strong data-testid="npc-ment-debilitating">{{derived.debilitating.mental}}</strong>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="echoes-card">
-    {{> "systems/echoes/templates/actor/parts/consequences.hbs"}}
-  </section>
-
-  <section class="echoes-card" data-testid="permanent-scars-section">
-    <label class="echoes-field">
-      <span>{{localize "ECHOES.V1.permanentScarsTitle"}}</span>
-      <textarea
-        name="system.permanentScars"
-        rows="2"
-        data-testid="permanent-scars-textarea"
-        placeholder="{{localize 'ECHOES.V1.permanentScarsPlaceholder'}}"
-        {{#unless isEditable}}readonly{{/unless}}
-      >{{system.permanentScars}}</textarea>
-    </label>
-  </section>
-
-  <section class="echoes-card">
-    <div class="echoes-subsection-head">
-      <h2 class="echoes-section-title">{{localize "ECHOES.Npc.attacks"}} ({{attacks.length}})</h2>
-      <button type="button" class="echoes-btn echoes-btn-secondary echoes-btn-compact" data-action="createItem" data-type="weapon">
-        <i class="fa-solid fa-plus" aria-hidden="true"></i>
-        <span>{{localize "ECHOES.Npc.addAttack"}}</span>
-      </button>
-    </div>
-    {{#if attacks.length}}
-      <ul class="echoes-item-list">
-        {{#each attacks as |atk|}}
-          <li class="echoes-item-row draggable" draggable="true" data-item-id="{{atk.id}}">
-            <div class="echoes-item-main">
-              <div class="echoes-npc-attack-head">
-                <strong>{{atk.name}}</strong>
-                {{#if atk.system.attackBonus}}
-                  <span class="echoes-badge">{{echoesSigned atk.system.attackBonus}}</span>
-                {{/if}}
-                <span class="echoes-badge">{{localize "ECHOES.V2.lethalityShort"}} {{atk.system.lethality}}</span>
-              </div>
-              <span class="echoes-item-meta">
-                {{atk.system.damageFormula}}{{#if atk.system.flatDamageBonus}} {{echoesSigned atk.system.flatDamageBonus}}{{/if}}
-                · {{localize (concat "ECHOES.Ranges." atk.system.range)}}
-                · {{localize (concat "ECHOES.DamageTypes." atk.system.damageType)}}
-              </span>
-            </div>
-            <div class="echoes-row-actions">
-              <button
-                type="button"
-                class="echoes-btn echoes-btn-primary echoes-btn-compact"
-                data-action="attackWeapon"
-                data-item-id="{{atk.id}}"
-                title="{{localize 'ECHOES.Combat.clickToAttack'}}"
-              >
-                <i class="fa-solid fa-crosshairs" aria-hidden="true"></i>
-                <span>{{localize "ECHOES.Inventory.attack"}}</span>
+    <!-- ABA 1: PRINCIPAL -->
+    {{#if (echoesEq activeTab "main")}}
+      <div class="echoes-npc-tab-panel" data-testid="npc-panel-main">
+        <!-- Ataques -->
+        <section class="echoes-npc-section">
+          <div class="echoes-npc-sec-head">
+            <h2 class="echoes-npc-sec-title">
+              {{echoesLucide "swords" size=15}}
+              <span>{{localize "ECHOES.Npc.attacks"}}</span>
+            </h2>
+            {{#if isEditable}}
+              <button type="button" class="echoes-npc-plus-btn" data-action="createItem" data-type="weapon" title="{{localize 'ECHOES.Npc.addAttack'}}">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i>
               </button>
-              <button
-                type="button"
-                class="echoes-icon-btn echoes-roll-btn"
-                data-action="rollDamage"
-                data-item-id="{{atk.id}}"
-                title="{{localize 'ECHOES.Combat.rollDamage'}}"
-              >
-                <i class="fa-solid fa-burst" aria-hidden="true"></i>
-              </button>
-              <span class="echoes-action-divider" aria-hidden="true"></span>
-              <button type="button" class="echoes-icon-btn" data-action="duplicateItem" data-item-id="{{atk.id}}" title="{{localize 'ECHOES.Common.duplicate'}}">
-                <i class="fa-solid fa-copy" aria-hidden="true"></i>
-              </button>
-              <button type="button" class="echoes-icon-btn" data-action="editItem" data-item-id="{{atk.id}}" title="{{localize 'ECHOES.Common.edit'}}">
-                <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
-              </button>
-              <button type="button" class="echoes-icon-btn echoes-icon-danger" data-action="deleteItem" data-item-id="{{atk.id}}" title="{{localize 'ECHOES.Common.delete'}}">
-                <i class="fa-solid fa-trash" aria-hidden="true"></i>
-              </button>
-            </div>
-          </li>
-        {{/each}}
-      </ul>
-    {{else}}
-      <p class="echoes-empty-state">{{localize "ECHOES.Npc.noAttacks"}}</p>
-    {{/if}}
-  </section>
-
-  <section class="echoes-card">
-    <div class="echoes-subsection-head">
-      <h2 class="echoes-section-title">{{localize "ECHOES.Npc.bonusChecks"}}</h2>
-      <button type="button" class="echoes-btn echoes-btn-secondary echoes-btn-compact" data-action="addBonusCheck">
-        <i class="fa-solid fa-plus" aria-hidden="true"></i>
-        <span>{{localize "ECHOES.Npc.addBonusCheck"}}</span>
-      </button>
-    </div>
-    {{#if system.bonusChecks.length}}
-      <div class="echoes-bonus-checks-list">
-        {{#each system.bonusChecks as |check idx|}}
-          <div class="echoes-bonus-check-row">
-            <input type="hidden" name="system.bonusChecks.{{idx}}.id" value="{{check.id}}" />
-            <input type="text" name="system.bonusChecks.{{idx}}.label" value="{{check.label}}" placeholder="{{localize 'ECHOES.Npc.checkLabelPlaceholder'}}" />
-            <input type="number" name="system.bonusChecks.{{idx}}.bonus" value="{{check.bonus}}" step="1" class="echoes-num-input" />
-            <button
-              type="button"
-              class="echoes-icon-btn echoes-roll-btn"
-              data-action="rollBonusCheck"
-              data-index="{{idx}}"
-              title="{{localize 'ECHOES.Rolls.clickToRollNpcCheck'}}"
-            >
-              <i class="fa-solid fa-dice" aria-hidden="true"></i>
-            </button>
-            <button type="button" class="echoes-icon-btn echoes-icon-danger" data-action="removeBonusCheck" data-index="{{idx}}" title="{{localize 'ECHOES.Common.delete'}}">
-              <i class="fa-solid fa-trash" aria-hidden="true"></i>
-            </button>
+            {{/if}}
           </div>
-        {{/each}}
+
+          {{#if hasAnyAttacks}}
+            <ul class="echoes-npc-card-list">
+              {{#each attacks as |atk|}}
+                <li class="echoes-npc-atk-card draggable" draggable="true" data-item-id="{{atk.id}}">
+                  <div class="echoes-npc-atk-main">
+                    <div class="echoes-npc-atk-info">
+                      <strong class="echoes-npc-atk-name">{{atk.name}}</strong>
+                      <div class="echoes-npc-atk-stats">
+                        <span>{{atk.damageText}}</span>
+                        <span class="echoes-npc-let-label">{{localize "ECHOES.V2.lethalityShort"}} {{atk.lethality}}</span>
+                        {{#each atk.damageTagBadges as |tag|}}
+                          <span class="echoes-npc-dmg-inline" style="--dmg-color: {{tag.color}};" title="{{tag.label}} ({{tag.code}})">
+                            {{echoesDamageIcon tag.code size=12 color=tag.color}}
+                            <span>{{tag.label}}</span>
+                          </span>
+                        {{/each}}
+                        <span class="echoes-npc-atk-sub">· {{atk.rangeLabel}}</span>
+                      </div>
+                    </div>
+
+                    <div class="echoes-npc-atk-right">
+                      <strong class="echoes-npc-atk-bonus">{{atk.attackSigned}}</strong>
+                      {{#if atk.ammoDisplay.usesAmmo}}
+                        {{#if atk.ammoDisplay.canAttack}}
+                          <button type="button" class="echoes-npc-attack-btn" data-action="attackWeapon" data-item-id="{{atk.id}}" title="{{atk.ammoDisplay.attackTooltip}}">
+                            {{atk.ammoDisplay.attackLabel}}
+                          </button>
+                        {{else}}
+                          <button type="button" class="echoes-npc-attack-btn" data-action="attackWeapon" data-item-id="{{atk.id}}" title="{{atk.ammoDisplay.attackTooltip}}" disabled>
+                            {{atk.ammoDisplay.attackLabel}}
+                          </button>
+                        {{/if}}
+                        {{#if atk.ammoDisplay.canReload}}
+                          <button type="button" class="echoes-icon-btn is-sm echoes-ammo-reload-btn" data-action="reloadWeapon" data-item-id="{{atk.id}}" title="{{atk.ammoDisplay.reloadTooltip}}">
+                            {{echoesElementIcon "reload" size=12}}
+                          </button>
+                        {{/if}}
+                      {{else}}
+                        <button type="button" class="echoes-npc-attack-btn" data-action="attackWeapon" data-item-id="{{atk.id}}" title="{{localize 'ECHOES.Combat.clickToAttack'}}">
+                          {{localize "ECHOES.Inventory.attack"}}
+                        </button>
+                      {{/if}}
+                      {{#if ../isEditable}}
+                        <div class="echoes-npc-row-tools">
+                          <button type="button" class="echoes-icon-btn is-sm" data-action="rollDamage" data-item-id="{{atk.id}}" title="{{localize 'ECHOES.Combat.rollDamage'}}"><i class="fa-solid fa-burst" aria-hidden="true"></i></button>
+                          <button type="button" class="echoes-icon-btn is-sm" data-action="editItem" data-item-id="{{atk.id}}" title="{{localize 'ECHOES.Common.edit'}}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>
+                          <button type="button" class="echoes-icon-btn is-sm echoes-icon-danger" data-action="deleteItem" data-item-id="{{atk.id}}" title="{{localize 'ECHOES.Common.delete'}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+                        </div>
+                      {{/if}}
+                    </div>
+                  </div>
+
+                  {{#if atk.ammoDisplay.usesAmmo}}
+                    <div class="echoes-weapon-ammo-bar" data-testid="npc-weapon-ammo-bar-{{atk.id}}">
+                      <div class="echoes-weapon-ammo-segments" style="grid-template-columns: repeat({{atk.ammoDisplay.max}}, minmax(0, 1fr));">
+                        {{#each atk.ammoDisplay.slots as |slot|}}
+                          <span class="echoes-weapon-ammo-seg {{#if slot.filled}}is-filled{{else}}is-empty{{/if}}"></span>
+                        {{/each}}
+                      </div>
+                      <span class="echoes-weapon-ammo-count {{#if atk.ammoDisplay.isEmpty}}is-empty{{/if}}">{{atk.ammoDisplay.current}}/{{atk.ammoDisplay.max}}</span>
+                    </div>
+                  {{/if}}
+                </li>
+              {{/each}}
+
+              {{#each supernaturalProjections as |proj|}}
+                <li class="echoes-npc-atk-card is-supernatural">
+                  <div class="echoes-npc-atk-main">
+                    <div class="echoes-npc-atk-info">
+                      <strong class="echoes-npc-atk-name">{{proj.name}}</strong>
+                      <div class="echoes-npc-atk-stats">
+                        <span>{{proj.damageFormula}}</span>
+                        <span class="echoes-npc-let-label">{{localize "ECHOES.V2.lethalityShort"}} {{proj.lethality}}</span>
+                        {{#each proj.damageTagBadges as |tag|}}
+                          <span class="echoes-npc-dmg-inline" style="--dmg-color: {{tag.color}};" title="{{tag.label}} ({{tag.code}})">
+                            {{echoesDamageIcon tag.code size=12 color=tag.color}}
+                            <span>{{tag.label}}</span>
+                          </span>
+                        {{/each}}
+                        <span class="echoes-npc-atk-sub">· {{proj.rangeLabel}}</span>
+                      </div>
+                    </div>
+                    <div class="echoes-npc-atk-right">
+                      <strong class="echoes-npc-atk-bonus">{{proj.attackSigned}}</strong>
+                      <button type="button" class="echoes-npc-attack-btn" data-action="attackSupernaturalProjection" data-manifestation-id="{{proj.manifestationId}}" data-effect-id="{{proj.effectId}}">
+                        {{localize "ECHOES.Inventory.attack"}}
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              {{/each}}
+            </ul>
+          {{else}}
+            <p class="echoes-empty-state">{{localize "ECHOES.Npc.noAttacks"}}</p>
+          {{/if}}
+        </section>
+
+        <!-- Capacidades especiais -->
+        <section class="echoes-npc-section">
+          <div class="echoes-npc-sec-head">
+            <h2 class="echoes-npc-sec-title">
+              {{echoesLucide "zap" size=15}}
+              <span>{{localize "ECHOES.Npc.specialCapacities"}}</span>
+            </h2>
+            {{#if isEditable}}
+              <button type="button" class="echoes-npc-plus-btn" data-action="addSpecialCapacity" title="{{localize 'ECHOES.Npc.addSpecialCapacity'}}">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i>
+              </button>
+            {{/if}}
+          </div>
+
+          {{#if specialCapacities.length}}
+            <ul class="echoes-npc-card-list">
+              {{#each specialCapacities as |cap|}}
+                <li class="echoes-npc-cap-card">
+                  <div class="echoes-npc-cap-head">
+                    <strong>{{cap.name}}</strong>
+                    <div class="echoes-npc-cap-right">
+                      <span class="echoes-npc-cap-act is-{{cap.activation}}">{{cap.activationLabel}}</span>
+                      {{#if ../isEditable}}
+                        <button type="button" class="echoes-icon-btn is-xs" data-action="editSpecialCapacity" data-capacity-id="{{cap.id}}" title="{{localize 'ECHOES.Common.edit'}}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>
+                        <button type="button" class="echoes-icon-btn is-xs echoes-icon-danger" data-action="deleteSpecialCapacity" data-capacity-id="{{cap.id}}" title="{{localize 'ECHOES.Common.delete'}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+                      {{/if}}
+                    </div>
+                  </div>
+                  {{#if cap.description}}
+                    <p class="echoes-npc-cap-desc">{{cap.description}}</p>
+                  {{/if}}
+                </li>
+              {{/each}}
+            </ul>
+          {{else}}
+            <p class="echoes-empty-state">{{localize "ECHOES.Npc.noSpecialCapacities"}}</p>
+          {{/if}}
+        </section>
+
+        <!-- Traços -->
+        <section class="echoes-npc-section">
+          <div class="echoes-npc-sec-head">
+            <h2 class="echoes-npc-sec-title">
+              {{echoesLucide "shield" size=15}}
+              <span>{{localize "ECHOES.Npc.traits"}}</span>
+            </h2>
+            {{#if isEditable}}
+              <button type="button" class="echoes-npc-plus-btn" data-action="addTrait" title="{{localize 'ECHOES.Npc.addTrait'}}">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i>
+              </button>
+            {{/if}}
+          </div>
+
+          {{#if traits.length}}
+            <ul class="echoes-npc-traits-list">
+              {{#each traits as |tr|}}
+                <li class="echoes-npc-trait-row" {{#if tr.description}}title="{{tr.description}}"{{/if}}>
+                  <span class="echoes-npc-trait-left">
+                    {{echoesLucide tr.icon size=14}}
+                    <span>{{tr.name}}</span>
+                  </span>
+                  <span class="echoes-npc-trait-right">
+                    <span class="echoes-npc-trait-kind">{{tr.kindLabel}}</span>
+                    {{#if ../isEditable}}
+                      <button type="button" class="echoes-icon-btn is-xs" data-action="editTrait" data-trait-id="{{tr.id}}" title="{{localize 'ECHOES.Common.edit'}}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>
+                      <button type="button" class="echoes-icon-btn is-xs echoes-icon-danger" data-action="deleteTrait" data-trait-id="{{tr.id}}" title="{{localize 'ECHOES.Common.delete'}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+                    {{/if}}
+                  </span>
+                </li>
+              {{/each}}
+            </ul>
+          {{else}}
+            <p class="echoes-empty-state">{{localize "ECHOES.Npc.noTraits"}}</p>
+          {{/if}}
+        </section>
+
+        <!-- Teste Geral (editável) & Testes Notáveis (com edição inline) -->
+        <section class="echoes-npc-generic-footer">
+          <div class="echoes-npc-sec-head">
+            <h2 class="echoes-npc-sec-title">{{localize "ECHOES.Npc.bonusChecks"}}</h2>
+            {{#if isEditable}}
+              <button type="button" class="echoes-npc-plus-btn" data-action="addBonusCheck" title="{{localize 'ECHOES.Npc.addBonusCheck'}}">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i>
+              </button>
+            {{/if}}
+          </div>
+
+          <div class="echoes-npc-generic-bar">
+            <div class="echoes-npc-generic-info">
+              <strong class="echoes-npc-generic-title">{{localize "ECHOES.Npc.genericChecks"}}</strong>
+              <span class="echoes-item-meta">{{localize "ECHOES.Npc.genericCheckHint"}}</span>
+            </div>
+            <div class="echoes-npc-generic-controls">
+              {{#if isEditable}}
+                <input
+                  type="number"
+                  name="system.npc.genericCheckBonus"
+                  value="{{system.npc.genericCheckBonus}}"
+                  step="1"
+                  class="echoes-npc-generic-input"
+                  aria-label="{{localize 'ECHOES.Npc.genericChecks'}}"
+                />
+              {{else}}
+                <span class="echoes-npc-generic-pill">{{genericCheckSigned}}</span>
+              {{/if}}
+              <button
+                type="button"
+                class="echoes-npc-2d10-btn"
+                data-action="rollGenericCheck"
+                title="{{localize 'ECHOES.Npc.rollGenericCheck'}}"
+              >2d10 {{genericCheckSigned}}</button>
+            </div>
+          </div>
+
+          {{#if bonusChecksList.length}}
+            <div class="echoes-bonus-checks-list">
+              {{#each bonusChecksList as |check|}}
+                <div class="echoes-bonus-check-row {{#if check.isEditing}}is-editing{{/if}}">
+                  <input type="hidden" name="system.bonusChecks.{{check.index}}.id" value="{{check.id}}" />
+                  {{#if check.isEditing}}
+                    <input type="text" data-bonus-check-edit="label" value="{{check.label}}" placeholder="{{localize 'ECHOES.Npc.checkLabelPlaceholder'}}" />
+                    <input type="number" data-bonus-check-edit="bonus" value="{{check.bonus}}" step="1" class="echoes-num-input" />
+                    <button type="button" class="echoes-icon-btn is-sm is-good" data-action="saveBonusCheck" data-index="{{check.index}}" title="{{localize 'ECHOES.Common.save'}}">
+                      <i class="fa-solid fa-check" aria-hidden="true"></i>
+                    </button>
+                    <button type="button" class="echoes-icon-btn is-sm" data-action="cancelBonusCheck" title="{{localize 'ECHOES.Common.cancel'}}">
+                      <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                    </button>
+                  {{else}}
+                    <input type="hidden" name="system.bonusChecks.{{check.index}}.label" value="{{check.label}}" />
+                    <input type="hidden" name="system.bonusChecks.{{check.index}}.bonus" value="{{check.bonus}}" />
+                    <span class="echoes-bonus-check-label">{{check.label}}</span>
+                    <div class="echoes-row-actions">
+                      <button type="button" class="echoes-npc-2d10-btn" data-action="rollBonusCheck" data-index="{{check.index}}" title="{{localize 'ECHOES.Rolls.clickToRollNpcCheck'}}">
+                        {{check.signedBonus}} <i class="fa-solid fa-dice" aria-hidden="true"></i>
+                      </button>
+                      {{#if ../isEditable}}
+                        <button type="button" class="echoes-icon-btn is-sm" data-action="editBonusCheck" data-index="{{check.index}}" title="{{localize 'ECHOES.Common.edit'}}">
+                          <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+                        </button>
+                        <button type="button" class="echoes-icon-btn is-sm echoes-icon-danger" data-action="removeBonusCheck" data-index="{{check.index}}" title="{{localize 'ECHOES.Common.delete'}}">
+                          <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                        </button>
+                      {{/if}}
+                    </div>
+                  {{/if}}
+                </div>
+              {{/each}}
+            </div>
+          {{/if}}
+        </section>
       </div>
-    {{else}}
-      <p class="echoes-empty-state">{{localize "ECHOES.Npc.noBonusChecks"}}</p>
     {{/if}}
-  </section>
 
-  <section class="echoes-card">
-    <div class="echoes-subsection-head">
-      <h2 class="echoes-section-title">{{localize "ECHOES.Npc.specialAbilities"}}</h2>
-      <button type="button" class="echoes-btn echoes-btn-secondary echoes-btn-compact" data-action="createItem" data-type="gift">
-        <i class="fa-solid fa-plus" aria-hidden="true"></i>
-        <span>{{localize "ECHOES.Gifts.addGift"}}</span>
-      </button>
-    </div>
-    <label class="echoes-field">
-      <textarea name="system.specialAbilities" rows="3" placeholder="{{localize 'ECHOES.Npc.specialAbilitiesPlaceholder'}}">{{system.specialAbilities}}</textarea>
-    </label>
-    {{#if gifts.length}}
-      <ul class="echoes-item-list">
-        {{#each gifts as |gift|}}
-          <li class="echoes-item-row">
-            <div class="echoes-item-main">
-              <strong>{{gift.name}}</strong>
-              <span class="echoes-item-meta">{{localize "ECHOES.Gifts.degree"}} {{gift.system.degree}}</span>
-            </div>
+    <!-- ABA 2: DONS (com Biblioteca de Manifestações) -->
+    {{#if (echoesEq activeTab "gifts")}}
+      <div class="echoes-npc-tab-panel" data-testid="npc-panel-gifts">
+        <div class="echoes-protections-toolbar">
+          <h2 class="echoes-section-title">{{localize "ECHOES.Tabs.gifts"}} ({{giftCards.length}})</h2>
+          {{#if isEditable}}
             <div class="echoes-row-actions">
-              <button type="button" class="echoes-icon-btn" data-action="editItem" data-item-id="{{gift.id}}" title="{{localize 'ECHOES.Common.edit'}}">
-                <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+              <button type="button" class="echoes-btn echoes-btn-secondary echoes-btn-xs" data-action="openManifestationLibrary" data-testid="npc-open-man-library" title="{{localize 'ECHOES.Npc.openManifestationLibrary'}}">
+                <i class="fa-solid fa-book-open" aria-hidden="true"></i>
+                <span>{{localize "ECHOES.Npc.libraryShort"}}</span>
               </button>
-              <button type="button" class="echoes-icon-btn echoes-icon-danger" data-action="deleteItem" data-item-id="{{gift.id}}" title="{{localize 'ECHOES.Common.delete'}}">
-                <i class="fa-solid fa-trash" aria-hidden="true"></i>
+              <button type="button" class="echoes-btn echoes-btn-secondary echoes-btn-xs" data-action="createManifestation">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                <span>{{localize "ECHOES.Gifts.addManifestation"}}</span>
+              </button>
+              <button type="button" class="echoes-btn echoes-btn-primary echoes-btn-xs" data-action="createItem" data-type="gift">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                <span>{{localize "ECHOES.Gifts.addGift"}}</span>
               </button>
             </div>
-          </li>
-        {{/each}}
-      </ul>
-    {{/if}}
-  </section>
-  {{/unless}}
+          {{/if}}
+        </div>
 
-  <section class="echoes-card echoes-npc-notes-card">
-    <div class="echoes-subsection-head">
-      <h2 class="echoes-section-title">{{localize "ECHOES.Npc.notesTitle"}}</h2>
-      <span class="echoes-panel-code">INTEL</span>
-    </div>
-    <div class="echoes-npc-notes-stack">
-      <label class="echoes-field">
-        <span>{{localize "ECHOES.Npc.publicDescription"}}</span>
-        <textarea name="system.npc.description" rows="2">{{system.npc.description}}</textarea>
-      </label>
-      {{#if isGM}}
-        <label class="echoes-field">
-          <span>{{localize "ECHOES.Npc.gmNotes"}}</span>
-          <textarea name="system.npc.gmNotes" rows="3">{{system.npc.gmNotes}}</textarea>
-        </label>
-      {{/if}}
-    </div>
-  </section>
+        {{#if giftCards.length}}
+          <div class="echoes-npc-card-list">
+            {{#each giftCards as |gift|}}
+              <article class="echoes-npc-gift-card {{#unless gift.active}}is-inactive{{/unless}}" data-gift-id="{{gift.id}}">
+                <header class="echoes-npc-gift-head">
+                  <button type="button" class="echoes-npc-gift-toggle" data-action="toggleGiftExpand" data-gift-id="{{gift.id}}">
+                    <i class="fa-solid {{#if gift.expanded}}fa-chevron-down{{else}}fa-chevron-right{{/if}}" aria-hidden="true"></i>
+                    <strong>{{gift.name}}</strong>
+                    <span class="echoes-badge">{{gift.originLabel}}</span>
+                    <span class="echoes-badge">{{localize "ECHOES.Gifts.degree"}} {{gift.degree}}</span>
+                    <span class="echoes-badge">{{gift.pm.spent}}/{{gift.pm.max}} PM</span>
+                  </button>
+                  <div class="echoes-row-actions">
+                    {{#if ../isEditable}}
+                      <button type="button" class="echoes-icon-btn is-sm {{#if gift.active}}is-active{{/if}}" data-action="toggleItemActive" data-item-id="{{gift.id}}" title="{{localize 'ECHOES.Common.toggle'}}"><i class="fa-solid fa-power-off" aria-hidden="true"></i></button>
+                      <button type="button" class="echoes-icon-btn is-sm" data-action="editItem" data-item-id="{{gift.id}}" title="{{localize 'ECHOES.Common.edit'}}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>
+                      <button type="button" class="echoes-icon-btn is-sm echoes-icon-danger" data-action="deleteItem" data-item-id="{{gift.id}}" title="{{localize 'ECHOES.Common.delete'}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+                    {{/if}}
+                  </div>
+                </header>
+
+                {{#if gift.expanded}}
+                  <div class="echoes-npc-gift-body">
+                    {{#if gift.manifestations.length}}
+                      <ul class="echoes-item-list">
+                        {{#each gift.manifestations as |man|}}
+                          <li class="echoes-item-row {{#unless man.active}}is-inactive{{/unless}}" data-item-id="{{man.id}}">
+                            <div class="echoes-item-main">
+                              <strong>{{man.name}}</strong>
+                              <span class="echoes-badge">{{man.activationLabel}}</span>
+                              <span class="echoes-item-meta">{{man.pmCost}} PM</span>
+                            </div>
+                            <div class="echoes-row-actions">
+                              {{#if ../../isEditable}}
+                                <button type="button" class="echoes-icon-btn is-sm" data-action="openEffectPicker" data-item-id="{{man.id}}" title="{{localize 'ECHOES.Effects.pickerTitle'}}"><i class="fa-solid fa-book-open" aria-hidden="true"></i></button>
+                                <button type="button" class="echoes-icon-btn is-sm {{#if man.active}}is-active{{/if}}" data-action="toggleItemActive" data-item-id="{{man.id}}" title="{{localize 'ECHOES.Common.toggle'}}"><i class="fa-solid fa-power-off" aria-hidden="true"></i></button>
+                                <button type="button" class="echoes-icon-btn is-sm" data-action="editItem" data-item-id="{{man.id}}" title="{{localize 'ECHOES.Common.edit'}}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>
+                                <button type="button" class="echoes-icon-btn is-sm echoes-icon-danger" data-action="deleteItem" data-item-id="{{man.id}}" title="{{localize 'ECHOES.Common.delete'}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+                              {{/if}}
+                            </div>
+                          </li>
+                        {{/each}}
+                      </ul>
+                    {{/if}}
+                    {{#if ../isEditable}}
+                      <div class="echoes-row-actions" style="margin-top:6px">
+                        <button type="button" class="echoes-btn echoes-btn-ghost echoes-btn-xs" data-action="createManifestation" data-gift-id="{{gift.id}}">
+                          <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                          <span>{{localize "ECHOES.Gifts.addManifestation"}}</span>
+                        </button>
+                        <button type="button" class="echoes-btn echoes-btn-ghost echoes-btn-xs" data-action="openManifestationLibrary" data-gift-id="{{gift.id}}">
+                          <i class="fa-solid fa-book-open" aria-hidden="true"></i>
+                          <span>{{localize "ECHOES.Npc.libraryShort"}}</span>
+                        </button>
+                      </div>
+                    {{/if}}
+                  </div>
+                {{/if}}
+              </article>
+            {{/each}}
+          </div>
+        {{else}}
+          <p class="echoes-empty-state">{{localize "ECHOES.Gifts.empty"}}</p>
+        {{/if}}
+
+        <section class="echoes-card" style="margin-top:10px">
+          <div class="echoes-subsection-head">
+            <h3 class="echoes-section-title">{{localize "ECHOES.Npc.independentManifestations"}} ({{independentManifestations.length}})</h3>
+            {{#if isEditable}}
+              <div class="echoes-row-actions">
+                <button type="button" class="echoes-btn echoes-btn-ghost echoes-btn-xs" data-action="openManifestationLibrary" title="{{localize 'ECHOES.Npc.openManifestationLibrary'}}">
+                  <i class="fa-solid fa-book-open" aria-hidden="true"></i>
+                  <span>{{localize "ECHOES.Npc.libraryShort"}}</span>
+                </button>
+                <button type="button" class="echoes-btn echoes-btn-ghost echoes-btn-xs" data-action="createManifestation">
+                  <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                  <span>{{localize "ECHOES.Gifts.addManifestation"}}</span>
+                </button>
+              </div>
+            {{/if}}
+          </div>
+          {{#if independentManifestations.length}}
+            <ul class="echoes-item-list">
+              {{#each independentManifestations as |man|}}
+                <li class="echoes-item-row {{#unless man.active}}is-inactive{{/unless}}" data-item-id="{{man.id}}">
+                  <div class="echoes-item-main">
+                    <strong>{{man.name}}</strong>
+                    <span class="echoes-badge">{{man.activationLabel}}</span>
+                    <span class="echoes-item-meta">{{man.pmCost}} PM</span>
+                  </div>
+                  <div class="echoes-row-actions">
+                    {{#if ../isEditable}}
+                      <button type="button" class="echoes-icon-btn is-sm" data-action="openEffectPicker" data-item-id="{{man.id}}" title="{{localize 'ECHOES.Effects.pickerTitle'}}"><i class="fa-solid fa-book-open" aria-hidden="true"></i></button>
+                      <button type="button" class="echoes-icon-btn is-sm {{#if man.active}}is-active{{/if}}" data-action="toggleItemActive" data-item-id="{{man.id}}" title="{{localize 'ECHOES.Common.toggle'}}"><i class="fa-solid fa-power-off" aria-hidden="true"></i></button>
+                      <button type="button" class="echoes-icon-btn is-sm" data-action="editItem" data-item-id="{{man.id}}" title="{{localize 'ECHOES.Common.edit'}}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>
+                      <button type="button" class="echoes-icon-btn is-sm echoes-icon-danger" data-action="deleteItem" data-item-id="{{man.id}}" title="{{localize 'ECHOES.Common.delete'}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+                    {{/if}}
+                  </div>
+                </li>
+              {{/each}}
+            </ul>
+          {{else}}
+            <p class="echoes-empty-state">{{localize "ECHOES.Npc.noIndependentManifestations"}}</p>
+          {{/if}}
+        </section>
+      </div>
+    {{/if}}
+
+    <!-- ABA 3: PROTEÇÕES -->
+    {{#if (echoesEq activeTab "protections")}}
+      <div class="echoes-npc-tab-panel" data-testid="npc-panel-protections">
+        <div class="echoes-protections-toolbar">
+          <div class="echoes-npc-prot-toggles">
+            <label class="echoes-checkbox-inline echoes-npc-resilience-toggle" title="{{localize 'ECHOES.V2.supernaturalResilienceTooltip'}}">
+              <input
+                type="checkbox"
+                name="system.npc.supernaturalResilience"
+                {{checked system.npc.supernaturalResilience}}
+                data-testid="npc-supernatural-resilience"
+                {{#unless isEditable}}disabled{{/unless}}
+              />
+              <span>{{localize "ECHOES.V2.supernaturalResilienceLabel"}}</span>
+            </label>
+            {{#if isGM}}
+              {{#if isEditable}}
+                <button
+                  type="button"
+                  class="echoes-btn echoes-btn-xs {{#if unbreakableGuard}}echoes-btn-primary{{else}}echoes-btn-secondary{{/if}}"
+                  data-action="toggleUnbreakableGuard"
+                  aria-pressed="{{#if unbreakableGuard}}true{{else}}false{{/if}}"
+                >
+                  {{echoesElementIcon "guardUnbreakable" size=13}}
+                  <span>{{localize "ECHOES.Health.unbreakableGuard"}}</span>
+                </button>
+              {{/if}}
+            {{/if}}
+          </div>
+          {{#if isGM}}
+            {{#if isEditable}}
+              <button type="button" class="echoes-btn echoes-btn-primary echoes-btn-xs" data-action="openAffinityForm" data-testid="npc-add-affinity-btn">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                <span>{{#if protectionsTab.form.isOpen}}{{localize "ECHOES.V31.closeAffinityForm"}}{{else}}{{localize "ECHOES.V31.newAffinity"}}{{/if}}</span>
+              </button>
+            {{/if}}
+          {{/if}}
+        </div>
+
+        {{#if isGM}}
+          {{#if isEditable}}
+            {{#if protectionsTab.form.isOpen}}
+              <section class="echoes-card echoes-affinity-editor" data-testid="npc-affinity-editor">
+                <div class="echoes-subsection-head">
+                  <h2 class="echoes-section-title">
+                    {{#if protectionsTab.form.isEditing}}{{localize "ECHOES.V31.editManualAffinity"}}{{else}}{{localize "ECHOES.V31.addManualAffinity"}}{{/if}}
+                  </h2>
+                </div>
+                <div class="echoes-form-grid echoes-cols-3">
+                  <label class="echoes-field">
+                    <span>{{localize "ECHOES.Common.name"}}</span>
+                    <input type="text" data-affinity-form-field="name" value="{{protectionsTab.form.name}}" placeholder="{{localize 'ECHOES.V31.affinityNamePlaceholder'}}" />
+                  </label>
+                  <label class="echoes-field">
+                    <span>{{localize "ECHOES.V31.affinityKind"}}</span>
+                    <select data-affinity-form-field="kind">
+                      {{#each protectionsTab.kindOptions as |opt|}}
+                        <option value="{{opt.id}}" {{#if opt.selected}}selected{{/if}}>{{opt.label}}</option>
+                      {{/each}}
+                    </select>
+                  </label>
+                  <label class="echoes-field">
+                    <span>{{localize "ECHOES.V31.affinityProtectionValue"}}</span>
+                    <input type="number" min="1" max="15" step="1" data-affinity-form-field="value" value="{{protectionsTab.form.value}}" {{#unless protectionsTab.form.isProtection}}disabled{{/unless}} />
+                  </label>
+                  <label class="echoes-field">
+                    <span>{{localize "ECHOES.V31.affinityScope"}}</span>
+                    <select data-affinity-form-field="nature">
+                      {{#each protectionsTab.natureOptions as |opt|}}
+                        <option value="{{opt.id}}" {{#if opt.selected}}selected{{/if}}>{{opt.label}}</option>
+                      {{/each}}
+                    </select>
+                  </label>
+                  <label class="echoes-field">
+                    <span>{{localize "ECHOES.V31.affinityOrigin"}}</span>
+                    <select data-affinity-form-field="origin">
+                      {{#each protectionsTab.originOptions as |opt|}}
+                        <option value="{{opt.id}}" {{#if opt.selected}}selected{{/if}}>{{opt.label}}</option>
+                      {{/each}}
+                    </select>
+                  </label>
+                </div>
+                <div class="echoes-field" style="margin-top:8px">
+                  <span>{{localize "ECHOES.Health.coverage"}}</span>
+                  <div class="echoes-tag-picker">
+                    {{#each protectionsTab.damageTagOptions as |tag|}}
+                      <button
+                        type="button"
+                        class="echoes-tag-toggle {{#if tag.selected}}is-selected{{/if}}"
+                        data-action="toggleAffinityFormTag"
+                        data-code="{{tag.code}}"
+                        style="--dmg-color: {{tag.color}};"
+                        title="{{tag.label}} ({{tag.code}})"
+                      >
+                        {{echoesDamageIcon tag.code size=12 color=tag.color}}
+                        <span>{{tag.code}}</span>
+                      </button>
+                    {{/each}}
+                  </div>
+                </div>
+                <div class="echoes-protections-form-actions">
+                  <button type="button" class="echoes-btn echoes-btn-ghost echoes-btn-xs" data-action="cancelAffinityForm">{{localize "ECHOES.Common.cancel"}}</button>
+                  <button type="button" class="echoes-btn echoes-btn-primary echoes-btn-xs" data-action="saveManualAffinity" data-testid="npc-save-affinity-btn">
+                    <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                    <span>{{#if protectionsTab.form.isEditing}}{{localize "ECHOES.Common.save"}}{{else}}{{localize "ECHOES.V31.addAffinityBtn"}}{{/if}}</span>
+                  </button>
+                </div>
+              </section>
+            {{/if}}
+          {{/if}}
+        {{/if}}
+
+        <!-- Proteções -->
+        <section class="echoes-card">
+          <div class="echoes-subsection-head">
+            <h2 class="echoes-section-title echoes-title-with-icon">
+              {{echoesElementIcon "protections" size=15}}
+              <span>{{localize "ECHOES.V31.protectionsGroup"}} ({{protectionsTab.protections.length}})</span>
+            </h2>
+          </div>
+          {{#if protectionsTab.protections.length}}
+            <ul class="echoes-item-list">
+              {{#each protectionsTab.protections as |af|}}
+                <li class="echoes-item-row {{#unless af.active}}is-inactive{{/unless}}" data-affinity-id="{{af.id}}">
+                  <div class="echoes-item-main">
+                    <div class="echoes-man-title-row">
+                      <strong>{{af.name}}</strong>
+                      {{#if af.intensityLabel}}<span class="echoes-badge {{af.intensityBadgeClass}}">{{af.intensityLabel}}</span>{{/if}}
+                      <span class="echoes-badge">{{af.natureLabel}}</span>
+                      <span class="echoes-badge">{{af.originLabel}}</span>
+                    </div>
+                    <div class="echoes-tags-row">
+                      {{#each af.damageTagBadges as |tag|}}
+                        <span class="echoes-dmg-chip" style="--dmg-color: {{tag.color}};" title="{{tag.label}} ({{tag.code}})">
+                          {{echoesDamageIcon tag.code size=12 color=tag.color}}
+                          <span>{{tag.code}}</span>
+                        </span>
+                      {{/each}}
+                    </div>
+                  </div>
+                  <div class="echoes-row-actions">
+                    {{#if af.canToggle}}
+                      <button
+                        type="button"
+                        class="echoes-btn echoes-btn-ghost echoes-btn-xs"
+                        data-action="toggleProtection"
+                        data-affinity-id="{{af.id}}"
+                        data-testid="npc-toggle-protection"
+                        aria-pressed="{{#if af.toggleActive}}true{{else}}false{{/if}}"
+                        aria-label="{{localize 'ECHOES.V31.toggleProtection' name=af.name}}"
+                      >
+                        <i class="fa-solid fa-power-off" aria-hidden="true"></i>
+                        <span>{{#if af.toggleActive}}{{localize "ECHOES.V31.protectionActive"}}{{else}}{{localize "ECHOES.V31.protectionInactive"}}{{/if}}</span>
+                      </button>
+                    {{else if af.toggleBlockedReason}}
+                      <span class="echoes-item-meta">{{localize af.toggleBlockedReason}}</span>
+                    {{/if}}
+                    {{#if af.canOpenSource}}
+                      <button type="button" class="echoes-btn echoes-btn-ghost echoes-btn-xs" data-action="editItem" data-item-id="{{af.sourceId}}">{{localize "ECHOES.Health.openSource"}}</button>
+                    {{else if af.canEditManual}}
+                      <button type="button" class="echoes-icon-btn is-sm" data-action="editManualAffinity" data-affinity-id="{{af.id}}" title="{{localize 'ECHOES.Common.edit'}}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>
+                      <button type="button" class="echoes-icon-btn is-sm echoes-icon-danger" data-action="deleteManualAffinity" data-affinity-id="{{af.id}}" title="{{localize 'ECHOES.Common.delete'}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+                    {{else}}
+                      <span class="echoes-item-meta">{{localize "ECHOES.V31.fixedOrigin"}}</span>
+                    {{/if}}
+                  </div>
+                </li>
+              {{/each}}
+            </ul>
+          {{else}}
+            <p class="echoes-empty-state">{{localize "ECHOES.V31.noProtections"}}</p>
+          {{/if}}
+        </section>
+
+        <!-- Vulnerabilidades -->
+        <section class="echoes-card">
+          <div class="echoes-subsection-head">
+            <h2 class="echoes-section-title echoes-title-with-icon">
+              {{echoesElementIcon "vulnerabilities" size=15}}
+              <span>{{localize "ECHOES.V31.vulnerabilitiesGroup"}} ({{protectionsTab.vulnerabilities.length}})</span>
+            </h2>
+          </div>
+          {{#if protectionsTab.vulnerabilities.length}}
+            <ul class="echoes-item-list">
+              {{#each protectionsTab.vulnerabilities as |af|}}
+                <li class="echoes-item-row {{#unless af.active}}is-inactive{{/unless}}" data-affinity-id="{{af.id}}">
+                  <div class="echoes-item-main">
+                    <div class="echoes-man-title-row">
+                      <strong>{{af.name}}</strong>
+                      <span class="echoes-badge {{af.intensityBadgeClass}}">{{af.intensityLabel}}</span>
+                      <span class="echoes-badge">{{af.natureLabel}}</span>
+                    </div>
+                    <div class="echoes-tags-row">
+                      {{#each af.damageTagBadges as |tag|}}
+                        <span class="echoes-dmg-chip" style="--dmg-color: {{tag.color}};" title="{{tag.label}} ({{tag.code}})">
+                          {{echoesDamageIcon tag.code size=12 color=tag.color}}
+                          <span>{{tag.code}}</span>
+                        </span>
+                      {{/each}}
+                    </div>
+                  </div>
+                  <div class="echoes-row-actions">
+                    {{#if af.canToggle}}
+                      <button
+                        type="button"
+                        class="echoes-btn echoes-btn-ghost echoes-btn-xs"
+                        data-action="toggleProtection"
+                        data-affinity-id="{{af.id}}"
+                        data-testid="npc-toggle-protection"
+                        aria-pressed="{{#if af.toggleActive}}true{{else}}false{{/if}}"
+                        aria-label="{{localize 'ECHOES.V31.toggleProtection' name=af.name}}"
+                      >
+                        <i class="fa-solid fa-power-off" aria-hidden="true"></i>
+                        <span>{{#if af.toggleActive}}{{localize "ECHOES.V31.protectionActive"}}{{else}}{{localize "ECHOES.V31.protectionInactive"}}{{/if}}</span>
+                      </button>
+                    {{else if af.toggleBlockedReason}}
+                      <span class="echoes-item-meta">{{localize af.toggleBlockedReason}}</span>
+                    {{/if}}
+                    {{#if af.canOpenSource}}
+                      <button type="button" class="echoes-btn echoes-btn-ghost echoes-btn-xs" data-action="editItem" data-item-id="{{af.sourceId}}">{{localize "ECHOES.Health.openSource"}}</button>
+                    {{else if af.canEditManual}}
+                      <button type="button" class="echoes-icon-btn is-sm" data-action="editManualAffinity" data-affinity-id="{{af.id}}" title="{{localize 'ECHOES.Common.edit'}}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>
+                      <button type="button" class="echoes-icon-btn is-sm echoes-icon-danger" data-action="deleteManualAffinity" data-affinity-id="{{af.id}}" title="{{localize 'ECHOES.Common.delete'}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+                    {{/if}}
+                  </div>
+                </li>
+              {{/each}}
+            </ul>
+          {{else}}
+            <p class="echoes-empty-state">{{localize "ECHOES.V31.noVulnerabilities"}}</p>
+          {{/if}}
+        </section>
+
+        <!-- Imunidades -->
+        <section class="echoes-card">
+          <div class="echoes-subsection-head">
+            <h2 class="echoes-section-title echoes-title-with-icon">
+              {{echoesElementIcon "immunities" size=15}}
+              <span>{{localize "ECHOES.V31.immunitiesGroup"}} ({{protectionsTab.immunities.length}})</span>
+            </h2>
+          </div>
+          {{#if protectionsTab.immunities.length}}
+            <ul class="echoes-item-list">
+              {{#each protectionsTab.immunities as |af|}}
+                <li class="echoes-item-row {{#unless af.active}}is-inactive{{/unless}}" data-affinity-id="{{af.id}}">
+                  <div class="echoes-item-main">
+                    <div class="echoes-man-title-row">
+                      <strong>{{af.name}}</strong>
+                      <span class="echoes-badge {{af.intensityBadgeClass}}">{{af.intensityLabel}}</span>
+                      <span class="echoes-badge">{{af.natureLabel}}</span>
+                    </div>
+                    <div class="echoes-tags-row">
+                      {{#each af.damageTagBadges as |tag|}}
+                        <span class="echoes-dmg-chip" style="--dmg-color: {{tag.color}};" title="{{tag.label}} ({{tag.code}})">
+                          {{echoesDamageIcon tag.code size=12 color=tag.color}}
+                          <span>{{tag.code}}</span>
+                        </span>
+                      {{/each}}
+                    </div>
+                  </div>
+                  <div class="echoes-row-actions">
+                    {{#if af.canToggle}}
+                      <button
+                        type="button"
+                        class="echoes-btn echoes-btn-ghost echoes-btn-xs"
+                        data-action="toggleProtection"
+                        data-affinity-id="{{af.id}}"
+                        data-testid="npc-toggle-protection"
+                        aria-pressed="{{#if af.toggleActive}}true{{else}}false{{/if}}"
+                        aria-label="{{localize 'ECHOES.V31.toggleProtection' name=af.name}}"
+                      >
+                        <i class="fa-solid fa-power-off" aria-hidden="true"></i>
+                        <span>{{#if af.toggleActive}}{{localize "ECHOES.V31.protectionActive"}}{{else}}{{localize "ECHOES.V31.protectionInactive"}}{{/if}}</span>
+                      </button>
+                    {{else if af.toggleBlockedReason}}
+                      <span class="echoes-item-meta">{{localize af.toggleBlockedReason}}</span>
+                    {{/if}}
+                    {{#if af.canOpenSource}}
+                      <button type="button" class="echoes-btn echoes-btn-ghost echoes-btn-xs" data-action="editItem" data-item-id="{{af.sourceId}}">{{localize "ECHOES.Health.openSource"}}</button>
+                    {{else if af.canEditManual}}
+                      <button type="button" class="echoes-icon-btn is-sm" data-action="editManualAffinity" data-affinity-id="{{af.id}}" title="{{localize 'ECHOES.Common.edit'}}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>
+                      <button type="button" class="echoes-icon-btn is-sm echoes-icon-danger" data-action="deleteManualAffinity" data-affinity-id="{{af.id}}" title="{{localize 'ECHOES.Common.delete'}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+                    {{/if}}
+                  </div>
+                </li>
+              {{/each}}
+            </ul>
+          {{else}}
+            <p class="echoes-empty-state">{{localize "ECHOES.V31.noImmunities"}}</p>
+          {{/if}}
+        </section>
+      </div>
+    {{/if}}
+
+    <!-- ABA 4: INVENTÁRIO (somente equipamentos, armaduras e munições; sem Dons/Manifestações) -->
+    {{#if (echoesEq activeTab "inventory")}}
+      <div class="echoes-npc-tab-panel" data-testid="npc-panel-inventory">
+        <!-- Armaduras e Proteções -->
+        <section class="echoes-card">
+          <div class="echoes-subsection-head">
+            <h2 class="echoes-section-title">{{localize "ECHOES.Inventory.armors"}} ({{armors.length}})</h2>
+            {{#if isEditable}}
+              <button type="button" class="echoes-btn echoes-btn-secondary echoes-btn-compact" data-action="createItem" data-type="armor">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                <span>{{localize "ECHOES.Inventory.addArmor"}}</span>
+              </button>
+            {{/if}}
+          </div>
+          {{#if armors.length}}
+            <ul class="echoes-item-list">
+              {{#each armors as |armor|}}
+                <li class="echoes-item-row draggable" draggable="true" data-item-id="{{armor.id}}">
+                  <div class="echoes-item-main">
+                    <strong>{{armor.name}}</strong>
+                  </div>
+                  <div class="echoes-row-actions">
+                    {{#if ../isEditable}}
+                      <button
+                        type="button"
+                        class="echoes-icon-btn {{#if armor.system.equipped}}is-active{{/if}}"
+                        data-action="toggleArmorEquip"
+                        data-item-id="{{armor.id}}"
+                        title="{{localize 'ECHOES.Inventory.toggleEquipped'}}"
+                      >
+                        <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+                      </button>
+                      <button type="button" class="echoes-icon-btn is-sm" data-action="editItem" data-item-id="{{armor.id}}" title="{{localize 'ECHOES.Common.edit'}}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>
+                      <button type="button" class="echoes-icon-btn is-sm echoes-icon-danger" data-action="deleteItem" data-item-id="{{armor.id}}" title="{{localize 'ECHOES.Common.delete'}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+                    {{/if}}
+                  </div>
+                </li>
+              {{/each}}
+            </ul>
+          {{else}}
+            <p class="echoes-empty-state">{{localize "ECHOES.Inventory.noArmors"}}</p>
+          {{/if}}
+        </section>
+
+        <!-- Equipamentos e Munições -->
+        <section class="echoes-card">
+          <div class="echoes-subsection-head">
+            <h2 class="echoes-section-title">{{localize "ECHOES.Inventory.gear"}} ({{gear.length}})</h2>
+            {{#if isEditable}}
+              <button type="button" class="echoes-btn echoes-btn-secondary echoes-btn-compact" data-action="createItem" data-type="gear">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                <span>{{localize "ECHOES.Inventory.addGear"}}</span>
+              </button>
+            {{/if}}
+          </div>
+          {{#if gear.length}}
+            <ul class="echoes-item-list">
+              {{#each gear as |g|}}
+                <li class="echoes-item-row draggable" draggable="true" data-item-id="{{g.id}}">
+                  <div class="echoes-item-main">
+                    <strong>{{g.name}}</strong>
+                    <span class="echoes-badge">×{{g.quantity}}</span>
+                    {{#if g.isAmmo}}
+                      <span class="echoes-badge">{{g.ammoCategoryLabel}}</span>
+                    {{/if}}
+                  </div>
+                  <div class="echoes-row-actions">
+                    {{#if ../isEditable}}
+                      <button type="button" class="echoes-icon-btn is-sm" data-action="editItem" data-item-id="{{g.id}}" title="{{localize 'ECHOES.Common.edit'}}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></button>
+                      <button type="button" class="echoes-icon-btn is-sm echoes-icon-danger" data-action="deleteItem" data-item-id="{{g.id}}" title="{{localize 'ECHOES.Common.delete'}}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+                    {{/if}}
+                  </div>
+                </li>
+              {{/each}}
+            </ul>
+          {{else}}
+            <p class="echoes-empty-state">{{localize "ECHOES.Inventory.noGear"}}</p>
+          {{/if}}
+        </section>
+      </div>
+    {{/if}}
+
+    <!-- ABA 5: DESCRIÇÃO (com Cicatrizes Permanentes) -->
+    {{#if (echoesEq activeTab "description")}}
+      <div class="echoes-npc-tab-panel" data-testid="npc-panel-description">
+        <section class="echoes-card">
+          <div class="echoes-subsection-head">
+            <h2 class="echoes-section-title">{{localize "ECHOES.Npc.identitySection"}}</h2>
+          </div>
+          <div class="echoes-form-grid echoes-cols-3">
+            <label class="echoes-field">
+              <span>{{localize "ECHOES.Npc.classification"}}</span>
+              <input type="text" name="system.npc.classification" value="{{system.npc.classification}}" placeholder="{{localize 'ECHOES.Npc.classificationPlaceholder'}}" {{#unless isEditable}}readonly{{/unless}} />
+            </label>
+            <label class="echoes-field">
+              <span>{{localize "ECHOES.Npc.creatureType"}}</span>
+              <input type="text" name="system.npc.creatureType" value="{{system.npc.creatureType}}" {{#unless isEditable}}readonly{{/unless}} />
+            </label>
+            <label class="echoes-field">
+              <span>{{localize "ECHOES.Npc.size"}}</span>
+              <select name="system.npc.size" {{#unless isEditable}}disabled{{/unless}}>
+                {{#each sizeOptions as |opt|}}
+                  <option value="{{opt.value}}" {{#if (echoesEq opt.value ../system.npc.size)}}selected{{/if}}>{{opt.label}}</option>
+                {{/each}}
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <section class="echoes-card echoes-npc-notes-card">
+          <div class="echoes-subsection-head">
+            <h2 class="echoes-section-title">{{localize "ECHOES.Npc.notesTitle"}}</h2>
+            <span class="echoes-panel-code">INTEL</span>
+          </div>
+          <div class="echoes-npc-notes-stack">
+            <label class="echoes-field">
+              <span>{{localize "ECHOES.Npc.publicDescription"}}</span>
+              <textarea name="system.npc.description" rows="3" {{#unless isEditable}}readonly{{/unless}}>{{system.npc.description}}</textarea>
+            </label>
+            <label class="echoes-field">
+              <span>{{localize "ECHOES.Npc.destructionCondition"}}</span>
+              <textarea name="system.npc.destructionCondition" rows="2" placeholder="{{localize 'ECHOES.Npc.destructionConditionPlaceholder'}}" {{#unless isEditable}}readonly{{/unless}}>{{system.npc.destructionCondition}}</textarea>
+            </label>
+            <label class="echoes-field">
+              <span>{{localize "ECHOES.Npc.notes"}}</span>
+              <textarea name="system.npc.notes" rows="3" {{#unless isEditable}}readonly{{/unless}}>{{system.npc.notes}}</textarea>
+            </label>
+            {{#if isGM}}
+              <label class="echoes-field">
+                <span>{{localize "ECHOES.Npc.gmNotes"}}</span>
+                <textarea name="system.npc.gmNotes" rows="3" {{#unless isEditable}}readonly{{/unless}}>{{system.npc.gmNotes}}</textarea>
+              </label>
+            {{/if}}
+          </div>
+        </section>
+
+        <section class="echoes-card" data-testid="permanent-scars-section">
+          <label class="echoes-field">
+            <span>{{localize "ECHOES.V1.permanentScarsTitle"}}</span>
+            <textarea name="system.permanentScars" rows="2" data-testid="permanent-scars-textarea" placeholder="{{localize 'ECHOES.V1.permanentScarsPlaceholder'}}" {{#unless isEditable}}readonly{{/unless}}>{{system.permanentScars}}</textarea>
+          </label>
+        </section>
+      </div>
+    {{/if}}
+  {{else}}
+    <!-- Modo LIMITED: apenas descrição pública -->
+    <section class="echoes-card echoes-npc-notes-card">
+      <div class="echoes-subsection-head">
+        <h2 class="echoes-section-title">{{localize "ECHOES.Npc.publicDescription"}}</h2>
+      </div>
+      <p>{{system.npc.description}}</p>
+    </section>
+  {{/unless}}
 </div>

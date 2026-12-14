@@ -6,7 +6,7 @@ Não reabrir decisões aprovadas. B0 confirma integração e localiza bloqueios;
 
 | PIN | Decisão necessária |
 |---|---|
-| P01 | Fórmula/marcos naturais VIT/LUC (tetos fechados 7/10), inicialização LUC legada, Ampliar Lucidez e custo. |
+| P01 | **Parcialmente resolvido:** `LUC Máxima Natural = 2 + Nível + Espírito` (sem teto natural) implementada. Seguem em aberto: fórmula/marcos naturais de VIT (teto 7), política definitiva de inicialização de legados, recuperação durante progressão, Ampliar Lucidez e custo. |
 | P02 | Consequência de VIT zerada por ataque Mental não debilitante; saldo de VIT após Debilitante mental se o fluxo vigente não determinar a consequência. Colapso imediato + Sequela Mental obrigatória já fechados; LUC não é alterada pelo dano, Virtude não o anula. Não ressuscitar resolução dupla. |
 | P03 | Ordem da rerrolagem que provoca incapacitação. Segunda Aflição restaura tudo e Colapso dura cena: fechado. |
 | P04 | Valores/gatilhos de perdas diretas e Sequelas adicionais, agrupamento simultâneo. Debilitante mental já tem Sequela obrigatória. |

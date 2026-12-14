@@ -1,6 +1,8 @@
 # B8 — Duelos, investigação e Off-Time
 
-**Consultar somente quando necessário:** B01 §1/§2.1; B03 §2.2–2.5; PINs P04/P06/P11. Numeração § preservada; mapa no README.
+**Consultar somente quando necessário:** B01 §1/§2.1; B03 §2.2–2.5; B3.1; B06 §7 (contrato de Golpe Decisivo); PINs P04/P06/P11. Numeração § preservada; mapa no README.
+
+> **Ordem técnica:** Inclui migração incremental idempotente dos campos pertinentes de Off-Time/Duelos (respeitando `P06`/`P11`) e validação incremental ao concluir.
 
 ### 2.5 (continuação) — Off-Time e Vida Civil
 
@@ -18,7 +20,8 @@
 
 - Erudição/Conhecimento: reconhecer espécies, características e fraquezas catalogadas; Investigação: padrões e condições; Medicina: anatomias; Percepção: reações; Canalização: Proteções sobrenaturais; Análise Tática mantém suas regras v3.0, sem novo bônus automático por identificação.
 - GM revela seletivamente classificação, Proteções, vulnerabilidades, imunidades, propriedades requeridas, traços e condições de destruição. Sem CDs universais novas.
-- Feedback qualitativo configurável quando uma afinidade altera o desfecho: "O ataque parece não surtir efeito" (imunidade), "O impacto parece amortecido" (Proteção), "A criatura reage violentamente ao golpe" (vulnerabilidade), "O ataque não parece comprometer sua postura defensiva" (Guarda Inquebrável). Se combinação cancela efeito numérico, evitar mensagens contraditórias; GM pode suprimir pistas.
+- Um acerto totalmente anulado mantém o acerto e exibe “Apesar do acerto, o alvo parece estranhamente indiferente ao ataque.” O card usa a mesma reação narrativa para todos os perfis, sem gravidade nem ações de aplicação. O GM pode revelar a causa durante a investigação.
+- Feedback qualitativo configurável nas demais afinidades: “O impacto parece amortecido” (Proteção), “A criatura reage violentamente ao golpe” (vulnerabilidade), “O ataque não parece comprometer sua postura defensiva” (Guarda Inquebrável). Em cancelamento numérico, evitar mensagens contraditórias. O GM pode suprimir essas pistas.
 - Não incluir dados secretos em payloads acessíveis, flags públicas, tooltips ou HTML meramente oculto. Reutilizar fluxo autoritativo do GM, permissões LIMITED e validação de remetentes. Jogador vê dano rolado, consequências/pistas autorizadas, não valores secretos do perfil defensivo.
 - Cards de Teste de Colapso mostram resultado, Aflição narrativa e consequências autorizadas; Quebra de Moral apresenta adjudicação GM, não expõe informações ocultas. Não publicar modificadores defensivos secretos via detalhes de Colapso.
 

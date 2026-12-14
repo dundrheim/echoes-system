@@ -1,0 +1,72 @@
+# Dependências e controle de versão
+node_modules/
+.git/
+package-lock.json
+
+# Saída e caches do próprio Graphify
+graphify-out/
+
+# Assets gráficos, sonoros e fontes
+assets/
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.svg
+*.ico
+*.mp3
+*.ogg
+*.wav
+*.flac
+*.woff
+*.woff2
+*.ttf
+*.otf
+
+# Compêndios binários (LevelDB)
+packs/
+
+# Artefatos de build e pacotes de distribuição
+dist/
+build/
+*.zip
+*.tgz
+
+# Relatórios de cobertura, resultados e screenshots de testes
+coverage/
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+tests/e2e/screenshots/
+
+# Backups, caches, logs e arquivos temporários
+.cache/
+__pycache__/
+*.py[cod]
+*.log
+*.tmp
+*.bak
+*.old
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+.env
+.env.*
+
+# Protótipos isolados do Design Lab
+design-lab/
+
+# Documentação textual já coberta por EGM/documentos canônicos e regras de agentes
+docs/
+.agents/
+EGM.md
+**/EGM.md
+AGENTS.md
+README.md
+CHANGELOG.md
+Echoes_Foundry_v13_Antigravity_SPEC.md
+tests/MANUAL-SMOKE-TESTS.md

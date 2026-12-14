@@ -9,8 +9,17 @@
           {{#if firearmSizeLabel}} · {{firearmSizeLabel}}{{/if}}
         </div>
         {{#if modeLabel}}<div class="echoes-item-meta">{{modeLabel}} · {{modeTags}}</div>{{/if}}
+        {{#if ammoStatus.usesAmmo}}
+          <div class="echoes-item-meta" data-testid="attack-ammo-status">
+            {{localize "ECHOES.Ammo.capLabel"}}: <strong>{{ammoStatus.current}}/{{ammoStatus.max}}</strong>
+            {{#if ammoLoadedName}} · {{ammoLoadedName}}{{/if}}
+          </div>
+        {{/if}}
       </div>
     </div>
+    {{#if ammoOutOfCharge}}
+      <p class="echoes-creation-alerts is-error" data-testid="attack-ammo-empty-warning">{{localize "ECHOES.Ammo.errors.outOfAmmo"}}</p>
+    {{/if}}
   </div>
 
   <label class="echoes-field">
@@ -188,6 +197,13 @@
       <input type="number" name="situationalDamageBonus" value="0" min="-20" max="20" step="1" />
     </label>
   </div>
+
+  {{#if hasConsequencePenalty}}
+    <label class="echoes-checkbox-inline">
+      <input type="checkbox" name="applyConsequencePenalty" />
+      <span>{{localize "ECHOES.Rolls.applyConsequencePenalty"}} <strong>({{consequencePenalty}})</strong></span>
+    </label>
+  {{/if}}
 
   <div class="echoes-roll-preview-box">
     <div class="echoes-roll-preview-meta">

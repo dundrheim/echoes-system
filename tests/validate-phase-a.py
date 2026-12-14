@@ -200,11 +200,11 @@ def check_esm_imports_and_v13_rules() -> None:
 def check_character_tabs_and_gift_fields() -> None:
     char_sheet = (ROOT / "module/sheets/character-sheet.mjs").read_text(encoding="utf-8")
     tab_ids = re.findall(r'\{\s*id:\s*"([^"]+)"[^}]*label:\s*"ECHOES\.Tabs\.[^"]+"', char_sheet)
-    expected_tabs = ["bio", "stats", "gifts", "inventory"]
+    expected_tabs = ["bio", "stats", "gifts", "inventory", "protections"]
     if tab_ids != expected_tabs:
         fail(f"Abas da ficha PC devem ser exatamente {expected_tabs}, encontrado {tab_ids}")
     else:
-        ok("Ficha PC declara exatamente 4 abas na ordem obrigatória (bio, stats, gifts, inventory)")
+        ok("Ficha PC declara exatamente 5 abas na ordem obrigatória (bio, stats, gifts, inventory, protections)")
 
     tabs_hbs = (ROOT / "templates/actor/parts/character-tabs.hbs").read_text(encoding="utf-8")
     if 'class="sheet-tabs tabs' not in tabs_hbs or 'data-group="primary"' not in tabs_hbs:

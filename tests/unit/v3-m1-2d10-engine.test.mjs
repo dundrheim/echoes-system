@@ -250,6 +250,6 @@ describe("Echoes v3.0 — M1: Motor de Resolução 2d10, Críticos, Shifts, Difi
     expect(evaluateDeathSaveDie(11)).toMatchObject({ outcome: "success", successesDelta: 1 });
     expect(evaluateDeathSaveDie(20)).toMatchObject({ outcome: "critSuccess", successesDelta: 2 });
     expect(DEFAULT_WEAPON_PRESETS.longsword.damageFormula).toBe("2d6");
-    expect(DEFAULT_WEAPON_PRESETS.twoHandedWeapon.damageFormula).toBe("2d6");
+    expect(DEFAULT_WEAPON_PRESETS.spear.damageFormula).toBe("2d6");
   });
 });

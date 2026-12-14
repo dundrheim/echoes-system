@@ -15,6 +15,7 @@
   </header>
 
   <div class="echoes-chat-roll-body">
+    {{> "systems/echoes/templates/parts/damage-affinity-icons.hbs" tags=damageAffinities}}
     <div class="echoes-chat-dice-row">
       <div class="echoes-chat-faces">
         {{#each damageFaces as |face|}}

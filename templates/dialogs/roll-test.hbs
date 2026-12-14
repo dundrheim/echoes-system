@@ -72,18 +72,6 @@
       </div>
     </div>
 
-    {{#if hasConsequencePenalty}}
-      <div class="echoes-card echoes-dialog-consequence">
-        <label class="echoes-checkbox-inline">
-          <input type="checkbox" name="applyConsequencePenalty" {{#if consequenceAutoChecked}}checked{{/if}} />
-          <span>
-            {{localize "ECHOES.Rolls.applyConsequencePenalty"}}
-            <strong>({{consequencePenalty}})</strong>
-          </span>
-        </label>
-      </div>
-    {{/if}}
-
     {{#if hasTacticalAdvantage}}
       <div class="echoes-card echoes-dialog-tactical-advantage" data-testid="roll-tactical-advantage-box">
         <label class="echoes-checkbox-inline" title="{{localize 'ECHOES.TacticalAnalysis.useInRollHint'}}">
@@ -96,6 +84,15 @@
       </div>
     {{/if}}
   {{/unless}}
+
+  {{#if hasConsequencePenalty}}
+    <div class="echoes-card echoes-dialog-consequence">
+      <label class="echoes-checkbox-inline">
+        <input type="checkbox" name="applyConsequencePenalty" {{#if consequenceAutoChecked}}checked{{/if}} />
+        <span>{{localize "ECHOES.Rolls.applyConsequencePenalty"}} <strong>({{consequencePenalty}})</strong></span>
+      </label>
+    </div>
+  {{/if}}
 
   <div class="echoes-roll-preview-box">
     <div class="echoes-roll-preview-meta">

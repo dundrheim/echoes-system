@@ -31,66 +31,231 @@
       {{#if weapons.length}}
         <ul class="echoes-item-list">
           {{#each weapons as |weapon|}}
-            <li class="echoes-item-row draggable" draggable="true" data-item-id="{{weapon.id}}">
-              <img class="echoes-item-icon" src="{{weapon.img}}" alt="{{weapon.name}}" />
+            {{#if weapon.ammoDisplay.usesAmmo}}
+              <li class="echoes-item-row has-ammo draggable" draggable="true" data-item-id="{{weapon.id}}">
+                <div class="echoes-item-top">
+                  <img class="echoes-item-icon" src="{{weapon.img}}" alt="{{weapon.name}}" />
+                  <div class="echoes-item-main">
+                    <div class="echoes-man-title-row">
+                      <strong>{{weapon.name}}</strong>
+                      <span class="echoes-badge">{{weapon.attributeShort}} + {{weapon.skillLabel}} ({{echoesSigned weapon.preview.attackBonus}})</span>
+                      <span class="echoes-badge">{{localize "ECHOES.V2.lethalityLabel"}} {{weapon.preview.effectiveLethality}}</span>
+                      {{#if weapon.isUnauthorizedSupernatural}}
+                        <span class="echoes-badge is-alert" data-testid="weapon-unauthorized-supernatural-{{weapon.id}}">
+                          {{localize "ECHOES.SupernaturalAttack.unauthorizedBadge"}}
+                        </span>
+                      {{/if}}
+                      {{#each weapon.damageTagBadges as |tag|}}
+                        <span class="echoes-dmg-chip" style="--dmg-color: {{tag.color}};" title="{{tag.label}} ({{tag.code}})">
+                          {{echoesDamageIcon tag.code size=12 color=tag.color}}
+                          <span>{{tag.code}}</span>
+                        </span>
+                      {{/each}}
+                    </div>
+                    <span class="echoes-item-meta">
+                      {{weapon.preview.damagePreview}} ·
+                      {{localize (concat "ECHOES.Ranges." weapon.system.range)}}
+                      {{#if weapon.firearmSizeShortLabel}} · {{weapon.firearmSizeShortLabel}}{{/if}}
+                      {{#if weapon.ammoDisplay.specialLabel}} · {{localize "ECHOES.Inventory.ammoLabel"}}: {{weapon.ammoDisplay.specialLabel}}{{/if}}
+                    </span>
+                  </div>
+                  <div class="echoes-row-actions">
+                    <span class="echoes-btn-tip-wrap" title="{{weapon.ammoDisplay.reloadTooltip}}">
+                      <button
+                        type="button"
+                        class="echoes-icon-btn echoes-ammo-reload-btn"
+                        data-action="reloadWeapon"
+                        data-item-id="{{weapon.id}}"
+                        data-testid="reload-weapon-{{weapon.id}}"
+                        aria-label="{{weapon.ammoDisplay.reloadTooltip}}"
+                        {{#unless weapon.ammoDisplay.canReload}}disabled{{/unless}}
+                      >
+                        {{echoesElementIcon "reload" size=13 strokeWidth=1.75}}
+                      </button>
+                    </span>
+                    <span class="echoes-btn-tip-wrap" title="{{weapon.ammoDisplay.attackTooltip}}">
+                      <button
+                        type="button"
+                        class="echoes-btn echoes-btn-primary echoes-btn-compact"
+                        data-action="attackWeapon"
+                        data-item-id="{{weapon.id}}"
+                        {{#unless weapon.ammoDisplay.canAttack}}disabled{{/unless}}
+                      >
+                        <i class="fa-solid fa-crosshairs" aria-hidden="true"></i>
+                        <span>{{weapon.ammoDisplay.attackLabel}}</span>
+                      </button>
+                    </span>
+                    <button
+                      type="button"
+                      class="echoes-icon-btn echoes-roll-btn"
+                      data-action="rollDamage"
+                      data-item-id="{{weapon.id}}"
+                      title="{{localize 'ECHOES.Combat.rollDamage'}}"
+                    >
+                      <i class="fa-solid fa-burst" aria-hidden="true"></i>
+                    </button>
+                    <span class="echoes-action-divider" aria-hidden="true"></span>
+                    <button
+                      type="button"
+                      class="echoes-icon-btn {{#if weapon.system.equipped}}is-active{{/if}}"
+                      data-action="toggleItemActive"
+                      data-item-id="{{weapon.id}}"
+                      data-field="system.equipped"
+                      title="{{localize 'ECHOES.Inventory.toggleEquipped'}}"
+                    >
+                      <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+                    </button>
+                    <button type="button" class="echoes-icon-btn" data-action="duplicateItem" data-item-id="{{weapon.id}}" title="{{localize 'ECHOES.Common.duplicate'}}">
+                      <i class="fa-solid fa-copy" aria-hidden="true"></i>
+                    </button>
+                    <button type="button" class="echoes-icon-btn" data-action="editItem" data-item-id="{{weapon.id}}" title="{{localize 'ECHOES.Common.edit'}}">
+                      <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+                    </button>
+                    <button type="button" class="echoes-icon-btn echoes-icon-danger" data-action="deleteItem" data-item-id="{{weapon.id}}" title="{{localize 'ECHOES.Common.delete'}}">
+                      <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                    </button>
+                  </div>
+                </div>
+                <div class="echoes-weapon-ammo-bar" data-testid="weapon-ammo-bar-{{weapon.id}}" title="{{weapon.ammoDisplay.categoryLabel}}{{#if weapon.ammoDisplay.loadedAmmoLabel}} · {{weapon.ammoDisplay.loadedAmmoLabel}}{{/if}}">
+                  <div class="echoes-weapon-ammo-segments" style="grid-template-columns: repeat({{weapon.ammoDisplay.max}}, minmax(0, 1fr));" aria-hidden="true">
+                    {{#each weapon.ammoDisplay.slots as |slot|}}
+                      <span class="echoes-weapon-ammo-seg {{#if slot.filled}}is-filled{{else}}is-empty{{/if}}"></span>
+                    {{/each}}
+                  </div>
+                  <span class="echoes-weapon-ammo-count {{#if weapon.ammoDisplay.isEmpty}}is-empty{{/if}}">
+                    {{weapon.ammoDisplay.current}}/{{weapon.ammoDisplay.max}}
+                  </span>
+                </div>
+              </li>
+            {{else}}
+              <li class="echoes-item-row draggable" draggable="true" data-item-id="{{weapon.id}}">
+                <img class="echoes-item-icon" src="{{weapon.img}}" alt="{{weapon.name}}" />
+                <div class="echoes-item-main">
+                  <div class="echoes-man-title-row">
+                    <strong>{{weapon.name}}</strong>
+                    <span class="echoes-badge">{{weapon.attributeShort}} + {{weapon.skillLabel}} ({{echoesSigned weapon.preview.attackBonus}})</span>
+                    <span class="echoes-badge">{{localize "ECHOES.V2.lethalityLabel"}} {{weapon.preview.effectiveLethality}}</span>
+                    {{#if weapon.isUnauthorizedSupernatural}}
+                      <span class="echoes-badge is-alert" data-testid="weapon-unauthorized-supernatural-{{weapon.id}}">
+                        {{localize "ECHOES.SupernaturalAttack.unauthorizedBadge"}}
+                      </span>
+                    {{/if}}
+                    {{#each weapon.damageTagBadges as |tag|}}
+                      <span class="echoes-dmg-chip" style="--dmg-color: {{tag.color}};" title="{{tag.label}} ({{tag.code}})">
+                        {{echoesDamageIcon tag.code size=12 color=tag.color}}
+                        <span>{{tag.code}}</span>
+                      </span>
+                    {{/each}}
+                  </div>
+                  <span class="echoes-item-meta">
+                    {{weapon.preview.damagePreview}} ·
+                    {{localize (concat "ECHOES.Ranges." weapon.system.range)}}
+                    {{#if weapon.firearmSizeShortLabel}} · {{weapon.firearmSizeShortLabel}}{{/if}}
+                  </span>
+                </div>
+                <div class="echoes-row-actions">
+                  <button
+                    type="button"
+                    class="echoes-btn echoes-btn-primary echoes-btn-compact"
+                    data-action="attackWeapon"
+                    data-item-id="{{weapon.id}}"
+                    title="{{localize 'ECHOES.Combat.clickToAttack'}}"
+                  >
+                    <i class="fa-solid fa-crosshairs" aria-hidden="true"></i>
+                    <span>{{localize "ECHOES.Inventory.attack"}}</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="echoes-icon-btn echoes-roll-btn"
+                    data-action="rollDamage"
+                    data-item-id="{{weapon.id}}"
+                    title="{{localize 'ECHOES.Combat.rollDamage'}}"
+                  >
+                    <i class="fa-solid fa-burst" aria-hidden="true"></i>
+                  </button>
+                  <span class="echoes-action-divider" aria-hidden="true"></span>
+                  <button
+                    type="button"
+                    class="echoes-icon-btn {{#if weapon.system.equipped}}is-active{{/if}}"
+                    data-action="toggleItemActive"
+                    data-item-id="{{weapon.id}}"
+                    data-field="system.equipped"
+                    title="{{localize 'ECHOES.Inventory.toggleEquipped'}}"
+                  >
+                    <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+                  </button>
+                  <button type="button" class="echoes-icon-btn" data-action="duplicateItem" data-item-id="{{weapon.id}}" title="{{localize 'ECHOES.Common.duplicate'}}">
+                    <i class="fa-solid fa-copy" aria-hidden="true"></i>
+                  </button>
+                  <button type="button" class="echoes-icon-btn" data-action="editItem" data-item-id="{{weapon.id}}" title="{{localize 'ECHOES.Common.edit'}}">
+                    <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
+                  </button>
+                  <button type="button" class="echoes-icon-btn echoes-icon-danger" data-action="deleteItem" data-item-id="{{weapon.id}}" title="{{localize 'ECHOES.Common.delete'}}">
+                    <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                  </button>
+                </div>
+              </li>
+            {{/if}}
+          {{/each}}
+        </ul>
+      {{else}}
+        <p class="echoes-empty-state">{{localize "ECHOES.Inventory.noWeapons"}}</p>
+      {{/if}}
+
+      {{#if supernaturalProjections.length}}
+        <div class="echoes-subsection-head" style="margin-top: 0.75rem;">
+          <h3 class="echoes-label-caps">{{localize "ECHOES.SupernaturalAttack.projectionsTitle"}}</h3>
+        </div>
+        <ul class="echoes-item-list" data-testid="supernatural-projections-list">
+          {{#each supernaturalProjections as |proj|}}
+            <li class="echoes-item-row" data-manifestation-id="{{proj.manifestationId}}" data-instance-id="{{proj.instanceId}}">
+              <img class="echoes-item-icon" src="{{proj.img}}" alt="{{proj.name}}" />
               <div class="echoes-item-main">
                 <div class="echoes-man-title-row">
-                  <strong>{{weapon.name}}</strong>
-                  <span class="echoes-badge">{{weapon.attributeShort}} + {{weapon.skillLabel}} ({{echoesSigned weapon.preview.attackBonus}})</span>
-                  <span class="echoes-badge">{{localize "ECHOES.V2.lethalityLabel"}} {{weapon.preview.effectiveLethality}}</span>
+                  <strong>{{proj.name}}</strong>
+                  <span class="echoes-badge">{{proj.attributeShort}} + {{proj.skillLabel}} ({{echoesSigned proj.preview.attackBonus}})</span>
+                  <span class="echoes-badge">{{localize "ECHOES.V2.lethalityLabel"}} {{proj.preview.effectiveLethality}}</span>
+                  {{#each proj.damageTagBadges as |tag|}}
+                    <span class="echoes-dmg-chip" style="--dmg-color: {{tag.color}};" title="{{tag.label}} ({{tag.code}})">
+                      {{echoesDamageIcon tag.code size=12 color=tag.color}}
+                      <span>{{tag.code}}</span>
+                    </span>
+                  {{/each}}
+                  {{#unless proj.available}}
+                    <span class="echoes-badge is-alert">{{proj.unavailableReasonLabel}}</span>
+                  {{/unless}}
                 </div>
                 <span class="echoes-item-meta">
-                  {{weapon.preview.damagePreview}} ·
-                  {{localize (concat "ECHOES.Ranges." weapon.system.range)}}
-                  {{#if weapon.firearmSizeShortLabel}} · {{weapon.firearmSizeShortLabel}}{{/if}}
+                  {{proj.preview.damagePreview}} ·
+                  {{localize (concat "ECHOES.Ranges." proj.range)}} ·
+                  {{localize (concat "ECHOES.DamageTypes." proj.damageType)}}
                 </span>
               </div>
               <div class="echoes-row-actions">
                 <button
                   type="button"
                   class="echoes-btn echoes-btn-primary echoes-btn-compact"
-                  data-action="attackWeapon"
-                  data-item-id="{{weapon.id}}"
-                  title="{{localize 'ECHOES.Combat.clickToAttack'}}"
+                  data-action="useManifestation"
+                  data-item-id="{{proj.manifestationId}}"
+                  data-instance-id="{{proj.instanceId}}"
+                  {{#unless proj.available}}disabled{{/unless}}
                 >
                   <i class="fa-solid fa-crosshairs" aria-hidden="true"></i>
                   <span>{{localize "ECHOES.Inventory.attack"}}</span>
                 </button>
                 <button
                   type="button"
-                  class="echoes-icon-btn echoes-roll-btn"
-                  data-action="rollDamage"
-                  data-item-id="{{weapon.id}}"
-                  title="{{localize 'ECHOES.Combat.rollDamage'}}"
+                  class="echoes-icon-btn"
+                  data-action="editItem"
+                  data-item-id="{{proj.manifestationId}}"
+                  title="{{localize 'ECHOES.Common.edit'}}"
                 >
-                  <i class="fa-solid fa-burst" aria-hidden="true"></i>
-                </button>
-                <span class="echoes-action-divider" aria-hidden="true"></span>
-                <button
-                  type="button"
-                  class="echoes-icon-btn {{#if weapon.system.equipped}}is-active{{/if}}"
-                  data-action="toggleItemActive"
-                  data-item-id="{{weapon.id}}"
-                  data-field="system.equipped"
-                  title="{{localize 'ECHOES.Inventory.toggleEquipped'}}"
-                >
-                  <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
-                </button>
-                <button type="button" class="echoes-icon-btn" data-action="duplicateItem" data-item-id="{{weapon.id}}" title="{{localize 'ECHOES.Common.duplicate'}}">
-                  <i class="fa-solid fa-copy" aria-hidden="true"></i>
-                </button>
-                <button type="button" class="echoes-icon-btn" data-action="editItem" data-item-id="{{weapon.id}}" title="{{localize 'ECHOES.Common.edit'}}">
                   <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
-                </button>
-                <button type="button" class="echoes-icon-btn echoes-icon-danger" data-action="deleteItem" data-item-id="{{weapon.id}}" title="{{localize 'ECHOES.Common.delete'}}">
-                  <i class="fa-solid fa-trash" aria-hidden="true"></i>
                 </button>
               </div>
             </li>
           {{/each}}
         </ul>
-      {{else}}
-        <p class="echoes-empty-state">{{localize "ECHOES.Inventory.noWeapons"}}</p>
       {{/if}}
     </div>
 
@@ -111,10 +276,17 @@
               <div class="echoes-item-main">
                 <div class="echoes-man-title-row">
                   <strong>{{armor.name}}</strong>
-                  <span class="echoes-badge {{#if armor.system.equipped}}is-good{{/if}}">
-                    {{localize "ECHOES.Items.physicalThresholdShort"}} +{{armor.system.physicalThresholdBonus}}
-                    {{#if armor.system.mentalThresholdBonus}} · {{localize "ECHOES.Items.mentalThresholdShort"}} +{{armor.system.mentalThresholdBonus}}{{/if}}
-                  </span>
+                  {{#if armor.hasDefensiveAffinities}}
+                    <span class="echoes-badge {{#if armor.system.equipped}}is-good{{/if}}">{{armor.affinitySummary}}</span>
+                  {{else}}
+                    <span class="echoes-badge {{#if armor.system.equipped}}is-good{{/if}}">
+                      {{localize "ECHOES.Items.physicalThresholdShort"}} +{{armor.system.physicalThresholdBonus}}
+                      {{#if armor.system.mentalThresholdBonus}} · {{localize "ECHOES.Items.mentalThresholdShort"}} +{{armor.system.mentalThresholdBonus}}{{/if}}
+                    </span>
+                  {{/if}}
+                  {{#if armor.system.unbreakableGuard}}
+                    <span class="echoes-badge is-accent">{{localize "ECHOES.Health.unbreakableGuard"}}</span>
+                  {{/if}}
                 </div>
               </div>
               <div class="echoes-row-actions">
@@ -164,6 +336,7 @@
                 <strong>{{gear.name}}</strong>
                 <span class="echoes-item-meta">
                   {{localize "ECHOES.Common.quantityShort"}}: {{gear.system.quantity}}
+                  {{#if gear.isAmmo}} · {{gear.ammoCategoryLabel}} ({{gear.ammoSpecialLabel}}){{/if}}
                   {{#if gear.system.category}} · {{gear.system.category}}{{/if}}
                   {{#if gear.system.weightNote}} · {{gear.system.weightNote}}{{/if}}
                 </span>

@@ -59,7 +59,7 @@
 
 ## 4. Resultados do Laboratório Matemático (`M0.2`)
 
-Script isolado executável localmente: [`docs/v3-evolution/math-lab.mjs`](file:///home/crw/Documentos/Echoes%20System/docs/v3-evolution/math-lab.mjs) (`node docs/v3-evolution/math-lab.mjs`). Enumeração combinatória exata (`36` resultados `2d6` vs `100` resultados `2d10`) + convolução exata sobre as **15 armas reais** de `packs-src/arsenal.json` + simulação determinística (4.000 duelos/cenário).
+Script isolado executável localmente: [`docs/v3-evolution/math-lab.mjs`](./math-lab.mjs) (`node docs/v3-evolution/math-lab.mjs`). Enumeração combinatória exata (`36` resultados `2d6` vs `100` resultados `2d10`) + convolução exata sobre as **15 armas reais** de `packs-src/arsenal.json` + simulação determinística (4.000 duelos/cenário).
 
 ### 4.1 Probabilidades de Sucesso, Críticos e Empilhamento de Modificadores
 - **Críticos exatos:** Falha Crítica `2.78%` (v2) → **`3.00%`** (v3); Sucesso Crítico `2.78%` (v2) → **`3.00%`** (v3).
@@ -101,7 +101,7 @@ Script isolado executável localmente: [`docs/v3-evolution/math-lab.mjs`](file:/
 
 ## 5. Design Lab & Protótipo Interativo (`M0.3` e `M0.4`)
 
-- **Localização:** [`design-lab/index.html`](file:///home/crw/Documentos/Echoes%20System/design-lab/index.html) (abrir diretamente no navegador via `file://` ou `python3 -m http.server 8765 --directory design-lab`).
+- **Localização:** [`design-lab/index.html`](../../design-lab/index.html) (abrir diretamente no navegador via `file://` ou `python3 -m http.server 8765 --directory design-lab`).
 - **O que foi sincronizado e prototipado (sem alterar código de produção):**
   - Seletor **Proposta (`v3.0 · 2d10`) ★** vs **Baseline Atual (`v2.1.0 · 2d6`)** + modo **Comparar lado a lado** + visões **GM / Jogador** + 5 cenários (`Veterano Nível 5 CBQ+Dons`, `Iniciante Nível 1`, `Extraordinário GM`, `Orçamento Excedido`, `Sob Fogo`) + troca de Agente Ativo (`Helena Vance` / `Marcus Cole`).
   - **Motor `2d10` interativo** nos diálogos de Teste, Ataque Contextual (com `Def. 16` e dano crítico dobrando apenas os dados `4d8 + 1`) e Análise Tática (`Ação Livre · 1 PD · 1/turno`, tabela de 11 CDs `8..30+`, bloqueio sem PD ou após uso no turno + botão *Simular Novo Turno*).

@@ -1,32 +1,63 @@
 import { ECHOES_CONFIG } from "../config.mjs";
 import {
+  AFFINITY_NATURES,
+  AMMO_CATEGORIES,
+  AMMO_SPECIAL_TYPES,
   ATTRIBUTE_IDS,
   ATTACK_PROPERTIES,
+  COMMON_DAMAGE_TAG_CODES,
+  DAMAGE_AFFINITY_KINDS,
   DAMAGE_TAG_CODES,
+  DEFENSIVE_EQUIPMENT_PRESETS,
+  EXOTIC_DAMAGE_TAG_CODES,
   MANIFESTATION_CONTROL_TIERS,
   MANIFESTATION_LIMITATION_TIERS,
   MANIFESTATION_VERSATILITY_TIERS,
+  PROTECTION_ORIGINS,
+  REGENERATION_FREQUENCIES,
   RULES,
   SKILL_IDS,
+  SUPERNATURAL_SOURCE_TYPES,
   normalizeManifestationActivation,
   normalizeManifestationDuration
 } from "../constants.mjs";
+import { planPhysicalArmorEquipUpdates } from "../services/affinities.mjs";
+import { SUPERNATURAL_ATTACK_PRESETS, getSupernaturalAttackPreset } from "../services/ranges.mjs";
 import { calculateGiftPmSummary, enforceGiftDegreePolicy } from "../services/calculations.mjs";
 import { computeWeaponPreview, resolveWeaponAttackBonus } from "../services/combat.mjs";
 import { calculateSuggestedPMCost } from "../services/gifts.mjs";
+import {
+  getWeaponAmmoConfig,
+  resolveActorWeaponAmmoManifestations,
+  resolveSpecialAmmoPreset,
+  setWeaponAmmoCurrent
+} from "../services/ammunition.mjs";
 import { sortLocalizedEntries } from "../services/rename-sync.mjs";
 import {
   getEffectDefinition,
   getIntensityOptions,
   resolveEffectIntensityBonus,
   resolveInstanceAutomationStatus,
+  resolveProtectionBonus,
   sanitizeCustomIntensityValue
 } from "../services/effects-catalog.mjs";
-import { openAttackDialog, openManualDamageDialog } from "../ui/dialogs.mjs";
+import { openAttackDialog, openManualDamageDialog, openReloadWeaponDialog } from "../ui/dialogs.mjs";
 import { openEffectPickerDialog } from "../ui/effect-picker.mjs";
+import { confirmArmorSwap } from "../ui/health.mjs";
+import { DAMAGE_TYPE_BY_CODE, describeDamageTags, renderDamageIcon } from "../ui/lucide-icons.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ItemSheetV2 } = foundry.applications.sheets;
+
+function damageAffinityChoices(selected = []) {
+  return [
+    { labelKey: "ECHOES.AttackModes.commonDamageTags", codes: COMMON_DAMAGE_TAG_CODES },
+    { labelKey: "ECHOES.AttackModes.exoticDamageTags", codes: EXOTIC_DAMAGE_TAG_CODES }
+  ].map(({ labelKey, codes }) => ({
+    labelKey,
+    tags: describeDamageTags(codes).map((tag) => ({ ...tag, selected: selected.includes(tag.code) }))
+  }));
+}
 
 /**
  * Classe base ItemSheetV2 (Foundry VTT v14 — Echoes v0.3.0) para os 5 tipos de Item.
@@ -50,6 +81,12 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       editImage: EchoesItemSheet.#onEditImage,
       attackWeapon: EchoesItemSheet.#onAttackWeapon,
       rollDamage: EchoesItemSheet.#onRollDamage,
+      reloadWeapon: EchoesItemSheet.#onReloadWeapon,
+      applySupernaturalPreset: EchoesItemSheet.#onApplySupernaturalPreset,
+      applyDefensivePreset: EchoesItemSheet.#onApplyDefensivePreset,
+      addItemDefensiveAffinity: EchoesItemSheet.#onAddItemDefensiveAffinity,
+      editItemDefensiveAffinity: EchoesItemSheet.#onAddItemDefensiveAffinity,
+      removeItemDefensiveAffinity: EchoesItemSheet.#onRemoveItemDefensiveAffinity,
       openEffectPicker: EchoesItemSheet.#onOpenEffectPicker,
       removeEffectInstance: EchoesItemSheet.#onRemoveEffectInstance,
       applySuggestedPm: EchoesItemSheet.#onApplySuggestedPm
@@ -101,15 +138,15 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
     if (item.type === "weapon") {
       const modes = system.attackModes ?? [];
       const standard = modes[0];
+      context.weaponAffinityModes = (modes.length ? modes : [{}]).map((mode, index) => ({
+        index,
+        label: modes.length > 1 ? mode.label : "",
+        groups: damageAffinityChoices(mode.damageTags)
+      }));
       context.editStandardMode = modes.length === 0 || (
         modes.length === 1 && standard.id === "standard"
       );
       if (context.editStandardMode) {
-        context.damageTagChoices = DAMAGE_TAG_CODES.map((value) => ({
-          value,
-          label: game.i18n.localize(`ECHOES.AttackModes.tags.${value}`),
-          selected: standard?.damageTags?.includes(value)
-        }));
         context.attackPropertyChoices = ATTACK_PROPERTIES.map((value) => ({
           value,
           label: game.i18n.localize(`ECHOES.AttackModes.properties.${value}`),
@@ -118,6 +155,14 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       }
     }
     context.weaponCategoryOptions = Object.entries(ECHOES_CONFIG.weaponCategories).map(([value, key]) => ({
+      value,
+      label: game.i18n.localize(key)
+    }));
+    context.ammoCategoryOptions = Object.entries(ECHOES_CONFIG.ammoCategories).map(([value, key]) => ({
+      value,
+      label: game.i18n.localize(key)
+    }));
+    context.ammoSpecialTypeOptions = Object.entries(ECHOES_CONFIG.ammoSpecialTypes).map(([value, key]) => ({
       value,
       label: game.i18n.localize(key)
     }));
@@ -155,6 +200,77 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       context.isOwned = Boolean(item.actor);
       context.weaponPreview = computeWeaponPreview(item.actor, item);
       context.weaponAttackBonusValue = resolveWeaponAttackBonus(item);
+      context.showWeaponReloadBtn = Boolean(item.actor && system.ammo?.usesAmmo);
+      context.weaponLoadedAmmoName = system.ammo?.loadedSnapshot?.name || "";
+      const ammoMods = item.actor ? resolveActorWeaponAmmoManifestations(item.actor, item) : { capBonus: 0 };
+      context.weaponAmmoConfig = getWeaponAmmoConfig(item, { capBonus: ammoMods.capBonus });
+      context.canEditWeaponCharge = this.isEditable && context.isGM;
+      context.isSupernaturalWeapon = system.category === "supernatural";
+      context.isSupernaturalProjectionLocked = Boolean(system.supernatural?.manifestationId);
+      context.canApplySupernaturalPreset = Boolean(game.user?.isGM || item.actor?.type === "npc");
+      context.supernaturalPresetOptions = Object.values(SUPERNATURAL_ATTACK_PRESETS).map((preset) => ({
+        value: preset.id,
+        label: `${preset.name} (${preset.damageFormula}+${preset.flatDamageBonus}, LET ${preset.lethality})`
+      }));
+      context.supernaturalSourceTypeOptions = SUPERNATURAL_SOURCE_TYPES
+        .filter((t) => Boolean(t))
+        .map((value) => ({
+          value,
+          label: game.i18n.localize(`ECHOES.SupernaturalAttack.sourceTypes.${value}`)
+        }));
+    }
+
+    if (item.type === "armor" || item.type === "gear") {
+      const affs = Array.isArray(system.defensiveAffinities) ? system.defensiveAffinities : [];
+      context.itemDefensiveAffinities = affs.map((entry) => {
+        const kindLabel = game.i18n.localize(`ECHOES.Health.affinityKinds.${entry.kind ?? "protection"}`);
+        const originLabel = game.i18n.localize(`ECHOES.Health.origins.${entry.origin ?? "equipment"}`);
+        const natureLabel = game.i18n.localize(`ECHOES.Health.natures.${entry.nature ?? "physical"}`);
+        const tagsText = Array.isArray(entry.damageTags) ? entry.damageTags.join(", ") : "";
+        return {
+          id: entry.id,
+          name: entry.name || entry.id,
+          kindLabel,
+          originLabel,
+          natureLabel,
+          value: entry.kind === "protection" ? entry.value : null,
+          tagsText,
+          damageAffinities: describeDamageTags(entry.damageTags)
+        };
+      });
+      context.showDefensiveSection = Boolean(
+        item.type === "armor"
+        || game.user?.isGM
+        || affs.length > 0
+        || system.unbreakableGuard === true
+      );
+      if (item.type === "armor") {
+        context.defensiveEquipmentPresetOptions = Object.values(DEFENSIVE_EQUIPMENT_PRESETS).map((preset) => ({
+          value: preset.id,
+          label: `${preset.name} (+${preset.value} ${preset.damageTags.join(", ")})`
+        }));
+      }
+    }
+
+    if (item.type === "gear") {
+      const ammo = system.ammo ?? {};
+      context.isGM = Boolean(game.user?.isGM);
+      context.gearAmmoDamageTags = DAMAGE_TAG_CODES.map((code) => ({
+        value: code,
+        label: game.i18n.localize(`ECHOES.AttackModes.tags.${code}`),
+        checked: Array.isArray(ammo.damageTags) && ammo.damageTags.includes(code)
+      }));
+      context.gearAmmoProperties = ATTACK_PROPERTIES.map((prop) => ({
+        value: prop,
+        label: game.i18n.localize(`ECHOES.AttackModes.properties.${prop}`),
+        checked: Array.isArray(ammo.properties) && ammo.properties.includes(prop)
+      }));
+      context.gearAmmoPenetrationOrigins = PROTECTION_ORIGINS.map((origin) => ({
+        value: origin,
+        label: game.i18n.localize(`ECHOES.ProtectionOrigins.${origin}`),
+        checked: Array.isArray(ammo.penetrationOrigins) && ammo.penetrationOrigins.includes(origin)
+      }));
+      context.gearAmmoBypassIdsText = Array.isArray(ammo.bypassImmunityIds) ? ammo.bypassImmunityIds.join(", ") : "";
     }
 
     if (item.type === "gift") {
@@ -179,6 +295,31 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       context.normalizedDimActivation = normalizeManifestationActivation(system.dimensions?.activation, { fallback: "" });
       context.normalizedDimDuration = normalizeManifestationDuration(system.dimensions?.duration, { fallback: "" });
 
+      context.originOptions = PROTECTION_ORIGINS.map((value) => ({
+        value,
+        label: game.i18n.localize(`ECHOES.Health.origins.${value}`)
+      }));
+      context.natureOptions = AFFINITY_NATURES.map((value) => ({
+        value,
+        label: game.i18n.localize(`ECHOES.Health.natures.${value}`)
+      }));
+      context.regenerationFrequencyOptions = REGENERATION_FREQUENCIES.map((value) => ({
+        value,
+        label: game.i18n.localize(`ECHOES.Effects.RegenerationFrequencies.${value}`)
+      }));
+      context.vulnerabilitySeverityOptions = ["vulnerable", "severe", "extreme"].map((value) => ({
+        value,
+        label: game.i18n.localize(`ECHOES.Effects.VulnerabilitySeverities.${value}`)
+      }));
+      context.ammoCategoryOptions = AMMO_CATEGORIES.map((value) => ({
+        value,
+        label: game.i18n.localize(`ECHOES.Ammo.categories.${value}`)
+      }));
+      context.ammoSpecialTypeOptions = AMMO_SPECIAL_TYPES.map((value) => ({
+        value,
+        label: game.i18n.localize(`ECHOES.Ammo.specialTypes.${value}`)
+      }));
+
       const rawInstances = Array.isArray(system.effectInstances) ? system.effectInstances : [];
       context.effectInstancesView = rawInstances.map((inst) => {
         const def = getEffectDefinition(inst.type);
@@ -186,7 +327,9 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
         const automationStatus = resolveInstanceAutomationStatus(inst);
         const cfg = inst.config ?? {};
         const isCustomIntensity = cfg.intensity === "custom";
-        const parsedCustom = sanitizeCustomIntensityValue(cfg.bonus, { fallback: resolveEffectIntensityBonus(cfg) });
+        const isProtectionEffect = def?.id === "amplifyProtectionCommon" || def?.id === "amplifyProtectionExotic";
+        const resolvedBonus = isProtectionEffect ? resolveProtectionBonus(cfg) : resolveEffectIntensityBonus(cfg);
+        const parsedCustom = sanitizeCustomIntensityValue(cfg.bonus, { fallback: resolvedBonus });
         const label = inst.type === "custom"
           ? (inst.customName || game.i18n.localize("ECHOES.Effects.customLabel"))
           : (def && game.i18n.has(def.labelKey) ? game.i18n.localize(def.labelKey) : (def?.label ?? inst.type));
@@ -194,10 +337,18 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
           ? game.i18n.localize(def.descriptionKey)
           : (def?.description ?? "");
 
+        const allowedTags = Array.isArray(def?.allowedDamageTags) ? def.allowedDamageTags : DAMAGE_TAG_CODES;
+        const selectedTags = new Set(Array.isArray(cfg.damageTags) ? cfg.damageTags : []);
+        const selectedProps = new Set(Array.isArray(cfg.properties) ? cfg.properties : []);
+        const selectedReqProps = new Set(Array.isArray(cfg.requiresProperties) ? cfg.requiresProperties : []);
+        const selectedExcProps = new Set(Array.isArray(cfg.exceptProperties) ? cfg.exceptProperties : []);
+        const selectedOrigins = new Set(Array.isArray(cfg.penetrationOrigins) ? cfg.penetrationOrigins : []);
+
         return {
           id: inst.id,
           type: inst.type,
           isCustom: inst.type === "custom",
+          deprecated: Boolean(def?.deprecated),
           enabled: inst.enabled !== false,
           customName: inst.customName ?? "",
           label,
@@ -206,7 +357,7 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
           automationLabel: game.i18n.localize(`ECHOES.Effects.Automation.${automationStatus}`),
           automationTooltip: game.i18n.localize(`ECHOES.Effects.AutomationTooltip.${automationStatus}`),
           config: cfg,
-          resolvedBonus: resolveEffectIntensityBonus(cfg),
+          resolvedBonus,
           isCustomIntensity,
           customIntensityValue: parsedCustom.value,
           intensityOptions: getIntensityOptions(inst.type),
@@ -216,9 +367,11 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
           showAttribute: fields.has("attributeId"),
           showSkill: fields.has("skillId"),
           showDamageType: fields.has("damageType"),
-          allowAnyDamageType: inst.type === "amplifyLethality" || inst.type === "offensivePotential" || inst.type === "potencialOfensivo",
+          allowAnyDamageType: inst.type !== "supernaturalAttack",
           showWeaponCategory: fields.has("weaponCategory"),
+          showPresetKey: fields.has("presetKey"),
           showDamageFormula: fields.has("damageFormula"),
+          showFlatDamageBonus: fields.has("flatDamageBonus"),
           showLethality: fields.has("lethality"),
           showRange: fields.has("range"),
           showLethal: fields.has("lethal"),
@@ -229,7 +382,50 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
           showTargetScope: fields.has("targetScope"),
           showThreatCategory: fields.has("threatCategory"),
           showPenaltyValue: fields.has("penaltyValue"),
-          showScope: fields.has("scope")
+          showScope: fields.has("scope"),
+          showOrigin: fields.has("origin"),
+          showNature: fields.has("nature"),
+          showDamageTags: fields.has("damageTags"),
+          damageTagChoices: allowedTags.map((code) => ({
+            value: code,
+            label: game.i18n.localize(`ECHOES.AttackModes.tags.${code}`),
+            checked: selectedTags.has(code)
+          })),
+          showProperties: fields.has("properties"),
+          propertyChoices: ATTACK_PROPERTIES.map((prop) => ({
+            value: prop,
+            label: game.i18n.localize(`ECHOES.AttackModes.properties.${prop}`),
+            checked: selectedProps.has(prop)
+          })),
+          showRequiresProperties: fields.has("requiresProperties"),
+          requiresPropertyChoices: ATTACK_PROPERTIES.map((prop) => ({
+            value: prop,
+            label: game.i18n.localize(`ECHOES.AttackModes.properties.${prop}`),
+            checked: selectedReqProps.has(prop)
+          })),
+          showExceptProperties: fields.has("exceptProperties"),
+          exceptPropertyChoices: ATTACK_PROPERTIES.map((prop) => ({
+            value: prop,
+            label: game.i18n.localize(`ECHOES.AttackModes.properties.${prop}`),
+            checked: selectedExcProps.has(prop)
+          })),
+          showPenetrationOrigins: fields.has("penetrationOrigins"),
+          penetrationOriginChoices: PROTECTION_ORIGINS.map((orig) => ({
+            value: orig,
+            label: game.i18n.localize(`ECHOES.Health.origins.${orig}`),
+            checked: selectedOrigins.has(orig)
+          })),
+          showWholeAttack: fields.has("wholeAttack"),
+          showImmunityId: fields.has("immunityId"),
+          showBypassImmunityIds: fields.has("bypassImmunityIds"),
+          bypassImmunityIdsText: Array.isArray(cfg.bypassImmunityIds) ? cfg.bypassImmunityIds.join(", ") : "",
+          showFrequency: fields.has("frequency"),
+          showAllowWhileDowned: fields.has("allowWhileDowned"),
+          showSeverity: fields.has("severity"),
+          showGiftOnly: fields.has("giftOnly"),
+          showCapBonus: fields.has("capBonus"),
+          showAmmoCategory: fields.has("ammoCategory"),
+          showSpecialType: fields.has("specialType")
         };
       });
 
@@ -253,6 +449,10 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
         value,
         label: game.i18n.localize(`ECHOES.PmCalculator.Limitation.${value}`)
       }));
+      context.supernaturalPresetOptions = Object.values(SUPERNATURAL_ATTACK_PRESETS).map((preset) => ({
+        value: preset.id,
+        label: `${preset.name} (${preset.damageFormula}+${preset.flatDamageBonus}, LET ${preset.lethality})`
+      }));
     }
 
     return context;
@@ -262,6 +462,22 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
   async _onRender(context, options) {
     await super._onRender(context, options);
     if (!this.isEditable) return;
+
+    const ammoCurrent = this.element.querySelector("[data-ammo-current]");
+    ammoCurrent?.addEventListener("change", async (event) => {
+      event.stopPropagation();
+      if (!game.user?.isGM) return;
+      try {
+        ammoCurrent.disabled = true;
+        await setWeaponAmmoCurrent(this.document, ammoCurrent.value);
+      } finally {
+        if (ammoCurrent.isConnected) {
+          const { capBonus } = resolveActorWeaponAmmoManifestations(this.document.actor, this.document);
+          ammoCurrent.value = getWeaponAmmoConfig(this.document, { capBonus }).current;
+          ammoCurrent.disabled = false;
+        }
+      }
+    });
 
     if (this.document.type === "manifestation") {
       const inputs = this.element.querySelectorAll("[data-effect-instance-id][data-effect-field]");
@@ -335,6 +551,30 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
         inst.config = inst.config ?? {};
         inst.config.intensity = intensityEl.value;
       }
+      const freqEl = card.querySelector('[data-effect-field="config.frequency"]');
+      if (freqEl) {
+        inst.config = inst.config ?? {};
+        inst.config.frequency = freqEl.value;
+      }
+      const wholeAttackEl = card.querySelector('[data-effect-field="config.wholeAttack"]');
+      if (wholeAttackEl) {
+        inst.config = inst.config ?? {};
+        inst.config.wholeAttack = Boolean(wholeAttackEl.checked);
+      }
+      const tagChecks = card.querySelectorAll('[data-effect-field="config.damageTags"][data-effect-array-value]');
+      if (tagChecks.length > 0) {
+        inst.config = inst.config ?? {};
+        inst.config.damageTags = Array.from(tagChecks)
+          .filter((cb) => cb.checked)
+          .map((cb) => cb.dataset.effectArrayValue);
+      }
+      const originChecks = card.querySelectorAll('[data-effect-field="config.penetrationOrigins"][data-effect-array-value]');
+      if (originChecks.length > 0) {
+        inst.config = inst.config ?? {};
+        inst.config.penetrationOrigins = Array.from(originChecks)
+          .filter((cb) => cb.checked)
+          .map((cb) => cb.dataset.effectArrayValue);
+      }
       const bonusEl = card.querySelector('[data-effect-field="config.bonus"]');
       if (bonusEl) {
         const parsed = sanitizeCustomIntensityValue(bonusEl.value);
@@ -365,23 +605,24 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
 
     const listEl = this.element.querySelector('[data-testid="man-pm-calc-breakdown"]');
     if (listEl) {
+      const doc = this.element.ownerDocument;
       listEl.replaceChildren();
       for (const row of calc.breakdown) {
-        const li = document.createElement("li");
+        const li = doc.createElement("li");
         li.className = "echoes-pm-calc-row";
 
-        const labelSpan = document.createElement("span");
+        const labelSpan = doc.createElement("span");
         labelSpan.className = "echoes-pm-calc-row-label";
         labelSpan.textContent = row.label;
         if (row.nota) {
           labelSpan.append(" ");
-          const small = document.createElement("small");
+          const small = doc.createElement("small");
           small.className = "echoes-muted-note";
           small.textContent = `(${row.nota})`;
           labelSpan.append(small);
         }
 
-        const valStrong = document.createElement("strong");
+        const valStrong = doc.createElement("strong");
         valStrong.className = "echoes-pm-calc-row-val";
         const signed = row.valor > 0 ? `+${row.valor}` : `${row.valor}`;
         valStrong.textContent = `${signed} PM`;
@@ -406,7 +647,18 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
     if (!target) return;
 
     let value;
-    if (el.type === "checkbox") {
+    if (el.dataset.effectArrayValue !== undefined) {
+      const card = el.closest(`[data-instance-id="${instanceId}"]`);
+      const boxes = card
+        ? Array.from(card.querySelectorAll(`[data-effect-field="${field}"][data-effect-array-value]`))
+        : [];
+      value = boxes.filter((cb) => cb.checked).map((cb) => cb.dataset.effectArrayValue);
+    } else if (field === "config.bypassImmunityIds") {
+      value = String(el.value ?? "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+    } else if (el.type === "checkbox") {
       value = el.checked;
     } else if (field === "config.bonus") {
       const prevVal = Number.isFinite(Number(target.config?.bonus)) ? Math.trunc(Number(target.config.bonus)) : 0;
@@ -429,12 +681,26 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
     } else if (field.startsWith("config.")) {
       const key = field.slice("config.".length);
       target.config = target.config ?? {};
-      const previousBonus = resolveEffectIntensityBonus(target.config);
+      const isProtection = target.type === "amplifyProtectionCommon" || target.type === "amplifyProtectionExotic";
+      const previousBonus = isProtection
+        ? resolveProtectionBonus(target.config)
+        : resolveEffectIntensityBonus(target.config);
       target.config[key] = value;
+      if (target.type === "supernaturalAttack" && key === "presetKey" && value) {
+        const preset = getSupernaturalAttackPreset(value);
+        if (preset) {
+          target.config.damageFormula = preset.damageFormula;
+          target.config.flatDamageBonus = preset.flatDamageBonus;
+          target.config.lethality = preset.lethality;
+          target.config.range = preset.range;
+        }
+      }
       if (key === "intensity") {
-        if (value !== "custom" && RULES.intensityBonuses[value] !== undefined) {
-          target.config.bonus = RULES.intensityBonuses[value];
-        } else if (value === "custom") {
+        if (value !== "custom") {
+          target.config.bonus = isProtection
+            ? resolveProtectionBonus({ intensity: value })
+            : (RULES.intensityBonuses[value] ?? previousBonus);
+        } else {
           const parsedExisting = sanitizeCustomIntensityValue(target.config.bonus, { fallback: previousBonus });
           target.config.bonus = parsedExisting.value;
         }
@@ -467,10 +733,12 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
     }
 
     if (this.document.type === "armor") {
-      const checked = Array.from(form.querySelectorAll('input[name="coverageChoice"]:checked')).map(
-        (el) => el.value
-      );
-      sys.coverage = checked;
+      if (form.querySelector('input[name="coverageChoice"]')) {
+        const checked = Array.from(form.querySelectorAll('input[name="coverageChoice"]:checked')).map(
+          (el) => el.value
+        );
+        sys.coverage = checked;
+      }
       delete submitData.coverageChoice;
     }
 
@@ -478,28 +746,78 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       const parsedAtk = sys.attackBonus === "" || sys.attackBonus === null ? 0 : Number(sys.attackBonus);
       sys.attackBonus = Number.isFinite(parsedAtk) ? Math.trunc(parsedAtk) : 0;
     }
-    const tagPicker = form.querySelector('[name="standardDamageTags"]');
-    if (this.document.type === "weapon" && tagPicker) {
+    if (this.document.type === "weapon" && sys.ammo && typeof sys.ammo === "object") {
+      if (sys.ammo.category === "") sys.ammo.category = null;
+      if ("max" in sys.ammo) sys.ammo.max = Math.max(0, Math.trunc(Number(sys.ammo.max ?? 0) || 0));
+      if ("current" in sys.ammo) sys.ammo.current = Math.max(0, Math.trunc(Number(sys.ammo.current ?? 0) || 0));
+    }
+    if (this.document.type === "gear" && sys.ammo && typeof sys.ammo === "object") {
+      if (sys.ammo.category === "") sys.ammo.category = null;
+      const prevType = this.document.system?.ammo?.specialType || "conventional";
+      const nextType = sys.ammo.specialType || "conventional";
+      if (nextType !== prevType) {
+        const preset = resolveSpecialAmmoPreset(nextType);
+        sys.ammo.damageTags = preset.damageTags;
+        sys.ammo.properties = preset.properties;
+        sys.ammo.penetrationOrigins = preset.penetrationOrigins;
+        sys.ammo.bypassImmunityIds = preset.bypassImmunityIds;
+      } else if (game.user?.isGM) {
+        if (form.querySelector('input[name="gearAmmoDamageTag"]')) {
+          sys.ammo.damageTags = Array.from(form.querySelectorAll('input[name="gearAmmoDamageTag"]:checked')).map((el) => el.value);
+        }
+        if (form.querySelector('input[name="gearAmmoProperty"]')) {
+          sys.ammo.properties = Array.from(form.querySelectorAll('input[name="gearAmmoProperty"]:checked')).map((el) => el.value);
+        }
+        if (form.querySelector('input[name="gearAmmoPenetrationOrigin"]')) {
+          sys.ammo.penetrationOrigins = Array.from(form.querySelectorAll('input[name="gearAmmoPenetrationOrigin"]:checked')).map((el) => el.value);
+        }
+        if ("gearAmmoBypassIdsText" in submitData) {
+          sys.ammo.bypassImmunityIds = String(submitData.gearAmmoBypassIdsText ?? "")
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean);
+        }
+      }
+      delete submitData.gearAmmoDamageTag;
+      delete submitData.gearAmmoProperty;
+      delete submitData.gearAmmoPenetrationOrigin;
+      delete submitData.gearAmmoBypassIdsText;
+    }
+    const tagPickers = form.querySelectorAll("[data-weapon-affinity-mode]");
+    if (this.document.type === "weapon" && tagPickers.length) {
       const modes = this.document.system.attackModes ?? [];
-      const mode = modes[0];
-      if (modes.length === 0 || (modes.length === 1 && mode.id === "standard")) {
-        const damageTags = Array.from(tagPicker.selectedOptions, ({ value }) => value);
-        const propertyPicker = form.querySelector('[name="standardAttackProperties"]');
-        const properties = Array.from(propertyPicker?.selectedOptions ?? [], ({ value }) => value);
-        if (damageTags.length > 0) {
-          sys.attackModes = [{
-            ...mode,
+      const nextModes = Array.from(tagPickers, (picker, index) => {
+        const mode = modes[index];
+        const damageTags = Array.from(picker.querySelectorAll('input[name="weaponDamageTag"]:checked'), ({ value }) => value);
+        if (!damageTags.length && !mode?.optionalDamageTags?.length) {
+          if (mode?.damageTags?.length) {
+            ui.notifications.warn(game.i18n.localize("ECHOES.AttackModes.requiresDamageTag"));
+            for (const option of picker.querySelectorAll('input[name="weaponDamageTag"]')) {
+              option.checked = mode.damageTags.includes(option.value);
+            }
+          }
+          return mode;
+        }
+        const propertyInputs = form.querySelectorAll('input[name="standardAttackProperties"]');
+        const properties = propertyInputs.length
+          ? Array.from(form.querySelectorAll('input[name="standardAttackProperties"]:checked'), ({ value }) => value)
+          : mode?.properties ?? [];
+        if (!mode) {
+          return {
             id: "standard",
             label: game.i18n.localize("ECHOES.AttackModes.standard"),
             damageTags,
             properties
-          }];
-        } else if (mode) {
-          ui.notifications.warn(game.i18n.localize("ECHOES.AttackModes.requiresDamageTag"));
-          for (const option of tagPicker.options) option.selected = mode.damageTags.includes(option.value);
+          };
         }
+        if (mode.damageTags.length === damageTags.length && damageTags.every((tag) => mode.damageTags.includes(tag))
+          && mode.properties?.length === properties.length && properties.every((prop) => mode.properties.includes(prop))) return mode;
+        return { ...mode, damageTags, properties };
+      }).filter(Boolean);
+      if (nextModes.length !== modes.length || nextModes.some((mode, index) => mode !== modes[index])) {
+        sys.attackModes = nextModes;
       }
-      delete submitData.standardDamageTags;
+      delete submitData.weaponDamageTag;
       delete submitData.standardAttackProperties;
     }
 
@@ -564,6 +882,25 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
     return submitData;
   }
 
+  /** @override */
+  async _processSubmitData(event, form, submitData, options) {
+    const sys = submitData?.system;
+    if (this.document.type === "armor" && sys && this.document.actor) {
+      const { actor, id, system } = this.document;
+      const isPhysicalArmor = sys.isPhysicalArmor ?? system.isPhysicalArmor;
+      const willEquip = sys.equipped ?? system.equipped;
+      if (willEquip && isPhysicalArmor !== false && (!system.equipped || system.isPhysicalArmor === false)) {
+        const plan = () => planPhysicalArmorEquipUpdates(actor, id, true, { isPhysicalArmor });
+        if (plan().length > 1) {
+          if (!await confirmArmorSwap()) return this.render();
+          const updates = plan().filter((entry) => entry._id !== id);
+          return actor.updateEmbeddedDocuments("Item", [...updates, { ...submitData, _id: id }], options);
+        }
+      }
+    }
+    return super._processSubmitData(event, form, submitData, options);
+  }
+
   static async #onEditImage(event, target) {
     if (!this.isEditable) return;
     const field = target.dataset.field || "img";
@@ -595,6 +932,33 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       console.error("Echoes | Erro ao rolar dano pela ficha da arma:", err);
       ui.notifications.error(err.message);
     }
+  }
+
+  static async #onReloadWeapon() {
+    if (!this.document.actor || this.document.type !== "weapon") return;
+    try {
+      await openReloadWeaponDialog(this.document.actor, this.document);
+    } catch (err) {
+      console.error("Echoes | Erro ao recarregar arma:", err);
+      ui.notifications.error(err.message);
+    }
+  }
+
+  static async #onApplySupernaturalPreset() {
+    if (!this.isEditable || this.document.type !== "weapon") return;
+    if (!game.user?.isGM && this.document.actor?.type !== "npc") return;
+    const presetSelect = this.element?.querySelector?.('select[name="system.supernatural.presetKey"]');
+    const presetKey = presetSelect?.value || this.document.system.supernatural?.presetKey || "supernaturalStandard";
+    const preset = getSupernaturalAttackPreset(presetKey);
+    if (!preset) return;
+    await this.document.update({
+      "system.presetId": preset.id,
+      "system.damageFormula": preset.damageFormula,
+      "system.flatDamageBonus": preset.flatDamageBonus,
+      "system.lethality": preset.lethality,
+      "system.range": preset.range,
+      "system.supernatural.presetKey": preset.id
+    });
   }
 
   static async #onApplySuggestedPm() {
@@ -631,8 +995,154 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
     });
     if (!confirmed) return;
 
-    const next = current.filter((inst) => inst.id !== instanceId);
+      const next = current.filter((inst) => inst.id !== instanceId);
     await this.document.update({ "system.effectInstances": next });
+  }
+
+  static async #onApplyDefensivePreset() {
+    if (!this.isEditable || !game.user?.isGM || this.document.type !== "armor") return;
+    const selectEl = this.element?.querySelector?.('[data-defensive-preset-select]');
+    const presetId = String(selectEl?.value ?? "").trim();
+    const preset = DEFENSIVE_EQUIPMENT_PRESETS[presetId];
+    if (!preset) return;
+    const changes = {
+      "system.isPhysicalArmor": preset.isPhysicalArmor,
+      "system.physicalThresholdBonus": 0,
+      "system.mentalThresholdBonus": 0,
+      "system.defensiveAffinities": [
+        {
+          id: preset.id,
+          name: preset.name,
+          kind: "protection",
+          origin: preset.origin,
+          nature: preset.nature,
+          value: preset.value,
+          damageTags: [...preset.damageTags],
+          requiresProperties: [],
+          exceptProperties: [],
+          wholeAttack: false
+        }
+      ],
+      "flags.echoes.v31ArmorMigrated": true
+    };
+    const { actor, id, system } = this.document;
+    if (actor && system.equipped && system.isPhysicalArmor === false && preset.isPhysicalArmor) {
+      const plan = () => planPhysicalArmorEquipUpdates(actor, id, true, { isPhysicalArmor: true });
+      if (plan().length > 1) {
+        if (!await confirmArmorSwap()) return;
+        const updates = plan().filter((entry) => entry._id !== id);
+        return actor.updateEmbeddedDocuments("Item", [...updates, { ...changes, _id: id }]);
+      }
+    }
+    return this.document.update(changes);
+  }
+
+  static async #onAddItemDefensiveAffinity(_event, target) {
+    if (!this.isEditable || !game.user?.isGM) return;
+    if (this.document.type !== "armor" && this.document.type !== "gear") return;
+    const affinityId = target?.dataset.affinityId;
+    const existing = this.document.system.defensiveAffinities?.find((entry) => entry.id === affinityId);
+    if (affinityId && !existing) return;
+    const initial = existing ? JSON.stringify(existing) : null;
+    const { escapeHTML } = foundry.utils;
+    const label = (key) => game.i18n.localize(key);
+    const makeOpts = (ids, fn, defVal) => ids.map((id) =>
+      `<option value="${id}" ${id === defVal ? "selected" : ""}>${escapeHTML(fn(id))}</option>`
+    ).join("");
+    const picker = await foundry.applications.handlebars.renderTemplate(
+      "systems/echoes/templates/parts/damage-affinity-picker.hbs",
+      { groups: damageAffinityChoices(existing?.damageTags ?? ["BA"]), fieldName: "damageTags" }
+    );
+    const result = await foundry.applications.api.DialogV2.prompt({
+      classes: ["echoes-sheet", "echoes-dialog", "echoes-equipment-affinity-dialog"],
+      window: { title: label(existing ? "ECHOES.Equipment.editAffinityTitle" : "ECHOES.Equipment.addAffinityTitle") },
+      position: { width: 560 },
+      content: `<div class="echoes-dialog-form echoes-form-grid echoes-cols-2">
+        <label class="echoes-field echoes-span-2">${label("ECHOES.Common.name")}<input name="name" value="${escapeHTML(existing?.name ?? this.document.name ?? "")}"></label>
+        <label class="echoes-field">${label("ECHOES.V31.affinityKind")}<select name="kind">${makeOpts(DAMAGE_AFFINITY_KINDS, (id) => label(`ECHOES.Health.affinityKinds.${id}`), existing?.kind ?? "protection")}</select></label>
+        <label class="echoes-field">${label("ECHOES.V31.affinityProtectionValue")}<input type="number" name="value" value="${existing?.value ?? 2}" min="1" step="1"></label>
+        <label class="echoes-field">${label("ECHOES.V31.affinityOrigin")}<select name="origin">${makeOpts(PROTECTION_ORIGINS, (id) => label(`ECHOES.Health.origins.${id}`), existing?.origin ?? "equipment")}</select></label>
+        <label class="echoes-field">${label("ECHOES.V31.affinityScope")}<select name="nature">${makeOpts(AFFINITY_NATURES, (id) => label(`ECHOES.Health.natures.${id}`), existing?.nature ?? "physical")}</select></label>
+        <div class="echoes-span-2">${picker}</div>
+      </div>`,
+      rejectClose: false,
+      render: (_event, dialog) => {
+        const root = dialog?.element ?? dialog;
+        if (!root?.querySelectorAll) return;
+        for (const pill of root.querySelectorAll(".echoes-affinity-pill[data-damage-tag]")) {
+          const code = pill.dataset.damageTag;
+          const dt = DAMAGE_TYPE_BY_CODE[code];
+          if (!dt) continue;
+          pill.style.setProperty("--dmg-color", dt.color);
+          const svg = pill.querySelector("svg");
+          if (!svg) {
+            pill.insertAdjacentHTML("afterbegin", renderDamageIcon(code, { size: 14, color: dt.color }));
+          } else {
+            svg.style.color = dt.color;
+          }
+        }
+      },
+      ok: {
+        label: label("ECHOES.Common.save"),
+        callback: (_event, button, dialog) => {
+          const form = button.form ?? dialog.form;
+          if (!form) return null;
+          const data = new FormData(form);
+          return {
+            name: String(data.get("name") ?? "").trim(),
+            kind: String(data.get("kind") ?? "protection"),
+            value: Number(data.get("value") ?? 1),
+            origin: String(data.get("origin") ?? "equipment"),
+            nature: String(data.get("nature") ?? "physical"),
+            damageTags: data.getAll("damageTags")
+          };
+        }
+      }
+    });
+    if (!result || !game.user?.isGM || !this.isEditable) return;
+    const damageTags = Array.isArray(result.damageTags) ? result.damageTags.filter((c) => DAMAGE_TAG_CODES.includes(c)) : [];
+    const kind = DAMAGE_AFFINITY_KINDS.includes(result.kind) ? result.kind : "protection";
+    if (!damageTags.length && kind !== "immune") {
+      ui.notifications.warn(label("ECHOES.AttackModes.requiresDamageTag"));
+      return;
+    }
+    const current = Array.isArray(this.document.system?.defensiveAffinities)
+      ? foundry.utils.deepClone(this.document.system.defensiveAffinities)
+      : [];
+    const nextEntry = {
+      ...existing,
+      id: affinityId ?? `aff-${foundry.utils.randomID()}`,
+      name: result.name || this.document.name || label("ECHOES.V31.protectionsGroup"),
+      kind,
+      origin: PROTECTION_ORIGINS.includes(result.origin) ? result.origin : "equipment",
+      nature: AFFINITY_NATURES.includes(result.nature) ? result.nature : "physical",
+      value: kind === "protection" ? Math.max(1, Math.trunc(Number(result.value) || 1)) : null,
+      damageTags,
+      requiresProperties: existing?.requiresProperties ?? [],
+      exceptProperties: existing?.exceptProperties ?? [],
+      wholeAttack: kind === "immune" && (damageTags.length === 0 || existing?.wholeAttack === true)
+    };
+    if (affinityId) {
+      const index = current.findIndex((entry) => entry.id === affinityId);
+      if (index < 0 || JSON.stringify(current[index]) !== initial) return;
+      current[index] = nextEntry;
+    } else {
+      current.push(nextEntry);
+    }
+    await this.document.update({ "system.defensiveAffinities": current });
+  }
+
+  static async #onRemoveItemDefensiveAffinity(_event, target) {
+    if (!this.isEditable || !game.user?.isGM) return;
+    if (this.document.type !== "armor" && this.document.type !== "gear") return;
+    const affinityId = target.dataset.affinityId;
+    if (!affinityId) return;
+    const current = Array.isArray(this.document.system?.defensiveAffinities)
+      ? foundry.utils.deepClone(this.document.system.defensiveAffinities)
+      : [];
+    await this.document.update({
+      "system.defensiveAffinities": current.filter((entry) => entry.id !== affinityId)
+    });
   }
 }
 

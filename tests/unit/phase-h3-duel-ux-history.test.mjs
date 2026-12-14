@@ -131,6 +131,7 @@ describe("Fase H3 — Duelos: Configurações GM, ExchangeId Idempotente e Hist�
     const base = {
       ...createDuelSessionState({
         id: "duel_narr_exp",
+        rulesVersion: "3.0",
         actorAName: "Agente A",
         actorBName: "Agente B",
         baseInitiativeA: 10,

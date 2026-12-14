@@ -4,6 +4,7 @@ import {
   normalizeManifestationDuration
 } from "../constants.mjs";
 import { ECHOES_CONFIG } from "../config.mjs";
+import { warnIfMentallyCollapsed } from "./mental-health.mjs";
 import {
   effectIncludesActivationCost,
   getEffectDefinition,
@@ -29,7 +30,22 @@ export {
   resolveEffectiveShiftCap
 };
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
+import {
+  findSupernaturalAttackInstances,
+  findSupernaturalAttackInstance,
+  buildSupernaturalAttackWeapon,
+  resolveSupernaturalAttackSource,
+  collectActorSupernaturalAttackProjections
+} from "./attack-modes.mjs";
 import { openAttackDialog } from "../ui/dialogs.mjs";
+
+export {
+  findSupernaturalAttackInstances,
+  findSupernaturalAttackInstance,
+  buildSupernaturalAttackWeapon,
+  resolveSupernaturalAttackSource,
+  collectActorSupernaturalAttackProjections
+};
 
 /**
  * Serviços puros e adapters Foundry VTT v14 da Fase E — Dons e Manifestações Completos.
@@ -155,24 +171,54 @@ export function calculateSuggestedPMCost(manifestationData = {}) {
       nota: "Nenhum efeito selecionado"
     });
   } else {
+    const REGEN_LABELS = {
+      scene: "1/cena",
+      every3Turns: "1/3 turnos",
+      perTurn: "1/turno",
+      custom: "Personalizada"
+    };
+    const ORIGIN_LABELS = {
+      equipment: "Equipamento",
+      natural: "Natural",
+      supernatural: "Sobrenatural"
+    };
+
     for (const inst of instances) {
       const normalizedType = normalizeEffectTypeId(inst.type);
       const def = getEffectDefinition(normalizedType);
-      const intensity = inst?.config?.intensity || sys.intensity || "minor";
-      const customValue = intensity === "custom" ? inst?.config?.bonus : null;
-      const costInfo = resolveEffectPmCost(normalizedType, intensity, { customValue });
+      const cfg = inst?.config ?? {};
+      const hasIntensityField = Array.isArray(def?.configFields) && def.configFields.includes("intensity");
+      const intensity = cfg.intensity || sys.intensity || "minor";
+      const customValue = intensity === "custom" ? cfg.bonus : null;
+      const costInfo = resolveEffectPmCost(normalizedType, intensity, { customValue, config: cfg });
       const cost = costInfo.cost;
       const effectLabel = normalizedType === "custom"
         ? (inst.customName || "Personalizado")
         : (def?.label ?? normalizedType);
-      const intLabel = getIntensityLabel(intensity, [normalizedType], { customValue });
+
+      let detailLabel = "";
+      if (hasIntensityField) {
+        detailLabel = getIntensityLabel(intensity, [normalizedType], { customValue });
+      } else if (normalizedType === "regeneration") {
+        detailLabel = REGEN_LABELS[cfg.frequency] ?? REGEN_LABELS.scene;
+      } else if (normalizedType === "penetration" && Array.isArray(cfg.penetrationOrigins) && cfg.penetrationOrigins.length > 0) {
+        detailLabel = [...new Set(cfg.penetrationOrigins)].map((o) => ORIGIN_LABELS[o] ?? o).join(", ");
+      } else if (
+        (normalizedType === "immunityCommon" || normalizedType === "immunityExotic"
+          || normalizedType === "vulnerability" || normalizedType === "imbueAttack"
+          || normalizedType === "alterDamageType")
+        && Array.isArray(cfg.damageTags) && cfg.damageTags.length > 0
+      ) {
+        detailLabel = [...new Set(cfg.damageTags)].join(", ");
+      }
+
       const includesAct = effectIncludesActivationCost(normalizedType);
       if (!includesAct) allIncludeActivation = false;
 
       const notes = [];
       if (!costInfo.hasRule) {
         hasCustomIntensityWithoutRule = true;
-        notes.push("intensidade personalizada — sem regra automática de PM; defina manualmente");
+        notes.push("sem regra automática de PM; defina manualmente");
       }
       if (includesAct) {
         notes.push("já inclui passividade/frequência");
@@ -180,7 +226,7 @@ export function calculateSuggestedPMCost(manifestationData = {}) {
 
       base += cost;
       breakdown.push({
-        label: `${effectLabel} — ${intLabel}`,
+        label: detailLabel ? `${effectLabel} — ${detailLabel}` : effectLabel,
         valor: cost,
         ...(notes.length > 0 ? { nota: notes.join(" · ") } : {})
       });
@@ -307,79 +353,7 @@ export async function resetActorExtraAttackTurn(actor) {
   return true;
 }
 
-/**
- * Verifica se a Manifestação possui instância ativa de `supernaturalAttack` pronta para rolagem ofensiva.
- */
-export function findSupernaturalAttackInstance(manifestation) {
-  const sys = manifestation?.system ?? {};
-  const instances = Array.isArray(sys.effectInstances) ? sys.effectInstances : [];
-  const activeHit = instances.find(
-    (inst) => inst && inst.enabled !== false && inst.type === "supernaturalAttack"
-  );
-  if (activeHit) return activeHit;
-
-  // Fallback legado pré-migração
-  if (instances.length === 0 && Number(sys.schemaVersion ?? 1) < 2 && sys.effectType === "supernaturalAttack") {
-    return {
-      id: "legacy_supernatural_attack",
-      type: "supernaturalAttack",
-      enabled: true,
-      config: {
-        damageType: sys.damageType || "physical",
-        damageFormula: sys.damageFormula || "2d6",
-        skillId: sys.skillScope?.[0] || "channeling",
-        range: sys.range || "short",
-        lethal: true,
-        notes: sys.limitations || ""
-      }
-    };
-  }
-  return null;
-}
-
-/**
- * Constrói uma "arma virtual" compatível com `openAttackDialog` / `rollWeaponAttack` v0.3
- * a partir de uma Manifestação com efeito `supernaturalAttack`.
- */
-export function buildSupernaturalAttackWeapon(manifestation, attackInstance, parentGift = null) {
-  const cfg = attackInstance?.config ?? {};
-  const skillId = cfg.skillId && ECHOES_CONFIG.skills[cfg.skillId] ? cfg.skillId : "channeling";
-  const defaultAttr = ECHOES_CONFIG.skills[skillId]?.defaultAttribute || "spirit";
-  const range = cfg.range || manifestation?.system?.dimensions?.range || "short";
-  const normalizedRange = ["immediate", "short", "medium", "long", "veryLong"].includes(range)
-    ? range
-    : "short";
-
-  const rawLethality = Number(cfg.lethality);
-  const lethality = Number.isFinite(rawLethality) && rawLethality >= 0
-    ? Math.trunc(rawLethality)
-    : RULES.defaultLethality;
-
-  return {
-    id: `man_atk_${manifestation.id}`,
-    name: parentGift ? `${manifestation.name} (${parentGift.name})` : manifestation.name,
-    img: manifestation.img || parentGift?.img || "systems/echoes/assets/icons/manifestation.svg",
-    type: "weapon",
-    system: {
-      category: "supernatural",
-      firearmSize: null,
-      range: normalizedRange,
-      attributeId: defaultAttr,
-      skillId,
-      damageFormula: (cfg.damageFormula || "2d6").trim(),
-      damageType: cfg.damageType ?? "physical",
-      attackModes: cfg.attackModes ?? null,
-      flatDamageBonus: 0,
-      lethality,
-      usesAttributeInDamage: false,
-      attackBonus: 0,
-      equipped: true,
-      giftId: manifestation.system?.giftId ?? "",
-      traits: [],
-      notes: cfg.notes || manifestation.system?.limitations || ""
-    }
-  };
-}
+/* Re-exported from attack-modes.mjs: findSupernaturalAttackInstance, buildSupernaturalAttackWeapon */
 
 /**
  * Resumo auditável de todos os efeitos ativos de Dons & Manifestações de um Actor,
@@ -495,8 +469,12 @@ export function evaluateManifestationUsage(manifestation, parentGift, combatReso
  * - Caso contrário, verifica recurso (Reação para reativas), consome uso/recurso se aplicável
  *   e publica um card rico no chat (preservando efeitos narrativos/manuais).
  */
-export async function triggerManifestationUse(actor, manifestation, { consumeResource = true } = {}) {
-  if (!actor || !manifestation) return null;
+export async function triggerManifestationUse(
+  actor,
+  manifestation,
+  { consumeResource = true, attackInstanceId = null } = {}
+) {
+  if (!actor || !manifestation || warnIfMentallyCollapsed(actor)) return null;
 
   const parentGift = manifestation.system?.giftId
     ? actor.items.get(manifestation.system.giftId) ?? null
@@ -515,7 +493,7 @@ export async function triggerManifestationUse(actor, manifestation, { consumeRes
   }
 
   // Se for Ataque Sobrenatural, abre fluxo completo de ataque v0.3
-  const atkInstance = findSupernaturalAttackInstance(manifestation);
+  const atkInstance = findSupernaturalAttackInstance(manifestation, attackInstanceId);
   if (atkInstance) {
     const virtualWeapon = buildSupernaturalAttackWeapon(manifestation, atkInstance, parentGift);
     return openAttackDialog(actor, virtualWeapon, {
@@ -526,7 +504,7 @@ export async function triggerManifestationUse(actor, manifestation, { consumeRes
         const liveGift = giftId ? actor.items.get(giftId) : null;
         if (giftId && liveGift?.type !== "gift") return null;
         const usage = evaluateManifestationUsage(liveManifestation, liveGift, actor.system?.combatResources);
-        const liveAttack = findSupernaturalAttackInstance(liveManifestation);
+        const liveAttack = findSupernaturalAttackInstance(liveManifestation, atkInstance.id);
         if (!usage.allowed || !liveAttack || liveAttack.id !== atkInstance.id) return null;
         return buildSupernaturalAttackWeapon(liveManifestation, liveAttack, liveGift);
       }

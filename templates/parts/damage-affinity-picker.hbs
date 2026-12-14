@@ -1,0 +1,19 @@
+<div class="echoes-affinity-picker">
+  {{#each groups}}
+    <fieldset class="echoes-affinity-choice-group">
+      <legend>{{localize labelKey}}</legend>
+      <div class="echoes-affinity-choices">
+        {{#each tags}}
+          <label class="echoes-affinity-choice" title="{{localize labelKey}}">
+            <input type="checkbox" name="{{../../fieldName}}" value="{{code}}" {{checked selected}} {{#if ../../disabled}}disabled{{/if}} />
+            <span class="echoes-affinity-pill" data-damage-tag="{{code}}" style="--dmg-color: {{color}};">
+              {{echoesDamageIcon code size=14 color=color}}
+              <span>{{localize labelKey}}</span>
+              <i class="fa-solid fa-check" aria-hidden="true"></i>
+            </span>
+          </label>
+        {{/each}}
+      </div>
+    </fieldset>
+  {{/each}}
+</div>

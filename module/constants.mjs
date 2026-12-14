@@ -4,7 +4,7 @@
  */
 
 export const SYSTEM_ID = "echoes";
-export const SYSTEM_VERSION = "3.0.0";
+export const SYSTEM_VERSION = "3.1.1";
 export const SCHEMA_VERSION = 6;
 export const RULES_SCHEMA_VERSION = 300;
 
@@ -44,13 +44,62 @@ export const SKILL_IDS = Object.freeze([
 
 export const DAMAGE_TYPES = Object.freeze(["physical", "mental"]);
 
+export const INJURY_ZONES = Object.freeze([
+  "head", "torso", "leftArm", "rightArm", "leftLeg", "rightLeg", "mind", "systemic", "unlocated"
+]);
+export const FORCE_LIMIT_COST = 2;
+
 export const DAMAGE_TAG_CODES = Object.freeze([
   "CT", "CO", "PE", "BA", "IG", "CR", "EL", "AC", "TO", "SO", "PS", "ES", "RA", "NE", "EC"
+]);
+export const COMMON_DAMAGE_TAG_CODES = Object.freeze(["CT", "CO", "PE", "BA"]);
+export const EXOTIC_DAMAGE_TAG_CODES = Object.freeze([
+  "IG", "CR", "EL", "AC", "TO", "SO", "PS", "ES", "RA", "NE", "EC"
 ]);
 
 export const ATTACK_PROPERTIES = Object.freeze([
   "silver", "coldIron", "consecrated", "supernatural", "antimagic"
 ]);
+
+export const PROTECTION_ORIGINS = Object.freeze(["equipment", "natural", "supernatural"]);
+export const DAMAGE_AFFINITY_KINDS = Object.freeze(["protection", "vulnerable", "severe", "extreme", "immune"]);
+export const AFFINITY_NATURES = Object.freeze([...DAMAGE_TYPES, "both"]);
+export const AFFINITY_PLAYTEST = Object.freeze({
+  minimumLr: 2,
+  vulnerability: Object.freeze({ vulnerable: 2, severe: 4, extreme: 4 })
+});
+
+export const PROTECTION_INTENSITY_BONUSES = Object.freeze({
+  minor: 1,
+  major: 2,
+  extreme: 4,
+  custom: 0
+});
+export const PROTECTION_PM_COSTS_PER_TAG = Object.freeze({
+  common: Object.freeze({ minor: 2, major: 3, extreme: 6, custom: 0 }),
+  exotic: Object.freeze({ minor: 1, major: 2, extreme: 4, custom: 0 })
+});
+export const IMMUNITY_PM_COSTS_PER_TAG = Object.freeze({
+  common: 12,
+  exotic: 8
+});
+export const PENETRATION_PM_COST_PER_ORIGIN = 4;
+export const BYPASS_IMMUNITY_PM_COST = 8;
+export const REGENERATION_FREQUENCIES = Object.freeze(["scene", "every3Turns", "perTurn", "custom"]);
+export const REGENERATION_PM_COSTS = Object.freeze({
+  scene: 3,
+  every3Turns: 6,
+  perTurn: 12,
+  custom: 0
+});
+export const FAST_RELOAD_PM_COSTS = Object.freeze({
+  minor: 3,
+  major: 6,
+  custom: 0
+});
+export const EXPANDED_CAPACITY_PM_COST = 3;
+export const EXPANDED_CAPACITY_CAP_BONUS = 2;
+export const MANIFESTED_AMMO_PM_COST = 4;
 
 /**
  * Faixas canônicas de dano v1.0 (Maior / Severa / Ruptura).
@@ -93,6 +142,8 @@ export function normalizeManifestationDuration(value, { fallback = null } = {}) 
 }
 
 export const NPC_CATEGORIES = Object.freeze(["extra", "relevant", "boss"]);
+export const NPC_SIZES = Object.freeze(["tiny", "small", "medium", "large", "huge", "colossal"]);
+export const NPC_CAPACITY_ACTIVATIONS = Object.freeze(["active", "passive", "reaction", "triggered"]);
 export const WEAPON_CATEGORIES = Object.freeze([
   "unarmed",
   "melee",
@@ -101,6 +152,36 @@ export const WEAPON_CATEGORIES = Object.freeze([
   "supernatural"
 ]);
 export const FIREARM_SIZES = Object.freeze(["short", "long"]);
+export const ANCHOR_WEAPON_PRESET_IDS = Object.freeze([
+  "unarmedStrike",
+  "longsword",
+  "servicePistol",
+  "shotgun",
+  "assaultRifle",
+  "sniperRifle",
+  "antimaterielRifle"
+]);
+export const WEAPON_PRESET_ALIASES = Object.freeze({
+  twoHandedWeapon: "battleAxe",
+  compoundBow: "bow",
+  magnumPistol: "revolver",
+  antiMaterielRifle: "antimaterielRifle",
+  supernaturalModular: "supernaturalStandard"
+});
+export const SUPERNATURAL_SOURCE_TYPES = Object.freeze([
+  "",
+  "manifestation",
+  "gift",
+  "relic",
+  "innate",
+  "gm"
+]);
+
+export function resolveWeaponPresetId(presetId) {
+  const key = String(presetId ?? "").trim();
+  if (!key) return "";
+  return WEAPON_PRESET_ALIASES[key] ?? key;
+}
 
 export const ARMOR_COVERAGES = Object.freeze([
   "ballistic",
@@ -239,6 +320,7 @@ export const RULES = Object.freeze({
   hpModelCDivisor: 3,
   hpMinMax: 1,
   hpBaseDefault: 4,
+  lucidityBase: 2,
   npcHpBaseDefault: 3,
   npcExtraHpReference: Object.freeze({
     fragile: 2,
@@ -408,4 +490,165 @@ export const RULES = Object.freeze({
   duelDecisiveDamageBonus: 4,
 
   devastatingDamageEnabled: false
+});
+
+/* ============================================================================
+ * Munição e Recarga (B6 — Infraestrutura central)
+ * ============================================================================ */
+
+export const AMMO_CATEGORIES = Object.freeze([
+  "light",
+  "heavy",
+  "shells",
+  "rifle",
+  "precision",
+  "bolts",
+  "cells"
+]);
+
+export const AMMO_SPECIAL_TYPES = Object.freeze([
+  "conventional",
+  "silver",
+  "coldIron",
+  "consecrated",
+  "enchanted",
+  "exorcist",
+  "incendiary",
+  "cryogenic",
+  "antimagic",
+  "armorPiercing"
+]);
+
+export const AMMO_SPECIAL_PRESETS = Object.freeze({
+  conventional: Object.freeze({ damageTags: Object.freeze([]), properties: Object.freeze([]), penetrationOrigins: Object.freeze([]), bypassImmunityIds: Object.freeze([]) }),
+  silver: Object.freeze({ damageTags: Object.freeze([]), properties: Object.freeze(["silver"]), penetrationOrigins: Object.freeze([]), bypassImmunityIds: Object.freeze([]) }),
+  coldIron: Object.freeze({ damageTags: Object.freeze([]), properties: Object.freeze(["coldIron"]), penetrationOrigins: Object.freeze([]), bypassImmunityIds: Object.freeze([]) }),
+  consecrated: Object.freeze({ damageTags: Object.freeze([]), properties: Object.freeze(["consecrated"]), penetrationOrigins: Object.freeze([]), bypassImmunityIds: Object.freeze([]) }),
+  enchanted: Object.freeze({ damageTags: Object.freeze([]), properties: Object.freeze(["supernatural"]), penetrationOrigins: Object.freeze([]), bypassImmunityIds: Object.freeze([]) }),
+  exorcist: Object.freeze({ damageTags: Object.freeze(["ES"]), properties: Object.freeze([]), penetrationOrigins: Object.freeze([]), bypassImmunityIds: Object.freeze([]) }),
+  incendiary: Object.freeze({ damageTags: Object.freeze(["IG"]), properties: Object.freeze([]), penetrationOrigins: Object.freeze([]), bypassImmunityIds: Object.freeze([]) }),
+  cryogenic: Object.freeze({ damageTags: Object.freeze(["CR"]), properties: Object.freeze([]), penetrationOrigins: Object.freeze([]), bypassImmunityIds: Object.freeze([]) }),
+  antimagic: Object.freeze({ damageTags: Object.freeze([]), properties: Object.freeze(["antimagic"]), penetrationOrigins: Object.freeze([]), bypassImmunityIds: Object.freeze([]) }),
+  armorPiercing: Object.freeze({ damageTags: Object.freeze([]), properties: Object.freeze([]), penetrationOrigins: Object.freeze(["equipment"]), bypassImmunityIds: Object.freeze([]) })
+});
+
+export const DEFAULT_WEAPON_AMMO_PROFILES = Object.freeze({
+  chainsaw: Object.freeze({ category: "cells", max: 4 }),
+  crossbow: Object.freeze({ category: "bolts", max: 1 }),
+  derringer: Object.freeze({ category: "light", max: 2 }),
+  compactPistol: Object.freeze({ category: "light", max: 4 }),
+  servicePistol: Object.freeze({ category: "light", max: 5 }),
+  heavyPistol: Object.freeze({ category: "heavy", max: 3 }),
+  revolver: Object.freeze({ category: "heavy", max: 3 }),
+  submachineGun: Object.freeze({ category: "light", max: 4 }),
+  doubleBarrelShotgun: Object.freeze({ category: "shells", max: 2 }),
+  shotgun: Object.freeze({ category: "shells", max: 4 }),
+  carbine: Object.freeze({ category: "rifle", max: 4 }),
+  assaultRifle: Object.freeze({ category: "rifle", max: 5 }),
+  battleRifle: Object.freeze({ category: "rifle", max: 4 }),
+  machineGun: Object.freeze({ category: "rifle", max: 8 }),
+  sniperRifle: Object.freeze({ category: "precision", max: 3 }),
+  antimaterielRifle: Object.freeze({ category: "precision", max: 2 }),
+  stunBaton: Object.freeze({ category: "cells", max: 4 }),
+  electroshockProjector: Object.freeze({ category: "cells", max: 3 }),
+  thermalProjector: Object.freeze({ category: "cells", max: 3 }),
+  cryogenicProjector: Object.freeze({ category: "cells", max: 4 }),
+  acousticEmitter: Object.freeze({ category: "cells", max: 4 }),
+  corrosiveProjector: Object.freeze({ category: "cells", max: 3 }),
+  toxinInjector: Object.freeze({ category: "cells", max: 3 }),
+  radiantEmitter: Object.freeze({ category: "cells", max: 3 }),
+  spiritualContainmentProjector: Object.freeze({ category: "cells", max: 4 }),
+  echoRadiationEmitter: Object.freeze({ category: "cells", max: 2 })
+});
+
+export const DEFENSIVE_EQUIPMENT_PRESETS = Object.freeze({
+  reinforcedClothing: Object.freeze({
+    id: "reinforcedClothing",
+    name: "Vestimenta reforçada",
+    value: 1,
+    damageTags: Object.freeze(["CT", "CO"]),
+    nature: "physical",
+    origin: "equipment",
+    isPhysicalArmor: true
+  }),
+  ballisticVest: Object.freeze({
+    id: "ballisticVest",
+    name: "Colete balístico",
+    value: 2,
+    damageTags: Object.freeze(["BA"]),
+    nature: "physical",
+    origin: "equipment",
+    isPhysicalArmor: true
+  }),
+  tacticalPlateCarrier: Object.freeze({
+    id: "tacticalPlateCarrier",
+    name: "Colete tático com placas",
+    value: 4,
+    damageTags: Object.freeze(["BA", "PE"]),
+    nature: "physical",
+    origin: "equipment",
+    isPhysicalArmor: true
+  }),
+  plateArmor: Object.freeze({
+    id: "plateArmor",
+    name: "Armadura de placas",
+    value: 3,
+    damageTags: Object.freeze(["CT", "CO", "PE"]),
+    nature: "physical",
+    origin: "equipment",
+    isPhysicalArmor: true
+  }),
+  thermalContainmentSuit: Object.freeze({
+    id: "thermalContainmentSuit",
+    name: "Traje de contenção térmica",
+    value: 4,
+    damageTags: Object.freeze(["IG", "CR"]),
+    nature: "physical",
+    origin: "equipment",
+    isPhysicalArmor: true
+  }),
+  chemicalContainmentSuit: Object.freeze({
+    id: "chemicalContainmentSuit",
+    name: "Traje de contenção química",
+    value: 4,
+    damageTags: Object.freeze(["AC", "TO"]),
+    nature: "physical",
+    origin: "equipment",
+    isPhysicalArmor: true
+  }),
+  electricalInsulationSuit: Object.freeze({
+    id: "electricalInsulationSuit",
+    name: "Traje de isolamento elétrico",
+    value: 4,
+    damageTags: Object.freeze(["EL"]),
+    nature: "physical",
+    origin: "equipment",
+    isPhysicalArmor: true
+  }),
+  ritualVestment: Object.freeze({
+    id: "ritualVestment",
+    name: "Vestimenta ritualística",
+    value: 2,
+    damageTags: Object.freeze(["ES", "NE"]),
+    nature: "both",
+    origin: "supernatural",
+    isPhysicalArmor: true
+  }),
+  echoContainmentSuit: Object.freeze({
+    id: "echoContainmentSuit",
+    name: "Traje de contenção de Eco",
+    value: 4,
+    damageTags: Object.freeze(["EC"]),
+    nature: "physical",
+    origin: "equipment",
+    isPhysicalArmor: true
+  })
+});
+
+export const LEGACY_ARMOR_COVERAGE_TO_TAGS = Object.freeze({
+  ballistic: Object.freeze(["BA"]),
+  melee: Object.freeze(["CO", "PE"]),
+  impact: Object.freeze(["CT"]),
+  environmental: Object.freeze(["IG", "CR", "AC", "TO", "EL"]),
+  mental: Object.freeze(["PS"])
 });

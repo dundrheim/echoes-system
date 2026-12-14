@@ -1,5 +1,14 @@
 import { ECHOES_CONFIG } from "../config.mjs";
 import { RULES } from "../constants.mjs";
+import { getActivePhysicalArmor, getItemDefensiveGrants } from "../services/affinities.mjs";
+import {
+  getWeaponAmmoConfig,
+  hasPrivilegedAmmoGrants,
+  isPlannedWeaponAmmoWrite,
+  isAuthorizedWeaponReloadUpdate,
+  resolveActorWeaponAmmoManifestations
+} from "../services/ammunition.mjs";
+import { getAttackGrants } from "../services/attack-modes.mjs";
 import {
   calculateCharacterGiftDegreeSummary,
   enforceGiftDegreePolicy
@@ -13,10 +22,31 @@ export class EchoesItem extends foundry.documents.Item {
   async _preCreate(data, options, user) {
     const allowed = await super._preCreate(data, options, user);
     if (allowed === false) return false;
+    if (!user?.isGM && getAttackGrants(this.type, data.system).length) return false;
+    if (!user?.isGM && getItemDefensiveGrants(this.type, data.system).length) return false;
+    if (!user?.isGM && this.type === "weapon" && hasPrivilegedAmmoGrants(data.system?.ammo?.loadedSnapshot)) {
+      return false;
+    }
+    if (this.type === "armor" && data.system?.equipped === true && data.system?.isPhysicalArmor !== false
+      && getActivePhysicalArmor(this.actor)) {
+      this.updateSource({ "system.equipped": false });
+    }
 
     if (this.type === "weapon" && data.system?.attackModes == null
       && !data.system?.schemaVersion && !data.system?.presetId && !data.system?.damageFormula) {
       this.updateSource({ "system.attackModes": [] });
+    }
+    if (user?.isGM && this.type === "weapon" && data.system?.category === "supernatural"
+      && data.system?.supernatural === undefined) {
+      this.updateSource({
+        "system.supernatural": {
+          sourceType: "gm",
+          manifestationId: "",
+          attackInstanceId: "",
+          gmAuthorized: true,
+          presetKey: ""
+        }
+      });
     }
 
     if (this.type === "gift" && !user?.isGM) {
@@ -52,6 +82,38 @@ export class EchoesItem extends foundry.documents.Item {
   async _preUpdate(changed, options, user) {
     const allowed = await super._preUpdate(changed, options, user);
     if (allowed === false) return false;
+    const ammo = changed?.system?.ammo;
+    if (this.type === "weapon" && ammo && Object.hasOwn(ammo, "current")) {
+      const previous = this._source?.system?.ammo ?? this.system?.ammo ?? {};
+      const { capBonus } = resolveActorWeaponAmmoManifestations(this.actor, this);
+      const proposed = { system: { ammo: { ...previous, ...ammo } } };
+      const { current, effectiveMax } = getWeaponAmmoConfig(proposed, { capBonus });
+      if (user?.isGM) {
+        ammo.current = Math.min(current, effectiveMax);
+      } else if (ammo.current !== previous.current && !isPlannedWeaponAmmoWrite(this, ammo.current)) {
+        return false;
+      }
+    }
+    if (!user?.isGM && changed?.system) {
+      const source = this._source?.system ?? this.system ?? {};
+      const mergedSystem = globalThis.foundry?.utils?.mergeObject
+        ? globalThis.foundry.utils.mergeObject(globalThis.foundry.utils.deepClone(source), changed.system, { inplace: false })
+        : { ...source, ...changed.system };
+      const previousGrants = getAttackGrants(this.type, source);
+      const nextGrants = getAttackGrants(this.type, mergedSystem);
+      if (JSON.stringify(previousGrants) !== JSON.stringify(nextGrants)) return false;
+      const previousDefGrants = getItemDefensiveGrants(this.type, source);
+      const nextDefGrants = getItemDefensiveGrants(this.type, mergedSystem);
+      if (JSON.stringify(previousDefGrants) !== JSON.stringify(nextDefGrants)) return false;
+      if (this.type === "weapon" && changed.system.category === "supernatural"
+        && source.category !== "supernatural" && source.attackModes == null) {
+        return false;
+      }
+      if (this.type === "weapon" && changed.system.ammo && "loadedSnapshot" in changed.system.ammo
+        && !isAuthorizedWeaponReloadUpdate(this, changed, options)) {
+        return false;
+      }
+    }
 
     if (this.type === "weapon" && this.system.attackModes != null
       && (changed?.system?.attackModes === null || Object.hasOwn(changed?.system ?? {}, "-=attackModes"))) {

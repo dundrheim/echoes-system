@@ -27,11 +27,13 @@
       "bio": "Bio",
       "stats": "Atributos e Skills",
       "gifts": "Dons",
-      "inventory": "Inventário"
+      "inventory": "Inventário",
+      "protections": "Proteções"
     },
     "Common": {
       "changeImage": "Clique para alterar imagem",
       "edit": "Editar",
+      "toggle": "Ativar / Desativar",
       "duplicate": "Duplicar",
       "copySuffix": "Cópia",
       "delete": "Excluir",
@@ -44,7 +46,8 @@
       "quantityShort": "Qtd",
       "description": "Descrição",
       "notes": "Anotações",
-      "newItemName": "Novo(a) {type}"
+      "newItemName": "Novo(a) {type}",
+      "name": "Nome"
     },
     "Pending": {
       "phaseBRoll": "Pendente (Fase B): motor de rolagens 2d10 e cards no chat.",
@@ -111,11 +114,201 @@
       "configure": "Configurar Lucidez",
       "invalid": "Informe valores inteiros válidos para o saldo e o máximo da Lucidez."
     },
+    "Health": {
+      "manualVirtue": "Ativar Virtude",
+      "virtueAlreadyActive": "A Virtude já está ativa.",
+      "bodyMap": "Mapa corporal na perspectiva do personagem",
+      "humanoid": "Usar mapa corporal humanoide",
+      "editNaturalProtection": "Editar proteção natural",
+      "coverage": "Tipos cobertos",
+      "nature": "Natureza",
+      "openSource": "Abrir documento de origem",
+      "conditional": "Condicional",
+      "unbreakableGuard": "Guarda Inquebrável",
+      "affinityLegend": "LR para um ataque de uma só tag. ! Extrema · Ø Imunidade · Ø* Imunidade condicional.",
+      "inactive": "Inativa",
+      "requires": "Requer",
+      "except": "Exceto com",
+      "filterInjuries": "Filtrar ferimentos por região",
+      "allRegions": "Todas as regiões",
+      "recovered": "Tratada",
+      "injuryRegion": "Região",
+      "consequenceApplied": "Consequência aplicada",
+      "civilLife": "Vida Civil",
+      "hobby": "Hobby e local favorito",
+      "socialCircle": "Ciclo Social",
+      "zones": {
+        "head": "Cabeça",
+        "torso": "Torso",
+        "leftArm": "Braço esquerdo",
+        "rightArm": "Braço direito",
+        "leftLeg": "Perna esquerda",
+        "rightLeg": "Perna direita",
+        "mind": "Mente",
+        "systemic": "Sistêmico",
+        "unlocated": "Não localizado"
+      },
+      "affinityKinds": {
+        "protection": "Proteção",
+        "vulnerable": "Vulnerabilidade",
+        "severe": "Vulnerabilidade Severa",
+        "extreme": "Vulnerabilidade Extrema",
+        "immune": "Imunidade"
+      },
+      "origins": {
+        "equipment": "Equipamento",
+        "natural": "Natural",
+        "supernatural": "Sobrenatural"
+      },
+      "natures": {
+        "physical": "Física",
+        "mental": "Mental",
+        "both": "Ambas"
+      },
+      "label": "Proteções e Saúde",
+      "collapseTest": "Teste de Colapso",
+      "moralBreak": "Quebra de Moral",
+      "afflictionTable": "Aflições",
+      "afflicted": "Aflito",
+      "virtue": "Virtude",
+      "collapsed": "Colapso Mental",
+      "mentalSequela": "Sequela de Golpe Debilitante Mental",
+      "applyMentalConsequences": "Aplicar Colapso e Sequela",
+      "mentalAppliedVitPending": "Colapso e Sequela aplicados. Saldo de VIT aguarda P02.",
+      "collapsedAction": "A ação está indisponível durante o Colapso Mental.",
+      "applyLoss": "Aplicar desgaste de Lucidez",
+      "lossAmount": "Pontos de Lucidez a perder",
+      "expireScene": "Encerrar condições de cena deste ator",
+      "forceLimit": "Forçar o Limite",
+      "forceLimitCost": "Forçar o Limite (2 LUC)",
+      "forceLimitFree": "Forçar o Limite (Virtude)",
+      "forceLimitConfirm": "Rerrolar este teste usando Lucidez?",
+      "forceLimitConfirmFree": "Forçar o Limite (Virtude — 0 LUC) para rerrolar {formula} de {name}?",
+      "forceLimitConfirmLuc": "Forçar o Limite de {name} para rerrolar {formula}? Custo: {cost} LUC (saldo restante: {nextLuc} LUC).",
+      "manualAfflictionTitle": "Sorteio de Aflição",
+      "perseveranceLabel": "Perseverança",
+      "duelAfflictionLabel": "Colapso em Duelo",
+      "manualRollBtn": "Rolar Teste de Colapso / Aflição",
+      "manualRollTooltip": "Rolar manualmente o Teste de Colapso (1d20) ou sortear Aflição",
+      "manualRollTitle": "Teste de Colapso / Aflição",
+      "manualRollHint": "Escolha como deseja rolar para {name}:",
+      "manualCollapseBtn": "Teste de Colapso (1d20)",
+      "manualAfflictionBtn": "Rolar Aflição Direta (1d20)",
+      "zeroLucidityTitle": "Lucidez Zerada",
+      "zeroLucidityConfirm": "A Lucidez de {name} chegou a 0. Deseja rolar o Teste de Colapso agora?",
+      "gmOnly": "Esta operação precisa do GM ativo.",
+      "busy": "Já há uma operação de saúde em andamento para este ator.",
+      "invalid": "Informe um desgaste válido.",
+      "duplicate": "Este evento de Lucidez já foi aplicado.",
+      "unconfigured": "Configure a Lucidez deste ator.",
+      "insufficientLucidity": "Lucidez insuficiente.",
+      "rerollP03": "O último gasto, com Aflito ativo, pode causar Colapso antes da rerrolagem. O caso aguarda P03.",
+      "virtueProtected": "Virtude impede esta perda involuntária de Lucidez.",
+      "stateChanged": "A saúde do ator mudou durante a resolução. Confira o estado antes de repetir.",
+      "notificationFailed": "O estado de saúde foi salvo, mas o resultado não pôde ser publicado no chat.",
+      "outcomes": {
+        "affliction": "Aflito e recuperação de até 2 LUC.",
+        "perseverance": "Perseverança. Permanece funcional em 0 LUC.",
+        "virtue": "Virtude até o fim da cena. Aflito removido.",
+        "collapsed": "Colapso Mental até o fim da cena. Lucidez restaurada.",
+        "duelAffliction": "Aflição no Teste de Colapso em Duelo: o adversário conquista o Golpe Decisivo.",
+        "moralBreak": "O GM adjudica a reação do figurante."
+      },
+      "afflictions": {
+        "1": {
+          "name": "Paranoia",
+          "description": "Desconfiança generalizada"
+        },
+        "2": {
+          "name": "Pânico",
+          "description": "Medo avassalador"
+        },
+        "3": {
+          "name": "Desespero",
+          "description": "Perda de esperança"
+        },
+        "4": {
+          "name": "Frenesi",
+          "description": "Agressividade impulsiva"
+        },
+        "5": {
+          "name": "Apatia",
+          "description": "Indiferença às consequências"
+        },
+        "6": {
+          "name": "Dissociação",
+          "description": "Desconexão da realidade ou de si"
+        },
+        "7": {
+          "name": "Obsessão",
+          "description": "Fixação irracional"
+        },
+        "8": {
+          "name": "Hesitação",
+          "description": "Insegurança nas decisões"
+        },
+        "9": {
+          "name": "Imprudência",
+          "description": "Desprezo pelos riscos"
+        },
+        "10": {
+          "name": "Exaustão",
+          "description": "Esgotamento emocional"
+        },
+        "11": {
+          "name": "Melancolia",
+          "description": "Tristeza profunda"
+        },
+        "12": {
+          "name": "Desorientação",
+          "description": "Confusão de pensamentos"
+        },
+        "13": {
+          "name": "Hostilidade",
+          "description": "Percepção constante de provocações"
+        },
+        "14": {
+          "name": "Culpa",
+          "description": "Autorresponsabilização excessiva"
+        },
+        "15": {
+          "name": "Negação",
+          "description": "Recusa em aceitar a situação"
+        },
+        "16": {
+          "name": "Fatalismo",
+          "description": "Resignação diante do destino"
+        },
+        "17": {
+          "name": "Hipervigilância",
+          "description": "Percepção constante de ameaças"
+        },
+        "18": {
+          "name": "Euforia",
+          "description": "Confiança desconectada da situação"
+        },
+        "19": {
+          "name": "Intrusão",
+          "description": "Pensamentos ou imagens involuntárias"
+        },
+        "20": {
+          "name": "Entorpecimento",
+          "description": "Insensibilidade emocional"
+        }
+      }
+    },
+    "Affinities": {
+      "noEffect": "O ataque não produz efeito no alvo.",
+      "mentalDebilitating": "O Golpe Debilitante Mental aguarda o fluxo de Colapso e a decisão aplicável do P02.",
+      "mentalZero": "O ataque Mental que zera Vitalidade aguarda a decisão P02."
+    },
     "DamageTypes": {
       "physical": "Físico",
       "mental": "Mental"
     },
     "AttackModes": {
+      "commonDamageTags": "Afinidades comuns",
+      "exoticDamageTags": "Afinidades exóticas",
       "choose": "Escolher modo de ataque",
       "mode": "Modo",
       "nature": "Natureza",
@@ -356,10 +549,10 @@
     },
     "Effects": {
       "sectionTitle": "Efeitos da Manifestação",
-      "sectionHint": "Combine efeitos do catálogo (33 tipos) ou adicione efeito narrativo manual.",
+      "sectionHint": "Combine efeitos do catálogo (43 tipos) ou adicione efeito narrativo manual.",
       "addEffect": "Adicionar Efeito",
       "pickerTitle": "Biblioteca de Efeitos",
-      "searchPlaceholder": "Pesquisar nos 33 efeitos (acentos opcionais)...",
+      "searchPlaceholder": "Pesquisar nos 43 efeitos (acentos opcionais)...",
       "catalogTotal": "Catálogo",
       "selectedCount": "Selecionados",
       "addSelected": "Adicionar Selecionados",
@@ -373,6 +566,19 @@
       "customNamePlaceholder": "Ex.: Selar passagem dimensional",
       "customNotes": "Resumo / Condição",
       "customNotesPlaceholder": "Regra narrativa acordada com o GM",
+      "deprecatedBadge": "Legado",
+      "deprecatedNotice": "Efeito legado mantido para compatibilidade; prefira os novos efeitos tipados (Proteção/Imunidade Comum ou Exótica).",
+      "RegenerationFrequencies": {
+        "scene": "1 VIT / cena (3 PM)",
+        "every3Turns": "1 VIT / 3 turnos (6 PM)",
+        "perTurn": "1 VIT / turno (12 PM)",
+        "custom": "Personalizada (GM)"
+      },
+      "VulnerabilitySeverities": {
+        "vulnerable": "Vulnerável (-2 LR)",
+        "severe": "Severa (-4 LR)",
+        "extreme": "Extrema (-4 LR / mín. 1 PV)"
+      },
       "Automation": {
         "automated": "Auto",
         "partial": "Parcial",
@@ -403,7 +609,26 @@
         "customIntensityInvalid": "Informe um número inteiro válido para a intensidade personalizada.",
         "scope": "Escopo / Condição de Aplicação",
         "scopePlaceholder": "Ex.: somente enquanto a manifestação estiver ativa",
-        "notes": "Notas / Regras Específicas"
+        "notes": "Notas / Regras Específicas",
+        "origin": "Origem da Proteção",
+        "nature": "Natureza Coberta",
+        "damageTags": "Tipos de Dano Cobertos",
+        "properties": "Propriedades Adicionadas",
+        "requiresProperties": "Requer Propriedades",
+        "exceptProperties": "Exceto Propriedades",
+        "penetrationOrigins": "Origens Ignoradas",
+        "wholeAttack": "Anula Ataque Integral",
+        "immunityId": "ID da Imunidade (opcional)",
+        "immunityIdPlaceholder": "Ex.: fireWard",
+        "bypassImmunityIds": "IDs de Imunidade Superados (separados por vírgula)",
+        "bypassImmunityIdsPlaceholder": "Ex.: fireWard, mindShield",
+        "frequency": "Frequência de Regeneração",
+        "allowWhileDowned": "Recupera mesmo em Downed",
+        "severity": "Severidade da Vulnerabilidade",
+        "giftOnly": "Apenas ataques deste Dom",
+        "capBonus": "Bônus de CAP",
+        "ammoCategory": "Categoria de munição",
+        "specialType": "Tipo especial"
       },
       "Items": {
         "amplifyTest": {
@@ -442,13 +667,65 @@
           "label": "Ampliar Vitalidade",
           "description": "Aumenta o máximo de VIT em +1/+2/+3 (referência experimental 2/5/9 PM, incluindo passivo). Nunca cura ao ativar."
         },
+        "amplifyProtectionCommon": {
+          "label": "Ampliar Proteção Comum",
+          "description": "Concede Proteção (+1 Menor / +2 Maior / +4 Extrema no LR) contra tipos comuns selecionados (CT, CO, PE, BA). Custo por tipo (2/3/6 PM)."
+        },
+        "amplifyProtectionExotic": {
+          "label": "Ampliar Proteção Exótica",
+          "description": "Concede Proteção (+1 Menor / +2 Maior / +4 Extrema no LR) contra tipos exóticos selecionados (IG..EC). Custo por tipo (1/2/4 PM)."
+        },
+        "immunityCommon": {
+          "label": "Imunidade Comum",
+          "description": "Anula dano de tipos comuns selecionados (CT, CO, PE, BA) ou ataque integral, respeitando escopo e exceções (12 PM/tipo)."
+        },
+        "immunityExotic": {
+          "label": "Imunidade Exótica",
+          "description": "Anula dano de tipos exóticos selecionados (IG..EC) ou ataque integral, respeitando escopo e exceções (8 PM/tipo)."
+        },
+        "regeneration": {
+          "label": "Regeneração",
+          "description": "Recupera 1 VIT até o máximo por frequência (1/cena 3 PM, 1/3 turnos 6 PM, 1/turno 12 PM — já inclui passivo). Não cura Sequelas nem LUC."
+        },
+        "unbreakableGuard": {
+          "label": "Guarda Inquebrável",
+          "description": "Impede que golpes abaixo do Limiar de Resistência rompam a Guarda Alta do personagem."
+        },
+        "vulnerability": {
+          "label": "Vulnerabilidade",
+          "description": "Fraqueza defensiva contra tipos selecionados (-2/-4 no LR ou Extrema). Sem reembolso automático de PM."
+        },
         "supernaturalAttack": {
           "label": "Ataque Sobrenatural",
           "description": "Ataque que causa dano físico ou mental com fórmula de dados própria."
         },
         "penetration": {
           "label": "Penetração",
-          "description": "Supera proteção, cobertura ou resistência delimitada."
+          "description": "Ignora Proteções por origem selecionada (Equipamento, Natural, Sobrenatural; 4 PM por origem)."
+        },
+        "bypassImmunity": {
+          "label": "Superar Imunidade",
+          "description": "Permite superar Imunidades específicas identificadas por ID (8 PM)."
+        },
+        "imbueAttack": {
+          "label": "Imbuir Ataque",
+          "description": "Adiciona tipos de dano e/ou propriedades autorizadas ao ataque compatível."
+        },
+        "alterDamageType": {
+          "label": "Alterar Tipo de Dano",
+          "description": "Substitui os tipos de dano de ataques compatíveis pelos tipos declarados."
+        },
+        "fastReload": {
+          "label": "Recarga Rápida / Instantânea",
+          "description": "Reduz o custo de ação da recarga: Menor — Recarga Rápida (Movimento, 3 PM) ou Maior — Recarga Instantânea (Ação Livre 1×/turno, 6 PM)."
+        },
+        "expandedCapacity": {
+          "label": "Capacidade Ampliada",
+          "description": "Amplia em +2 a capacidade máxima (CAP) da arma compatível (3 PM, não cumulativo)."
+        },
+        "manifestedAmmo": {
+          "label": "Munição Manifestada",
+          "description": "Dispensa reserva de inventário na recarga (4 PM), mantendo a ação de recarga e aplicando apenas propriedades especiais autorizadas."
         },
         "immobilization": {
           "label": "Imobilização",
@@ -593,6 +870,8 @@
       "noArmors": "Nenhuma armadura cadastrada.",
       "noGear": "Nenhum equipamento cadastrado.",
       "attack": "Atacar",
+      "fire": "Disparar",
+      "ammoLabel": "Munição",
       "toggleEquipped": "Equipar / Desequipar"
     },
     "Items": {
@@ -646,10 +925,27 @@
       "relevant": "Relevante",
       "boss": "Chefe"
     },
+    "NpcSizes": {
+      "tiny": "Minúsculo",
+      "small": "Pequeno",
+      "medium": "Médio",
+      "large": "Grande",
+      "huge": "Enorme",
+      "colossal": "Colossal"
+    },
+    "NpcActivations": {
+      "active": "Ativa",
+      "passive": "Passivo",
+      "reaction": "Reação",
+      "triggered": "Gatilho"
+    },
     "Npc": {
       "compactTag": "HOSTIL · FICHA COMPACTA",
       "namePlaceholder": "Nome do NPC / Criatura",
       "creatureType": "Tipo de Criatura",
+      "classification": "Classificação",
+      "classificationPlaceholder": "Ex.: Ruptura, Anomalia, Humano",
+      "size": "Tamanho",
       "category": "Categoria",
       "resistance": "Resistência (Figurante)",
       "thresholdsTitle": "Limiares de Dano",
@@ -666,7 +962,49 @@
       "specialAbilitiesPlaceholder": "Descreva traços especiais, fases narrativas ou regras excepcionais...",
       "notesTitle": "Descrição Pública & Notas do GM",
       "publicDescription": "Descrição Pública",
-      "gmNotes": "Notas do Mestre (Somente GM)"
+      "gmNotes": "Notas do Mestre (Somente GM)",
+      "destructionCondition": "Condições de Incapacitação / Destruição",
+      "destructionConditionPlaceholder": "Descreva condições de incapacitação, destruição ou retirada...",
+      "notes": "Lore e Anotações",
+      "tabMain": "Principal",
+      "tabGifts": "Dons",
+      "tabProtections": "Proteções",
+      "tabInventory": "Inventário",
+      "tabHealth": "Saúde",
+      "tabDescription": "Descrição",
+      "gmConfig": "Configuração GM",
+      "vitalityMax": "Vitalidade Máx.",
+      "genericCheckHint": "Padrão para perícias não listadas",
+      "independentManifestations": "Manifestações Independentes",
+      "noIndependentManifestations": "Nenhuma manifestação independente.",
+      "openManifestationLibrary": "Biblioteca de Manifestações",
+      "libraryShort": "Biblioteca",
+      "incapacitated": "Incapacitado",
+      "specialCapacities": "Capacidades especiais",
+      "addSpecialCapacity": "Adicionar Capacidade",
+      "editSpecialCapacity": "Editar Capacidade",
+      "noSpecialCapacities": "Nenhuma capacidade especial cadastrada.",
+      "capacityName": "Nome da Capacidade",
+      "capacityActivation": "Ativação",
+      "traits": "Traços",
+      "addTrait": "Adicionar Traço",
+      "editTrait": "Editar Traço",
+      "noTraits": "Nenhum traço cadastrado.",
+      "traitName": "Nome do Traço",
+      "traitKind": "Tipo",
+      "traitIcon": "Ícone",
+      "genericChecks": "Testes genéricos",
+      "rollGenericCheck": "Rolar teste genérico (2d10)",
+      "initShort": "Iniciativa",
+      "defPhysShort": "DEF FÍS",
+      "defMentShort": "DEF MEN",
+      "lrPhysShort": "LR FÍS",
+      "lrMentShort": "LR MEN",
+      "vitalityUpper": "VITALIDADE",
+      "lucidityUpper": "LUCIDEZ",
+      "combatResourcesTitle": "Economia de Ações",
+      "identitySection": "Identidade e Classificação",
+      "legacySpecialAbilities": "Anotações Legadas de Habilidades"
     },
     "Dialogs": {
       "deleteGiftTitle": "Excluir Dom com Manifestações",
@@ -691,6 +1029,7 @@
       "none": "Sem dificuldade (rolagem aberta)"
     },
     "Rolls": {
+      "history": "Rolagens anteriores",
       "dialogTitle": "Teste 2d10",
       "rollButton": "Rolar",
       "noAttribute": "Sem Atributo",
@@ -735,6 +1074,13 @@
       }
     },
     "Combat": {
+      "indifferentHit": "Apesar do acerto, o alvo parece estranhamente indiferente ao ataque.",
+      "qualitativeFeedback": {
+        "immune": "O ataque parece não surtir efeito.",
+        "protection": "O impacto parece amortecido.",
+        "vulnerability": "A criatura reage violentamente ao golpe.",
+        "unbreakableGuard": "O ataque não parece comprometer sua postura defensiva."
+      },
       "attackDialogTitle": "Ataque",
       "attackCardSubtitle": "ATAQUE E DANO",
       "manualDamageTitle": "Rolar Dano Manual",
@@ -1020,6 +1366,11 @@
         "1": "Determinado (+1T / +2)",
         "2": "Temerário (+2T / +4)"
       },
+      "v31Bids": {
+        "0": "Prudente (+0 / 0 LUC / +0 Ini)",
+        "1": "Determinado (+2 / 1 LUC / +1 Ini)",
+        "2": "Temerário (+4 / 2 LUC / +2 Ini)"
+      },
       "changeAttackStyleTooltip": "Alterar estilo de ataque (Atributo e Skill)",
       "changeAttackStyleTitle": "Alterar Estilo de Ataque",
       "changeAttackStyleConfirm": "Aplicar Estilo",
@@ -1033,6 +1384,10 @@
         "stanceWinBonus": "A postura vencedora concede +{bonus} na Troca.",
         "bidsTitle": "Apostas Secretas",
         "bidDetails": "+{roll} na Troca · +{tension} Tensão · +{init} Iniciativa/Prioridade",
+        "v31BidDetails": "+{roll} na Troca · {lucidity} LUC (voluntário) · +{init} Iniciativa/Prioridade",
+        "v31LucidityTitle": "Lucidez Voluntária e Colapso em Duelo",
+        "v31LucidityVoluntary": "Sem drenagem automática por Troca. Apostas Determinada (1 LUC) e Temerária (2 LUC) são voluntárias e o saldo persiste após o Duelo.",
+        "v31LucidityCollapse": "Se a Lucidez zerar e o Teste de Colapso resultar em Aflição, o adversário conquista o Golpe Decisivo imediatamente (sem restaurar LUC).",
         "momentumTitle": "Momentum",
         "momentumMargin12": "Diferença de 1 a 2: +{gain} Momentum.",
         "momentumMargin34": "Diferença de 3 a 4: +{gain} Momentum.",
@@ -1067,7 +1422,12 @@
         "doubleExposureTiebreaker": "Dupla Exposição empatada sem Prioridade — Troca de Desempate em 2d10!",
         "simultaneousMomentum5": "Empate excepcional em 5 Momentum — Troca de Desempate necessária!",
         "simultaneousMomentum10": "10 Momentum simultâneos — Troca de Desempate em 2d10!",
-        "tiebreakerWin": "Vencedor da Troca de Desempate!"
+        "tiebreakerWin": "Vencedor da Troca de Desempate!",
+        "duelCollapseA": "Aflição no Teste de Colapso (A)!",
+        "duelCollapseB": "Aflição no Teste de Colapso (B)!",
+        "doubleDuelCollapse": "Colapso simultâneo — vencedor da Troca conquista Golpe Decisivo!",
+        "doubleDuelCollapsePriority": "Colapso simultâneo empatado — decidido pela Prioridade!",
+        "doubleDuelCollapseTiebreaker": "Colapso simultâneo empatado — Troca de Desempate em 2d10!"
       },
       "tiebreakerTitle": "Troca de Desempate (2d10)",
       "runTiebreakerBtn": "Rolar Desempate 2d10 (GM)",
@@ -1212,6 +1572,8 @@
         "debilitating": "Golpe Debilitante (≥ 2×LR)",
         "belowMajor": "Abaixo do LR",
         "guardOpened": "Guarda Aberta (0 VIT)",
+        "immune": "Sem efeito",
+        "mentalPending": "Consequência mental pendente",
         "major": "Maior (−1 VIT)",
         "severe": "Severa (−2 VIT + Sequela)",
         "rupture": "Golpe Debilitante (Incapacitado)",
@@ -1233,6 +1595,7 @@
       "sequelaDescriptionLabel": "Descrição da Sequela (aplicada em Severa)",
       "sequelaAffectedAttributeLabel": "Atributo Afetado",
       "sequelaAttrNone": "Nenhum / Contextual",
+      "sequelaAttrLabel": "Atributo Afetado",
       "sequelaOriginTooltip": "Origem do dano (Físico ou Mental)",
       "sequelaAttrTooltip": "Atributo afetado pela penalidade contextual (−2) desta Sequela",
       "sequelaCreatedLabel": "Sequela registrada",
@@ -1396,6 +1759,10 @@
         "name": "Bônus de Ataque Inconsequente (Experimental)",
         "hint": "Bônus concedido apenas na rolagem de ataque ao abrir voluntariamente a própria Guarda Alta (padrão experimental: +2)."
       },
+      "qualitativeAffinityFeedback": {
+        "name": "Feedback Qualitativo de Afinidades",
+        "hint": "Exibe pistas narrativas qualitativas no chat quando afinidades ou Guarda Inquebrável alteram o desfecho do golpe, sem revelar números secretos."
+      },
       "naturalCritBonusDice": {
         "name": "Dados bônus de Crítico Natural (6,6)",
         "hint": "Quantidade de d6 adicionais em 6,6 natural (testes, dano de ataque acertado e Troca de Duelo). Nunca explode.",
@@ -1504,12 +1871,160 @@
         "alreadyUsedThisTurn": "Análise Tática já foi realizada neste turno.",
         "insufficientPd": "Determinação insuficiente (requer 1 PD).",
         "noActiveGM": "Nenhum Mestre (GM) conectado para processar a Análise Tática.",
+        "mentalCollapse": "O personagem está incapacitado por Colapso Mental.",
         "notGM": "Apenas o Mestre (GM) pode executar esta consulta.",
         "unauthenticatedQuery": "Consulta rejeitada: remetente não autenticado.",
         "unknownSender": "Consulta rejeitada: remetente desconhecido.",
         "impersonationMismatch": "Consulta rejeitada: identidade do remetente inconsistente.",
         "tacticalAdvantageGmOnly": "Apenas o GM pode elevar ou conceder manualmente Vantagem Tática."
       }
+    },
+    "V31": {
+      "physicalProfile": "PERFIL FÍSICO",
+      "mentalProfile": "PERFIL MENTAL",
+      "defenseShort": "Defesa",
+      "lrCritical": "LR crítico",
+      "passivesLabel": "Passivas",
+      "lucidityStable": "Estável",
+      "expireSceneShort": "Fim Cena",
+      "guardTooltip": "Clique esquerdo alterna Alta/Aberta · Clique direito (GM) alterna Inquebrável",
+      "tacticalPopoverMeta": "Recurso Tático · 1 PD · Ação Livre · 1/turno",
+      "openTacticalPanelBtn": "Painel Tático",
+      "sequelaCategory": "Categoria",
+      "sequelaAffectedAttribute": "Atributo Afetado",
+      "immunePill": "Imune",
+      "sourceGm": "Manual · GM",
+      "protectionsHint": "Afinidades consolidadas por tipo de dano (maior proteção menos maior vulnerabilidade; imunidade prevalece). Alterações atualizam imediatamente as pílulas de LR no cabeçalho.",
+      "newAffinity": "Nova Afinidade",
+      "closeAffinityForm": "Fechar Formulário",
+      "addManualAffinity": "Adicionar Afinidade Manual",
+      "editManualAffinity": "Editar Afinidade Manual",
+      "affinityNamePlaceholder": "Ex.: Resistência Térmica",
+      "affinityKind": "Categoria",
+      "affinityProtectionValue": "Valor (Proteção)",
+      "affinityScope": "Escopo",
+      "affinityOrigin": "Origem",
+      "allowPlayerProtectionToggle": "Permitir que o jogador ative ou desative",
+      "toggleProtection": "Alternar proteção: {name}",
+      "protectionActive": "Ativa",
+      "protectionInactive": "Inativa",
+      "protectionUseSource": "Controle o efeito pelo fluxo da Manifestação em Dons.",
+      "addAffinityBtn": "Adicionar Afinidade",
+      "protectionsGroup": "Proteções",
+      "vulnerabilitiesGroup": "Vulnerabilidades",
+      "immunitiesGroup": "Imunidades",
+      "fixedOrigin": "Origem fixa",
+      "noProtections": "Nenhuma proteção ativa.",
+      "noVulnerabilities": "Nenhuma vulnerabilidade ativa.",
+      "noImmunities": "Nenhuma imunidade ativa."
+    },
+    "Ammo": {
+      "sectionTitle": "Munição e Capacidade (CAP)",
+      "usesAmmo": "Arma utiliza munição / CAP",
+      "isAmmoUnit": "Unidade de recarga (munição)",
+      "category": "Categoria de munição",
+      "noCategory": "Sem categoria",
+      "current": "Carga atual",
+      "max": "CAP máxima",
+      "capLabel": "CAP",
+      "loadedSnapshotLabel": "Munição carregada",
+      "specialType": "Tipo especial",
+      "emptyShort": "Sem carga",
+      "reloadTitle": "Recarregar arma",
+      "reloadBtn": "Recarregar",
+      "reloadTooltip": "Recarregar ({cost})",
+      "reloadDisabledFull": "Recarga indisponível: arma completamente carregada",
+      "reloadDisabledNoAmmo": "Recarga indisponível: sem munição compatível no inventário",
+      "reloadDisabledActionUsed": "Recarga indisponível: {cost} já utilizada nesta rodada",
+      "attackDisabledEmpty": "Sem munição carregada — recarregue antes de disparar",
+      "reloadNowConfirm": "{weapon} está sem munição carregada. Deseja recarregar agora?",
+      "selectAmmo": "Unidade de recarga compatível",
+      "reloadDiscardNotice": "Recarga antecipada descartará {remaining} carga(s) restante(s).",
+      "manifestedBadge": "Manifestada",
+      "reloadActionCostLabel": "Custo de ação da recarga",
+      "freeReloadUsedNotice": "Recarga Instantânea já utilizada neste turno; a próxima recarga usará outro custo de ação.",
+      "actionCosts": {
+        "action": "Ação Principal",
+        "movement": "Movimento",
+        "free": "Ação Livre (1×/turno)"
+      },
+      "categories": {
+        "light": "Munição Leve",
+        "heavy": "Munição Pesada",
+        "shells": "Cartuchos",
+        "rifle": "Munição de Rifle",
+        "precision": "Munição de Precisão",
+        "bolts": "Virotes",
+        "cells": "Células / Reservatórios"
+      },
+      "specialTypes": {
+        "conventional": "Convencional",
+        "silver": "Prata",
+        "coldIron": "Ferro Frio",
+        "consecrated": "Consagrada",
+        "enchanted": "Encantada",
+        "exorcist": "Exorcista",
+        "incendiary": "Incendiária",
+        "cryogenic": "Criogênica",
+        "antimagic": "Antimagia",
+        "armorPiercing": "Penetrante"
+      },
+      "errors": {
+        "reloadStateChanged": "A carga mudou. Abra a recarga novamente.",
+        "reloadUnavailable": "Não foi possível recarregar a arma.",
+        "outOfAmmo": "Sem carga disponível para este modo de ataque. Recarregue a arma antes de atacar.",
+        "weaponUsesNoAmmo": "Esta arma não utiliza controle de munição.",
+        "noCompatibleAmmo": "Nenhuma unidade de munição compatível disponível no inventário.",
+        "incompatibleCategory": "A munição selecionada não é compatível com esta arma.",
+        "emptyReserve": "Esta pilha de munição não possui unidades disponíveis.",
+        "actionUnavailable": "Ação Principal indisponível para recarregar neste turno.",
+        "freeReloadUnavailable": "Recarga Instantânea (Ação Livre) já foi utilizada neste turno.",
+        "noManifestedAmmo": "Nenhuma Manifestação ativa de Munição Manifestada compatível com esta arma.",
+        "concurrentOperation": "Operação de munição já está em andamento para esta arma.",
+        "missingWeapon": "Arma inválida ou não encontrada no ator."
+      }
+    },
+    "SupernaturalAttack": {
+      "sectionTitle": "Ataque Sobrenatural Modular",
+      "projectionsTitle": "Ataques Sobrenaturais (Projeções de Dons)",
+      "presetLabel": "Perfil sugerido",
+      "applyPreset": "Aplicar perfil",
+      "noPreset": "Personalizado",
+      "sourceTypeLabel": "Origem / Fonte",
+      "noSource": "Sem origem declarada",
+      "gmAuthorized": "Autorizado pelo GM (sem vínculo de Dom)",
+      "unauthorizedBadge": "Não autorizado (requer Dom/GM)",
+      "projectionLockedNote": "Projeção vinculada a Manifestação: alterações mecânicas devem ser feitas na Manifestação de origem.",
+      "noFreeGiftNotice": "Este item não concede um Dom nem substitui o orçamento de PM. Em PCs, requer Manifestação ativa vinculada ou autorização explícita do GM.",
+      "sourceTypes": {
+        "manifestation": "Manifestação",
+        "gift": "Dom",
+        "relic": "Relíquia",
+        "innate": "Ataque Inato",
+        "gm": "Configuração GM"
+      },
+      "errors": {
+        "sourceMissing": "Manifestação de origem não encontrada ou removida do ator.",
+        "parentGiftInactive": "O Dom pai desta Manifestação está inativo.",
+        "manifestationInactive": "A Manifestação de origem está inativa.",
+        "reactionUnavailable": "Reação indisponível neste turno.",
+        "noUsesRemaining": "Nenhum uso restante por cena para esta Manifestação.",
+        "instanceDisabled": "O efeito de Ataque Sobrenatural está desativado na Manifestação.",
+        "unauthorizedSupernaturalOnPc": "Ataque Sobrenatural Modular em PC requer Manifestação ativa vinculada ou autorização do GM."
+      }
+    },
+    "Equipment": {
+      "armorSwapTitle": "Trocar armadura",
+      "armorSwapConfirm": "Equipar esta armadura e desequipar a armadura física em uso?",
+      "editAffinityTitle": "Editar afinidade defensiva",
+      "isPhysicalArmor": "Armadura física (máx. 1 equipada por vez)",
+      "presetLabel": "Perfil defensivo oficial (§10)",
+      "applyPreset": "Aplicar perfil",
+      "defensiveSectionTitle": "Proteções e Afinidades do Item",
+      "relicDefensiveTitle": "Propriedades Defensivas / Relíquia",
+      "addAffinity": "Adicionar proteção/afinidade",
+      "addAffinityTitle": "Adicionar Afinidade Defensiva ao Item",
+      "noAffinities": "Nenhuma proteção ou afinidade configurada neste item."
     }
   }
 }

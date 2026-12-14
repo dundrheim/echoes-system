@@ -307,6 +307,140 @@
   border-left: 2px solid var(--e-red);
 }
 
+.echoes-item-sheet .echoes-equipment-editor {
+  gap: 12px;
+  padding: 16px;
+}
+
+.echoes-equipment-editor .echoes-form-grid,
+.echoes-equipment-affinity-dialog .echoes-form-grid {
+  gap: 12px;
+}
+
+.echoes-equipment-editor .echoes-card {
+  padding: 12px;
+}
+
+.echoes-equipment-editor .echoes-item-header,
+.echoes-equipment-editor .echoes-subsection-head {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+.echoes-equipment-editor .echoes-editor-preset-action {
+  justify-content: end;
+}
+
+.echoes-equipment-editor .echoes-editor-affinities,
+.echoes-equipment-editor .echoes-editor-properties,
+.echoes-equipment-editor .echoes-editor-affinity-mode,
+.echoes-sheet .echoes-affinity-picker {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.echoes-equipment-editor .echoes-editor-affinity-mode h3 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.echoes-sheet .echoes-affinity-choice-group {
+  margin: 0;
+  padding: 8px 0 0;
+  min-width: 0;
+  border: 0;
+  border-top: 1px solid var(--e-line-strong);
+}
+
+.echoes-sheet .echoes-affinity-choice-group legend {
+  padding: 0 8px 0 0;
+  color: var(--e-secondary);
+  font-size: 12px;
+}
+
+.echoes-sheet .echoes-affinity-choices,
+.echoes-sheet .echoes-affinity-icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.echoes-sheet .echoes-affinity-choice {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.echoes-sheet .echoes-affinity-choice > input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.echoes-sheet .echoes-affinity-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--e-line);
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--e-secondary);
+  background: var(--e-surface);
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.echoes-sheet .echoes-affinity-pill i {
+  visibility: hidden;
+}
+
+.echoes-sheet .echoes-affinity-pill svg {
+  flex-shrink: 0;
+  color: var(--dmg-color, currentColor);
+}
+
+.echoes-sheet .echoes-affinity-choice:hover .echoes-affinity-pill {
+  background: var(--e-surface-hover);
+  border-color: var(--e-line-strong);
+  color: var(--e-text);
+}
+
+.echoes-sheet .echoes-affinity-choice input:checked + .echoes-affinity-pill {
+  background: var(--e-red-soft);
+  border-color: var(--e-red-bright);
+  color: var(--e-text);
+  font-weight: 500;
+}
+
+.echoes-sheet .echoes-affinity-choice input:checked + .echoes-affinity-pill i {
+  visibility: visible;
+  color: var(--e-red-bright);
+}
+
+.echoes-sheet .echoes-affinity-choice input:focus-visible + .echoes-affinity-pill {
+  outline: 2px solid var(--e-text);
+  outline-offset: 2px;
+}
+
+.echoes-sheet .echoes-affinity-choice input:disabled + .echoes-affinity-pill {
+  opacity: 0.7;
+  cursor: default;
+}
+
+@container echoes-item (max-width: 420px) {
+  .echoes-equipment-editor .echoes-cols-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .echoes-equipment-editor .echoes-span-2 {
+    grid-column: 1 / -1;
+  }
+}
+
 @container echoes-item (max-width: 560px) {
   .echoes-item-body .echoes-cols-3 {
     grid-template-columns: repeat(2, minmax(0, 1fr));

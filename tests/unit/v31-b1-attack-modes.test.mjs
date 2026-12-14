@@ -174,6 +174,7 @@ describe("B1.1 — classificação e modos de ataque", () => {
       uuid: "Actor.npc",
       name: "Alvo",
       type: "npc",
+      ownership: { default: 2 },
       system: {
         defenses: { physical: 15, mental: 17 },
         thresholds: { physical: { lr: 12 }, mental: { lr: 16 } },

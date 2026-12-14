@@ -2,12 +2,17 @@ import { CONSEQUENCE_SLOTS, CONSEQUENCE_DEGREES, DAMAGE_TIERS, RULES, SEQUELA_AF
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
 import { authorizeQuerySender } from "./query-auth.mjs";
 import { isAttackNatureSupported } from "./attack-modes.mjs";
+import { applyMentalDebilitating, isMentalHealthAuthority } from "./mental-health.mjs";
 import { bindDialogRenameHooks, resolveLiveDisplayName } from "./rename-sync.mjs";
 import { openLegacyHpMigrationWizard } from "./migrations.mjs";
 import {
   detectTargetStateDrift,
+  canShareB2TargetStats,
   evaluateTargetConsequencePreview,
   formatResolvedDamageSummary,
+  getAttackDefenseOptions,
+  INDIFFERENT_HIT_KEY,
+  prepareAttackCardForChat,
   renderAttackCardContent,
   resolveDamageImpact,
   resolveTargetThresholds
@@ -451,7 +456,8 @@ export function applyV1DamagePlan({
   attackId = "",
   appliedAttackIds = [],
   needsHpMigration = false,
-  createSequela = true
+  createSequela = true,
+  resolvedImpact = null
 } = {}) {
   if (needsHpMigration) {
     return {
@@ -507,7 +513,7 @@ export function applyV1DamagePlan({
 
   const hasLr = lr !== null && lr !== undefined && Number.isFinite(Number(lr));
   const hasPvOverride = pvLossOverride !== null && pvLossOverride !== undefined && Number.isFinite(Number(pvLossOverride));
-  const isV2Mode = hasLr || hasPvOverride || ["belowLr", "normal", "debilitating"].includes(normalizedTier);
+  const isV2Mode = resolvedImpact || hasLr || hasPvOverride || ["belowLr", "normal", "debilitating"].includes(normalizedTier);
 
   if (!hit) {
     effectiveTier = "miss";
@@ -517,7 +523,7 @@ export function applyV1DamagePlan({
     }
   } else if (isV2Mode) {
     const safeLr = hasLr ? Math.max(0, Math.trunc(Number(lr))) : RULES.resistanceThresholdBase;
-    const baseImpact = resolveDamageImpact({
+    const baseImpact = resolvedImpact ?? resolveDamageImpact({
       damage,
       lr: safeLr,
       guardHigh: guardBefore,
@@ -527,7 +533,20 @@ export function applyV1DamagePlan({
       currentHp: hpBefore
     });
 
-    if (normalizedTier === "debilitating" || normalizedTier === "rupture") {
+    if (resolvedImpact) {
+      pvLost = resolvedImpact.pvLost;
+      hpAfter = Math.min(hpBefore, resolvedImpact.hpAfter);
+      guardAfter = resolvedImpact.nextGuardHigh;
+      guardOpened = resolvedImpact.guardOpens;
+      guardRestored = resolvedImpact.guardRestores;
+      guardGuaranteedMajor = resolvedImpact.guardGuaranteedHit;
+      isDebilitating = resolvedImpact.debilitatingBlow;
+      triggeredDowned = resolvedImpact.causesDowned;
+      downedCause = triggeredDowned ? (isDebilitating && !supernaturalResilience ? "debilitating" : "hpZero") : null;
+      triggersSequela = resolvedImpact.triggersSequela;
+      triggersPermanentScar = resolvedImpact.triggersPermanentScar;
+      effectiveTier = guardOpened ? "guardOpened" : resolvedImpact.belowLr && pvLost > 0 ? "normal" : resolvedImpact.tier;
+    } else if (normalizedTier === "debilitating" || normalizedTier === "rupture") {
       isDebilitating = true;
       effectiveTier = "debilitating";
       if (!ignoreGuard && !guardBefore) {
@@ -837,6 +856,52 @@ export function formatAppliedDamageSummary(plan, { sequelaRegistered = Boolean(p
  * Executa a aplicação autoritativa do dano/efeito no alvo, atualiza o card de ataque in-place
  * e publica o resumo no chat (compartilhado entre o fluxo direto e a engrenagem).
  */
+async function blockUnresolvedAttack(preview, attackMessage, targetActor) {
+  if (!preview?.blockedReason && preview?.tier !== "immune") return false;
+  const flags = attackMessage?.flags?.echoes;
+  const card = flags?.attackCard;
+  if (preview.tier === "immune" && card?.hasDamage && card.resolvedSummary?.headline !== INDIFFERENT_HIT_KEY
+    && (game.user.isGM || attackMessage.isAuthor)) {
+    const updatedCard = prepareAttackCardForChat({ ...card, consequencePreview: preview }, targetActor);
+    await attackMessage.update({
+      content: await renderAttackCardContent(updatedCard),
+      "flags.echoes.attackCard": updatedCard,
+      "flags.echoes.predictedTier": null,
+      "flags.echoes.predictedSeverity": null,
+      "flags.echoes.targetGuardOpenOnMiss": false,
+      "flags.echoes.isCritical": false
+    });
+  }
+  ui.notifications.warn(game.i18n.localize(
+    preview.blockedReason ? `ECHOES.Affinities.${preview.blockedReason}`
+      : game.user.isGM ? "ECHOES.Affinities.noEffect" : INDIFFERENT_HIT_KEY
+  ));
+  return true;
+}
+
+async function applyPendingMentalConsequence(targetActor, attackMessage, eventId, source) {
+  if (!isMentalHealthAuthority()) {
+    ui.notifications.warn(game.i18n.localize("ECHOES.Health.gmOnly"));
+    return null;
+  }
+  const flags = foundry.utils.deepClone(attackMessage.flags.echoes);
+  if (flags.mentalConsequenceApplied) return null;
+  const result = await applyMentalDebilitating(targetActor, { eventId, source });
+  if (!result?.applied && !result?.duplicate) return null;
+  flags.mentalConsequenceApplied = true;
+  const summary = flags.attackCard.resolvedSummary ?? {};
+  const canReveal = canShareB2TargetStats(targetActor) && flags.attackCard.canRevealTargetStats !== false;
+  flags.attackCard.resolvedSummary = {
+    ...summary,
+    headline: game.i18n.localize(canReveal ? "ECHOES.Health.mentalAppliedVitPending" : "ECHOES.Health.consequenceApplied"),
+    showApplyButton: false
+  };
+  flags.attackCard.canApplyConsequence = false;
+  const content = await renderAttackCardContent(flags.attackCard);
+  await attackMessage.update({ "flags.echoes": flags, content });
+  return { plan: { applied: true, mentalOnly: true }, message: attackMessage, eventId };
+}
+
 async function executeApplyConsequenceCore({
   targetActor,
   attackMessage = null,
@@ -851,13 +916,15 @@ async function executeApplyConsequenceCore({
   description = "",
   affectedAttribute = "none",
   attackId = "",
-  createSequela = true
+  createSequela = true,
+  tierOverride = null
 } = {}) {
   if (!isAttackNatureSupported(damageType)
     || !isAttackNatureSupported(attackMessage?.flags?.echoes?.attackCard?.damageType)) {
     ui.notifications.warn(game.i18n.localize("ECHOES.AttackModes.invalid"));
     return null;
   }
+  if (attackMessage?.flags?.echoes?.mentalConsequenceApplied) return null;
   if (attackMessage?.getFlag("echoes", "consequenceApplied") || attackMessage?.flags?.echoes?.attackCard?.damageState === "applied") {
     ui.notifications.info(game.i18n.localize("ECHOES.PhaseD.alreadyApplied"));
     return null;
@@ -869,14 +936,35 @@ async function executeApplyConsequenceCore({
     value: Number(targetActor.system?.hp?.value ?? defaultHp),
     max: Number(targetActor.system?.hp?.base ?? defaultHp)
   };
-  const existingCard = attackMessage?.flags?.echoes?.attackCard ?? null;
+  const flags = attackMessage?.flags?.echoes;
+  const existingCard = flags?.attackCard ?? null;
+  hit = existingCard?.hitInfo?.hit ?? flags?.hit ?? hit;
+  damageType = existingCard?.damageType ?? damageType;
+  damageTotal = existingCard?.damageCalc?.total ?? flags?.damageTotal ?? damageTotal;
+  const defenseOptions = { ...getAttackDefenseOptions(existingCard), damageType };
+  const privateB2Target = defenseOptions.useAffinityRules
+    && (!canShareB2TargetStats(targetActor) || existingCard.canRevealTargetStats === false);
+  let revisedPreview = hit && defenseOptions.useAffinityRules
+    ? evaluateTargetConsequencePreview(targetActor, damageTotal, defenseOptions)
+    : null;
+  if (revisedPreview?.blockedReason === "mentalDebilitating") {
+    return applyPendingMentalConsequence(targetActor, attackMessage, eventId, source);
+  }
+  if (await blockUnresolvedAttack(revisedPreview, attackMessage, targetActor)) return null;
+  if (revisedPreview && game.user.isGM && (tierOverride !== null || pvLossOverride !== null)) {
+    revisedPreview = evaluateTargetConsequencePreview(targetActor, damageTotal, {
+      ...defenseOptions,
+      tierOverride,
+      pvLossOverride
+    });
+    if (await blockUnresolvedAttack(revisedPreview, attackMessage, targetActor)) return null;
+  }
+  const resolvedImpact = revisedPreview?.impact ?? null;
+  if (resolvedImpact && !resolvedImpact.pvLost && !resolvedImpact.debilitatingBlow
+    && !resolvedImpact.guardOpens && !resolvedImpact.guardRestores) return null;
   const resolvedLr = lr !== null && lr !== undefined
     ? Number(lr)
-    : resolveTargetThresholds(targetActor, {
-        damageType,
-        weaponCategory: existingCard?.weaponCategory || "firearm",
-        armorApplicable: existingCard?.armorApplicable !== false
-      })?.lr ?? RULES.resistanceThresholdBase;
+    : revisedPreview?.lr ?? resolveTargetThresholds(targetActor, defenseOptions)?.lr ?? RULES.resistanceThresholdBase;
   const supernaturalResilience = Boolean(
     targetActor.type === "npc" && targetActor.system?.npc?.supernaturalResilience
   );
@@ -900,7 +988,8 @@ async function executeApplyConsequenceCore({
     affectedAttribute: normalizeSequelaAffectedAttribute(affectedAttribute),
     attackId: eventId,
     needsHpMigration: Boolean(targetActor.system?.migration?.needsHpMigration),
-    createSequela
+    createSequela,
+    resolvedImpact
   });
 
   if (!plan.applied) {
@@ -931,7 +1020,7 @@ async function executeApplyConsequenceCore({
     const nextFlags = foundry.utils.deepClone(attackMessage.flags?.echoes ?? {});
     nextFlags.consequenceApplied = true;
     nextFlags.damageState = "applied";
-    nextFlags.appliedEffectSnapshot = {
+    if (!privateB2Target) nextFlags.appliedEffectSnapshot = {
       eventId,
       targetActorUuid: targetActor.uuid,
       targetActorId: targetActor.id,
@@ -955,7 +1044,9 @@ async function executeApplyConsequenceCore({
       const updatedCard = foundry.utils.deepClone(nextFlags.attackCard);
       updatedCard.damageState = "applied";
       updatedCard.canApplyConsequence = false;
-      updatedCard.appliedResult = {
+      updatedCard.appliedResult = privateB2Target ? {
+        summary: game.i18n.localize("ECHOES.V1.cardState.applied")
+      } : {
         appliedBy: game.user.id,
         appliedByName: game.user.name,
         appliedAt: new Date().toISOString(),
@@ -971,15 +1062,15 @@ async function executeApplyConsequenceCore({
         triggeredDowned: plan.triggeredDowned,
         summary: appliedSummary
       };
-      updatedCard.resolvedSummary = formatResolvedDamageSummary({
+      if (!privateB2Target) updatedCard.resolvedSummary = formatResolvedDamageSummary({
         damageTotal,
         hasTarget: true,
         hit: Boolean(hit),
         consequencePreview: updatedCard.consequencePreview,
         targetGuardOpenOnMiss: Boolean(updatedCard.targetGuardOpenOnMiss)
       });
-      nextFlags.attackCard = updatedCard;
-      updatePayload.content = await renderAttackCardContent(updatedCard);
+      nextFlags.attackCard = prepareAttackCardForChat(updatedCard, targetActor);
+      updatePayload.content = await renderAttackCardContent(nextFlags.attackCard);
     }
 
     await attackMessage.update(updatePayload);
@@ -991,8 +1082,9 @@ async function executeApplyConsequenceCore({
     return { plan, message: attackMessage, eventId };
   }
 
-  const revealDetails =
-    targetActor.type === "character" || targetActor.testUserPermission(game.user, "OBSERVER") || game.user.isGM;
+  const revealDetails = !privateB2Target && (
+    targetActor.type === "character" || targetActor.testUserPermission(game.user, "OBSERVER") || game.user.isGM
+  );
 
   const cardContent = await foundry.applications.handlebars.renderTemplate(
     "systems/echoes/templates/chat/consequence-card.hbs",
@@ -1036,7 +1128,7 @@ async function executeApplyConsequenceCore({
           actorUuid: targetActor.uuid,
           attackMessageId: attackMessage?.id ?? null,
           effectiveTier: plan.effectiveTier,
-          pvLost: plan.pvLost,
+          ...(privateB2Target ? {} : { pvLost: plan.pvLost }),
           guardOpened: plan.guardOpened,
           guardRestored: plan.guardRestored,
           triggeredDowned: plan.triggeredDowned
@@ -1159,7 +1251,9 @@ export async function openPostDamageSequelaPrompt({
       nextFlags.appliedEffectSnapshot.plan.createdSequelaId = newSequela.id;
     }
     const updatePayload = { "flags.echoes": nextFlags };
-    if (nextFlags.attackCard?.appliedResult) {
+    if (nextFlags.attackCard?.appliedResult
+      && !(nextFlags.attackCard.useAffinityRules
+        && (nextFlags.attackCard.canRevealTargetStats === false || !canShareB2TargetStats(targetActor)))) {
       const updatedCard = foundry.utils.deepClone(nextFlags.attackCard);
       updatedCard.appliedResult.createdSequelaId = newSequela.id;
       updatedCard.appliedResult.summary = formatAppliedDamageSummary(plan ?? updatedCard.appliedResult, {
@@ -1185,24 +1279,21 @@ export function registerGuardRestoreQuery() {
   if (!CONFIG?.queries) return;
   CONFIG.queries[GUARD_RESTORE_QUERY_KEY] = async (payload = {}, queryOptions = {}) => {
     if (!game.user?.isGM) return { ok: false, reason: "gmOnly" };
-    const { messageId, targetActorUuid, targetTokenUuid } = payload ?? {};
+    const { messageId } = payload ?? {};
     const attackMessage = messageId ? game.messages?.get(messageId) : null;
     if (!attackMessage) return { ok: false, reason: "missingMessage" };
 
     const msgFlags = attackMessage.flags?.echoes ?? {};
+    if ((msgFlags.attackCard?.hitInfo?.hit ?? msgFlags.hit) === true) {
+      return { ok: false, reason: "notMiss" };
+    }
     let targetActor = null;
-    const tokenUuidToTry = targetTokenUuid || msgFlags.targetTokenUuid;
-    if (tokenUuidToTry) {
-      const tokenDoc = await fromUuid(tokenUuidToTry).catch(() => null);
+    if (msgFlags.targetTokenUuid) {
+      const tokenDoc = await fromUuid(msgFlags.targetTokenUuid).catch(() => null);
       targetActor = tokenDoc?.actor ?? null;
     }
-    if (!targetActor && targetActorUuid) {
-      const doc = await fromUuid(targetActorUuid).catch(() => null);
-      targetActor = doc?.actor ?? doc ?? null;
-    }
-    if (!targetActor) {
-      const actorId = msgFlags.targetActorId;
-      if (actorId) targetActor = game.actors?.get(actorId) ?? null;
+    if (!targetActor && msgFlags.targetActorId) {
+      targetActor = game.actors?.get(msgFlags.targetActorId) ?? null;
     }
     if (!targetActor) return { ok: false, reason: "missingTarget" };
 
@@ -1212,7 +1303,6 @@ export function registerGuardRestoreQuery() {
       canExecute: (user) => Boolean(
         user.isGM
         || targetActor.testUserPermission?.(user, "OWNER")
-        || (attackMessage.author?.id ?? attackMessage.author) === user.id
       )
     });
     if (!auth.ok) return { ok: false, reason: auth.reason };
@@ -1252,6 +1342,9 @@ export async function applyAttackConsequenceDirect({
     ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.targetNotFound"));
     return null;
   }
+
+  const flags = attackMessage?.flags?.echoes;
+  hit = flags?.attackCard?.hitInfo?.hit ?? flags?.hit ?? hit;
 
   // Em ataques errados (Restaurar Guarda Alta), se o usuário atual não pode atualizar
   // o alvo OU o próprio ChatMessage (ex.: jogador em multiplayer), delega ao GM ativo via CONFIG.queries!
@@ -1305,11 +1398,9 @@ export async function applyAttackConsequenceDirect({
   try {
     const existingCard = attackMessage?.flags?.echoes?.attackCard ?? null;
     let effectiveTier = predictedTier ?? predictedSeverity;
-    if (hit) {
+    if (hit && !existingCard?.useAffinityRules) {
       const liveRecalc = evaluateTargetConsequencePreview(targetActor, damageTotal, {
-        damageType,
-        weaponCategory: existingCard?.weaponCategory || "firearm",
-        armorApplicable: existingCard?.armorApplicable !== false
+        ...getAttackDefenseOptions(existingCard), damageType
       });
       if (liveRecalc?.tier) {
         effectiveTier = liveRecalc.tier;
@@ -1401,21 +1492,19 @@ export async function openApplyConsequenceDialog({
   applyDamageLocks.add(lockKey);
   try {
   const existingCard = attackMessage?.flags?.echoes?.attackCard ?? null;
+  hit = existingCard?.hitInfo?.hit ?? attackMessage?.flags?.echoes?.hit ?? hit;
+  damageType = existingCard?.damageType ?? damageType;
+  damageTotal = existingCard?.damageCalc?.total ?? attackMessage?.flags?.echoes?.damageTotal ?? damageTotal;
+  const defenseOptions = { ...getAttackDefenseOptions(existingCard), damageType };
   const driftInfo = detectTargetStateDrift({
     snapshot: existingCard?.targetStateSnapshot ?? null,
     liveTargetActor: targetActor,
-    damageType,
-    weaponCategory: existingCard?.weaponCategory || "firearm",
-    armorApplicable: existingCard?.armorApplicable !== false
+    ...defenseOptions
   });
   let effectivePredictedTier = predictedTier ?? predictedSeverity;
   let stateDriftMessage = "";
   if (driftInfo.drifted && hit) {
-    const recalculated = evaluateTargetConsequencePreview(targetActor, damageTotal, {
-      damageType,
-      weaponCategory: existingCard?.weaponCategory || "firearm",
-      armorApplicable: existingCard?.armorApplicable !== false
-    });
+    const recalculated = evaluateTargetConsequencePreview(targetActor, damageTotal, defenseOptions);
     if (recalculated) {
       effectivePredictedTier = recalculated.tier;
     }
@@ -1424,18 +1513,11 @@ export async function openApplyConsequenceDialog({
     });
   }
 
-  const liveThresholds = resolveTargetThresholds(targetActor, {
-    damageType,
-    weaponCategory: existingCard?.weaponCategory || "firearm",
-    armorApplicable: existingCard?.armorApplicable !== false
-  });
+  const liveThresholds = resolveTargetThresholds(targetActor, defenseOptions);
   const livePreview = hit
-    ? evaluateTargetConsequencePreview(targetActor, damageTotal, {
-        damageType,
-        weaponCategory: existingCard?.weaponCategory || "firearm",
-        armorApplicable: existingCard?.armorApplicable !== false
-      })
+    ? evaluateTargetConsequencePreview(targetActor, damageTotal, defenseOptions)
     : null;
+  if (await blockUnresolvedAttack(livePreview, attackMessage, targetActor)) return null;
   const supernaturalResilience = Boolean(
     targetActor.type === "npc" && targetActor.system?.npc?.supernaturalResilience
   );
@@ -1497,6 +1579,17 @@ export async function openApplyConsequenceDialog({
   );
 
   const buildPreviewSummary = (tierVal, lethalVal, pvOverrideVal) => {
+    const preview = defenseOptions.useAffinityRules && hit
+      ? evaluateTargetConsequencePreview(targetActor, damageTotal, {
+          ...defenseOptions,
+          tierOverride: tierVal === initialTier ? null : tierVal,
+          pvLossOverride: pvOverrideVal === defaultPvLoss ? null : pvOverrideVal
+        })
+      : null;
+    if (preview?.blockedReason || preview?.tier === "immune") {
+      return game.i18n.localize(preview.blockedReason ? `ECHOES.Affinities.${preview.blockedReason}`
+        : game.user.isGM ? "ECHOES.Affinities.noEffect" : INDIFFERENT_HIT_KEY);
+    }
     const plan = applyV1DamagePlan({
       hp: hpState,
       guard: targetActor.system.guard,
@@ -1513,7 +1606,8 @@ export async function openApplyConsequenceDialog({
       lethal: lethalVal,
       source,
       description: "",
-      attackId: ""
+      attackId: "",
+      resolvedImpact: preview?.impact ?? null
     });
 
     const parts = [];
@@ -1630,7 +1724,8 @@ export async function openApplyConsequenceDialog({
     attackMessage,
     tier: formResult.tier,
     lr: liveThresholds?.lr ?? RULES.resistanceThresholdBase,
-    pvLossOverride: formResult.pvLossOverride,
+    pvLossOverride: defenseOptions.useAffinityRules && formResult.pvLossOverride === defaultPvLoss
+      ? null : formResult.pvLossOverride,
     hit: Boolean(hit),
     damageTotal,
     damageType,
@@ -1639,7 +1734,9 @@ export async function openApplyConsequenceDialog({
     description: formResult.description,
     affectedAttribute: formResult.affectedAttribute ?? "none",
     attackId: attackId || attackMessage?.id || "",
-    createSequela: true
+    createSequela: true,
+    tierOverride: defenseOptions.useAffinityRules && formResult.tier !== initialTier && tierValues.includes(formResult.tier)
+      ? formResult.tier : null
   });
 
   if (result?.plan && shouldPromptPostDamageSequela(result.plan) && !result.plan.createdSequela) {

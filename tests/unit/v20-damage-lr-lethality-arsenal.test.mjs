@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { RULES, SCHEMA_VERSION, SYSTEM_VERSION } from "../../module/constants.mjs";
+import { RULES, SCHEMA_VERSION } from "../../module/constants.mjs";
 import {
   calculateCharacterDerived,
   calculateNpcDerived,
@@ -314,24 +314,24 @@ describe("Echoes v2.0 — Letalidade por Arma e Ampliar Letalidade", () => {
   });
 });
 
-describe("Echoes v2.0 — Arsenal v2.0 (15 armas) e Migrações Idempotentes", () => {
-  it("contém exatamente as 15 armas do Arsenal v2.0 com fórmulas, alcances e Letalidades calibradas", () => {
+describe("Echoes v3.1 — Arsenal Expandido (52 entradas no compêndio, 7 âncoras) e Migrações Idempotentes", () => {
+  it("contém 52 entradas em arsenal.json e preserva as 7 âncoras e perfis v3.1 calibrados", () => {
     const arsenalPath = path.join(REPO_ROOT, "packs-src", "arsenal.json");
     const entries = JSON.parse(fs.readFileSync(arsenalPath, "utf8"));
-    expect(entries).toHaveLength(15);
+    expect(entries).toHaveLength(52);
 
     const expected = [
       ["unarmedStrike", "1d6", 4, 3, "immediate"],
-      ["brassKnuckles", "2d4", 4, 3, "immediate"],
-      ["combatKnife", "2d4", 3, 4, "immediate"],
-      ["tacticalBaton", "1d8", 4, 3, "immediate"],
+      ["brassKnuckles", "1d6", 5, 3, "immediate"],
+      ["combatKnife", "1d6", 5, 4, "immediate"],
+      ["tacticalBaton", "2d6", 2, 3, "immediate"],
       ["longsword", "2d6", 3, 4, "immediate"],
-      ["twoHandedWeapon", "2d6", 4, 4, "immediate"],
-      ["compoundBow", "2d6", 3, 5, "medium"],
-      ["compactPistol", "2d6", 2, 5, "short"],
+      ["battleAxe", "2d8", 2, 3, "immediate"],
+      ["bow", "2d6", 2, 4, "medium"],
+      ["compactPistol", "2d6", 3, 4, "short"],
       ["servicePistol", "2d8", 1, 5, "medium"],
-      ["magnumPistol", "2d8", 2, 5, "medium"],
-      ["submachineGun", "2d8", 2, 6, "medium"],
+      ["revolver", "2d8", 2, 5, "medium"],
+      ["submachineGun", "2d8", 2, 4, "medium"],
       ["shotgun", "3d6", 2, 4, "short"],
       ["assaultRifle", "3d6", 1, 6, "long"],
       ["sniperRifle", "3d6", 3, 7, "veryLong"],
@@ -356,7 +356,6 @@ describe("Echoes v2.0 — Arsenal v2.0 (15 armas) e Migrações Idempotentes", (
   });
 
   it("migra PCs v1.1 sem sobrescrever PV (3 PV preservado), NPCs (major -> lr), Manifestações e Armas custom/oficiais com idempotência", () => {
-    expect(SYSTEM_VERSION).toBe("3.0.0");
     expect(SCHEMA_VERSION).toBe(6);
 
     // 1. PC existente da v1.1 com 3 PV -> mantém 3 PV (não cura!), inicializa pvGmBonus=0 e atualiza schemaVersion para 6

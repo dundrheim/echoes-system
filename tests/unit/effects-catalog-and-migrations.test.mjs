@@ -19,10 +19,10 @@ import {
   resolveStackedModifiers
 } from "../../module/services/modifiers.mjs";
 
-describe("Biblioteca Modular de 33 Efeitos (v2.0: amplifyLethality) e Dimensões", () => {
-  it("contém exatamente 33 tipos canônicos únicos distribuídos em 4 categorias (9 + 10 + 6 + 8)", () => {
-    expect(EFFECT_CATALOG).toHaveLength(33);
-    expect(new Set(CANONICAL_EFFECT_IDS).size).toBe(33);
+describe("Biblioteca Modular de 46 Efeitos (v3.1 B4.2) e Dimensões", () => {
+  it("contém exatamente 46 tipos canônicos únicos distribuídos em 4 categorias (16 + 15 + 6 + 9)", () => {
+    expect(EFFECT_CATALOG).toHaveLength(46);
+    expect(new Set(CANONICAL_EFFECT_IDS).size).toBe(46);
     expect(CANONICAL_EFFECT_IDS).toContain("increaseMaxHP");
     expect(CANONICAL_EFFECT_IDS).toContain("extraAttack");
     expect(CANONICAL_EFFECT_IDS).toContain("amplifyLethality");

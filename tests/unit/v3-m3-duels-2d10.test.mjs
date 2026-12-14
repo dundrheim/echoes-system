@@ -420,7 +420,7 @@ describe("Echoes v3.0 — M3: Arena de Duelos em 2d10 (D3, D4, D5 e D8)", () => 
     expect(normalizeDuelTensionLimit(-4)).toBe(9);
     expect(normalizeDuelTensionLimit("abc")).toBe(9);
 
-    const sDefault = createDuelSessionState({ id: "duel_d8_def" });
+    const sDefault = createDuelSessionState({ id: "duel_d8_def", rulesVersion: "3.0" });
     expect(sDefault.tensionLimit).toBe(9);
     expect(sDefault.resolutionEngine).toBe("2d10");
     expect(sDefault.rulesVersion).toBe("3.0");
@@ -441,6 +441,7 @@ describe("Echoes v3.0 — M3: Arena de Duelos em 2d10 (D3, D4, D5 e D8)", () => 
   it("D5: 10 Momentum simultâneos entram SEMPRE em Troca de Desempate 2d10 antes de Prioridade e Tensão", () => {
     const preSim = {
       ...createDuelSessionState({
+        rulesVersion: "3.0",
         id: "duel_d5_sim",
         baseInitiativeA: 15, // A possui Prioridade explícita!
         baseInitiativeB: 8
@@ -551,7 +552,7 @@ describe("Echoes v3.0 — M3: Arena de Duelos em 2d10 (D3, D4, D5 e D8)", () => 
     });
 
     expect(session.resolutionEngine).toBe("2d10");
-    expect(session.rulesVersion).toBe("3.0");
+    expect(session.rulesVersion).toBe("3.1");
     expect(session.tensionLimit).toBe(9);
     expect(session.tokenAUuid).toBe("Scene.s1.Token.tokA");
     expect(session.tokenBUuid).toBe("Scene.s1.Token.tokB");
@@ -606,7 +607,8 @@ describe("Echoes v3.0 — M3: Arena de Duelos em 2d10 (D3, D4, D5 e D8)", () => 
 
   it("Controlador: runDuelTiebreakerAuthoritative repete em empate/duplo crítico e respeita concorrência", async () => {
     const tieState = {
-      ...createDuelSessionState({ id: "duel_tb_ctrl", actorAUuid: "Scene.s1.Token.tokA.Actor.actorA", actorBUuid: "Scene.s1.Token.tokB.Actor.actorB", actorAId: "actorA", actorBId: "actorB", actorAName: "Agente Alfa", actorBName: "Agente Beta" }),
+      ...createDuelSessionState({
+        rulesVersion: "3.0", id: "duel_tb_ctrl", actorAUuid: "Scene.s1.Token.tokA.Actor.actorA", actorBUuid: "Scene.s1.Token.tokB.Actor.actorB", actorAId: "actorA", actorBId: "actorB", actorAName: "Agente Alfa", actorBName: "Agente Beta" }),
       status: "tiebreaker",
       momentumA: 10,
       momentumB: 10,

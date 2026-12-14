@@ -14,6 +14,8 @@
 
 ## Invariants & Rules (Hay)
 
+- Armas e armaduras compartilham o seletor de afinidades `damage-affinity-picker.hbs`. O editor usa checkboxes nativos, ícones Lucide, seleção com marca visível e quebra de linha para os grupos comum e exótico.
+
 - `weapon.hbs` distingue natureza, tipos de dano e propriedades. Os campos `standardDamageTags` e `standardAttackProperties` alimentam o modo padrão da arma.
 
 - **1:1 com `documentTypes.Item`:** existem exatamente 5 templates correspondentes aos 5 tipos canônicos (`weapon`, `armor`, `gear`, `gift`, `manifestation`), todos envoltos em `<div class="echoes-item-body">` com `.echoes-item-header` padrão.

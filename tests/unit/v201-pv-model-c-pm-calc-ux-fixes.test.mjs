@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { SCHEMA_VERSION, SYSTEM_VERSION } from "../../module/constants.mjs";
+import { SCHEMA_VERSION } from "../../module/constants.mjs";
 import { calculateCharacterDerived, calculateMaxPV } from "../../module/services/calculations.mjs";
 import { evaluateMissGuardRestoration } from "../../module/services/combat.mjs";
 import {
@@ -103,7 +103,6 @@ describe("Echoes v2.0.1 — 7.1.1 Modelo C de PV Máximo", () => {
   });
 
   it("migração v2.0.1 inicializa pvGmBonus=0, faz clamp se pv.value > novoMax sem curar, e preserva NPCs", () => {
-    expect(SYSTEM_VERSION).toBe("3.0.0");
     expect(SCHEMA_VERSION).toBe(6);
 
     // PC da v2.0 com Fís 0 + Esp 0 (novoMax 4) e 5/5 PV -> clamp para 4, pvGmBonus = 0
@@ -175,8 +174,8 @@ describe("Echoes v2.0.1 — 7.1.2 Intensidade com Bônus, 6 Dimensões e Calcula
     ]);
   });
 
-  it("cobre todos os 33 efeitos canônicos na tabela de tiers da Calculadora e remove Intensidade das Dimensões", () => {
-    expect(EFFECT_CATALOG).toHaveLength(33);
+  it("cobre todos os 46 efeitos canônicos na tabela de tiers da Calculadora e remove Intensidade das Dimensões", () => {
+    expect(EFFECT_CATALOG).toHaveLength(46);
     for (const effect of EFFECT_CATALOG) {
       expect(EFFECT_PM_TIER_BY_ID[effect.id], `tier ausente para ${effect.id}`).toBeDefined();
     }

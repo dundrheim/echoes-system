@@ -1,8 +1,25 @@
-import { CONSEQUENCE_SLOTS, RULES, SCHEMA_VERSION, SEQUELA_AFFECTED_ATTRIBUTES, SYSTEM_ID, SYSTEM_VERSION } from "../constants.mjs";
+import {
+  CONSEQUENCE_SLOTS,
+  DEFAULT_WEAPON_AMMO_PROFILES,
+  LEGACY_ARMOR_COVERAGE_TO_TAGS,
+  RULES,
+  SCHEMA_VERSION,
+  SEQUELA_AFFECTED_ATTRIBUTES,
+  SYSTEM_ID,
+  SYSTEM_VERSION
+} from "../constants.mjs";
 import { calculateMaxPV } from "./calculations.mjs";
-import { collectActiveManifestationModifiers, resolveStackedModifiers } from "./modifiers.mjs";
-import { mapLegacyEffectTypeToInstances, normalizeEffectTypeId } from "./effects-catalog.mjs";
-import { DEFAULT_WEAPON_PRESETS } from "./ranges.mjs";
+import {
+  collectActiveManifestationModifiers,
+  resolveStackedModifiers
+} from "./modifiers.mjs";
+import {
+  DEPRECATED_EFFECT_IDS,
+  mapLegacyEffectTypeToInstances,
+  normalizeEffectTypeId
+} from "./effects-catalog.mjs";
+import { migrateLegacyDuelState } from "./duel-engine.mjs";
+import { DEFAULT_WEAPON_PRESETS, getWeaponPresetData, resolveWeaponPresetId } from "./ranges.mjs";
 import { resolveFirearmSize } from "./combat.mjs";
 import { ensureOfficialCompendiumsPopulated } from "./compendium-seed.mjs";
 
@@ -45,6 +62,87 @@ export function buildArmorMigrationUpdate(armorDoc) {
   update["system.mentalDefenseBonus"] = 0;
 
   return update;
+}
+
+/**
+ * Migração idempotente e incremental v3.1 (B7) para armaduras legadas:
+ * - Converte bônus legados de Limiares (`physicalThresholdBonus` / `mentalThresholdBonus`,
+ *   ou fallback de `DefenseBonus`) em entradas `system.defensiveAffinities` com `origin: "equipment"`.
+ * - Zera os bônus legados para nunca duplicar LR.
+ * - Preserva armaduras já configuradas com `defensiveAffinities` e nunca altera duas vezes.
+ */
+export function buildV31ArmorMigrationUpdate(armorDoc) {
+  if (!armorDoc || armorDoc.type !== "armor") return null;
+  const flags = armorDoc._source?.flags?.echoes ?? armorDoc.flags?.echoes ?? {};
+  if (flags.v31ArmorMigrated === true) return null;
+
+  const src = armorDoc._source?.system ?? armorDoc.system ?? {};
+  if (Array.isArray(src.defensiveAffinities) && src.defensiveAffinities.length > 0) {
+    return { "flags.echoes.v31ArmorMigrated": true };
+  }
+
+  const physRaw = src.physicalThresholdBonus !== undefined && src.physicalThresholdBonus !== null
+    ? Number(src.physicalThresholdBonus)
+    : Number(src.physicalDefenseBonus ?? 0);
+  const mentRaw = src.mentalThresholdBonus !== undefined && src.mentalThresholdBonus !== null
+    ? Number(src.mentalThresholdBonus)
+    : Number(src.mentalDefenseBonus ?? 0);
+  const physBonus = Math.max(0, Math.trunc(Number.isFinite(physRaw) ? physRaw : 0));
+  const mentBonus = Math.max(0, Math.trunc(Number.isFinite(mentRaw) ? mentRaw : 0));
+
+  if (physBonus <= 0 && mentBonus <= 0) {
+    return { "flags.echoes.v31ArmorMigrated": true };
+  }
+
+  const coverage = Array.isArray(src.coverage) ? src.coverage : [];
+  const affinities = [];
+
+  if (physBonus > 0) {
+    const tagSet = new Set();
+    for (const cov of coverage) {
+      if (cov === "mental") continue;
+      for (const tag of LEGACY_ARMOR_COVERAGE_TO_TAGS[cov] ?? []) {
+        tagSet.add(tag);
+      }
+    }
+    const physTags = tagSet.size > 0 ? [...tagSet] : ["CT", "CO", "PE", "BA"];
+    affinities.push({
+      id: "migrated-phys",
+      name: armorDoc.name || "Proteção Física",
+      kind: "protection",
+      origin: "equipment",
+      nature: "physical",
+      value: physBonus,
+      damageTags: physTags,
+      requiresProperties: [],
+      exceptProperties: [],
+      wholeAttack: false
+    });
+  }
+
+  if (mentBonus > 0) {
+    affinities.push({
+      id: "migrated-ment",
+      name: armorDoc.name || "Proteção Mental",
+      kind: "protection",
+      origin: "equipment",
+      nature: "mental",
+      value: mentBonus,
+      damageTags: ["PS"],
+      requiresProperties: [],
+      exceptProperties: [],
+      wholeAttack: false
+    });
+  }
+
+  return {
+    "system.defensiveAffinities": affinities,
+    "system.physicalThresholdBonus": 0,
+    "system.mentalThresholdBonus": 0,
+    "system.physicalDefenseBonus": 0,
+    "system.mentalDefenseBonus": 0,
+    "flags.echoes.v31ArmorMigrated": true
+  };
 }
 
 export function buildWeaponMigrationUpdate(weaponDoc) {
@@ -138,6 +236,107 @@ export function buildV11ShotgunMigrationUpdate(weaponDoc) {
 
   // Origem não confirmada (possível arma personalizada): preservar e sinalizar revisão manual
   return { update: null, manualReviewCandidate: true };
+}
+
+/**
+ * Migração idempotente e incremental v3.1 (B6) de Munição/CAP para armas oficiais existentes.
+ * - Atualiza somente armas identificadas por `presetId` em `DEFAULT_WEAPON_AMMO_PROFILES`.
+ * - Nunca sobrescreve armas corpo a corpo, arco ou homebrew/customizadas.
+ * - Preserva configuração manual existente quando `ammo.usesAmmo === true` e `ammo.max > 0`.
+ * - Segunda execução produz `null` (0 alterações).
+ */
+export function buildV31AmmoMigrationUpdate(weaponDoc) {
+  if (!weaponDoc || weaponDoc.type !== "weapon") return null;
+  const flags = weaponDoc._source?.flags?.echoes ?? weaponDoc.flags?.echoes ?? {};
+  if (flags.v31AmmoMigrated === true) return null;
+
+  const src = weaponDoc._source?.system ?? weaponDoc.system ?? {};
+  if (src.ammo?.usesAmmo === true && Number(src.ammo?.max ?? 0) > 0) {
+    return { "flags.echoes.v31AmmoMigrated": true };
+  }
+
+  const canonicalPresetId = resolveWeaponPresetId(src.presetId);
+  const profile = canonicalPresetId ? DEFAULT_WEAPON_AMMO_PROFILES[canonicalPresetId] : null;
+  if (!profile) return null;
+
+  return {
+    "system.ammo.usesAmmo": true,
+    "system.ammo.category": profile.category,
+    "system.ammo.max": profile.max,
+    "system.ammo.current": profile.max,
+    "system.ammo.loadedSnapshot": null,
+    "flags.echoes.v31AmmoMigrated": true
+  };
+}
+
+/**
+ * Assinaturas oficiais v2.0 para identificar cópias NÃO customizadas durante a reconciliação B5 (v3.1).
+ * Armas modificadas ou homebrew NUNCA têm fórmula, dano, letalidade ou modos sobrescritos.
+ */
+const OFFICIAL_V2_WEAPON_SIGNATURES = Object.freeze({
+  unarmedStrike: { catalogId: "echWpnUnarmed001", formula: "1d6", flat: 4, lethality: 3, range: "immediate", category: "unarmed" },
+  brassKnuckles: { catalogId: "echWpnKnuckle009", formula: "2d4", flat: 4, lethality: 3, range: "immediate", category: "unarmed" },
+  combatKnife: { catalogId: "echWpnKnife00002", formula: "2d4", flat: 3, lethality: 4, range: "immediate", category: "melee" },
+  tacticalBaton: { catalogId: "echWpnBaton00010", formula: "1d8", flat: 4, lethality: 3, range: "immediate", category: "melee" },
+  longsword: { catalogId: "echWpnSword00003", formula: "2d6", flat: 3, lethality: 4, range: "immediate", category: "melee" },
+  twoHandedWeapon: { catalogId: "echWpnAxe0000004", formula: "2d6", flat: 4, lethality: 4, range: "immediate", category: "melee" },
+  compoundBow: { catalogId: "echWpnBow0000012", formula: "2d6", flat: 3, lethality: 5, range: "medium", category: "rangedSpecial" },
+  compactPistol: { catalogId: "echWpnCompact013", formula: "2d6", flat: 2, lethality: 5, range: "short", category: "firearm" },
+  servicePistol: { catalogId: "echWpnPistol0005", formula: "2d8", flat: 1, lethality: 5, range: "medium", category: "firearm" },
+  magnumPistol: { catalogId: "echWpnMagnum0014", formula: "2d8", flat: 2, lethality: 5, range: "medium", category: "firearm" },
+  submachineGun: { catalogId: "echWpnSmg0000015", formula: "2d8", flat: 2, lethality: 6, range: "medium", category: "firearm" },
+  shotgun: { catalogId: "echWpnShotgun007", formula: "3d6", flat: 2, lethality: 4, range: "short", category: "firearm" },
+  assaultRifle: { catalogId: "echWpnRifle00006", formula: "3d6", flat: 1, lethality: 6, range: "long", category: "firearm" },
+  sniperRifle: { catalogId: "echWpnSniper0016", formula: "3d6", flat: 3, lethality: 7, range: "veryLong", category: "firearm" },
+  antimaterielRifle: { catalogId: "echWpnAntiMat008", formula: "4d6", flat: 3, lethality: 8, range: "veryLong", category: "firearm" }
+});
+
+/**
+ * Migração idempotente e não destrutiva v3.1 (B5) para reconciliar armas oficiais v2.0
+ * com os 56 perfis canônicos e modos padrão sem jamais alterar armas personalizadas.
+ */
+export function buildV31ArsenalMigrationUpdate(weaponDoc) {
+  if (!weaponDoc || weaponDoc.type !== "weapon") return null;
+  const flags = weaponDoc._source?.flags?.echoes ?? weaponDoc.flags?.echoes ?? {};
+  if (flags.v31ArsenalMigrated === true) return null;
+
+  const src = weaponDoc._source?.system ?? weaponDoc.system ?? {};
+  const rawPresetId = String(src.presetId ?? "").trim();
+  const docId = String(flags.catalogId ?? weaponDoc._id ?? weaponDoc.id ?? "").trim();
+  const sig = OFFICIAL_V2_WEAPON_SIGNATURES[rawPresetId]
+    ?? Object.values(OFFICIAL_V2_WEAPON_SIGNATURES).find((s) => s.catalogId === docId)
+    ?? null;
+  if (!sig) return null;
+
+  const formula = String(src.damageFormula ?? "").trim().toLowerCase();
+  const flatBonus = Number(src.flatDamageBonus ?? 0);
+  const lethality = Number(src.lethality ?? RULES.defaultLethality);
+  const isUntouchedV2 =
+    formula === sig.formula
+    && flatBonus === sig.flat
+    && lethality === sig.lethality
+    && src.range === sig.range
+    && src.category === sig.category
+    && (src.damageType ?? "physical") === "physical";
+  if (!isUntouchedV2) return null;
+
+  const canonicalId = resolveWeaponPresetId(rawPresetId || Object.keys(OFFICIAL_V2_WEAPON_SIGNATURES).find((k) => OFFICIAL_V2_WEAPON_SIGNATURES[k] === sig));
+  const presetData = getWeaponPresetData(canonicalId);
+  if (!presetData) return null;
+
+  const update = {
+    "system.presetId": presetData.system.presetId,
+    "system.damageFormula": presetData.system.damageFormula,
+    "system.flatDamageBonus": presetData.system.flatDamageBonus,
+    "system.lethality": presetData.system.lethality,
+    "system.range": presetData.system.range,
+    "system.firearmSize": presetData.system.firearmSize,
+    "flags.echoes.v31ArsenalMigrated": true
+  };
+  if (src.attackModes == null && Array.isArray(presetData.system.attackModes)) {
+    update["system.attackModes"] = presetData.system.attackModes;
+  }
+  return update;
 }
 
 /**
@@ -588,9 +787,13 @@ async function migrateSingleItem(item, report) {
   if (!item) return;
 
   if (item.type === "armor") {
-    const upd = buildArmorMigrationUpdate(item);
-    if (upd) {
-      await item.update(upd);
+    const updV03 = buildArmorMigrationUpdate(item);
+    const updV31 = buildV31ArmorMigrationUpdate(item);
+    const combinedArmorUpd = updV03 || updV31
+      ? { ...(updV03 ?? {}), ...(updV31 ?? {}) }
+      : null;
+    if (combinedArmorUpd) {
+      await item.update(combinedArmorUpd);
       report.migratedItems += 1;
     } else {
       report.skipped += 1;
@@ -601,8 +804,10 @@ async function migrateSingleItem(item, report) {
   if (item.type === "weapon") {
     const res = buildWeaponMigrationUpdate(item);
     const v2Res = buildV2WeaponMigrationUpdate(item);
-    const combinedUpdate = res?.update || v2Res?.update
-      ? { ...(res?.update ?? {}), ...(v2Res?.update ?? {}) }
+    const v31ArsenalUpd = buildV31ArsenalMigrationUpdate(item);
+    const v31AmmoUpd = buildV31AmmoMigrationUpdate(item);
+    const combinedUpdate = res?.update || v2Res?.update || v31ArsenalUpd || v31AmmoUpd
+      ? { ...(res?.update ?? {}), ...(v2Res?.update ?? {}), ...(v31ArsenalUpd ?? {}), ...(v31AmmoUpd ?? {}) }
       : null;
 
     if (combinedUpdate) {
@@ -626,9 +831,18 @@ async function migrateSingleItem(item, report) {
   if (item.type === "manifestation") {
     const updV03 = buildManifestationMigrationUpdate(item);
     const updV2 = buildV2ManifestationMigrationUpdate(item);
-    const combinedUpd = updV03 || updV2
-      ? { ...(updV03 ?? {}), ...(updV2 ?? {}) }
+    const auditRes = buildV31ManifestationAuditUpdate(item);
+    const combinedUpd = updV03 || updV2 || auditRes?.update
+      ? { ...(updV03 ?? {}), ...(updV2 ?? {}), ...(auditRes?.update ?? {}) }
       : null;
+    if (auditRes?.deprecatedTypes?.length && Array.isArray(report.deprecatedManifestations)) {
+      report.deprecatedManifestations.push({
+        id: item.id,
+        uuid: item.uuid ?? item.id,
+        name: item.name,
+        deprecatedTypes: auditRes.deprecatedTypes
+      });
+    }
     if (combinedUpd) {
       await item.update(combinedUpd);
       report.migratedItems += 1;
@@ -641,13 +855,94 @@ async function migrateSingleItem(item, report) {
   report.skipped += 1;
 }
 
+/**
+ * Auditoria não destrutiva B9 para Manifestações com efeitos depreciados (`strengthenThresholds`,
+ * `specialResistance`, `immunity`): não apaga, não reprecifica nem enfraquece a Manifestação;
+ * apenas marca `flags.echoes.v31DeprecatedEffectReview` para revisão explícita pelo GM.
+ */
+export function buildV31ManifestationAuditUpdate(manDoc) {
+  if (!manDoc || manDoc.type !== "manifestation") {
+    return { update: null, deprecatedTypes: [] };
+  }
+  const src = manDoc._source?.system ?? manDoc.system ?? {};
+  const flags = manDoc._source?.flags?.echoes ?? manDoc.flags?.echoes ?? {};
+  const instances = Array.isArray(src.effectInstances) ? src.effectInstances : [];
+
+  const found = new Set();
+  for (const inst of instances) {
+    const typeId = normalizeEffectTypeId(inst?.type);
+    if (DEPRECATED_EFFECT_IDS.includes(typeId)) found.add(typeId);
+  }
+  const legacyType = normalizeEffectTypeId(src.effectType);
+  if (DEPRECATED_EFFECT_IDS.includes(legacyType)) found.add(legacyType);
+
+  const deprecatedTypes = [...found].sort();
+  if (deprecatedTypes.length === 0) {
+    return { update: null, deprecatedTypes: [] };
+  }
+
+  const existing = flags.v31DeprecatedEffectReview;
+  const sameList = Array.isArray(existing?.deprecatedTypes)
+    && existing.deprecatedTypes.length === deprecatedTypes.length
+    && existing.deprecatedTypes.every((t, i) => t === deprecatedTypes[i]);
+  if (existing && sameList) {
+    return { update: null, deprecatedTypes };
+  }
+
+  return {
+    update: {
+      "flags.echoes.v31DeprecatedEffectReview": {
+        reviewed: false,
+        deprecatedTypes,
+        flaggedAt: new Date().toISOString()
+      }
+    },
+    deprecatedTypes
+  };
+}
+
+/**
+ * Migração idempotente e aditiva B9 para campos de Bestiário em NPCs (`system.npc`).
+ * Preserva integralmente valores existentes (`hp`, `lucidity`, `defenses`, `thresholds`, `notes`).
+ */
+export function buildV31NpcBestiaryMigrationUpdate(npcDoc) {
+  if (!npcDoc || npcDoc.type !== "npc") return null;
+  const flags = npcDoc._source?.flags?.echoes ?? npcDoc.flags?.echoes ?? {};
+  if (flags.v31BestiaryMigrated === true) return null;
+
+  const npc = npcDoc._source?.system?.npc ?? npcDoc.system?.npc ?? {};
+  const update = {
+    "flags.echoes.v31BestiaryMigrated": true
+  };
+  if (npc.classification === undefined || npc.classification === null) {
+    update["system.npc.classification"] = "";
+  }
+  if (npc.size === undefined || npc.size === null || npc.size === "") {
+    update["system.npc.size"] = "medium";
+  }
+  if (npc.destructionCondition === undefined || npc.destructionCondition === null) {
+    update["system.npc.destructionCondition"] = "";
+  }
+  if (npc.genericCheckBonus === undefined || npc.genericCheckBonus === null) {
+    update["system.npc.genericCheckBonus"] = 0;
+  }
+  if (!Array.isArray(npc.specialCapacities)) {
+    update["system.npc.specialCapacities"] = [];
+  }
+  if (!Array.isArray(npc.traits)) {
+    update["system.npc.traits"] = [];
+  }
+  return update;
+}
+
 async function migrateSingleActor(actor, report, { isSyntheticToken = false } = {}) {
   if (!actor) return;
 
   const actorUpd = buildV1ActorMigrationUpdate(actor);
   const seqAttrUpd = buildSequelasAttributeMigrationUpdate(actor);
-  const combinedUpd = actorUpd || seqAttrUpd
-    ? { ...(actorUpd ?? {}), ...(seqAttrUpd ?? {}) }
+  const npcBestiaryUpd = actor.type === "npc" ? buildV31NpcBestiaryMigrationUpdate(actor) : null;
+  const combinedUpd = actorUpd || seqAttrUpd || npcBestiaryUpd
+    ? { ...(actorUpd ?? {}), ...(seqAttrUpd ?? {}), ...(npcBestiaryUpd ?? {}) }
     : null;
   if (combinedUpd) {
     await actor.update(combinedUpd);
@@ -694,9 +989,11 @@ export async function migrateWorldToV1({ force = false } = {}) {
     migratedActors: 0,
     migratedItems: 0,
     migratedTokens: 0,
+    migratedDuels: 0,
     skipped: 0,
     pendingManualMigration: [],
     manualReviewCandidates: [],
+    deprecatedManifestations: [],
     errors: []
   };
 
@@ -745,17 +1042,27 @@ export async function migrateWorldToV1({ force = false } = {}) {
       const toMigrate = docs
         .map((doc) => {
           const res = buildV2WeaponMigrationUpdate(doc);
+          const v31ArsenalUpd = buildV31ArsenalMigrationUpdate(doc);
+          const v31AmmoUpd = buildV31AmmoMigrationUpdate(doc);
           const catalogId = String(doc.flags?.echoes?.catalogId ?? doc._id ?? doc.id ?? "");
           const catalogEntry = officialCatalogById.get(catalogId);
-          if (res?.update && res.updatedOfficial && catalogEntry) {
-            res.update.name = catalogEntry.name;
-            res.update["system.presetId"] = catalogEntry.system?.presetId ?? res.update["system.presetId"];
-            res.update["system.description"] = catalogEntry.system?.description ?? "";
-            res.update["system.notes"] = catalogEntry.system?.notes ?? "";
-            res.update["flags.echoes.catalogId"] = catalogId;
-            res.update["flags.echoes.officialCatalog"] = true;
+          const mergedUpdate = {
+            ...(res?.update ?? {}),
+            ...(v31ArsenalUpd ?? {}),
+            ...(v31AmmoUpd ?? {})
+          };
+          if (Object.keys(mergedUpdate).length > 0 && (res?.updatedOfficial || v31ArsenalUpd) && catalogEntry) {
+            mergedUpdate.name = catalogEntry.name;
+            mergedUpdate["system.presetId"] = catalogEntry.system?.presetId ?? mergedUpdate["system.presetId"];
+            mergedUpdate["system.description"] = catalogEntry.system?.description ?? "";
+            mergedUpdate["system.notes"] = catalogEntry.system?.notes ?? "";
+            mergedUpdate["flags.echoes.catalogId"] = catalogId;
+            mergedUpdate["flags.echoes.officialCatalog"] = true;
           }
-          return { doc, res };
+          return {
+            doc,
+            res: Object.keys(mergedUpdate).length > 0 ? { ...(res ?? {}), update: mergedUpdate } : res
+          };
         })
         .filter((entry) => Boolean(entry.res?.update));
       if (toMigrate.length > 0) {
@@ -809,6 +1116,18 @@ export async function migrateWorldToV1({ force = false } = {}) {
     }
   }
 
+  // 4. Reconciliação idempotente de Duelo ativo legado (v3.0 -> v3.1)
+  try {
+    const rawDuel = game.settings?.get?.(SYSTEM_ID, "activeDuelState");
+    if (rawDuel && typeof rawDuel === "object" && rawDuel.rulesVersion !== "3.1") {
+      const migratedDuel = migrateLegacyDuelState(rawDuel);
+      await game.settings.set(SYSTEM_ID, "activeDuelState", migratedDuel);
+      report.migratedDuels += 1;
+    }
+  } catch {
+    // setting opcional em ambientes de teste isolados
+  }
+
   if (report.errors.length === 0) {
     await game.settings.set(SYSTEM_ID, "systemMigrationVersion", SYSTEM_VERSION);
   }
@@ -817,11 +1136,93 @@ export async function migrateWorldToV1({ force = false } = {}) {
   return report;
 }
 
+/**
+ * Auditoria global read-only (dry-run) da migração v3.1 (B9):
+ * inspeciona Actors, Items, Tokens sintéticos e Duelo ativo sem mutar documentos.
+ */
+export function auditWorldV31Migration() {
+  const summary = {
+    actorsPending: [],
+    itemsPending: [],
+    tokensPending: [],
+    deprecatedManifestations: [],
+    manualHpPending: [],
+    duelPending: false
+  };
+
+  const inspectItem = (item) => {
+    if (!item) return;
+    if (item.type === "armor") {
+      if (buildArmorMigrationUpdate(item) || buildV31ArmorMigrationUpdate(item)) {
+        summary.itemsPending.push({ id: item.id, name: item.name, type: item.type });
+      }
+    } else if (item.type === "weapon") {
+      if (
+        buildWeaponMigrationUpdate(item)?.update
+        || buildV2WeaponMigrationUpdate(item)?.update
+        || buildV31ArsenalMigrationUpdate(item)
+        || buildV31AmmoMigrationUpdate(item)
+      ) {
+        summary.itemsPending.push({ id: item.id, name: item.name, type: item.type });
+      }
+    } else if (item.type === "manifestation") {
+      const audit = buildV31ManifestationAuditUpdate(item);
+      if (audit.deprecatedTypes.length > 0) {
+        summary.deprecatedManifestations.push({
+          id: item.id,
+          name: item.name,
+          deprecatedTypes: audit.deprecatedTypes
+        });
+      }
+      if (buildManifestationMigrationUpdate(item) || buildV2ManifestationMigrationUpdate(item) || audit.update) {
+        summary.itemsPending.push({ id: item.id, name: item.name, type: item.type });
+      }
+    }
+  };
+
+  const inspectActor = (actor, isToken = false) => {
+    if (!actor) return;
+    const needsActor = Boolean(
+      buildV1ActorMigrationUpdate(actor)
+      || buildSequelasAttributeMigrationUpdate(actor)
+      || (actor.type === "npc" && buildV31NpcBestiaryMigrationUpdate(actor))
+    );
+    if (needsActor) {
+      const target = isToken ? summary.tokensPending : summary.actorsPending;
+      target.push({ id: actor.id, name: actor.name, type: actor.type });
+    }
+    if (actor.system?.migration?.needsHpMigration) {
+      summary.manualHpPending.push({ id: actor.id, name: actor.name, type: actor.type });
+    }
+    for (const item of actor.items ?? []) {
+      inspectItem(item);
+    }
+  };
+
+  for (const actor of game.actors ?? []) inspectActor(actor, false);
+  for (const item of game.items ?? []) inspectItem(item);
+  for (const scene of game.scenes ?? []) {
+    for (const tokenDoc of scene.tokens ?? []) {
+      if (!tokenDoc.actorLink && tokenDoc.actor) inspectActor(tokenDoc.actor, true);
+    }
+  }
+  try {
+    const rawDuel = game.settings?.get?.(SYSTEM_ID, "activeDuelState");
+    if (rawDuel && typeof rawDuel === "object" && rawDuel.rulesVersion !== "3.1") {
+      summary.duelPending = true;
+    }
+  } catch {
+    // ignora quando setting não existe
+  }
+  return summary;
+}
+
 /** Aliases de compatibilidade preservados para scripts/macros existentes. */
 export const buildV2ActorMigrationUpdate = buildV1ActorMigrationUpdate;
 export const buildV3ActorMigrationUpdate = buildV1ActorMigrationUpdate;
 export const migrateWorldToV2 = migrateWorldToV1;
 export const migrateWorldToV3 = migrateWorldToV1;
+export const migrateWorldToV31 = migrateWorldToV1;
 export const migrateWorldToV03 = migrateWorldToV1;
 
 /**

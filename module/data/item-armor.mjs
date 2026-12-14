@@ -1,4 +1,5 @@
 import { ARMOR_COVERAGES, SCHEMA_VERSION } from "../constants.mjs";
+import { createItemDefensiveAffinitiesField } from "./common-fields.mjs";
 
 /**
  * TypeDataModel v14 para Item do tipo "armor" (Echoes v0.3.0).
@@ -51,6 +52,9 @@ export class ArmorData extends foundry.abstract.TypeDataModel {
         new fields.StringField({ choices: ARMOR_COVERAGES }),
         { initial: ["ballistic"] }
       ),
+      isPhysicalArmor: new fields.BooleanField({ required: true, initial: true }),
+      defensiveAffinities: createItemDefensiveAffinitiesField(),
+      unbreakableGuard: new fields.BooleanField({ required: true, initial: false }),
       limitations: new fields.StringField({ required: false, blank: true, initial: "" }),
       traits: new fields.ArrayField(new fields.StringField({ blank: false }), { initial: [] }),
       notes: new fields.StringField({ required: false, blank: true, initial: "" })

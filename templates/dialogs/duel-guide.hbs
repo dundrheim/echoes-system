@@ -15,7 +15,11 @@
       {{#each guide.bids as |bid|}}
         <li>
           <strong>{{bid.name}}</strong>:
-          {{localize "ECHOES.PhaseG.guide.bidDetails" roll=bid.rollBonus tension=bid.tensionDelta init=bid.initBonus}}
+          {{#if ../guide.isV31}}
+            {{localize "ECHOES.PhaseG.guide.v31BidDetails" roll=bid.rollBonus lucidity=bid.lucidityCost init=bid.initBonus}}
+          {{else}}
+            {{localize "ECHOES.PhaseG.guide.bidDetails" roll=bid.rollBonus tension=bid.tensionDelta init=bid.initBonus}}
+          {{/if}}
         </li>
       {{/each}}
     </ul>
@@ -34,12 +38,23 @@
     </ul>
   </section>
 
-  <section class="echoes-card echoes-duel-guide-section">
-    <h3 class="echoes-section-title">{{localize "ECHOES.PhaseG.guide.tensionTitle"}}</h3>
-    <ul class="echoes-duel-guide-list">
-      <li>{{localize "ECHOES.PhaseG.guide.tensionNatural" gain=guide.tension.naturalPerExchange}}</li>
-      <li>{{localize "ECHOES.PhaseG.guide.tensionExposure" limit=guide.tension.limit}}</li>
-      <li>{{localize "ECHOES.PhaseG.guide.tensionDecisive" attack=guide.tension.decisiveAttackBonus damage=guide.tension.decisiveDamageBonus}}</li>
-    </ul>
-  </section>
+  {{#if guide.isV31}}
+    <section class="echoes-card echoes-duel-guide-section">
+      <h3 class="echoes-section-title">{{localize "ECHOES.PhaseG.guide.v31LucidityTitle"}}</h3>
+      <ul class="echoes-duel-guide-list">
+        <li>{{localize "ECHOES.PhaseG.guide.v31LucidityVoluntary"}}</li>
+        <li>{{localize "ECHOES.PhaseG.guide.v31LucidityCollapse"}}</li>
+        <li>{{localize "ECHOES.PhaseG.guide.tensionDecisive" attack=guide.tension.decisiveAttackBonus damage=guide.tension.decisiveDamageBonus}}</li>
+      </ul>
+    </section>
+  {{else}}
+    <section class="echoes-card echoes-duel-guide-section">
+      <h3 class="echoes-section-title">{{localize "ECHOES.PhaseG.guide.tensionTitle"}}</h3>
+      <ul class="echoes-duel-guide-list">
+        <li>{{localize "ECHOES.PhaseG.guide.tensionNatural" gain=guide.tension.naturalPerExchange}}</li>
+        <li>{{localize "ECHOES.PhaseG.guide.tensionExposure" limit=guide.tension.limit}}</li>
+        <li>{{localize "ECHOES.PhaseG.guide.tensionDecisive" attack=guide.tension.decisiveAttackBonus damage=guide.tension.decisiveDamageBonus}}</li>
+      </ul>
+    </section>
+  {{/if}}
 </div>

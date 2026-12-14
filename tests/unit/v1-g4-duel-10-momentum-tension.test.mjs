@@ -29,6 +29,7 @@ function simulateDuels({ tensionLimit, trials = 400, seed = 2026 }) {
   for (let i = 0; i < trials; i++) {
     let state = createDuelSessionState({
       id: `sim_${tensionLimit}_${i}`,
+      rulesVersion: "3.0",
       baseInitiativeA: 10,
       baseInitiativeB: 9,
       tensionLimit,
@@ -90,7 +91,7 @@ describe("Echoes v3.0 — Gate G4 atualizado (M3 + D8): 10 Momentum, +1/+2 Progr
 
     // 5 Momentum NÃO encerra mais o duelo — entra no estágio +2 para a próxima Troca!
     const s1 = {
-      ...createDuelSessionState({ id: "g4-prog", baseInitiativeA: 10, baseInitiativeB: 8 }),
+      ...createDuelSessionState({ id: "g4-prog", rulesVersion: "3.0", baseInitiativeA: 10, baseInitiativeB: 8 }),
       round: 2,
       momentumA: 4,
       tensionA: 1,
@@ -148,7 +149,7 @@ describe("Echoes v3.0 — Gate G4 atualizado (M3 + D8): 10 Momentum, +1/+2 Progr
   it("H3–H4: Tensão 9 padrão (D8) vs variante curta 6 snapshottada e Crítico 19–20 / Falha 2–3 sem dado extra", () => {
     // Tensão 9 padrão não expõe em Tensão 6!
     const duel9 = {
-      ...createDuelSessionState({ id: "g4-t9" }),
+      ...createDuelSessionState({ id: "g4-t9", rulesVersion: "3.0" }),
       round: 5,
       tensionA: 5,
       tensionB: 5

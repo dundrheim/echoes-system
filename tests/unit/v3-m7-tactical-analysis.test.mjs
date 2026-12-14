@@ -128,6 +128,10 @@ function createMockActor({
     },
     async update(patch) {
       for (const [k, v] of Object.entries(patch)) {
+        if (k === "system") {
+          Object.assign(actor.system, v);
+          continue;
+        }
         const parts = k.split(".");
         let cursor = actor;
         for (let i = 0; i < parts.length - 1; i++) {
@@ -633,6 +637,44 @@ describe("Echoes v3.0 — M7: Análise Tática e Vantagem Tática (+2/+3)", () =
     expect(pc.system.tacticalAdvantage).toBe(0);
   });
 
+  it("Forçar o Limite reutiliza os cards de teste e ataque e cada card debita Lucidez uma vez", async () => {
+    const pc = createMockActor({ id: "pc-force", pd: 3 });
+    pc.system.lucidity = { value: 7, max: 10 };
+    const target = createMockActor({ id: "npc-force", type: "npc", reflexes: 4 });
+    const weapon = {
+      id: "force-weapon",
+      type: "weapon",
+      name: "Lâmina",
+      system: {
+        category: "melee", attributeId: "physical", skillId: "melee",
+        range: "immediate", damageType: "physical", damageFormula: "1d6"
+      }
+    };
+    setupFoundryTestEnv({
+      actors: [pc, target],
+      facesQueue: [[3, 3], [8, 8], [2, 4], [4, 5]]
+    });
+    const check = await rollCharacterCheck(pc, { attributeId: "physical", difficulty: 16 });
+    check.message.whisper = ["gm-1"];
+    expect(check.message.flags.echoes.forceLimit).toBe(true);
+    const rerolledCheck = await rerollCheckWithDetermination(check.message);
+    expect(rerolledCheck.message.whisper).toEqual(["gm-1"]);
+    expect(rerolledCheck.roll.formula).toBe(check.roll.formula);
+    expect(await rerollCheckWithDetermination(check.message)).toBeNull();
+    expect(pc.system.lucidity.value).toBe(5);
+
+    const attack = await rollWeaponAttack(pc, weapon, { targetActor: target });
+    expect(attack.hitInfo.hit).toBe(false);
+    expect(attack.message.flags.echoes.attackCard.forceLimit).toBe(true);
+    const rerolledAttack = await rerollMissedAttackWithDetermination(attack.message);
+    expect(rerolledAttack).toMatchObject({ luciditySpent: 2, pdSpent: 0 });
+    expect(rerolledAttack.message).toBe(attack.message);
+    expect(rerolledAttack.message.flags.echoes.attackCard.attackFormula).toBe(attack.attackRoll.formula);
+    expect(await rerollMissedAttackWithDetermination(attack.message)).toBeNull();
+    expect(pc.system.lucidity.value).toBe(3);
+    expect(pc.system.determination.value).toBe(3);
+  });
+
   it("rerolagem por Determinação de card de Análise Tática atualiza vantagem sem burlar 1/turno nem reduzir vantagem maior", async () => {
     const analyst = createMockActor({ id: "reroll-ana", intellect: 3, skills: { investigation: 2 }, pd: 4 });
     const ally = createMockActor({ id: "reroll-ally", tacticalAdvantage: 0 });
@@ -737,12 +779,12 @@ describe("Echoes v3.0 — M7: Análise Tática e Vantagem Tática (+2/+3)", () =
     const rollTpl = fs.readFileSync(path.join(root, "templates/dialogs/roll-test.hbs"), "utf8");
     const atkTpl = fs.readFileSync(path.join(root, "templates/dialogs/attack.hbs"), "utf8");
     const anaTpl = fs.readFileSync(path.join(root, "templates/dialogs/tactical-analysis.hbs"), "utf8");
-    const statsTpl = fs.readFileSync(path.join(root, "templates/actor/parts/character-stats.hbs"), "utf8");
+    const headerTpl = fs.readFileSync(path.join(root, "templates/actor/parts/character-header.hbs"), "utf8");
     expect(rollTpl).toContain('name="useTacticalAdvantage"');
     expect(rollTpl).not.toMatch(/name="useTacticalAdvantage"[^>]*checked/);
     expect(atkTpl).toContain('name="useTacticalAdvantage"');
     expect(atkTpl).not.toMatch(/name="useTacticalAdvantage"[^>]*checked/);
     expect(anaTpl).toContain('data-testid="tactical-analysis-dialog"');
-    expect(statsTpl).toContain('data-testid="pc-tactical-advantage-card"');
+    expect(headerTpl).toContain('data-testid="pc-tactical-advantage-card"');
   });
 });

@@ -10,6 +10,10 @@
 
 ## Invariants & Rules (Hay)
 
+- Criação com estados mentais ativos e alteração de `system.mentalHealth` exigem GM. As transições do jogo passam pelo serviço de saúde, com autoridade do GM ativo.
+
+- `EchoesActor` limita a configuração do perfil defensivo ao GM e valida a estrutura e os IDs. `EchoesItem` reserva ao GM mudanças nas concessões de Penetração e Superar Imunidade de armas e Ataque Sobrenatural.
+
 - **Lucidez:** `EchoesActor` autoriza configuração somente pelo GM. A primeira configuração em ficha existente exige máximo e saldo explícitos. Na criação nova sem versão de schema de origem, um máximo informado sem saldo inicia a reserva cheia. Dados importados com saldo explícito o preservam dentro dos limites. Aumentar o máximo conserva o saldo, reduzir o máximo ajusta o excesso e zerar a Lucidez por edição não altera `hp`, Guarda ou Downed.
 
 - **Criação de arma avulsa:** `EchoesItem._preCreate` inicializa `system.attackModes` para classificação em armas novas sem perfil. Presets, cópias e dados legados mantêm a classificação de origem. Uma atualização não pode remover o campo ou devolver a arma classificada ao estado legado.
@@ -23,6 +27,8 @@
   - Respeita `allowed === false` de `super._preCreate`.
   - Se `ECHOES_CONFIG.defaultImages[data.type]` existir e `data.img` estiver ausente ou igual a `"icons/svg/item-bag.svg"`, chama `this.updateSource({ img: defaultIcon })`.
 - **Pipeline Ordenado de `EchoesActor._preUpdate(changed, options, user)`:**
+  - A configuração do perfil defensivo é exclusiva do GM. O proprietário de um Agente pode atualizar `flags.echoes.disabledProtections` para Proteções manuais autorizadas no perfil. O GM pode alterar esse estado para Proteções manuais e de Manifestação em Agentes e NPCs. O vínculo com armadura lê `system.equipped` no item.
+  - O GM pode editar diretamente a carga atual de armas até a CAP efetiva. Para outros usuários, `EchoesItem` aceita alterações de carga geradas pelas operações de consumo ou recarga do serviço de munição.
   1. **Renomeação segura:** chama `syncPrototypeTokenNameOnRename(changed, { currentName: this.name, isToken: Boolean(this.isToken) })` — atualiza `prototypeToken.name` apenas para World Actors (nunca tokens já em cena, e nunca sobrescrevendo `prototypeToken.name` explícito no mesmo update).
   2. **Bloqueio GM-only de PV máximo:**
      - `changed.system.pvGmBonus`: removido com `delete` se `!user?.isGM`; para GM, truncado para inteiro finito (fallback para `_source.system.pvGmBonus ?? 0`).

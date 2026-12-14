@@ -7,7 +7,7 @@
 | Arquivo | Símbolos Públicos | Responsabilidade |
 |---|---|---|
 | `module/ui/dialogs.mjs` | `openCharacterCheckDialog(actor, opts)`, `openNpcCheckDialog(actor, opts)`, `openAttackDialog(actor, weapon, opts)`, `openManualDamageDialog(actor, weapon)`, `openTacticalAnalysisDialog(actor, opts)` | Modais `DialogV2.wait` de teste `2d10` (PC/NPC, com checkbox opcional de Vantagem Tática), ataque com arma (prévia ao vivo, alcance, engajamento, flanco, surpresa, ataque imprudente, ataque adicional, Vantagem Tática opcional para PCs, limiares do alvo), Análise Tática (`1 PD`, beneficiário aliado/próprio, VT excluída) e dano manual. |
-| `module/ui/effect-picker.mjs` | `openEffectPickerDialog(manifestationItem)` | Modal `DialogV2.wait` (`.echoes-effect-picker-dialog`) responsivo ao viewport para seleção múltipla dos 33 efeitos de `EFFECT_CATALOG` + aplicação personalizada, com busca sem acentos via `requestAnimationFrame` e filtros por categoria. |
+| `module/ui/effect-picker.mjs` | `openEffectPickerDialog(manifestationItem)` | Modal `DialogV2.wait` (`.echoes-effect-picker-dialog`) responsivo ao viewport para seleção múltipla dos 43 efeitos de `EFFECT_CATALOG` (incluindo badge de legado em depreciados) + aplicação personalizada, com busca sem acentos via `requestAnimationFrame` e filtros por categoria. |
 | `module/ui/tactical-panel.mjs` | `EchoesTacticalPanel` (`ApplicationV2`, `#echoes-tactical-panel`, `780×620`), `openTacticalPanel()`, `refreshTacticalPanelIfOpen()` | Singleton de controle tático do combate ativo (economia A/M/R, iniciativa, engajamentos, flanco `+1`/`+2`, 5 faixas de alcance, Corrida, Recuo Cuidadoso/Descuidado, Ataque de Oportunidade e encerramento de cena GM para limpar Vantagem Tática). |
 | `module/ui/duel-app.mjs` | `EchoesDuelApp` (`ApplicationV2`, `#echoes-duel-app`, `1020×720`), `openDuelArena()`, `refreshDuelArenaIfOpen()` | Singleton da Arena de Duelos (10 Momentum) com painéis espelhados A/B, rascunho secreto local (`#draft`), popups de troca (`sessionStorage`), troca de estilo de ataque, guia rápido (`duel-guide.hbs`) e controles GM. |
 
@@ -24,6 +24,12 @@
   - `openEffectPickerDialog` (`effect-picker.hbs`, `360..760 × 380..640` responsivo): botões `confirm`, `cancel`.
 
 ## Invariants & Rules (Hay)
+
+- `health.mjs` projeta o perfil defensivo (incluindo Proteções/Imunidades/Vulnerabilidades projetadas de Manifestações via `collectManifestationDefensiveAffinities` e `hasUnbreakableGuard`) e as Sequelas fora de `LIMITED`. Sublimiares simulam uma tag por natureza com o cálculo de combate. O mapa usa lateralidade do ator e a lista permite o mesmo filtro. O GM edita proteções naturais existentes e Guarda Inquebrável no perfil original.
+- A aba Proteções de Agentes e NPCs editáveis inclui fontes inativas e oferece controle para equipamento, Manifestação passiva elegível e Proteção manual conforme posse e autorização. O GM pode suspender uma Proteção de Manifestação ativa sem alterar o acionamento da fonte. A troca de armadura física pede confirmação e grava os itens afetados em lote.
+- Os diálogos de teste e ataque aplicam Aflito e Sequelas pertinentes na prévia. A seleção contextual usa o mesmo cálculo da execução da rolagem.
+
+- A prévia do diálogo de ataque consulta o LR contextual com a escolha do modo, respeitando a permissão de leitura do alvo. A janela de aplicação verifica novamente afinidades e bloqueios de saúde na confirmação.
 
 - `configureLucidity` abre um `DialogV2` apenas para GM em ficha editável e fora de `LIMITED`. O formulário envia saldo e máximo em uma atualização do mesmo documento.
 
@@ -63,7 +69,7 @@
 
 ## Side Effects & Persistence
 
-- **`dialogs.mjs`:** Não muta documentos diretamente; ao confirmar delega para `rollCharacterCheck`, `rollNpcBonusCheck`, `rollWeaponAttack` ou `rollWeaponDamageManual`.
+- **`dialogs.mjs`:** Delega rolagens e transições mentais aos serviços. A configuração de Lucidez grava a reserva no documento por ação explícita do GM.
 - **`effect-picker.mjs`:** Concatena instâncias criadas por `createEffectInstance` e grava em `manifestationItem.update({ "system.effectInstances": next })`.
 - **`tactical-panel.mjs`:** Grava `combat.setFlag("echoes", "engagements", [])` (`clearAllEngagements`), chama `combat.rollInitiative([combatantId])` e delega demais mutações a `tactics.mjs`.
 - **`duel-app.mjs`:** Assina `onDuelStateChange` em `_onFirstRender` e remove assinatura em `_onClose`; não-GM ao fechar arena com `showToAll` grava `markDuelBroadcastDismissed(state.id)`; grava popups vistos em `sessionStorage`.
