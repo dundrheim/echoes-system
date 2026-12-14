@@ -41,9 +41,9 @@ test.describe("Echoes Fase H1 (Foundry v14) — Compêndios, Skills Alfabéticas
       expect(packCheck["echoes.arsenal"], "Compêndio echoes.arsenal deve estar montado no mundo").not.toBeNull();
       expect(packCheck["echoes.armors"], "Compêndio echoes.armors deve estar montado no mundo").not.toBeNull();
       expect(packCheck["echoes.gear"], "Compêndio echoes.gear deve estar montado no mundo").not.toBeNull();
-      expect(packCheck["echoes.arsenal"].count).toBe(15);
-      expect(packCheck["echoes.armors"].count).toBe(4);
-      expect(packCheck["echoes.gear"].count).toBeGreaterThanOrEqual(6);
+      expect(packCheck["echoes.arsenal"].count).toBe(52);
+      expect(packCheck["echoes.armors"].count).toBe(10);
+      expect(packCheck["echoes.gear"].count).toBeGreaterThanOrEqual(18);
 
       // 2. Cria personagem + alvo para testar inventário, skills e ataque
       const pc = await createTestActor(page, {

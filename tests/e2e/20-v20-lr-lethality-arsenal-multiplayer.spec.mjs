@@ -53,7 +53,7 @@ test.describe("Echoes v2.0 (Foundry v14) — LR Único, Escalonamento em Degraus
       });
       expect(arsenalInfo.mig1Errors).toEqual([]);
       expect(arsenalInfo.mig2Counts).toEqual({ actors: 0, items: 0, tokens: 0 });
-      expect(arsenalInfo.count, `Arsenal atual: ${arsenalInfo.names.join(", ")}`).toBe(15);
+      expect(arsenalInfo.count, `Arsenal atual: ${arsenalInfo.names.join(", ")}`).toBe(52);
       expect(arsenalInfo.rifle).toMatchObject({ formula: "3d6", flat: 1, lethality: 6 });
       expect(arsenalInfo.shotgun).toMatchObject({ formula: "3d6", flat: 2, lethality: 4 });
       expect(arsenalInfo.sniper).toMatchObject({ formula: "3d6", flat: 3, lethality: 7 });

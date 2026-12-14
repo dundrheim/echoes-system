@@ -34,7 +34,7 @@ test.describe("Echoes Fase H2 (Foundry v14) — Níveis de Agente 1–10 e Rerro
       await expect(sheet).toBeVisible();
 
       // Garante exatamente 4 abas principais (invariante)
-      await expect(sheet.locator("nav.echoes-tabs [data-tab]")).toHaveCount(4);
+      await expect(sheet.locator("nav.echoes-tabs [data-tab]")).toHaveCount(5);
 
       // Aba Atributos e Skills
       await sheet.locator('nav.echoes-tabs [data-tab="stats"]').click();

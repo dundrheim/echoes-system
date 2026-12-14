@@ -41,9 +41,15 @@ export async function loginToFoundryWorld(
   page,
   {
     desiredUser = process.env.FOUNDRY_USER || "TestBotGM",
-    password = process.env.FOUNDRY_PASSWORD || ""
+    password = undefined
   } = {}
 ) {
+  const gmUser = process.env.FOUNDRY_USER || "TestBotGM";
+  const resolvedPassword = password !== undefined
+    ? password
+    : (String(desiredUser).toLowerCase() === String(gmUser).toLowerCase()
+      ? (process.env.FOUNDRY_PASSWORD || "")
+      : (process.env.FOUNDRY_PLAYER_PASSWORD || ""));
   const expectedWorld = process.env.FOUNDRY_WORLD || "echoes-test";
 
   await page.goto("/", { waitUntil: "domcontentloaded" });
@@ -110,8 +116,8 @@ export async function loginToFoundryWorld(
       .getByRole("textbox", { name: /User Password|Senha/i })
       .or(page.locator('input[name="password"]'))
       .first();
-    if (password && (await passwordInput.count()) > 0) {
-      await passwordInput.fill(password);
+    if (resolvedPassword && (await passwordInput.count()) > 0) {
+      await passwordInput.fill(resolvedPassword);
     }
 
     const joinBtn = page

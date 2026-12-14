@@ -53,7 +53,7 @@ test.describe("Echoes v14 — Inicialização, Fichas PC/NPC, 4 Abas e Persistê
 
       // Exatamente 4 abas principais na ordem canônica
       const tabLinks = sheet.locator('nav.echoes-tabs [data-tab]');
-      await expect(tabLinks).toHaveCount(4);
+      await expect(tabLinks).toHaveCount(5);
       await expect(tabLinks.nth(0)).toHaveAttribute("data-tab", "bio");
       await expect(tabLinks.nth(1)).toHaveAttribute("data-tab", "stats");
       await expect(tabLinks.nth(2)).toHaveAttribute("data-tab", "gifts");
