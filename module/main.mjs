@@ -138,6 +138,17 @@ import {
 import {
   clearSceneTacticalAdvantages,
   executeTacticalAnalysisAuthoritative,
+} from "./services/tactical-analysis.mjs";
+import {
+  RESOLUTION_PHASES,
+  applyResolutionChoice,
+  classifyOutcomeRank,
+  createResolutionState,
+  evaluateResolutionOptions,
+  selectBestVtOutcome,
+  selectForceLimitOutcome,
+  withResolutionLock
+} from "./services/roll-resolution.mjs";
   performTacticalAnalysis,
   registerTacticalAnalysisQuery,
   setActorTacticalAdvantageGM
@@ -448,6 +459,14 @@ Hooks.once("init", async () => {
     executeTacticalAnalysisAuthoritative,
     setActorTacticalAdvantageGM,
     clearSceneTacticalAdvantages,
+    RESOLUTION_PHASES,
+    classifyOutcomeRank,
+    selectBestVtOutcome,
+    selectForceLimitOutcome,
+    evaluateResolutionOptions,
+    createResolutionState,
+    applyResolutionChoice,
+    withResolutionLock,
     openTacticalAnalysisDialog,
     openDuelArena,
     getActiveDuelState,
