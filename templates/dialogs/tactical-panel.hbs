@@ -48,6 +48,11 @@
                 <span class="echoes-badge" title="{{localize 'ECHOES.PhaseF.mobilityTooltip'}}">
                   {{localize "ECHOES.PhaseF.moveShort"}}: {{c.normalMoveBands}} / {{localize "ECHOES.PhaseF.sprintShort"}}: {{c.sprintMoveBands}}
                 </span>
+                {{#if c.hasBinaryVt}}
+                  <span class="echoes-badge echoes-badge-success" data-testid="tactical-vt-badge-{{c.id}}">
+                    {{localize "ECHOES.TacticalAnalysis.binaryVtAvailable"}}
+                  </span>
+                {{/if}}
                 {{#if c.incomingFlankBonus}}
                   <span class="echoes-badge echoes-badge-danger" data-testid="tactical-flank-badge-{{c.id}}">
                     {{localize "ECHOES.PhaseF.flankedLabel"}} +{{c.incomingFlankBonus}} ({{c.attackersOnMeCount}})

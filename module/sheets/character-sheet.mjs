@@ -35,7 +35,7 @@ import {
   isExtraordinaryStat,
   rollActorInitiative
 } from "../services/rolls.mjs";
-import { setActorTacticalAdvantageGM } from "../services/tactical-analysis.mjs";
+import { hasBinaryTacticalAdvantage, setActorTacticalAdvantageGM } from "../services/tactical-analysis.mjs";
 import {
   configureLucidity,
   applyLucidityLossFromSheet,
@@ -1030,6 +1030,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     }
     context.tacticalAdvantage = tacticalAdvantage;
     context.hasTacticalAdvantage = tacticalAdvantage > 0;
+    context.hasBinaryVt = hasBinaryTacticalAdvantage(actor);
     context.tacticalAnalysisStatusLabel = tacticalAnalysisStatusLabel;
     context.canOpenTacticalAnalysis = this.isEditable
       && !this.document.limited

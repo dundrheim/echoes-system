@@ -1,6 +1,10 @@
 import { RANGE_BANDS } from "../constants.mjs";
 import { resolveLiveDisplayName } from "../services/rename-sync.mjs";
-import { clearSceneTacticalAdvantages } from "../services/tactical-analysis.mjs";
+import {
+  clearSceneTacticalAdvantages,
+  getTacticalSceneState,
+  hasBinaryTacticalAdvantage
+} from "../services/tactical-analysis.mjs";
 import {
   buildCombatantsLookup,
   calculateFlankBonus,
@@ -89,6 +93,7 @@ export class EchoesTacticalPanel extends HandlebarsApplicationMixin(ApplicationV
     const ranges = getCombatRanges(combat);
     const lookup = buildCombatantsLookup(combat);
     const activeTurnId = combat.combatant?.id ?? null;
+    const tacticalSceneId = getTacticalSceneState().sceneId;
 
     const combatants = Array.from(combat.combatants).map((c) => {
       const resources = getCombatantResourceState(c);
@@ -130,6 +135,7 @@ export class EchoesTacticalPanel extends HandlebarsApplicationMixin(ApplicationV
         engagedWithIds,
         engagedWithNames,
         isEngaged: engagedWithIds.length > 0,
+        hasBinaryVt: hasBinaryTacticalAdvantage(c.actor, tacticalSceneId),
         incomingFlankBonus,
         attackersOnMeCount: attackersOnMe.length,
         canControl
@@ -187,6 +193,7 @@ export class EchoesTacticalPanel extends HandlebarsApplicationMixin(ApplicationV
       round: combat.round || 0,
       turn: (combat.turn ?? 0) + 1,
       isGM,
+      tacticalSceneId,
       combatants,
       engagements: engagementRows,
       rangeEntries,
