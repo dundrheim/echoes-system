@@ -20,6 +20,18 @@
     {{#if ammoOutOfCharge}}
       <p class="echoes-creation-alerts is-error" data-testid="attack-ammo-empty-warning">{{localize "ECHOES.Ammo.errors.outOfAmmo"}}</p>
     {{/if}}
+    {{#if hasGmAuthorizedAction}}
+      <p class="echoes-creation-alerts" data-testid="attack-gm-authorized-badge">{{localize "ECHOES.Combat.gmAuthorizedActionBadge"}}</p>
+    {{/if}}
+    {{#if actionAccessBlocked}}
+      <p class="echoes-creation-alerts is-error" data-testid="attack-action-blocked-warning">{{actionBlockedReasonLabel}}</p>
+      {{#if showGmActionOverride}}
+        <label class="echoes-checkbox-inline">
+          <input type="checkbox" name="gmActionOverride" data-testid="attack-gm-action-override" />
+          <span>{{localize "ECHOES.Combat.gmActionOverride"}}</span>
+        </label>
+      {{/if}}
+    {{/if}}
   </div>
 
   <label class="echoes-field">

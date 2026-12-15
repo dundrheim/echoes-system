@@ -49,6 +49,12 @@ import {
   resolveActorWeaponAmmoManifestations,
   withWeaponAmmoLock
 } from "./ammunition.mjs";
+import {
+  evaluateCombatMainActionAccess,
+  updateCombatantResources
+} from "./tactics.mjs";
+
+
 
 /**
  * Serviços puros de combate Echoes v0.3.0 (Foundry VTT v14):
@@ -1134,6 +1140,7 @@ function extractDieFaces(roll) {
 }
 
 const extraAttackLocks = new Set();
+const mainActionLocks = new Set();
 
 function resolveAttackForRoll(actor, weapon, selection) {
   const liveWeapon = getLiveAttackWeapon(actor, weapon);
@@ -1178,6 +1185,7 @@ export async function rollWeaponAttack(
     extraAttack = false,
     attackContext = "mainAttack",
     gmExtraAttackOverride = false,
+    gmActionOverride = false,
     flankBonus = 0,
     situationalAttackBonus = 0,
     situationalDamageBonus = 0,
@@ -1227,6 +1235,14 @@ export async function rollWeaponAttack(
     extraAttackLocks.add(actorLockKey);
   }
 
+  const isRegularMainAttack = attackContext === "mainAttack" && !extraAttack;
+  if (isRegularMainAttack) {
+    if (mainActionLocks.has(actorLockKey)) {
+      return null;
+    }
+    mainActionLocks.add(actorLockKey);
+  }
+
   try {
   const executeAttackBody = async () => {
   if (preAmmoEval.usesAmmo) {
@@ -1269,6 +1285,15 @@ export async function rollWeaponAttack(
   if (!rangeEval.feasible) {
     ui.notifications.warn(game.i18n.localize("ECHOES.Combat.outOfRangeBlocked"));
     return null;
+  }
+
+  let mainActionAccess = null;
+  if (isRegularMainAttack) {
+    mainActionAccess = evaluateCombatMainActionAccess(actor, { gmActionOverride });
+    if (!mainActionAccess.allowed) {
+      ui.notifications.warn(game.i18n.localize(`ECHOES.PhaseF.errors.${mainActionAccess.reason}`));
+      return null;
+    }
   }
 
   const isNpc = actor.type === "npc";
@@ -1342,6 +1367,10 @@ export async function rollWeaponAttack(
   const attackRoll = new foundry.dice.Roll(attackFormula);
   await attackRoll.evaluate();
   const attackFaces = extractDieFaces(attackRoll);
+
+  if (mainActionAccess?.inCombat && mainActionAccess.consumesAction && mainActionAccess.combatant && mainActionAccess.nextResources) {
+    await updateCombatantResources(mainActionAccess.combatant, mainActionAccess.nextResources);
+  }
 
   let ammoConsumedInfo = {
     spent: false,
@@ -1827,6 +1856,9 @@ export async function rollWeaponAttack(
   } finally {
     if (extraAttack) {
       extraAttackLocks.delete(actorLockKey);
+    }
+    if (isRegularMainAttack) {
+      mainActionLocks.delete(actorLockKey);
     }
   }
 }

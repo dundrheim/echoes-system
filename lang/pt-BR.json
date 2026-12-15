@@ -1130,7 +1130,9 @@
       "noConsequence": "Abaixo do Limiar Leve — sem consequência.",
       "extraIncapacitated": "INCAPACITA FIGURANTE",
       "extraResisted": "Abaixo da resistência do Figurante — continua em combate.",
-      "applyConsequencePending": "Aplicar Consequência"
+      "applyConsequencePending": "Aplicar Consequência",
+      "gmActionOverride": "Autorizar ação extraordinária (Override do Mestre)",
+      "gmAuthorizedActionBadge": "Ação extraordinária autorizada pelo Mestre."
     },
     "PhaseD": {
       "applyConsequenceBtn": "Aplicar Consequência",
@@ -1187,6 +1189,10 @@
         "failure": "Falha (+1 Falha)",
         "success": "Sucesso (+1 Sucesso)",
         "critSuccess": "Sucesso Crítico (+2 Sucessos)"
+      },
+      "errors": {
+        "invalidMedic": "Selecione um socorrista válido para realizar o atendimento em combate.",
+        "medicNotInCombat": "O socorrista selecionado não está no combate ativo."
       },
       "deathSaveFatalPreview": "ATENÇÃO: confirmar este resultado levará o personagem a 3 falhas (MORTO)!",
       "deathSaveStabilizedPreview": "Este resultado estabiliza o personagem (3 sucessos).",
@@ -1285,6 +1291,9 @@
       "carelessDisengageBtn": "Sair (AoO)",
       "engagedWith": "Engajado com",
       "resetTurnTooltip": "Resetar Ação, Movimento e Reação deste combatente (GM)",
+      "gmAuthorizeAction": "Autorizar Ação",
+      "gmAuthorizeActionActive": "Ação Autorizada",
+      "gmAuthorizeActionTooltip": "Autorizar uma ação extraordinária para este combatente mesmo fora do turno ou sem ações restantes (GM)",
       "engagementsTitle": "Engajamento Explícito e Flanqueamento",
       "clearEngagements": "Limpar engajamentos",
       "combatantA": "Combatente A",
@@ -1316,6 +1325,7 @@
       "aooSummary": "{reactor} consome sua Reação para realizar um Ataque de Oportunidade contra {target}!",
       "errors": {
         "actionUnavailable": "Ação Principal indisponível neste turno.",
+        "notYourTurn": "Não é o seu turno para gastar uma Ação Principal convencional.",
         "movementUnavailable": "Movimento indisponível neste turno.",
         "reactionUnavailable": "Reação já foi gasta nesta rodada.",
         "notEngaged": "O reator não está explicitamente engajado com o alvo.",

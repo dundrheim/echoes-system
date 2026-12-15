@@ -11,6 +11,7 @@ import {
 import { authorizeQuerySender } from "./query-auth.mjs";
 import {
   consumeCombatResource,
+  findCombatantForActor,
   getActiveEchoesCombat,
   getCombatantResourceState,
   updateCombatantResources
@@ -673,11 +674,7 @@ async function executeWeaponReload(actor, weapon, {
     }
 
     const activeCombat = combat ?? getActiveEchoesCombat();
-    const liveCombatant = combatant ?? (
-      activeCombat?.combatants
-        ? Array.from(activeCombat.combatants).find((c) => actor.uuid ? c.actor?.uuid === actor.uuid : c.actor?.id === actor.id)
-        : null
-    );
+    const liveCombatant = combatant ?? (activeCombat ? findCombatantForActor(activeCombat, actor) : null);
     const inCombat = Boolean(activeCombat?.started && liveCombatant);
     const combatResources = liveCombatant ? getCombatantResourceState(liveCombatant) : null;
 

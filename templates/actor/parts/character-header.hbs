@@ -49,17 +49,17 @@
           <div class="echoes-economy-group" role="group" aria-label="{{localize 'ECHOES.Header.roundEconomy'}}">
             <button
               type="button"
-              class="echoes-resource-toggle {{#if system.combatResources.mainActionUsed}}is-used{{/if}}"
+              class="echoes-resource-toggle {{#if displayCombatResources.mainActionUsed}}is-used{{/if}}"
               data-action="toggleResource"
               data-resource="mainActionUsed"
               title="{{localize 'ECHOES.Header.toggleResource'}}"
             >
               <span class="echoes-dot"></span>
-              <span>{{localize "ECHOES.Header.mainAction"}}</span>
+              <span>{{localize "ECHOES.Header.mainAction"}} ({{displayCombatResources.mainUsed}}/{{displayCombatResources.mainTotal}})</span>
             </button>
             <button
               type="button"
-              class="echoes-resource-toggle {{#if system.combatResources.movementUsed}}is-used{{/if}}"
+              class="echoes-resource-toggle {{#if displayCombatResources.movementUsed}}is-used{{/if}}"
               data-action="toggleResource"
               data-resource="movementUsed"
               title="{{localize 'ECHOES.Header.toggleResource'}}"
@@ -69,7 +69,7 @@
             </button>
             <button
               type="button"
-              class="echoes-resource-toggle {{#if system.combatResources.reactionUsed}}is-used{{/if}}"
+              class="echoes-resource-toggle {{#if displayCombatResources.reactionUsed}}is-used{{/if}}"
               data-action="toggleResource"
               data-resource="reactionUsed"
               title="{{localize 'ECHOES.Header.toggleResource'}}"

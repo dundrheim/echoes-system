@@ -36,8 +36,12 @@ import { findSupernaturalAttackInstance } from "../services/gifts.mjs";
 import { openLegacyHpMigrationWizard } from "../services/migrations.mjs";
 import { rollActorInitiative } from "../services/rolls.mjs";
 import {
+  findCombatantForActor,
   getActiveEchoesCombat,
-  getCombatantResourceState
+  getCombatantResourceState,
+  normalizeCombatResources,
+  resolveActorMainActionsTotal,
+  updateCombatantResources
 } from "../services/tactics.mjs";
 import {
   applyLucidityLossFromSheet,
@@ -431,8 +435,13 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
     // Ataques (armas + projeções sobrenaturais)
     const activeCombat = getActiveEchoesCombat();
-    const inCombat = Boolean(activeCombat);
-    const combatResources = getCombatantResourceState(actor, activeCombat);
+    const activeCombatant = activeCombat ? findCombatantForActor(activeCombat, actor) : null;
+    const inCombat = Boolean(activeCombat?.started && activeCombatant);
+    const combatResources = activeCombatant ? getCombatantResourceState(activeCombatant) : null;
+    context.displayCombatResources = combatResources ?? normalizeCombatResources({
+      ...system.combatResources,
+      mainTotal: resolveActorMainActionsTotal(actor, system.combatResources?.mainTotal)
+    });
     const allItems = Array.from(actor.items);
 
     context.attacks = allItems
@@ -880,9 +889,43 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     if (!this.isEditable) return;
     const resource = target.dataset.resource;
     if (!["mainActionUsed", "movementUsed", "reactionUsed"].includes(resource)) return;
-    const path = `system.combatResources.${resource}`;
-    const current = Boolean(foundry.utils.getProperty(this.document, path));
-    await this.document.update({ [path]: !current });
+
+    const activeCombat = getActiveEchoesCombat();
+    const combatant = activeCombat ? findCombatantForActor(activeCombat, this.document) : null;
+    const isGM = Boolean(game.user?.isGM);
+
+    if (combatant) {
+      const cur = getCombatantResourceState(combatant);
+      const next = { ...cur };
+      if (resource === "mainActionUsed") {
+        if (isGM || !activeCombat?.started) {
+          next.mainUsed = (cur.mainUsed + 1) % (cur.mainTotal + 1);
+        } else {
+          next.mainUsed = cur.mainUsed < cur.mainTotal ? cur.mainUsed + 1 : cur.mainUsed;
+        }
+        next.mainActionUsed = next.mainUsed >= cur.mainTotal;
+      } else {
+        if (!isGM && activeCombat?.started && cur[resource]) return;
+        next[resource] = !cur[resource];
+      }
+      await updateCombatantResources(combatant, next);
+      return;
+    }
+
+    if (resource === "mainActionUsed") {
+      const mainTotal = resolveActorMainActionsTotal(this.document, this.document.system.combatResources?.mainTotal);
+      const mainUsed = Math.trunc(Number(this.document.system.combatResources?.mainUsed) || 0);
+      const nextUsed = (mainUsed + 1) % (mainTotal + 1);
+      await this.document.update({
+        "system.combatResources.mainTotal": mainTotal,
+        "system.combatResources.mainUsed": nextUsed,
+        "system.combatResources.mainActionUsed": nextUsed >= mainTotal
+      });
+    } else {
+      const path = `system.combatResources.${resource}`;
+      const current = Boolean(foundry.utils.getProperty(this.document, path));
+      await this.document.update({ [path]: !current });
+    }
   }
 
   static async #onSetHp(event, target) {

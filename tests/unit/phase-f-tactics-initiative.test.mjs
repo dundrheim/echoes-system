@@ -75,7 +75,7 @@ describe("Fase F — Tática, Economia de Ações, Engajamento, Flanco, Corrida,
 
   it("Economia de ações (1 Principal, 1 Movimento, 1 Reação + ações extras de Dons) e reset de turno", () => {
     const start = resetTurnResources({ extraActionsTotal: 1 });
-    expect(start).toEqual({
+    expect(start).toMatchObject({
       mainActionUsed: false,
       movementUsed: false,
       reactionUsed: false,

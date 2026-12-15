@@ -857,7 +857,8 @@ export async function executeDecisiveStrike({ lethal = false } = {}) {
       preselectedTargetActor: loserActor,
       defaultRange: "immediate",
       defaultSituationalAttackBonus: RULES.duelDecisiveAttackBonus,
-      defaultSituationalDamageBonus: RULES.duelDecisiveDamageBonus
+      defaultSituationalDamageBonus: RULES.duelDecisiveDamageBonus,
+      attackContext: "decisiveBlow"
     });
   }
 

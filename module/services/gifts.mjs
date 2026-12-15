@@ -22,6 +22,13 @@ import {
   resolveEffectiveShiftCap,
   resolveStackedModifiers
 } from "./modifiers.mjs";
+import {
+  consumeCombatResource,
+  findCombatantForActor,
+  getActiveEchoesCombat,
+  getCombatantResourceState,
+  updateCombatantResources
+} from "./tactics.mjs";
 
 export {
   evaluateExtraAttackAvailability,
@@ -480,7 +487,15 @@ export async function triggerManifestationUse(
     ? actor.items.get(manifestation.system.giftId) ?? null
     : null;
 
-  const check = evaluateManifestationUsage(manifestation, parentGift, actor.system?.combatResources);
+  const activeCombat = getActiveEchoesCombat();
+  const combatant = activeCombat?.started ? findCombatantForActor(activeCombat, actor) : null;
+  const combatantResources = combatant ? getCombatantResourceState(combatant) : null;
+
+  const check = evaluateManifestationUsage(
+    manifestation,
+    parentGift,
+    combatantResources ?? actor.system?.combatResources
+  );
   if (!check.allowed) {
     const keyMap = {
       parentGiftInactive: "ECHOES.PhaseE.errors.parentGiftInactive",
@@ -503,7 +518,9 @@ export async function triggerManifestationUse(
         const giftId = liveManifestation.system.giftId;
         const liveGift = giftId ? actor.items.get(giftId) : null;
         if (giftId && liveGift?.type !== "gift") return null;
-        const usage = evaluateManifestationUsage(liveManifestation, liveGift, actor.system?.combatResources);
+        const liveCombatant = activeCombat?.started ? findCombatantForActor(activeCombat, actor) : null;
+        const liveResources = liveCombatant ? getCombatantResourceState(liveCombatant) : actor.system?.combatResources;
+        const usage = evaluateManifestationUsage(liveManifestation, liveGift, liveResources);
         const liveAttack = findSupernaturalAttackInstance(liveManifestation, atkInstance.id);
         if (!usage.allowed || !liveAttack || liveAttack.id !== atkInstance.id) return null;
         return buildSupernaturalAttackWeapon(liveManifestation, liveAttack, liveGift);
@@ -511,18 +528,30 @@ export async function triggerManifestationUse(
     });
   }
 
-  // Consome recurso de combate quando aplicável (Passivo NUNCA consome ação!)
+  // Consome recurso de combate quando aplicável em combate iniciado (Passivo NUNCA consome ação!)
   let resourceConsumedLabel = null;
-  if (consumeResource && actor.isOwner) {
-    if (check.activation.consumesReaction && !actor.system.combatResources?.reactionUsed) {
-      await actor.update({ "system.combatResources.reactionUsed": true });
-      resourceConsumedLabel = game.i18n.localize("ECHOES.Header.reaction");
-    } else if (check.activation.consumesAction && !actor.system.combatResources?.mainActionUsed) {
-      await actor.update({ "system.combatResources.mainActionUsed": true });
-      resourceConsumedLabel = game.i18n.localize("ECHOES.Header.mainAction");
-    } else if (check.activation.consumesMovement && !actor.system.combatResources?.movementUsed) {
-      await actor.update({ "system.combatResources.movementUsed": true });
-      resourceConsumedLabel = game.i18n.localize("ECHOES.Header.movement");
+  if (consumeResource && combatant && (game.user?.isGM || actor.isOwner)) {
+    const resourcesToCheck = combatantResources ?? {};
+    let consumeResult = null;
+
+    if (check.activation.consumesReaction) {
+      consumeResult = consumeCombatResource(resourcesToCheck, "reaction");
+      if (consumeResult.allowed) resourceConsumedLabel = game.i18n.localize("ECHOES.Header.reaction");
+    } else if (check.activation.consumesAction) {
+      consumeResult = consumeCombatResource(resourcesToCheck, "action");
+      if (consumeResult.allowed) resourceConsumedLabel = game.i18n.localize("ECHOES.Header.mainAction");
+    } else if (check.activation.consumesMovement) {
+      consumeResult = consumeCombatResource(resourcesToCheck, "movement");
+      if (consumeResult.allowed) resourceConsumedLabel = game.i18n.localize("ECHOES.Header.movement");
+    }
+
+    if (consumeResult && !consumeResult.allowed) {
+      ui.notifications.warn(game.i18n.localize("ECHOES.PhaseF.errors." + consumeResult.reason));
+      return null;
+    }
+
+    if (consumeResult) {
+      await updateCombatantResources(combatant, consumeResult.next);
     }
   }
 

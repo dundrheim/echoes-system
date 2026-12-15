@@ -56,6 +56,8 @@ import {
 } from "../services/combat.mjs";
 import { getCurrentMessageMode } from "../services/chat.mjs";
 import {
+  evaluateCombatMainActionAccess,
+  findCombatantForActor,
   getActiveEchoesCombat,
   getCombatantResourceState,
   resolveCombatTacticalContextForAttack
@@ -834,6 +836,13 @@ export async function openAttackDialog(
     attackContext,
     capBonus: ammoMods.capBonus
   });
+  const mainActionAccess = attackContext === "mainAttack"
+    ? evaluateCombatMainActionAccess(actor, { gmActionOverride: false })
+    : null;
+  const actionAccessBlocked = Boolean(mainActionAccess && !mainActionAccess.allowed);
+  const actionBlockedReasonLabel = actionAccessBlocked && mainActionAccess?.reason
+    ? game.i18n.localize(`ECHOES.PhaseF.errors.${mainActionAccess.reason}`)
+    : "";
   const content = await foundry.applications.handlebars.renderTemplate(
     "systems/echoes/templates/dialogs/attack.hbs",
     {
@@ -843,6 +852,10 @@ export async function openAttackDialog(
       ammoStatus,
       ammoOutOfCharge: Boolean(ammoStatus.usesAmmo && !ammoStatus.canAttack),
       ammoLoadedName: ammoStatus.loadedSnapshot?.name || "",
+      actionAccessBlocked,
+      actionBlockedReasonLabel,
+      showGmActionOverride: Boolean(game.user.isGM && actionAccessBlocked),
+      hasGmAuthorizedAction: Boolean(mainActionAccess?.resources?.gmAuthorizedAction),
       isGM: game.user.isGM,
       isNpcMonsterGm,
       isMeleeWeapon,
@@ -1083,6 +1096,7 @@ export async function openAttackDialog(
             recklessAttack: fd.get("recklessAttack") === "on",
             extraAttack: fd.get("extraAttack") === "on" || fd.get("gmExtraAttackOverride") === "on",
             gmExtraAttackOverride: fd.get("gmExtraAttackOverride") === "on",
+            gmActionOverride: fd.get("gmActionOverride") === "on",
             attackContext,
             flankBonus: isMeleeWeapon ? Math.trunc(Number(fd.get("flankBonus") ?? 0)) : 0,
             surprise: fd.get("surprise") === "on",
@@ -1141,9 +1155,7 @@ export async function openReloadWeaponDialog(actor, weapon, { quickWhenEmpty = f
   }
 
   const activeCombat = getActiveEchoesCombat();
-  const combatant = activeCombat?.combatants
-    ? Array.from(activeCombat.combatants).find((c) => c.actor?.id === actor.id || c.actor?.uuid === actor.uuid)
-    : null;
+  const combatant = activeCombat ? findCombatantForActor(activeCombat, actor) : null;
   const combatResources = combatant ? getCombatantResourceState(combatant) : null;
   const effectiveActionCost = resolveEffectiveReloadActionCost(ammoMods, combatResources);
   const actionCostLabel = game.i18n.localize(`ECHOES.Ammo.actionCosts.${effectiveActionCost}`);

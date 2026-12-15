@@ -16,6 +16,7 @@ import {
   performOpportunityAttack,
   performSprintAction,
   resetTurnResources,
+  resolveActorMainActionsTotal,
   setCombatAbstractRange,
   setCombatEngagement,
   updateCombatantResources
@@ -45,6 +46,7 @@ export class EchoesTacticalPanel extends HandlebarsApplicationMixin(ApplicationV
     actions: {
       toggleCombatantResource: EchoesTacticalPanel.#onToggleResource,
       resetCombatantResources: EchoesTacticalPanel.#onResetResources,
+      authorizeExtraordinaryAction: EchoesTacticalPanel.#onAuthorizeExtraordinaryAction,
       rollCombatantInitiative: EchoesTacticalPanel.#onRollInitiative,
       toggleEngagement: EchoesTacticalPanel.#onToggleEngagement,
       removeEngagement: EchoesTacticalPanel.#onRemoveEngagement,
@@ -204,7 +206,20 @@ export class EchoesTacticalPanel extends HandlebarsApplicationMixin(ApplicationV
     if (!game.user.isGM && !combatant.actor?.isOwner) return;
 
     const cur = getCombatantResourceState(combatant);
-    await updateCombatantResources(combatant, { ...cur, [field]: !cur[field] });
+    const next = { ...cur };
+    const isGM = Boolean(game.user?.isGM);
+    if (field === "mainActionUsed") {
+      if (isGM || !combat.started) {
+        next.mainUsed = (cur.mainUsed + 1) % (cur.mainTotal + 1);
+      } else {
+        next.mainUsed = cur.mainUsed < cur.mainTotal ? cur.mainUsed + 1 : cur.mainUsed;
+      }
+      next.mainActionUsed = next.mainUsed >= cur.mainTotal;
+    } else {
+      if (!isGM && combat.started && cur[field]) return;
+      next[field] = !cur[field];
+    }
+    await updateCombatantResources(combatant, next);
   }
 
   static async #onResetResources(event, target) {
@@ -212,7 +227,21 @@ export class EchoesTacticalPanel extends HandlebarsApplicationMixin(ApplicationV
     if (!combat || !game.user.isGM) return;
     const combatant = combat.combatants.get(target.dataset.combatantId);
     if (!combatant) return;
-    await updateCombatantResources(combatant, resetTurnResources(getCombatantResourceState(combatant)));
+    const cur = getCombatantResourceState(combatant);
+    const mainTotal = resolveActorMainActionsTotal(combatant.actor, cur.mainTotal);
+    await updateCombatantResources(combatant, resetTurnResources({ ...cur, mainTotal, turnKey: cur.turnKey }));
+  }
+
+  static async #onAuthorizeExtraordinaryAction(event, target) {
+    const combat = getActiveEchoesCombat();
+    if (!combat || !game.user?.isGM) return;
+    const combatant = combat.combatants.get(target.dataset.combatantId);
+    if (!combatant) return;
+    const cur = getCombatantResourceState(combatant);
+    await updateCombatantResources(combatant, {
+      ...cur,
+      gmAuthorizedAction: !cur.gmAuthorizedAction
+    });
   }
 
   static async #onRollInitiative(event, target) {

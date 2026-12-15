@@ -65,7 +65,7 @@
                   data-testid="tactical-res-action-{{c.id}}"
                   {{#unless c.canControl}}disabled{{/unless}}
                 >
-                  <span class="echoes-dot"></span><span>{{localize "ECHOES.Header.mainAction"}}</span>
+                  <span class="echoes-dot"></span><span>{{localize "ECHOES.Header.mainAction"}} ({{c.resources.mainUsed}}/{{c.resources.mainTotal}})</span>
                 </button>
                 <button
                   type="button"
@@ -118,6 +118,22 @@
                       data-testid="tactical-careless-disengage-{{c.id}}"
                     >
                       {{localize "ECHOES.PhaseF.carelessDisengageBtn"}}
+                    </button>
+                  {{/if}}
+                  {{#if ../isGM}}
+                    <button
+                      type="button"
+                      class="echoes-btn {{#if c.resources.gmAuthorizedAction}}echoes-btn-primary{{else}}echoes-btn-secondary{{/if}} echoes-btn-xs"
+                      data-action="authorizeExtraordinaryAction"
+                      data-combatant-id="{{c.id}}"
+                      data-testid="tactical-gm-auth-{{c.id}}"
+                      title="{{localize 'ECHOES.PhaseF.gmAuthorizeActionTooltip'}}"
+                    >
+                      {{#if c.resources.gmAuthorizedAction}}
+                        {{localize "ECHOES.PhaseF.gmAuthorizeActionActive"}}
+                      {{else}}
+                        {{localize "ECHOES.PhaseF.gmAuthorizeAction"}}
+                      {{/if}}
                     </button>
                   {{/if}}
                 {{/if}}

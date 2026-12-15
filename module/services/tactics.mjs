@@ -1,4 +1,4 @@
-import { RANGE_BANDS } from "../constants.mjs";
+import { RANGE_BANDS, RULES } from "../constants.mjs";
 import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
 import { warnIfMentallyCollapsed } from "./mental-health.mjs";
 
@@ -154,41 +154,106 @@ export function calculateMovementAllowance({ isSprint = false, mobilityBonusBand
   };
 }
 
+export function resolveActorMainActionsTotal(actor, fallbackTotal = 1) {
+  if (actor?.type === "character") {
+    const level = Math.max(1, Math.trunc(Number(actor.system?.level) || 1));
+    return level <= 4 ? 1 : level <= 9 ? 2 : 3;
+  }
+  return Math.max(1, Math.trunc(Number(fallbackTotal) || 1));
+}
+
+export function findCombatantForActor(combat, actor) {
+  if (!combat?.combatants || !actor) return null;
+  const combatants = Array.from(combat.combatants);
+  if (actor.token?.id) {
+    return combatants.find(
+      (c) => c.tokenId === actor.token.id || (actor.uuid && c.actor?.uuid === actor.uuid)
+    ) ?? null;
+  }
+  if (actor.uuid) {
+    const byUuid = combatants.find((c) => c.actor?.uuid === actor.uuid);
+    if (byUuid) return byUuid;
+  }
+  return combatants.find(
+    (c) => (c.actorId === actor.id || c.actor?.id === actor.id) && c.token?.actorLink !== false
+  ) ?? null;
+}
+
+export function buildCombatantTurnKey(combat, combatant) {
+  if (!combat?.id || !combatant?.id) return null;
+  const round = Math.max(0, Math.trunc(Number(combat.round) || 0));
+  return `${combat.id}:r${round}:c${combatant.id}`;
+}
+
 export function normalizeCombatResources(raw = {}) {
   const extraTotal = Math.max(0, Math.trunc(Number(raw?.extraActionsTotal) || 0));
   const extraUsed = Math.min(extraTotal, Math.max(0, Math.trunc(Number(raw?.extraActionsUsed) || 0)));
+
+  const hasNumericMain = raw?.mainUsed !== undefined || raw?.mainTotal !== undefined;
+  const mainTotal = Math.max(1, Math.trunc(Number(raw?.mainTotal) || 1));
+  const mainUsed = hasNumericMain
+    ? Math.min(mainTotal, Math.max(0, Math.trunc(Number(raw?.mainUsed) || 0)))
+    : (raw?.mainActionUsed ? mainTotal : 0);
+  const mainActionUsed = mainUsed >= mainTotal;
+
   return {
-    mainActionUsed: Boolean(raw?.mainActionUsed),
+    version: Math.max(1, Math.trunc(Number(raw?.version) || 1)),
+    turnKey: raw?.turnKey || null,
+    revision: Math.max(0, Math.trunc(Number(raw?.revision) || 0)),
+    mainTotal,
+    mainUsed,
+    mainActionUsed,
+    extraActionsTotal: extraTotal,
+    extraActionsUsed: extraUsed,
     movementUsed: Boolean(raw?.movementUsed),
     reactionUsed: Boolean(raw?.reactionUsed),
-    ...(raw?.freeReloadUsed ? { freeReloadUsed: true } : {}),
-    extraActionsTotal: extraTotal,
-    extraActionsUsed: extraUsed
+    freeReloadUsed: Boolean(raw?.freeReloadUsed),
+    vtAttempted: Boolean(raw?.vtAttempted),
+    eligibleAttackId: raw?.eligibleAttackId ?? null,
+    extraAttackUsedThisTurn: Boolean(raw?.extraAttackUsedThisTurn),
+    gmAuthorizedAction: Boolean(raw?.gmAuthorizedAction)
   };
 }
 
 export function resetTurnResources(raw = {}) {
   const norm = normalizeCombatResources(raw);
+  let mainTotal = norm.mainTotal;
+  if (raw?.level !== undefined && raw?.level !== null) {
+    const level = Math.max(1, Math.trunc(Number(raw.level) || 1));
+    mainTotal = level <= 4 ? 1 : level <= 9 ? 2 : 3;
+  }
   return {
+    version: norm.version,
+    turnKey: raw?.turnKey ?? null,
+    revision: norm.revision + 1,
+    mainTotal,
+    mainUsed: 0,
     mainActionUsed: false,
+    extraActionsTotal: norm.extraActionsTotal,
+    extraActionsUsed: 0,
     movementUsed: false,
     reactionUsed: false,
-    extraActionsTotal: norm.extraActionsTotal,
-    extraActionsUsed: 0
+    freeReloadUsed: false,
+    vtAttempted: false,
+    eligibleAttackId: null,
+    extraAttackUsedThisTurn: false,
+    gmAuthorizedAction: false
   };
 }
 
 /**
  * Consome um recurso da economia de ações (`action` | `movement` | `reaction` | `freeReload` | `sprint` | `carefulDisengage`).
  * Suporta ações extras concedidas por Dons quando `action` principal já foi gasta.
+ * Nova estrutura 3.1.2: mainTotal/mainUsed com compatibilidade para mainActionUsed (true quando esgotada).
  */
 export function consumeCombatResource(rawResources = {}, kind) {
   const cur = normalizeCombatResources(rawResources);
   const next = { ...cur };
 
   if (kind === "action") {
-    if (!cur.mainActionUsed) {
-      next.mainActionUsed = true;
+    if (cur.mainUsed < cur.mainTotal) {
+      next.mainUsed = cur.mainUsed + 1;
+      next.mainActionUsed = next.mainUsed >= cur.mainTotal;
       return { allowed: true, reason: null, next };
     }
     if (cur.extraActionsUsed < cur.extraActionsTotal) {
@@ -346,14 +411,23 @@ export async function updateCombatantResources(combatant, nextResources) {
   await combatant.setFlag("echoes", "resources", normalized);
 
   const actor = combatant.actor;
-  if (actor && (game.user.isGM || actor.isOwner)) {
+  if (actor && (game.user?.isGM || actor.isOwner)) {
     const upd = {
+      "system.combatResources.mainUsed": normalized.mainUsed,
+      "system.combatResources.mainTotal": Math.min(3, Math.max(1, normalized.mainTotal)),
       "system.combatResources.mainActionUsed": normalized.mainActionUsed,
       "system.combatResources.movementUsed": normalized.movementUsed,
-      "system.combatResources.reactionUsed": normalized.reactionUsed
+      "system.combatResources.reactionUsed": normalized.reactionUsed,
+      "system.combatResources.freeReloadUsed": normalized.freeReloadUsed,
+      "system.combatResources.vtAttempted": normalized.vtAttempted,
+      "system.combatResources.version": normalized.version,
+      "system.combatResources.turnKey": normalized.turnKey ?? "",
+      "system.combatResources.revision": normalized.revision
     };
     if (nextResources?.resetExtraAttackTurn) {
       upd["system.combatResources.extraAttackUsedThisTurn"] = false;
+    } else {
+      upd["system.combatResources.extraAttackUsedThisTurn"] = normalized.extraAttackUsedThisTurn;
     }
     await actor.update(upd);
   }
@@ -361,15 +435,154 @@ export async function updateCombatantResources(combatant, nextResources) {
 }
 
 /**
- * Hook de início de turno no Combat Tracker (somente GM executa para evitar duplicações):
+ * Hook de início de turno no Combat Tracker (somente GM ativo executa para evitar duplicações):
  * Reseta Ação Principal, Movimento, Reação e trava de turno de Ataque Adicional exclusivamente
  * do combatente cujo turno iniciou. NUNCA reseta usos por cena de Ataque Adicional!
+ * Nova estrutura 3.1.2: mainTotal baseado no nível do agente (1–4: 1, 5–9: 2, 10+: 3).
  */
 export async function handleCombatTurnStart(combat, combatant) {
   if (!game.user?.isGM || !combat || !combatant) return null;
+  if (game.users?.activeGM && game.users.activeGM.id !== game.user.id) return null;
+
+  const turnKey = buildCombatantTurnKey(combat, combatant);
   const current = getCombatantResourceState(combatant);
-  const reset = { ...resetTurnResources(current), resetExtraAttackTurn: true };
+  if (turnKey && current.turnKey === turnKey) {
+    return current;
+  }
+
+  const mainTotal = resolveActorMainActionsTotal(combatant.actor, current.mainTotal);
+  const reset = {
+    ...resetTurnResources({ ...current, mainTotal, turnKey }),
+    resetExtraAttackTurn: true
+  };
   return updateCombatantResources(combatant, reset);
+}
+
+/**
+ * Avalia se um ator pode executar uma Ação Principal em combate respeitando turno,
+ * orçamento de ações e exceções autorizadas pelo mestre (Automação sem engessamento).
+ */
+export function evaluateCombatMainActionAccess(
+  actor,
+  { combat = null, combatant = null, gmActionOverride = false, user = globalThis.game?.user } = {}
+) {
+  const activeCombat = combat ?? getActiveEchoesCombat();
+  const liveCombatant = combatant ?? (activeCombat?.started ? findCombatantForActor(activeCombat, actor) : null);
+
+  if (!activeCombat?.started || !liveCombatant) {
+    return {
+      inCombat: false,
+      allowed: true,
+      consumesAction: false,
+      reason: null,
+      combatant: null,
+      resources: null,
+      nextResources: null,
+      gmOverrideUsed: false,
+      gmGrantConsumed: false
+    };
+  }
+
+  const resources = getCombatantResourceState(liveCombatant);
+  const isOwnTurn = !activeCombat.combatant || activeCombat.combatant.id === liveCombatant.id;
+  const isGM = Boolean(user?.isGM);
+  const hasGmOverride = Boolean(gmActionOverride && isGM);
+  const hasGmGrant = Boolean(resources.gmAuthorizedAction);
+
+  if (!isOwnTurn) {
+    if (hasGmOverride) {
+      return {
+        inCombat: true,
+        allowed: true,
+        consumesAction: false,
+        reason: null,
+        combatant: liveCombatant,
+        resources,
+        nextResources: null,
+        gmOverrideUsed: true,
+        gmGrantConsumed: false
+      };
+    }
+    if (hasGmGrant) {
+      return {
+        inCombat: true,
+        allowed: true,
+        consumesAction: true,
+        reason: null,
+        combatant: liveCombatant,
+        resources,
+        nextResources: { ...resources, gmAuthorizedAction: false },
+        gmOverrideUsed: false,
+        gmGrantConsumed: true
+      };
+    }
+    return {
+      inCombat: true,
+      allowed: false,
+      consumesAction: false,
+      reason: "notYourTurn",
+      combatant: liveCombatant,
+      resources,
+      nextResources: null,
+      gmOverrideUsed: false,
+      gmGrantConsumed: false
+    };
+  }
+
+  const attempt = consumeCombatResource(resources, "action");
+  if (attempt.allowed) {
+    return {
+      inCombat: true,
+      allowed: true,
+      consumesAction: true,
+      reason: null,
+      combatant: liveCombatant,
+      resources,
+      nextResources: attempt.next,
+      gmOverrideUsed: false,
+      gmGrantConsumed: false
+    };
+  }
+
+  if (hasGmOverride) {
+    return {
+      inCombat: true,
+      allowed: true,
+      consumesAction: false,
+      reason: null,
+      combatant: liveCombatant,
+      resources,
+      nextResources: null,
+      gmOverrideUsed: true,
+      gmGrantConsumed: false
+    };
+  }
+
+  if (hasGmGrant) {
+    return {
+      inCombat: true,
+      allowed: true,
+      consumesAction: true,
+      reason: null,
+      combatant: liveCombatant,
+      resources,
+      nextResources: { ...resources, gmAuthorizedAction: false },
+      gmOverrideUsed: false,
+      gmGrantConsumed: true
+    };
+  }
+
+  return {
+    inCombat: true,
+    allowed: false,
+    consumesAction: false,
+    reason: "actionUnavailable",
+    combatant: liveCombatant,
+    resources,
+    nextResources: null,
+    gmOverrideUsed: false,
+    gmGrantConsumed: false
+  };
 }
 
 export async function setCombatEngagement(combat, idA, idB, forceState = null) {

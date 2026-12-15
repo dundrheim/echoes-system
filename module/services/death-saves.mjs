@@ -5,6 +5,12 @@ import { buildCheckFormula, evaluateCheckResult, evaluateNatural2d10Faces, forma
 import { bindDialogRenameHooks, resolveLiveDisplayName } from "./rename-sync.mjs";
 import { spendDeterminationPoints } from "./determination.mjs";
 import { authorizeQuerySender } from "./query-auth.mjs";
+import {
+  evaluateCombatMainActionAccess,
+  findCombatantForActor,
+  getActiveEchoesCombat,
+  updateCombatantResources
+} from "./tactics.mjs";
 
 /**
  * Serviços puros e adapters Foundry VTT v14 de Death Saves (1d20 puro) e Medicina (Dif. 13) — Fase D.
@@ -580,18 +586,25 @@ export function registerDeathSaveCardQuery() {
 export async function openMedicineStabilizeDialog(patientActor) {
   if (!patientActor) return null;
 
-  const medics = Array.from(game.actors ?? []).filter(
-    (a) => a.id !== patientActor.id && (game.user.isGM || a.isOwner)
-  );
+  const activeCombat = getActiveEchoesCombat();
+  const inCombat = Boolean(activeCombat?.started && activeCombat.combatants?.size > 0);
+  const medics = inCombat
+    ? Array.from(activeCombat.combatants)
+        .filter((c) => c.actor && c.actor.uuid !== patientActor.uuid && c.actor.id !== patientActor.id && (game.user.isGM || c.actor.isOwner))
+        .map((c) => c.actor)
+    : Array.from(game.actors ?? []).filter(
+        (a) => a.id !== patientActor.id && (game.user.isGM || a.isOwner)
+      );
   const medicOptions = medics.map((m) => {
     const bonus = m.type === "character"
       ? (Number(m.system.attributes?.intellect) || 0) + (Number(m.system.skills?.medicine) || 0)
       : (Number(m.system.bonusChecks?.find((c) => /med/i.test(c.label))?.bonus) || 0);
+    const displayName = resolveLiveDisplayName({ actor: m, token: m.token, fallback: m.name });
     return {
-      id: m.id,
-      name: m.name,
+      id: m.uuid || m.id,
+      name: displayName,
       bonus,
-      label: `${m.name} (${formatSigned(bonus)})`
+      label: `${displayName} (${formatSigned(bonus)})`
     };
   });
 
@@ -726,7 +739,47 @@ export async function openMedicineStabilizeDialog(patientActor) {
 
   if (!result) return null;
 
-  const medicActor = result.medicId ? game.actors.get(result.medicId) : null;
+  // M2: Em combate, exigir prestador com combatente válido (incluindo tokens sintéticos)
+  // e consumir Ação Principal do prestador. Fora de combate, preservar fluxo manual.
+  let medicActor = null;
+  if (result.medicId) {
+    if (typeof globalThis.fromUuid === "function" && result.medicId.includes(".")) {
+      const resolved = await globalThis.fromUuid(result.medicId).catch(() => null);
+      medicActor = resolved?.actor ?? resolved ?? null;
+    }
+    if (!medicActor) {
+      medicActor = game.actors.get(result.medicId) ?? null;
+    }
+  }
+
+  if (inCombat) {
+    if (!medicActor) {
+      ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.errors.invalidMedic"));
+      return null;
+    }
+
+    const medicCombatant = findCombatantForActor(activeCombat, medicActor);
+    if (!medicCombatant) {
+      ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.errors.medicNotInCombat"));
+      return null;
+    }
+
+    const access = evaluateCombatMainActionAccess(medicActor, {
+      combat: activeCombat,
+      combatant: medicCombatant
+    });
+    if (!access.allowed) {
+      ui.notifications.warn(game.i18n.localize(`ECHOES.PhaseF.errors.${access.reason}`));
+      return null;
+    }
+    if (access.consumesAction && access.nextResources) {
+      await updateCombatantResources(medicCombatant, access.nextResources);
+    }
+  } else if (result.medicId && !medicActor) {
+    ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.errors.invalidMedic"));
+    return null;
+  }
+
   const kitPen = result.noEquipment ? -2 : 0;
   const formula = buildCheckFormula([result.flatBonus, result.situationalBonus, kitPen]);
   const roll = new foundry.dice.Roll(formula);
