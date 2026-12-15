@@ -1301,6 +1301,9 @@ export async function applyAttackConsequenceDirect({
 
   const flags = attackMessage?.flags?.echoes;
   hit = flags?.attackCard?.hitInfo?.hit ?? flags?.hit ?? hit;
+  if (hit === false) {
+    return null;
+  }
 
   // Em ataques errados (Restaurar Guarda Alta), se o usuário atual não pode atualizar
   // o alvo OU o próprio ChatMessage (ex.: jogador em multiplayer), delega ao GM ativo via CONFIG.queries!
@@ -1449,6 +1452,9 @@ export async function openApplyConsequenceDialog({
   try {
   const existingCard = attackMessage?.flags?.echoes?.attackCard ?? null;
   hit = existingCard?.hitInfo?.hit ?? attackMessage?.flags?.echoes?.hit ?? hit;
+  if (hit === false) {
+    return null;
+  }
   damageType = existingCard?.damageType ?? damageType;
   damageTotal = existingCard?.damageCalc?.total ?? attackMessage?.flags?.echoes?.damageTotal ?? damageTotal;
   const defenseOptions = { ...getAttackDefenseOptions(existingCard), damageType };

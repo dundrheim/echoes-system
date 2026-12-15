@@ -41,6 +41,8 @@ import { buildV1ActorMigrationUpdate } from "../../module/services/migrations.mj
 import {
   clearSceneTacticalAdvantages,
   executeTacticalAnalysisAuthoritative,
+  grantBinaryTacticalAdvantage,
+  hasBinaryTacticalAdvantage,
   performTacticalAnalysis,
   registerTacticalAnalysisQuery,
   setActorTacticalAdvantageGM,
@@ -396,9 +398,10 @@ describe("Echoes v3.0 — M7: Análise Tática e Vantagem Tática (+2/+3)", () =
     expect(first).toMatchObject({ ok: true });
     expect(first.roll.formula).toBe("2d10 + 3 + 4 + 1");
     expect(first.roll.total).toBe(20);
-    expect(first.outcome.grantedBonus).toBe(3);
+    expect(first.outcome.grantedBonus).toBe(0);
+    expect(first.outcome.grantedVt).toBe(true);
+    expect(hasBinaryTacticalAdvantage(analyst)).toBe(true);
     expect(analyst.system.determination.value).toBe(2);
-    expect(analyst.system.tacticalAdvantage).toBe(3);
     expect(analyst.system.tacticalAnalysisLastTurnKey).toBe("cmb-1:r1:t0:Actor.analyst-1");
 
     // Segunda tentativa no mesmo turno é bloqueada sem gastar PD
@@ -410,16 +413,16 @@ describe("Echoes v3.0 — M7: Análise Tática e Vantagem Tática (+2/+3)", () =
     expect(second.reason).toBe("alreadyUsedThisTurn");
     expect(analyst.system.determination.value).toBe(2);
 
-    // No turno seguinte libera novamente; falha gasta 1 PD mas NÃO apaga VT existente
+    // No turno seguinte libera novamente; falha gasta 1 PD mas NÃO apaga VT binária existente
     combat.turn = 1;
     const third = await performTacticalAnalysis(analyst, {
       skillId: "investigation",
       difficulty: 18
     });
     expect(third.ok).toBe(true);
-    expect(third.outcome.grantedBonus).toBe(0);
+    expect(third.outcome.grantedVt).toBe(false);
     expect(analyst.system.determination.value).toBe(1);
-    expect(analyst.system.tacticalAdvantage).toBe(3);
+    expect(hasBinaryTacticalAdvantage(analyst)).toBe(true);
   });
 
   it("aplica crítico 19–20 abaixo da CD (+2 sem Shifts extras) e permite conceder VT a aliado/token sintético via CONFIG.queries com segurança fail-closed", async () => {
@@ -481,8 +484,9 @@ describe("Echoes v3.0 — M7: Análise Tática e Vantagem Tática (+2/+3)", () =
     expect(granted.ok).toBe(true);
     expect(granted.evaluation.autoSuccessBelowDifficulty).toBe(true);
     expect(granted.evaluation.shifts).toBe(0);
-    expect(granted.outcome.grantedBonus).toBe(2);
-    expect(allyTokenActor.system.tacticalAdvantage).toBe(2);
+    expect(granted.outcome.grantedBonus).toBe(0);
+    expect(granted.outcome.grantedVt).toBe(true);
+    expect(hasBinaryTacticalAdvantage(allyTokenActor)).toBe(true);
     expect(analyst.system.determination.value).toBe(1);
 
     // Fora de combate: jogador NÃO consegue executar mesmo tentando enviar flags no payload
@@ -502,7 +506,7 @@ describe("Echoes v3.0 — M7: Análise Tática e Vantagem Tática (+2/+3)", () =
     expect(oocBlocked.reason).toBe("outOfCombatGmRequired");
     expect(analyst.system.determination.value).toBe(1);
 
-    // Fora de combate pelo GM: permitido e mantém maior (+2 vs +3 -> +3)
+    // Fora de combate pelo GM: permitido e mantém VT binária (não acumula)
     globalThis.foundry.dice.Roll = class HighCritRoll {
       constructor(f) { this.formula = f; this.dice = [{ results: [{ result: 9, active: true }, { result: 9, active: true }] }]; this.total = 20; }
       async evaluate() { return this; }
@@ -517,8 +521,10 @@ describe("Echoes v3.0 — M7: Análise Tática e Vantagem Tática (+2/+3)", () =
       { user: gmUser }
     );
     expect(oocGm.ok).toBe(true);
-    expect(oocGm.outcome.grantedBonus).toBe(3);
-    expect(allyTokenActor.system.tacticalAdvantage).toBe(3);
+    expect(oocGm.outcome.grantedVt).toBe(true);
+    expect(oocGm.outcome.alreadyHadVt).toBe(true);
+    expect(oocGm.outcome.count).toBe(2);
+    expect(hasBinaryTacticalAdvantage(allyTokenActor)).toBe(true);
   });
 
   it("evita condição de corrida em cliques concorrentes de Análise Tática e consumo atômico de VT", async () => {
@@ -549,22 +555,24 @@ describe("Echoes v3.0 — M7: Análise Tática e Vantagem Tática (+2/+3)", () =
     expect(analyst.system.tacticalAdvantage).toBe(0);
   });
 
-  it("consome Vantagem Tática opcionalmente em Teste e Ataque (sucesso ou falha), e preserva em rerrolagens de Determinação", async () => {
+  it("CAND-VT-01: não soma bônus numérico pré-rolagem e permite gastar VT no Forçar o Limite (0 LUC, melhor resultado, máx. 1 reroll)", async () => {
     const pc = createMockActor({
       id: "pc-roll",
       intellect: 3,
       reflexes: 3,
       skills: { investigation: 2, ranged: 3 },
       pd: 4,
-      tacticalAdvantage: 5 // valor manual do GM > 3 permitido
+      tacticalAdvantage: 0
     });
+    pc.system.lucidity = { value: 0, max: 10 }; // 0 LUC, mas com VT deve poder Forçar o Limite!
     const weapon = {
       id: "w1",
       name: "Pistola Tática",
       type: "weapon",
       system: {
         category: "firearm",
-        skill: "ranged",
+        attributeId: "reflexes",
+        skillId: "ranged",
         attackBonus: 0,
         lethality: 4,
         damageFormula: "1d10",
@@ -576,65 +584,59 @@ describe("Echoes v3.0 — M7: Análise Tática e Vantagem Tática (+2/+3)", () =
       }
     };
 
+    const target = createMockActor({ id: "npc-1", type: "npc", reflexes: 4 });
     setupFoundryTestEnv({
       currentUser: { id: "gm-1", isGM: true },
-      actors: [pc],
-      // 1) check sem VT: (4+4)=8+3+2=13; 2) check com VT +5 que falha CD 25: (3+3)=6+3+2+5=16;
-      // 3) reroll check por Determinação preserva +5 mesmo com actor VT = 0 (e não puxa VT posterior!);
-      // 4) ataque com VT +2 que erra alvo sem fumble (2+4=6 + 3 + 3 + 2 = 14 < Def 17): consome +2 mesmo errando;
-      // 5) reroll ataque por Determinação preserva +2
-      facesQueue: [[4, 4], [3, 3], [8, 8], [2, 4], [7, 8]]
+      actors: [pc, target],
+      // 1) check sem bônus numérico: (4+4)=8+3+2=13 (< CD 15, falha)
+      // 2) reroll VT no check: (2+2)=4+3+2=9 (pior que 13 -> VT mantém 13!)
+      // 3) ataque sem bônus numérico que erra: (2+4)=6+3+3=12 (< Def 17)
+      // 4) reroll VT no ataque: (8+8)=16+3+3=22 (melhor -> adota acerto!) + dano (5)
+      facesQueue: [[4, 4], [2, 2], [2, 4], [8, 8], [5]]
     });
 
-    // 1. Check com useTacticalAdvantage = false (default) NÃO consome VT
-    const resNoVt = await rollCharacterCheck(pc, {
-      attributeId: "intellect",
-      skillId: "investigation",
-      difficulty: 14,
-      useTacticalAdvantage: false
-    });
-    expect(resNoVt.roll.formula).toBe("2d10 + 3 + 2");
-    expect(pc.system.tacticalAdvantage).toBe(5);
+    await grantBinaryTacticalAdvantage(pc);
+    expect(hasBinaryTacticalAdvantage(pc)).toBe(true);
 
-    // 2. Check com useTacticalAdvantage = true consome +5 mesmo falhando CD 25
-    const resFailWithVt = await rollCharacterCheck(pc, {
+    // 1. Check NÃO soma bônus numérico mesmo com useTacticalAdvantage: true
+    const resCheck = await rollCharacterCheck(pc, {
       attributeId: "intellect",
       skillId: "investigation",
-      difficulty: 25,
+      difficulty: 15,
       useTacticalAdvantage: true
     });
-    expect(resFailWithVt.roll.formula).toBe("2d10 + 3 + 2 + 5");
-    expect(resFailWithVt.evaluation.success).toBe(false);
-    expect(pc.system.tacticalAdvantage).toBe(0);
+    expect(resCheck.roll.formula).toBe("2d10 + 3 + 2");
+    expect(resCheck.roll.total).toBe(13);
+    expect(hasBinaryTacticalAdvantage(pc)).toBe(true); // não consumiu pré-rolagem
 
-    // Jogador ganha nova VT +2 antes de rerrolar com Determinação -> reroll NÃO deve puxar a nova +2 nem perder +5 original
-    pc.system.tacticalAdvantage = 2;
-    const rerollCheck = await rerollCheckWithDetermination(resFailWithVt.message, pc);
-    expect(rerollCheck.roll.formula).toBe("2d10 + 3 + 2 + 5");
-    expect(rerollCheck.roll.total).toBe(26);
-    expect(pc.system.tacticalAdvantage).toBe(2); // nova +2 intacta!
+    // 2. Forçar o Limite no card do teste usando VT (0 LUC): segunda rolagem é pior (9 vs 13) -> mantém 13, consome VT, bloqueia 2º reroll
+    const rerollCheck = await rerollCheckWithDetermination(resCheck.message, { paymentMode: "vt", skipConfirm: true });
+    expect(rerollCheck.vtUsed).toBe(true);
+    expect(rerollCheck.luciditySpent).toBe(0);
+    expect(rerollCheck.adopted).toBe("original");
+    expect(rerollCheck.roll.total).toBe(13);
+    expect(hasBinaryTacticalAdvantage(pc)).toBe(false);
+    expect(resCheck.message.flags.echoes.pdRerolled).toBe(true);
+    expect(await rerollCheckWithDetermination(resCheck.message, { paymentMode: "vt", skipConfirm: true })).toBeNull();
 
-    // 3. Ataque usando a nova VT +2 em falha (natural 2+3=5 -> miss!) consome +2 e mantém fórmula no reroll
-    pc.system.tacticalAdvantage = 2;
-    const target = createMockActor({ id: "npc-1", type: "npc", reflexes: 4 });
+    // 3. Concede nova VT para testar reroll no card de ataque
+    await grantBinaryTacticalAdvantage(pc);
     const missAtk = await rollWeaponAttack(pc, weapon, {
       targetActor: target,
       useTacticalAdvantage: true
     });
     expect(missAtk.hitInfo.hit).toBe(false);
-    expect(missAtk.attackRoll.formula).toContain("+ 2");
-    expect(pc.system.tacticalAdvantage).toBe(0);
+    expect(missAtk.attackRoll.formula).toBe("2d10 + 3 + 3");
+    expect(hasBinaryTacticalAdvantage(pc)).toBe(true);
 
-    // Reroll de ataque por Determinação preserva o +2 original mesmo sem VT atual
-    const rerollAtk = await rerollMissedAttackWithDetermination(missAtk.message);
+    const rerollAtk = await rerollMissedAttackWithDetermination(missAtk.message, { paymentMode: "vt", skipConfirm: true });
     expect(rerollAtk.rerolled).toBe(true);
-    const serializedAtkRoll = rerollAtk.message.rolls[0];
-    const parsedAtkFormula = typeof serializedAtkRoll === "string"
-      ? JSON.parse(serializedAtkRoll).formula
-      : serializedAtkRoll.formula;
-    expect(parsedAtkFormula).toBe(missAtk.attackRoll.formula);
-    expect(rerollAtk.message.flags.echoes.attackCard.tacticalAdvantageBonus).toBe(2);
-    expect(pc.system.tacticalAdvantage).toBe(0);
+    expect(rerollAtk.vtUsed).toBe(true);
+    expect(rerollAtk.luciditySpent).toBe(0);
+    expect(rerollAtk.hitInfo.hit).toBe(true);
+    expect(hasBinaryTacticalAdvantage(pc)).toBe(false);
+    // Limite de 1 rerrolagem por ataque
+    expect(await rerollMissedAttackWithDetermination(missAtk.message, { paymentMode: "vt", skipConfirm: true })).toBeNull();
   });
 
   it("Forçar o Limite reutiliza os cards de teste e ataque e cada card debita Lucidez uma vez", async () => {
@@ -697,14 +699,14 @@ describe("Echoes v3.0 — M7: Análise Tática e Vantagem Tática (+2/+3)", () =
     expect(initial.outcome.grantedBonus).toBe(0);
     expect(ally.system.tacticalAdvantage).toBe(0);
 
-    const rerolled = await rerollCheckWithDetermination(initial.message, analyst, { skipConfirm: true });
+    const rerolled = await rerollCheckWithDetermination(initial.message, analyst, { skipConfirm: true, paymentMode: "lucidity" });
     expect(rerolled.evaluation.shifts).toBe(8);
-    expect(ally.system.tacticalAdvantage).toBe(3);
+    expect(hasBinaryTacticalAdvantage(ally)).toBe(true);
     expect(analyst.system.tacticalAnalysisLastTurnKey).toBe("cmb-rr:r1:t0:Actor.reroll-ana");
 
-    // Se já tivesse vantagem manual maior (+5), uma nova rerolagem não rebaixa para +3
-    ally.system.tacticalAdvantage = 5;
-    expect(resolveNextTacticalAdvantage(ally.system.tacticalAdvantage, 3)).toBe(5);
+    // Proibição: card de geração de VT não pode gastar VT para se rerrolar
+    await grantBinaryTacticalAdvantage(analyst);
+    expect(await rerollCheckWithDetermination(initial.message, { paymentMode: "vt", skipConfirm: true })).toBeNull();
   });
 
   it("impõe governança do GM no schema/documento, limpeza de fim de cena, migração M8 e coerência Checkpoint Beta (M4–M7)", async () => {

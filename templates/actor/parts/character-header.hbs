@@ -103,7 +103,7 @@
                 <i class="fa-solid fa-chess-knight" aria-hidden="true"></i>
                 <span>{{localize "ECHOES.PhaseF.tacticalShort"}}</span>
                 {{#if hasTacticalAdvantage}}
-                  <span class="echoes-tac-btn-badge">+{{tacticalAdvantage}}</span>
+                  <span class="echoes-tac-btn-badge">{{tacticalAdvantageCount}} VT</span>
                 {{/if}}
               </button>
 
@@ -126,7 +126,7 @@
                       <strong
                         class="echoes-tac-adv-val {{#if hasTacticalAdvantage}}is-active{{/if}}"
                         data-testid="pc-tactical-advantage-value"
-                      >{{#if hasTacticalAdvantage}}+{{tacticalAdvantage}}{{else}}0{{/if}}</strong>
+                      >{{#if hasTacticalAdvantage}}{{tacticalAdvantageCount}} VT{{else}}0{{/if}}</strong>
                       <span class="echoes-item-meta" data-testid="pc-tactical-analysis-status">{{tacticalAnalysisStatusLabel}}</span>
                     </div>
                     <div class="echoes-tac-adv-gm-controls" data-testid="pc-tactical-advantage-gm-controls">
@@ -155,11 +155,23 @@
                       type="button"
                       class="echoes-btn echoes-btn-primary echoes-btn-xs"
                       data-action="openTacticalAnalysis"
-                      data-testid="pc-open-tactical-analysis"
-                      {{#unless canOpenTacticalAnalysis}}disabled{{/unless}}
+                      data-mode="action"
+                      data-testid="pc-open-tactical-analysis-action"
+                      {{#unless canOpenTacticalAnalysisAction}}disabled{{/unless}}
                     >
                       <i class="fa-solid fa-crosshairs" aria-hidden="true"></i>
-                      <span>{{localize "ECHOES.TacticalAnalysis.performButton"}}</span>
+                      <span>{{localize "ECHOES.TacticalAnalysis.performActionButton"}}</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="echoes-btn echoes-btn-primary echoes-btn-xs"
+                      data-action="openTacticalAnalysis"
+                      data-mode="free"
+                      data-testid="pc-open-tactical-analysis"
+                      {{#unless canOpenTacticalAnalysisPd}}disabled{{/unless}}
+                    >
+                      <i class="fa-solid fa-bolt" aria-hidden="true"></i>
+                      <span>{{localize "ECHOES.TacticalAnalysis.performPdButton"}}</span>
                     </button>
                     {{#if isGM}}
                       <button

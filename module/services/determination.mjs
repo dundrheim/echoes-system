@@ -7,6 +7,7 @@ import {
 import { archiveChatRolls, canReadChatRoll, chatRollRerollLocks, createEchoesChatMessage, getCurrentMessageMode, serializeRollsForChatUpdate } from "./chat.mjs";
 import { applyLucidityLoss, getForceLimitPayment, isMentalHealthAuthority, warnIfMentallyCollapsed } from "./mental-health.mjs";
 import { authorizeQuerySender } from "./query-auth.mjs";
+import { selectBestVtOutcome } from "./roll-resolution.mjs";
 import {
   evaluateCheckResult,
   evaluateNatural2d10Faces,
@@ -14,6 +15,7 @@ import {
   getDifficultyMeta,
   isLegacy2d6ChatMessage
 } from "./rolls.mjs";
+import { consumeBinaryTacticalAdvantage, grantBinaryTacticalAdvantage, hasBinaryTacticalAdvantage } from "./tactical-analysis.mjs";
 import { bindDialogRenameHooks, resolveLiveDisplayName } from "./rename-sync.mjs";
 
 /**
@@ -105,9 +107,26 @@ async function postDeterminationLog(actor, { cost = 0, added = 0, reason = "", d
 
 export const CHECK_PD_REROLL_QUERY_KEY = `${SYSTEM_ID}.rerollCheckPd`;
 
-function buildCheckRerollConfirmDialogData({ actor, originalFormula, forceLimit, checkSpend }) {
+export function resolveCheckForceLimitCapabilities(actor, flags = {}) {
+  const forceLimit = flags?.forceLimit === true;
+  const isVtGeneration = Boolean(flags?.isTacticalAnalysis || flags?.isVtGeneration);
+  const canSpendVt = Boolean(forceLimit && !isVtGeneration && hasBinaryTacticalAdvantage(actor));
+  const luciditySpend = forceLimit
+    ? getForceLimitPayment(actor)
+    : spendDeterminationPoints(actor?.system?.determination?.value ?? 0, 1);
+  const canSpendLucidity = Boolean(luciditySpend?.allowed);
+  return { forceLimit, isVtGeneration, canSpendVt, canSpendLucidity, luciditySpend };
+}
+
+function buildCheckRerollConfirmDialogData({ actor, originalFormula, forceLimit, checkSpend, paymentMode = "lucidity" }) {
   const safeName = foundry.utils.escapeHTML(actor.name);
   const safeFormula = foundry.utils.escapeHTML(originalFormula);
+  if (forceLimit && paymentMode === "vt") {
+    return {
+      title: game.i18n.localize("ECHOES.Health.forceLimit"),
+      content: `<p>${game.i18n.format("ECHOES.Health.forceLimitConfirmVt", { name: safeName, formula: safeFormula })}</p>`
+    };
+  }
   if (forceLimit) {
     const cost = Number(checkSpend?.cost ?? 0);
     const curLuc = Math.max(0, Math.trunc(Number(resolveActorLucidity(actor)?.value ?? 0)));
@@ -128,6 +147,95 @@ function buildCheckRerollConfirmDialogData({ actor, originalFormula, forceLimit,
       nextPd: checkSpend.next
     })}</p>`
   };
+}
+
+async function promptCheckForceLimitMode({ actor, originalFormula, caps, requestedMode = null, skipConfirm = false }) {
+  const mode = requestedMode === "vt" || requestedMode === "lucidity" ? requestedMode : null;
+  if (mode === "vt") {
+    if (!caps.canSpendVt) return null;
+    if (skipConfirm) return "vt";
+    const dialogData = buildCheckRerollConfirmDialogData({ actor, originalFormula, forceLimit: true, checkSpend: caps.luciditySpend, paymentMode: "vt" });
+    const confirmed = await foundry.applications.api.DialogV2.confirm({
+      classes: ["echoes-sheet", "echoes-dialog"],
+      window: { title: dialogData.title },
+      content: dialogData.content,
+      rejectClose: false
+    });
+    return confirmed ? "vt" : null;
+  }
+  if (mode === "lucidity") {
+    if (!caps.canSpendLucidity) return null;
+    if (skipConfirm) return "lucidity";
+    const dialogData = buildCheckRerollConfirmDialogData({ actor, originalFormula, forceLimit: caps.forceLimit, checkSpend: caps.luciditySpend, paymentMode: "lucidity" });
+    const confirmed = await foundry.applications.api.DialogV2.confirm({
+      classes: ["echoes-sheet", "echoes-dialog"],
+      window: { title: dialogData.title },
+      content: dialogData.content,
+      rejectClose: false
+    });
+    return confirmed ? "lucidity" : null;
+  }
+
+  if (caps.forceLimit && caps.canSpendVt) {
+    if (skipConfirm) return "vt";
+    if (typeof foundry.applications.api?.DialogV2?.wait === "function") {
+      const safeName = foundry.utils.escapeHTML(actor.name);
+      const safeFormula = foundry.utils.escapeHTML(originalFormula);
+      const cost = Number(caps.luciditySpend?.cost ?? 0);
+      const buttons = [
+        {
+          action: "vt",
+          label: game.i18n.localize("ECHOES.Health.forceLimitSpendVtBtn"),
+          icon: "fa-solid fa-chess-knight",
+          default: true,
+          callback: () => "vt"
+        }
+      ];
+      if (caps.canSpendLucidity) {
+        buttons.push({
+          action: "lucidity",
+          label: cost === 0
+            ? game.i18n.localize("ECHOES.Health.forceLimitSpendVirtueBtn")
+            : game.i18n.format("ECHOES.Health.forceLimitSpendLucBtn", { cost }),
+          icon: "fa-solid fa-brain",
+          callback: () => "lucidity"
+        });
+      }
+      buttons.push({
+        action: "cancel",
+        label: game.i18n.localize("ECHOES.Common.cancel"),
+        callback: () => null
+      });
+      const choice = await foundry.applications.api.DialogV2.wait({
+        classes: ["echoes-sheet", "echoes-dialog"],
+        window: { title: game.i18n.localize("ECHOES.Health.forceLimit") },
+        position: { width: 440 },
+        content: `<p>${game.i18n.format("ECHOES.Health.forceLimitChoosePrompt", { name: safeName, formula: safeFormula })}</p>`,
+        rejectClose: false,
+        buttons
+      });
+      return choice === "vt" || choice === "lucidity" ? choice : null;
+    }
+    const dialogData = buildCheckRerollConfirmDialogData({ actor, originalFormula, forceLimit: true, checkSpend: caps.luciditySpend, paymentMode: "vt" });
+    const confirmed = await foundry.applications.api.DialogV2.confirm({
+      classes: ["echoes-sheet", "echoes-dialog"],
+      window: { title: dialogData.title },
+      content: dialogData.content,
+      rejectClose: false
+    });
+    return confirmed ? "vt" : null;
+  }
+
+  if (!caps.canSpendLucidity) return null;
+  if (skipConfirm) return "lucidity";
+  const dialogData = buildCheckRerollConfirmDialogData({ actor, originalFormula, forceLimit: caps.forceLimit, checkSpend: caps.luciditySpend, paymentMode: "lucidity" });
+  const confirmed = await foundry.applications.api.DialogV2.confirm({
+    classes: ["echoes-sheet", "echoes-dialog"],
+    window: { title: dialogData.title },
+    content: dialogData.content,
+    rejectClose: false
+  });
+  return confirmed ? "lucidity" : null;
 }
 
 /**
@@ -210,7 +318,7 @@ async function resolveCheckActorFromFlags(flags) {
  * Executa autoritativamente (com trava anti-concorrência) o gasto de 1 PD, marcação de `pdRerolled`
  * na mensagem original e publicação do card rerrolado com `checkCard` completo.
  */
-async function executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm = false } = {}) {
+async function executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm = false, paymentMode = null } = {}) {
   if (!chatMessage) return null;
   const lockKey = chatMessage.id;
   if (chatRollRerollLocks.has(lockKey)) return null;
@@ -220,7 +328,7 @@ async function executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm = fa
     let flags = chatMessage.flags?.echoes;
     if (!flags || flags.cardType !== "check") return null;
 
-    // Decisão D2 (M1.5): bloquear rerrolagem de cards históricos 2d6 sem consumir PD
+    // Decisão D2 (M1.5): bloquear rerrolagem de cards históricos 2d6 sem consumir PD/VT
     if (isLegacy2d6ChatMessage(chatMessage)) {
       if (!skipConfirm) {
         ui.notifications?.warn?.(game.i18n.localize("ECHOES.V3.legacy2d6RerollBlocked"));
@@ -245,46 +353,53 @@ async function executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm = fa
       return null;
     }
 
-    const forceLimit = flags.forceLimit === true;
-    if (warnIfMentallyCollapsed(actor) || (forceLimit && !isMentalHealthAuthority())) return null;
-    const checkSpend = forceLimit ? getForceLimitPayment(actor) : spendDeterminationPoints(actor.system?.determination?.value ?? 0, 1);
-    if (!checkSpend.allowed) {
+    if (warnIfMentallyCollapsed(actor)) return null;
+    const caps = resolveCheckForceLimitCapabilities(actor, flags);
+    const reqMode = paymentMode === "vt" || paymentMode === "lucidity" ? paymentMode : null;
+    const hasEligiblePath = reqMode === "vt"
+      ? caps.canSpendVt
+      : (reqMode === "lucidity" ? caps.canSpendLucidity : (caps.canSpendVt || caps.canSpendLucidity));
+    if (!hasEligiblePath) {
       if (!skipConfirm) {
-        ui.notifications?.warn?.(game.i18n.localize(forceLimit ? `ECHOES.Health.${checkSpend.reason}` : "ECHOES.PhaseD.insufficientPd"));
+        const msgKey = reqMode === "vt"
+          ? "ECHOES.TacticalAnalysis.binaryVtUnavailable"
+          : (caps.forceLimit ? `ECHOES.Health.${caps.luciditySpend.reason}` : "ECHOES.PhaseD.insufficientPd");
+        ui.notifications?.warn?.(game.i18n.localize(msgKey));
       }
       return null;
     }
 
     const readFormula = () => chatMessage.rolls?.[0]?.formula || flags.checkCard?.formula || RULES.resolutionDice;
-    if (!skipConfirm) {
-      const dialogData = buildCheckRerollConfirmDialogData({ actor, originalFormula: readFormula(), forceLimit, checkSpend });
-      const confirmed = await foundry.applications.api.DialogV2.confirm({
-        classes: ["echoes-sheet", "echoes-dialog"],
-        window: { title: dialogData.title },
-        content: dialogData.content,
-        rejectClose: false
-      });
-      if (!confirmed) return null;
+    const chosenMode = await promptCheckForceLimitMode({
+      actor,
+      originalFormula: readFormula(),
+      caps,
+      requestedMode: reqMode,
+      skipConfirm
+    });
+    if (!chosenMode) return null;
 
-      // Revalidação atômica após retorno do diálogo de confirmação
-      const freshFlags = chatMessage.flags?.echoes;
-      if (!freshFlags || freshFlags.pdRerolled || isLegacy2d6ChatMessage(chatMessage)) return null;
-      flags = freshFlags;
-      const freshSpend = forceLimit ? getForceLimitPayment(actor) : spendDeterminationPoints(actor.system?.determination?.value ?? 0, 1);
-      if (!freshSpend.allowed) {
-        ui.notifications?.warn?.(game.i18n.localize(forceLimit ? `ECHOES.Health.${freshSpend.reason}` : "ECHOES.PhaseD.insufficientPd"));
-        return null;
-      }
-    }
+    // Revalidação atômica após retorno do diálogo de confirmação
+    const freshFlags = chatMessage.flags?.echoes;
+    if (!freshFlags || freshFlags.pdRerolled || isLegacy2d6ChatMessage(chatMessage)) return null;
+    flags = freshFlags;
+    const freshCaps = resolveCheckForceLimitCapabilities(actor, flags);
+    if (chosenMode === "vt" && !freshCaps.canSpendVt) return null;
+    if (chosenMode === "lucidity" && (!freshCaps.canSpendLucidity || (freshCaps.forceLimit && !isMentalHealthAuthority()))) return null;
 
-    const finalSpend = forceLimit ? getForceLimitPayment(actor) : spendDeterminationPoints(actor.system?.determination?.value ?? 0, 1);
-    if (!finalSpend.allowed) return null;
-
+    const forceLimit = freshCaps.forceLimit;
+    const finalSpend = freshCaps.luciditySpend;
     const originalFormula = readFormula();
     const roll = new foundry.dice.Roll(originalFormula);
     await roll.evaluate();
+
     let luciditySpent = 0;
-    if (forceLimit) {
+    let vtUsed = false;
+    if (chosenMode === "vt") {
+      const vtRes = await consumeBinaryTacticalAdvantage(actor, { opId: `reroll:${chatMessage.id}` });
+      if (!vtRes.consumed) return null;
+      vtUsed = true;
+    } else if (forceLimit) {
       const result = await applyLucidityLoss(actor, { eventId: `reroll:${chatMessage.id}`, forceLimit: true, visibility: chatMessage });
       if (!result.applied) return null;
       luciditySpent = result.cost;
@@ -293,18 +408,42 @@ async function executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm = fa
       await actor.update({ "system.determination.value": finalSpend.next });
     }
 
-    const faces = [];
+    const rerollFaces = [];
     for (const die of roll.dice ?? []) {
       for (const r of die.results ?? []) {
-        if (r.active !== false) faces.push(r.result);
+        if (r.active !== false) rerollFaces.push(r.result);
       }
     }
 
-    const natEval = evaluateNatural2d10Faces(faces);
-    const finalTotal = roll.total;
-    const evaluation = evaluateCheckResult(finalTotal, flags.difficulty ?? null, {
-      isNaturalCrit: natEval.isNaturalCrit,
-      isNaturalFumble: natEval.isNaturalFumble
+    const rerollNatEval = evaluateNatural2d10Faces(rerollFaces);
+    let adoptedRoll = roll;
+    let adoptedFaces = rerollFaces;
+    let adoptedNatEval = rerollNatEval;
+    let adoptedTotal = roll.total;
+    let vtKeptOriginal = false;
+
+    if (vtUsed) {
+      const origFaces = Array.isArray(flags.naturalFaces) && flags.naturalFaces.length
+        ? flags.naturalFaces
+        : (Array.isArray(flags.checkCard?.faces) ? flags.checkCard.faces : []);
+      const origTotal = Number(flags.total ?? chatMessage.rolls?.[0]?.total ?? 0);
+      const best = selectBestVtOutcome({
+        original: { total: origTotal, naturalFaces: origFaces },
+        rerolled: { total: roll.total, naturalFaces: rerollNatEval.naturalFaces },
+        difficulty: flags.difficulty ?? null
+      });
+      if (best.adopted === "original") {
+        vtKeptOriginal = true;
+        adoptedFaces = [...origFaces];
+        adoptedNatEval = evaluateNatural2d10Faces(adoptedFaces);
+        adoptedTotal = origTotal;
+        if (chatMessage.rolls?.[0]) adoptedRoll = chatMessage.rolls[0];
+      }
+    }
+
+    const evaluation = evaluateCheckResult(adoptedTotal, flags.difficulty ?? null, {
+      isNaturalCrit: adoptedNatEval.isNaturalCrit,
+      isNaturalFumble: adoptedNatEval.isNaturalFumble
     });
     const diffMeta = getDifficultyMeta(evaluation.difficulty);
 
@@ -312,63 +451,62 @@ async function executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm = fa
     let tacticalMeta = isTacticalAnalysis ? { ...flags.tacticalAnalysis } : null;
     let tacticalAnalysisNote = null;
     if (isTacticalAnalysis) {
-      const rerollOutcome = evaluateTacticalAnalysisOutcome(evaluation);
-      const prevGranted = Math.max(0, Math.trunc(Number(flags.tacticalAnalysis.grantedBonus ?? 0) || 0));
-      let appliedAdvantage = Math.max(0, Math.trunc(Number(flags.tacticalAnalysis.appliedAdvantage ?? prevGranted) || 0));
       const beneficiary = await resolveCheckActorFromFlags({
         actorUuid: flags.tacticalAnalysis.beneficiaryActorUuid,
         actorId: flags.tacticalAnalysis.beneficiaryActorId
       });
-      if (beneficiary && rerollOutcome.grantedBonus > prevGranted) {
-        const curBeneficiaryAdv = Math.max(0, Math.trunc(Number(beneficiary.system?.tacticalAdvantage ?? 0) || 0));
-        const nextBeneficiaryAdv = resolveNextTacticalAdvantage(curBeneficiaryAdv, rerollOutcome.grantedBonus);
-        if (nextBeneficiaryAdv > curBeneficiaryAdv) {
-          await beneficiary.update({ "system.tacticalAdvantage": nextBeneficiaryAdv });
-        }
-        appliedAdvantage = nextBeneficiaryAdv;
-        tacticalMeta.grantedBonus = rerollOutcome.grantedBonus;
-        tacticalMeta.appliedAdvantage = appliedAdvantage;
+      if (beneficiary && evaluation.success) {
+        const grantRes = await grantBinaryTacticalAdvantage(beneficiary, { opId: `reroll:${chatMessage.id}` });
+        tacticalMeta.grantedBonus = 0;
+        tacticalMeta.grantedVt = true;
         tacticalAnalysisNote = game.i18n.format("ECHOES.TacticalAnalysis.chatGranted", {
           beneficiary: beneficiary.name,
-          bonus: formatSigned(rerollOutcome.grantedBonus),
-          final: formatSigned(appliedAdvantage)
+          count: grantRes.count
         });
       } else {
-        tacticalAnalysisNote = rerollOutcome.grantedBonus > 0
-          ? game.i18n.format("ECHOES.TacticalAnalysis.chatRerollPreserved", {
-              beneficiary: flags.tacticalAnalysis.beneficiaryName || beneficiary?.name || "",
-              bonus: formatSigned(rerollOutcome.grantedBonus)
-            })
-          : game.i18n.localize("ECHOES.TacticalAnalysis.chatFailed");
+        tacticalAnalysisNote = game.i18n.localize("ECHOES.TacticalAnalysis.chatFailed");
       }
     }
+
+    const subtitle = vtUsed
+      ? game.i18n.localize("ECHOES.Health.forceLimitVtCost")
+      : (forceLimit
+          ? game.i18n.localize(luciditySpent ? "ECHOES.Health.forceLimitCost" : "ECHOES.Health.forceLimitFree")
+          : `${game.i18n.localize("ECHOES.Header.determination")} (−1 PD · ${finalSpend.next}/${actor.system.determination.max})`);
 
     const rerolledCheckCard = buildPdRerolledCheckCardState({
       actorName: actor.name,
       actorImg: actor.img,
       checkTitle: forceLimit ? flags.checkCard?.checkTitle : game.i18n.localize("ECHOES.PhaseD.rerollCardTitle"),
-      subtitle: forceLimit
-        ? game.i18n.localize(luciditySpent ? "ECHOES.Health.forceLimitCost" : "ECHOES.Health.forceLimitFree")
-        : `${game.i18n.localize("ECHOES.Header.determination")} (−1 PD · ${finalSpend.next}/${actor.system.determination.max})`,
+      subtitle,
       formula: originalFormula,
-      faces,
+      faces: adoptedFaces,
       critBonusFaces: [],
-      natEval,
+      natEval: adoptedNatEval,
       critBonusTotal: 0,
-      total: finalTotal,
-      previousTotal: flags.total ?? "—",
-      previousRollLabel: game.i18n.localize("ECHOES.PhaseD.previousRollLabel"),
+      total: adoptedTotal,
+      previousTotal: vtKeptOriginal ? String(roll.total) : (flags.total ?? "—"),
+      previousRollLabel: vtKeptOriginal
+        ? game.i18n.localize("ECHOES.Health.vtDiscardedRollLabel")
+        : game.i18n.localize("ECHOES.PhaseD.previousRollLabel"),
       critLabel: game.i18n.localize("ECHOES.V1.naturalCritLabel"),
       evaluation,
       difficultyLabel: game.i18n.localize(diffMeta.labelKey)
     });
+    rerolledCheckCard.vtUsed = vtUsed;
     if (tacticalAnalysisNote) {
       rerolledCheckCard.tacticalAnalysisNote = tacticalAnalysisNote;
     }
     if (forceLimit && flags.checkCard) {
       const breakdown = (flags.checkCard.baseBreakdown ?? []).filter((entry) => !entry.isCritBonus);
+      const historyNote = {
+        label: vtKeptOriginal
+          ? game.i18n.localize("ECHOES.Health.vtDiscardedRollLabel")
+          : game.i18n.localize("ECHOES.PhaseD.previousRollLabel"),
+        signed: String(vtKeptOriginal ? roll.total : (flags.total ?? "—"))
+      };
       rerolledCheckCard.baseBreakdown = breakdown;
-      rerolledCheckCard.breakdown = breakdown;
+      rerolledCheckCard.breakdown = [...breakdown, historyNote];
       rerolledCheckCard.suppressedModifiers = flags.checkCard.suppressedModifiers ?? [];
       rerolledCheckCard.hasGmReroll = flags.gmRerolled === true;
     }
@@ -382,29 +520,31 @@ async function executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm = fa
       cardType: "check",
       resolutionEngine: RULES.resolutionDice,
       rulesVersion: "3.0",
-      ...(isTacticalAnalysis ? { isTacticalAnalysis: true, tacticalAnalysis: tacticalMeta } : {}),
+      ...(isTacticalAnalysis ? { isTacticalAnalysis: true, isVtGeneration: true, tacticalAnalysis: tacticalMeta } : {}),
       tacticalAdvantageBonus: Number(flags.checkCard?.tacticalAdvantageBonus ?? 0) || 0,
       actorId: actor.id,
       actorUuid: actor.uuid,
       difficulty: evaluation.difficulty,
-      baseTotal: roll.total,
+      baseTotal: adoptedTotal,
       critBonusTotal: 0,
-      total: finalTotal,
-      naturalFaces: natEval.naturalFaces,
-      naturalSum: natEval.naturalSum,
-      isNaturalCrit: natEval.isNaturalCrit,
-      isNaturalFumble: natEval.isNaturalFumble,
+      total: adoptedTotal,
+      naturalFaces: adoptedNatEval.naturalFaces,
+      naturalSum: adoptedNatEval.naturalSum,
+      isNaturalCrit: adoptedNatEval.isNaturalCrit,
+      isNaturalFumble: adoptedNatEval.isNaturalFumble,
       critBonusFormula: null,
       success: evaluation.success,
       shifts: evaluation.shifts,
       pdRerolled: true,
+      vtUsed,
+      luciditySpent,
       checkCard: rerolledCheckCard
     };
     let message;
     if (forceLimit) {
       await chatMessage.update({
         content,
-        rolls: serializeRollsForChatUpdate([roll]),
+        rolls: serializeRollsForChatUpdate([adoptedRoll]),
         "flags.echoes": { ...flags, ...nextFlags, rollHistory: archiveChatRolls(chatMessage) }
       });
       message = chatMessage;
@@ -417,7 +557,15 @@ async function executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm = fa
       }, getCurrentMessageMode());
     }
 
-    return { roll, evaluation, message, nextPd: finalSpend.next };
+    return {
+      roll: adoptedRoll,
+      evaluation,
+      message,
+      nextPd: finalSpend.next,
+      vtUsed,
+      luciditySpent,
+      adopted: vtUsed ? (vtKeptOriginal ? "original" : "rerolled") : "rerolled"
+    };
   } finally {
     chatRollRerollLocks.delete(lockKey);
   }
@@ -452,27 +600,45 @@ export function registerCheckPdRerollQuery() {
     // Decisão D2 (M1.5): após autorização fail-closed, bloqueia cards históricos 2d6 sem consumir PD
     if (isLegacy2d6ChatMessage(chatMessage)) return { ok: false, reason: "legacy2d6Blocked" };
 
-    const res = await executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm: true });
+    const paymentMode = payload?.paymentMode === "vt" || payload?.paymentMode === "lucidity"
+      ? payload.paymentMode
+      : null;
+
+    const res = await executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm: true, paymentMode });
     if (!res) {
       return {
         ok: false,
         reason: chatMessage.flags?.echoes?.pdRerolled ? "alreadyRerolled" : "rejected"
       };
     }
-    return { ok: true, nextPd: res.nextPd, messageId: res.message?.id ?? null };
+    return {
+      ok: true,
+      nextPd: res.nextPd,
+      vtUsed: Boolean(res.vtUsed),
+      luciditySpent: Number(res.luciditySpent ?? 0),
+      messageId: res.message?.id ?? null
+    };
   };
 }
 
 /**
- * Rerrola um card de teste 2d10 gastando 1 PD (máx. 1 intervenção de PD por teste; somente dono ou GM).
- * Se o jogador for dono do ator mas não autor da mensagem original, delega autoritativamente ao GM ativo.
+ * Rerrola um card de teste 2d10 gastando Vantagem Tática ou Lucidez/PD (máx. 1 rerrolagem por teste; somente dono ou GM).
+ * Se o jogador for dono do ator mas não autor da mensagem original (ou não puder alterar), delega autoritativamente ao GM ativo.
  */
-export async function rerollCheckWithDetermination(chatMessage) {
+export async function rerollCheckWithDetermination(chatMessage, actorOrOptions = {}, maybeOptions = {}) {
+  const opts = actorOrOptions && typeof actorOrOptions === "object" && (
+    "paymentMode" in actorOrOptions || "skipConfirm" in actorOrOptions || "interactive" in actorOrOptions
+  )
+    ? actorOrOptions
+    : (maybeOptions ?? {});
+  const requestedMode = opts?.paymentMode === "vt" || opts?.paymentMode === "lucidity" ? opts.paymentMode : null;
+  const skipConfirm = Boolean(opts?.skipConfirm);
+
   if (!chatMessage) return null;
   const flags = chatMessage.flags?.echoes;
   if (!flags || flags.cardType !== "check") return null;
 
-  // Decisão D2 (M1.5): bloquear rerrolagem de cards históricos 2d6 sem consumir PD
+  // Decisão D2 (M1.5): bloquear rerrolagem de cards históricos 2d6 sem consumir PD/VT
   if (isLegacy2d6ChatMessage(chatMessage)) {
     ui.notifications?.warn?.(game.i18n.localize("ECHOES.V3.legacy2d6RerollBlocked"));
     return null;
@@ -491,16 +657,24 @@ export async function rerollCheckWithDetermination(chatMessage) {
     return null;
   }
 
-  const forceLimit = flags.forceLimit === true;
   if (warnIfMentallyCollapsed(actor)) return null;
-  const checkSpend = forceLimit ? getForceLimitPayment(actor) : spendDeterminationPoints(actor.system?.determination?.value ?? 0, 1);
-  if (!checkSpend.allowed) {
-    ui.notifications?.warn?.(game.i18n.localize(forceLimit ? `ECHOES.Health.${checkSpend.reason}` : "ECHOES.PhaseD.insufficientPd"));
+  const caps = resolveCheckForceLimitCapabilities(actor, flags);
+  const hasEligiblePath = requestedMode === "vt"
+    ? caps.canSpendVt
+    : (requestedMode === "lucidity" ? caps.canSpendLucidity : (caps.canSpendVt || caps.canSpendLucidity));
+  if (!hasEligiblePath) {
+    const msgKey = requestedMode === "vt"
+      ? "ECHOES.TacticalAnalysis.binaryVtUnavailable"
+      : (caps.forceLimit ? `ECHOES.Health.${caps.luciditySpend.reason}` : "ECHOES.PhaseD.insufficientPd");
+    ui.notifications?.warn?.(game.i18n.localize(msgKey));
     return null;
   }
 
-  // Se o jogador é dono do personagem mas não pode gravar `pdRerolled` no card original, delega ao GM ativo
-  if (forceLimit ? !isMentalHealthAuthority() : !game.user.isGM && !chatMessage.isAuthor) {
+  const needsGmAuthority = caps.forceLimit
+    ? (!isMentalHealthAuthority() || (!game.user.isGM && !chatMessage.isAuthor))
+    : (!game.user.isGM && !chatMessage.isAuthor);
+
+  if (needsGmAuthority) {
     const lockKey = chatMessage.id;
     if (chatRollRerollLocks.has(lockKey)) return null;
 
@@ -513,26 +687,29 @@ export async function rerollCheckWithDetermination(chatMessage) {
     const originalFormula = chatMessage.rolls?.[0]?.formula || flags.checkCard?.formula || RULES.resolutionDice;
     chatRollRerollLocks.add(lockKey);
     try {
-      const dialogData = buildCheckRerollConfirmDialogData({ actor, originalFormula, forceLimit, checkSpend });
-      const confirmed = await foundry.applications.api.DialogV2.confirm({
-        classes: ["echoes-sheet", "echoes-dialog"],
-        window: { title: dialogData.title },
-        content: dialogData.content,
-        rejectClose: false
+      const chosenMode = await promptCheckForceLimitMode({
+        actor,
+        originalFormula,
+        caps,
+        requestedMode,
+        skipConfirm
       });
-      if (!confirmed) return null;
+      if (!chosenMode) return null;
 
       const qRes = await activeGM.query(CHECK_PD_REROLL_QUERY_KEY, {
         messageId: chatMessage.id,
-        userId: game.user.id
+        userId: game.user.id,
+        paymentMode: chosenMode
       });
-      return qRes?.ok ? { ok: true, nextPd: qRes.nextPd, message: chatMessage } : null;
+      return qRes?.ok
+        ? { ok: true, nextPd: qRes.nextPd, vtUsed: Boolean(qRes.vtUsed), luciditySpent: Number(qRes.luciditySpent ?? 0), message: chatMessage }
+        : null;
     } finally {
       chatRollRerollLocks.delete(lockKey);
     }
   }
 
-  return executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm: false });
+  return executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm, paymentMode: requestedMode });
 }
 
 /**

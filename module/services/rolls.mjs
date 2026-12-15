@@ -596,13 +596,7 @@ export async function rollCharacterCheck(
   });
 
   const sitBonus = Number.isFinite(Number(situationalBonus)) ? Math.trunc(Number(situationalBonus)) : 0;
-  let tacticalAdvantageBonus = 0;
-  if (useTacticalAdvantage) {
-    const consumed = await consumeTacticalAdvantageAtomic(actor);
-    if (consumed.consumed) {
-      tacticalAdvantageBonus = consumed.bonus;
-    }
-  }
+  const tacticalAdvantageBonus = 0;
   const formula = buildCheckFormula([attrValue, skillValue, stacked.total, consequencePenalty, tacticalAdvantageBonus, sitBonus]);
 
   const roll = new foundry.dice.Roll(formula);

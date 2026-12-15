@@ -34,6 +34,8 @@ import { archiveChatRolls, canReadChatRoll, chatRollRerollLocks, createEchoesCha
 import { describeDamageTags } from "../ui/lucide-icons.mjs";
 import { spendDeterminationPoints } from "./determination.mjs";
 import { authorizeQuerySender } from "./query-auth.mjs";
+import { selectBestVtOutcome } from "./roll-resolution.mjs";
+import { consumeBinaryTacticalAdvantage, hasBinaryTacticalAdvantage } from "./tactical-analysis.mjs";
 import {
   applyOffensiveManifestationEffectsToAttackMode,
   getLiveAttackWeapon,
@@ -1348,13 +1350,7 @@ export async function rollWeaponAttack(
 
   const surpriseAttackBonus = resolveSurpriseAttackBonus({ surprise: Boolean(surprise) });
 
-  let tacticalAdvantageBonus = 0;
-  if (!isNpc && useTacticalAdvantage) {
-    const consumed = await consumeTacticalAdvantageAtomic(actor);
-    if (consumed.consumed) {
-      tacticalAdvantageBonus = consumed.bonus;
-    }
-  }
+  const tacticalAdvantageBonus = 0;
 
   // Monta fórmula de ataque (Etapa 4: Surpresa +4 no acerto; Etapa 1: Ataque Adicional -2 no acerto)
   const attackTerms = isNpc
@@ -2453,15 +2449,7 @@ export function prepareAttackCardForChat(card, targetActor = null) {
 
 /** Renderiza o card sem rolar dados ou alterar o estado. */
 export async function renderAttackCardContent(cardState) {
-  const targetGuardOpenOnMiss = Boolean(
-    cardState.targetGuardOpenOnMiss
-    || (
-      cardState.hasTarget
-      && cardState.hitInfo?.hit === false
-      && cardState.targetStateSnapshot?.guardHigh === false
-      && !cardState.targetStateSnapshot?.ignoreGuard
-    )
-  );
+  const targetGuardOpenOnMiss = false;
   const resolved = cardState.resolvedSummary ?? formatResolvedDamageSummary({
     damageTotal: cardState.damageCalc?.total ?? null,
     hasTarget: Boolean(cardState.hasTarget),
@@ -2493,8 +2481,13 @@ export async function renderAttackCardContent(cardState) {
   const showRerollAttackPd = Boolean(
     !isApplied
     && !pdUsed
-    && !cardState.hasDamage
-    && (cardState.hitInfo?.hit === false || (!cardState.hasTarget && cardState.isNaturalFumble))
+    && (
+      cardState.forceLimit === true
+      || (
+        !cardState.hasDamage
+        && (cardState.hitInfo?.hit === false || (!cardState.hasTarget && cardState.isNaturalFumble))
+      )
+    )
   );
   const showMissActionsFooter = Boolean(targetGuardOpenOnMiss || showRerollAttackPd);
   const criticalDamagePreviewFormula = buildCriticalDamageFormula(
@@ -3274,6 +3267,13 @@ export const ATTACK_PD_REROLL_QUERY_KEY = "echoes.rerollAttackPd";
  * - Usuário tem permissão (`canAct`) e o ator atacante possui >= 1 PD disponível
  *   (NPCs sem PD retornam `pdAvailable = 0` e ficam bloqueados, salvo se o GM conceder PD).
  */
+export function resolveAttackForceLimitCapabilities(attackerActor, { isMissed = false } = {}) {
+  const canSpendVt = hasBinaryTacticalAdvantage(attackerActor);
+  const payment = getForceLimitPayment(attackerActor);
+  const canSpendLucidity = Boolean(isMissed && payment.allowed);
+  return { canSpendVt, canSpendLucidity, lucidityPayment: payment };
+}
+
 export function evaluateAttackPdRerollEligibility({
   attackerActor = null,
   hitInfo = null,
@@ -3283,15 +3283,13 @@ export function evaluateAttackPdRerollEligibility({
   isNaturalFumble = false,
   isLegacy2d6 = false,
   forceLimit = false,
-  canAct = true
+  canAct = true,
+  paymentMode = null
 } = {}) {
   if (isLegacy2d6) {
     return { eligible: false, reason: "legacy2d6Blocked", pdAvailable: 0 };
   }
   const isMissed = Boolean(hitInfo?.hit === false || (!hitInfo?.hasTarget && isNaturalFumble));
-  if (!isMissed) {
-    return { eligible: false, reason: "notMissed", pdAvailable: 0 };
-  }
   if (pdUsed) {
     return { eligible: false, reason: "alreadyUsed", pdAvailable: 0 };
   }
@@ -3302,8 +3300,26 @@ export function evaluateAttackPdRerollEligibility({
     return { eligible: false, reason: "noPermission", pdAvailable: 0 };
   }
   if (forceLimit) {
-    const payment = getForceLimitPayment(attackerActor);
-    return { eligible: payment.allowed, reason: payment.reason ?? null, pdAvailable: 0 };
+    const { canSpendVt, canSpendLucidity, lucidityPayment } = resolveAttackForceLimitCapabilities(attackerActor, { isMissed });
+    if (paymentMode === "vt") {
+      return { eligible: canSpendVt, reason: canSpendVt ? null : "noVt", pdAvailable: 0 };
+    }
+    if (paymentMode === "lucidity") {
+      return {
+        eligible: canSpendLucidity,
+        reason: canSpendLucidity ? null : (!isMissed ? "notMissed" : (lucidityPayment.reason ?? "insufficientLucidity")),
+        pdAvailable: 0
+      };
+    }
+    const eligible = Boolean(canSpendVt || canSpendLucidity);
+    return {
+      eligible,
+      reason: eligible ? null : (!isMissed ? "notMissed" : (lucidityPayment.reason ?? "insufficientLucidity")),
+      pdAvailable: 0
+    };
+  }
+  if (!isMissed) {
+    return { eligible: false, reason: "notMissed", pdAvailable: 0 };
   }
   const pdAvailable = Math.max(0, Math.trunc(Number(attackerActor?.system?.determination?.value ?? 0)));
   const spendCheck = spendDeterminationPoints(pdAvailable, 1);
@@ -3486,24 +3502,135 @@ export function registerAttackPdRerollQuery() {
     if (!auth.ok) return { ok: false, reason: auth.reason };
     if (flags.attackCard?.forceLimit && !isMentalHealthAuthority()) return { ok: false, reason: "gmOnly" };
 
-    // Decisão D2 (M2): após autorização fail-closed, bloqueia cards históricos 2d6 sem consumir PD
+    // Decisão D2 (M2): após autorização fail-closed, bloqueia cards históricos 2d6 sem consumir PD/VT
     if (isLegacy2d6ChatMessage(chatMessage)) return { ok: false, reason: "legacy2d6Blocked" };
 
-    const res = await rerollMissedAttackWithDetermination(chatMessage);
+    const paymentMode = payload?.paymentMode === "vt" || payload?.paymentMode === "lucidity"
+      ? payload.paymentMode
+      : null;
+
+    const res = await rerollMissedAttackWithDetermination(chatMessage, { paymentMode, skipConfirm: true });
     return { ok: Boolean(res?.rerolled) };
   };
 }
 
+async function promptAttackForceLimitMode({ attacker, attackFormula, elig, requestedMode = null, interactive = false, skipConfirm = false }) {
+  const mode = requestedMode === "vt" || requestedMode === "lucidity" ? requestedMode : null;
+  const safeName = foundry.utils?.escapeHTML ? foundry.utils.escapeHTML(attacker.name) : String(attacker.name);
+  const safeFormula = foundry.utils?.escapeHTML ? foundry.utils.escapeHTML(attackFormula) : String(attackFormula);
+
+  if (mode === "vt") {
+    if (!elig.canSpendVt) return null;
+    if (skipConfirm || !interactive || typeof foundry?.applications?.api?.DialogV2?.confirm !== "function") return "vt";
+    const ok = await foundry.applications.api.DialogV2.confirm({
+      classes: ["echoes-sheet", "echoes-dialog"],
+      window: { title: game.i18n.localize("ECHOES.Health.forceLimit") },
+      content: `<p>${game.i18n.format("ECHOES.Health.forceLimitConfirmVt", { name: safeName, formula: safeFormula })}</p>`,
+      rejectClose: false
+    });
+    return ok ? "vt" : null;
+  }
+
+  if (mode === "lucidity") {
+    if (!elig.canSpendLucidity) return null;
+    if (skipConfirm || !interactive || typeof foundry?.applications.api?.DialogV2?.confirm !== "function") return "lucidity";
+    const pay = getForceLimitPayment(attacker);
+    const cost = Number(pay?.cost ?? 0);
+    const curLuc = Math.max(0, Math.trunc(Number(resolveActorLucidity(attacker)?.value ?? 0)));
+    const nextLuc = Math.max(0, curLuc - cost);
+    const msg = cost === 0
+      ? game.i18n.format("ECHOES.Health.forceLimitConfirmFree", { name: safeName, formula: safeFormula })
+      : game.i18n.format("ECHOES.Health.forceLimitConfirmLuc", { name: safeName, formula: safeFormula, cost, nextLuc });
+    const ok = await foundry.applications.api.DialogV2.confirm({
+      classes: ["echoes-sheet", "echoes-dialog"],
+      window: { title: game.i18n.localize("ECHOES.Health.forceLimit") },
+      content: `<p>${msg}</p>`,
+      rejectClose: false
+    });
+    return ok ? "lucidity" : null;
+  }
+
+  if (elig.canSpendVt) {
+    if (skipConfirm) return "vt";
+    if (typeof foundry?.applications?.api?.DialogV2?.wait === "function") {
+      const pay = getForceLimitPayment(attacker);
+      const cost = Number(pay?.cost ?? 0);
+      const buttons = [
+        {
+          action: "vt",
+          label: game.i18n.localize("ECHOES.Health.forceLimitSpendVtBtn"),
+          icon: "fa-solid fa-chess-knight",
+          default: true,
+          callback: () => "vt"
+        }
+      ];
+      if (elig.canSpendLucidity) {
+        buttons.push({
+          action: "lucidity",
+          label: cost === 0
+            ? game.i18n.localize("ECHOES.Health.forceLimitSpendVirtueBtn")
+            : game.i18n.format("ECHOES.Health.forceLimitSpendLucBtn", { cost }),
+          icon: "fa-solid fa-brain",
+          callback: () => "lucidity"
+        });
+      }
+      buttons.push({
+        action: "cancel",
+        label: game.i18n.localize("ECHOES.Common.cancel"),
+        callback: () => null
+      });
+      const choice = await foundry.applications.api.DialogV2.wait({
+        classes: ["echoes-sheet", "echoes-dialog"],
+        window: { title: game.i18n.localize("ECHOES.Health.forceLimit") },
+        position: { width: 440 },
+        content: `<p>${game.i18n.format("ECHOES.Health.forceLimitChoosePrompt", { name: safeName, formula: safeFormula })}</p>`,
+        rejectClose: false,
+        buttons
+      });
+      return choice === "vt" || choice === "lucidity" ? choice : null;
+    }
+    if (interactive && typeof foundry?.applications?.api?.DialogV2?.confirm === "function") {
+      const ok = await foundry.applications.api.DialogV2.confirm({
+        classes: ["echoes-sheet", "echoes-dialog"],
+        window: { title: game.i18n.localize("ECHOES.Health.forceLimit") },
+        content: `<p>${game.i18n.format("ECHOES.Health.forceLimitConfirmVt", { name: safeName, formula: safeFormula })}</p>`,
+        rejectClose: false
+      });
+      return ok ? "vt" : null;
+    }
+    return "vt";
+  }
+
+  if (!elig.canSpendLucidity) return null;
+  if (interactive && !skipConfirm && typeof foundry?.applications?.api?.DialogV2?.confirm === "function") {
+    const pay = getForceLimitPayment(attacker);
+    const cost = Number(pay?.cost ?? 0);
+    const curLuc = Math.max(0, Math.trunc(Number(resolveActorLucidity(attacker)?.value ?? 0)));
+    const nextLuc = Math.max(0, curLuc - cost);
+    const msg = cost === 0
+      ? game.i18n.format("ECHOES.Health.forceLimitConfirmFree", { name: safeName, formula: safeFormula })
+      : game.i18n.format("ECHOES.Health.forceLimitConfirmLuc", { name: safeName, formula: safeFormula, cost, nextLuc });
+    const ok = await foundry.applications.api.DialogV2.confirm({
+      classes: ["echoes-sheet", "echoes-dialog"],
+      window: { title: game.i18n.localize("ECHOES.Health.forceLimit") },
+      content: `<p>${msg}</p>`,
+      rejectClose: false
+    });
+    return ok ? "lucidity" : null;
+  }
+  return "lucidity";
+}
+
 /**
- * Gasta 1 PD do ator atacante para rerrolar um ataque errado no MESMO ChatMessage (in-place):
- * - Bloqueia cards históricos 2d6 antes de consumir PD (Decisão D2).
- * - Revalida !pdUsed, !applied, >= 1 PD e permissão com trava contra duplo clique.
- * - Consome 1 PD via `spendDeterminationPoints` (determination.mjs).
- * - Se acertar com alvo, rola automaticamente o dano (dobrando dados elegíveis em crítico 19–20) e recalcula LR/Guarda/PV.
- * - Atualiza o MESMO ChatMessage sem criar card duplicado.
+ * Rerrola um ataque no MESMO ChatMessage (in-place) usando Vantagem Tática (0 LUC, melhor resultado),
+ * Forçar o Limite (Lucidez) ou 1 PD legado, respeitando o limite máximo de 1 rerrolagem por ataque.
  */
-export async function rerollMissedAttackWithDetermination(chatMessage) {
+export async function rerollMissedAttackWithDetermination(chatMessage, opts = {}) {
   if (!chatMessage) return null;
+  const requestedMode = opts?.paymentMode === "vt" || opts?.paymentMode === "lucidity" ? opts.paymentMode : null;
+  const interactive = Boolean(opts?.interactive);
+  const skipConfirm = Boolean(opts?.skipConfirm);
+
   const flags = chatMessage.flags?.[SYSTEM_ID];
   if (!flags || flags.cardType !== "attack" || !flags.attackCard) return null;
   if (!isAttackNatureSupported(flags.attackCard.damageType ?? flags.damageType)) {
@@ -3511,7 +3638,7 @@ export async function rerollMissedAttackWithDetermination(chatMessage) {
     return null;
   }
 
-  // Decisão D2 (M2): bloquear rerrolagem de cards históricos 2d6 antes de consumir PD
+  // Decisão D2 (M2): bloquear rerrolagem de cards históricos 2d6 antes de consumir PD/VT
   if (isLegacy2d6ChatMessage(chatMessage)) {
     ui.notifications?.warn?.(game.i18n.localize("ECHOES.V3.legacy2d6RerollBlocked"));
     return null;
@@ -3519,7 +3646,7 @@ export async function rerollMissedAttackWithDetermination(chatMessage) {
 
   const lockKey = chatMessage.id;
   if (chatRollRerollLocks.has(lockKey)) return null;
-  // Adquire lock sincronamente ANTES de qualquer `await` para impedir duplo consumo concorrente de PD
+  // Adquire lock sincronamente ANTES de qualquer `await` para impedir duplo consumo concorrente
   chatRollRerollLocks.add(lockKey);
 
   try {
@@ -3548,7 +3675,8 @@ export async function rerollMissedAttackWithDetermination(chatMessage) {
       isNaturalFumble: Boolean(flags.isNaturalFumble || flags.attackCard.isNaturalFumble),
       isLegacy2d6: isLegacy2d6ChatMessage(chatMessage),
       forceLimit,
-      canAct
+      canAct,
+      paymentMode: requestedMode
     });
 
     if (!elig.eligible) {
@@ -3558,6 +3686,8 @@ export async function rerollMissedAttackWithDetermination(chatMessage) {
         ui.notifications.info(game.i18n.localize("ECHOES.PhaseD.alreadyRerolledPd"));
       } else if (elig.reason === "insufficientPD") {
         ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.insufficientPd"));
+      } else if (elig.reason === "noVt") {
+        ui.notifications.warn(game.i18n.localize("ECHOES.TacticalAnalysis.binaryVtUnavailable"));
       } else if (elig.reason === "noPermission") {
         ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.cannotSpendOtherPd"));
       } else if (elig.reason === "alreadyApplied") {
@@ -3568,8 +3698,28 @@ export async function rerollMissedAttackWithDetermination(chatMessage) {
       return null;
     }
 
-    // Se o jogador é dono do atacante mas não pode editar o ChatMessage (ex.: criado pelo GM), delega via CONFIG.queries
-    if (forceLimit ? !isMentalHealthAuthority() : !game.user.isGM && !chatMessage.isAuthor) {
+    const attackFormulaForPrompt = flags.attackCard.attackFormula || chatMessage.rolls?.[0]?.formula || RULES.resolutionDice;
+    const hitInfoForCaps = flags.attackCard.hitInfo ?? { hasTarget: Boolean(flags.attackCard.hasTarget), hit: flags.hit };
+    const isMissedForCaps = Boolean(hitInfoForCaps?.hit === false || (!hitInfoForCaps?.hasTarget && Boolean(flags.isNaturalFumble || flags.attackCard.isNaturalFumble)));
+    const caps = resolveAttackForceLimitCapabilities(attacker, { isMissed: isMissedForCaps });
+    const chosenMode = forceLimit
+      ? await promptAttackForceLimitMode({
+          attacker,
+          attackFormula: attackFormulaForPrompt,
+          elig: { ...elig, ...caps },
+          requestedMode,
+          interactive,
+          skipConfirm
+        })
+      : "pd";
+    if (!chosenMode) return null;
+
+    // Se o jogador é dono do atacante mas não pode editar o ChatMessage (ou precisa autoridade de Lucidez no GM), delega via CONFIG.queries
+    const needsGmAuthority = forceLimit
+      ? (chosenMode === "lucidity" ? !isMentalHealthAuthority() : (!game.user.isGM && !chatMessage.isAuthor))
+      : (!game.user.isGM && !chatMessage.isAuthor);
+
+    if (needsGmAuthority) {
       const activeGM = game.users?.activeGM;
       if (!activeGM) {
         ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.cannotSpendOtherPd"));
@@ -3577,7 +3727,8 @@ export async function rerollMissedAttackWithDetermination(chatMessage) {
       }
       const qRes = await activeGM.query(ATTACK_PD_REROLL_QUERY_KEY, {
         messageId: chatMessage.id,
-        userId: game.user.id
+        userId: game.user.id,
+        paymentMode: chosenMode === "pd" ? null : chosenMode
       });
       return qRes?.ok ? { rerolled: true, message: chatMessage } : null;
     }
@@ -3598,10 +3749,23 @@ export async function rerollMissedAttackWithDetermination(chatMessage) {
       return null;
     }
 
-    const spend = forceLimit ? getForceLimitPayment(attacker) : spendDeterminationPoints(attacker.system?.determination?.value ?? 0, 1);
-    if (!spend.allowed) {
-      ui.notifications.warn(game.i18n.localize(forceLimit ? `ECHOES.Health.${spend.reason}` : "ECHOES.PhaseD.insufficientPd"));
-      return null;
+    if (chosenMode === "vt") {
+      if (!hasBinaryTacticalAdvantage(attacker)) {
+        ui.notifications.warn(game.i18n.localize("ECHOES.TacticalAnalysis.binaryVtUnavailable"));
+        return null;
+      }
+    } else if (chosenMode === "lucidity") {
+      const pay = getForceLimitPayment(attacker);
+      if (!pay.allowed) {
+        ui.notifications.warn(game.i18n.localize(`ECHOES.Health.${pay.reason}`));
+        return null;
+      }
+    } else {
+      const spend = spendDeterminationPoints(attacker.system?.determination?.value ?? 0, 1);
+      if (!spend.allowed) {
+        ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.insufficientPd"));
+        return null;
+      }
     }
 
     // Refaz a rolagem 2d10 + modificadores preservando a fórmula original do card
@@ -3642,6 +3806,51 @@ export async function rerollMissedAttackWithDetermination(chatMessage) {
         })
       : freshCard.targetDefenseInfo ?? null;
     const effectiveLethality = freshCard.effectiveLethality ?? freshCard.maxShiftBonus ?? RULES.defaultLethality;
+
+    if (chosenMode === "vt") {
+      const vtRes = await consumeBinaryTacticalAdvantage(attacker, { opId: `reroll:${chatMessage.id}` });
+      if (!vtRes.consumed) return null;
+
+      const best = selectBestVtOutcome({
+        original: { total: Number(freshCard.attackTotal ?? 0), naturalFaces: freshCard.attackFaces ?? [] },
+        rerolled: { total: newAttackRoll.total, naturalFaces: natEval.naturalFaces },
+        defense: targetDefenseInfo?.total ?? null
+      });
+
+      if (best.adopted === "original") {
+        const preservedCard = foundry.utils.deepClone(freshCard);
+        preservedCard.pdUsed = true;
+        preservedCard.pdRerolled = true;
+        preservedCard.vtUsed = true;
+        preservedCard.luciditySpent = 0;
+        const sharedCard = prepareAttackCardForChat(preservedCard, targetActor);
+        const updatedContent = await renderAttackCardContent(sharedCard);
+        const nextFlags = foundry.utils.deepClone(freshFlags);
+        nextFlags.rollHistory = archiveChatRolls(chatMessage, [newAttackRoll]);
+        nextFlags.pdUsed = true;
+        nextFlags.pdRerolled = true;
+        nextFlags.vtUsed = true;
+        nextFlags.luciditySpent = 0;
+        nextFlags.attackCard = sharedCard;
+
+        await chatMessage.update({
+          content: updatedContent,
+          "flags.echoes": nextFlags
+        });
+        return {
+          rerolled: true,
+          vtUsed: true,
+          adopted: "original",
+          pdSpent: 0,
+          pdRemaining: attacker.system?.determination?.value,
+          luciditySpent: 0,
+          hitInfo: sharedCard.hitInfo,
+          damageCalc: sharedCard.damageCalc,
+          message: chatMessage
+        };
+      }
+    }
+
     const previewHit = calculateHit({
       attackTotal: newAttackRoll.total,
       targetDefense: targetDefenseInfo?.total ?? null,
@@ -3650,24 +3859,37 @@ export async function rerollMissedAttackWithDetermination(chatMessage) {
       isNaturalFumble: natEval.isNaturalFumble
     });
 
-    // Se o novo resultado ACERTAR com alvo, rola o dano (dobrando dados elegíveis em crítico 19–20)
     const nextRolls = [newAttackRoll];
     const baseDamageFormula = (freshCard.weaponDamageFormula || freshCard.damageFormula || "1d6").trim();
     const dmgFormulaInfo = resolveAttackDamageFormula(baseDamageFormula, {
       isCritical: natEval.isNaturalCrit
     });
     let damageRoll = null;
+    let damageRollTotal = null;
     let damageFaces = [];
     let damageBreakdown = [];
 
     if (previewHit.hit === true && freshCard.hasTarget) {
-      damageRoll = new foundry.dice.Roll(dmgFormulaInfo.effectiveFormula);
-      await damageRoll.evaluate();
-      damageFaces = extractDieFaces(damageRoll);
-      nextRolls.push(damageRoll);
+      const canReuseExistingDamage = Boolean(
+        chosenMode === "vt"
+        && freshCard.hasDamage
+        && freshCard.damageCalc
+        && !(natEval.isNaturalCrit && !freshCard.isCriticalDamage)
+      );
+      if (canReuseExistingDamage) {
+        damageRollTotal = freshCard.damageCalc.weaponRollTotal;
+        damageFaces = Array.isArray(freshCard.damageFaces) ? [...freshCard.damageFaces] : [];
+        if (chatMessage.rolls?.[1]) nextRolls.push(chatMessage.rolls[1]);
+      } else {
+        damageRoll = new foundry.dice.Roll(dmgFormulaInfo.effectiveFormula);
+        await damageRoll.evaluate();
+        damageRollTotal = damageRoll.total;
+        damageFaces = extractDieFaces(damageRoll);
+        nextRolls.push(damageRoll);
+      }
 
       const tempDamageCalc = calculateDamage({
-        weaponRollTotal: damageRoll.total,
+        weaponRollTotal: damageRollTotal,
         flatDamageBonus: freshCard.weaponFlatDamageBonus ?? 0,
         shifts: previewHit.shifts,
         lethality: effectiveLethality,
@@ -3677,7 +3899,7 @@ export async function rerollMissedAttackWithDetermination(chatMessage) {
         critBonusTotal: 0
       });
       damageBreakdown = buildDamageBreakdownEntries({
-        damageFormula: dmgFormulaInfo.effectiveFormula,
+        damageFormula: canReuseExistingDamage ? (freshCard.damageFormula || dmgFormulaInfo.effectiveFormula) : dmgFormulaInfo.effectiveFormula,
         damageCalc: tempDamageCalc,
         hasTarget: true,
         shifts: previewHit.shifts,
@@ -3685,7 +3907,7 @@ export async function rerollMissedAttackWithDetermination(chatMessage) {
         baseLethality: freshCard.baseLethality ?? freshCard.baseShiftCap ?? RULES.defaultLethality,
         lethalityBonus: freshCard.lethalityBonus ?? freshCard.shiftCapBonus ?? 0,
         critBonusFormula: null,
-        isCriticalDamage: Boolean(dmgFormulaInfo.doubledDice),
+        isCriticalDamage: canReuseExistingDamage ? Boolean(freshCard.isCriticalDamage) : Boolean(dmgFormulaInfo.doubledDice),
         damageModsApplied: freshCard.damageModsApplied ?? []
       });
     }
@@ -3695,21 +3917,32 @@ export async function rerollMissedAttackWithDetermination(chatMessage) {
       newAttackTotal: newAttackRoll.total,
       newAttackFaces,
       targetActor,
-      damageRollTotal: damageRoll ? damageRoll.total : null,
+      damageRollTotal,
       damageFaces,
       damageFormulaUsed: dmgFormulaInfo.effectiveFormula,
-      isCriticalDamage: Boolean(damageRoll && dmgFormulaInfo.doubledDice),
+      isCriticalDamage: damageRollTotal !== null
+        ? Boolean(damageRoll ? dmgFormulaInfo.doubledDice : freshCard.isCriticalDamage)
+        : false,
       damageBreakdown
     });
 
     let luciditySpent = 0;
-    if (forceLimit) {
+    let pdSpent = 0;
+    let pdRemaining = attacker.system?.determination?.value;
+    if (chosenMode === "vt") {
+      computed.card.vtUsed = true;
+      computed.card.luciditySpent = 0;
+    } else if (chosenMode === "lucidity") {
       const result = await applyLucidityLoss(attacker, { eventId: `reroll:${chatMessage.id}`, forceLimit: true, visibility: chatMessage });
       if (!result.applied) return null;
       luciditySpent = result.cost;
       computed.card.luciditySpent = luciditySpent;
     } else {
+      const spend = spendDeterminationPoints(attacker.system?.determination?.value ?? 0, 1);
+      if (!spend.allowed) return null;
       await attacker.update({ "system.determination.value": spend.next });
+      pdSpent = 1;
+      pdRemaining = spend.next;
     }
 
     const sharedCard = prepareAttackCardForChat(computed.card, targetActor);
@@ -3720,6 +3953,8 @@ export async function rerollMissedAttackWithDetermination(chatMessage) {
     nextFlags.rulesVersion = "3.0";
     nextFlags.pdUsed = true;
     nextFlags.pdRerolled = true;
+    nextFlags.vtUsed = chosenMode === "vt";
+    nextFlags.luciditySpent = luciditySpent;
     nextFlags.hit = computed.hitInfo.hit;
     nextFlags.shifts = computed.hitInfo.shifts;
     nextFlags.naturalFaces = computed.natEval.naturalFaces;
@@ -3758,8 +3993,10 @@ export async function rerollMissedAttackWithDetermination(chatMessage) {
 
     return {
       rerolled: true,
-      pdSpent: forceLimit ? 0 : 1,
-      pdRemaining: forceLimit ? attacker.system?.determination?.value : spend.next,
+      vtUsed: chosenMode === "vt",
+      adopted: "rerolled",
+      pdSpent,
+      pdRemaining,
       ...(forceLimit ? { luciditySpent } : {}),
       hitInfo: computed.hitInfo,
       damageCalc: computed.damageCalc,

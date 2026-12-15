@@ -4,6 +4,7 @@ import {
   clearSceneTacticalAdvantages,
   consumeBinaryTacticalAdvantage,
   evaluateVtGenerationMode,
+  getTacticalAdvantageCount,
   getTacticalSceneState,
   grantBinaryTacticalAdvantage,
   hasBinaryTacticalAdvantage
@@ -91,24 +92,35 @@ describe("Echoes 3.1.2 — M6: Estoque Binário de VT, Dupla Ativação e Cena N
     installMocks();
   });
 
-  it("V04/V13: concessão é binária (não acumula/empilha), e encerrar cena limpa VT e invalida sceneId anterior", async () => {
+  it("V04/V13: concessão empilha sem restrição (1 -> 2 -> 3), consome 1 por vez, e encerrar cena limpa tudo", async () => {
     const ally = makeActor({ id: "ally-1", legacyVt: 2 });
     installMocks({ actors: [ally] });
 
     const g1 = await grantBinaryTacticalAdvantage(ally);
     expect(g1.granted).toBe(true);
-    expect(hasBinaryTacticalAdvantage(ally)).toBe(true);
+    expect(g1.count).toBe(1);
+    expect(getTacticalAdvantageCount(ally)).toBe(1);
 
-    // Segunda concessão na mesma cena não acumula
+    // Novas concessões acumulam sem teto
     const g2 = await grantBinaryTacticalAdvantage(ally);
-    expect(g2.granted).toBe(false);
+    expect(g2.granted).toBe(true);
     expect(g2.alreadyHasVt).toBe(true);
+    expect(g2.count).toBe(2);
+    const g3 = await grantBinaryTacticalAdvantage(ally);
+    expect(g3.count).toBe(3);
+    expect(getTacticalAdvantageCount(ally)).toBe(3);
+
+    // Consumo decrementa 1 por vez mantendo saldo restante
+    const c1 = await consumeBinaryTacticalAdvantage(ally);
+    expect(c1.consumed).toBe(true);
+    expect(c1.count).toBe(2);
     expect(hasBinaryTacticalAdvantage(ally)).toBe(true);
 
-    // Encerrar cena limpa VT binária e legada e avança sceneId
+    // Encerrar cena limpa VT e legada e avança sceneId
     const res = await clearSceneTacticalAdvantages([ally]);
     expect(res.clearedCount).toBe(1);
     expect(hasBinaryTacticalAdvantage(ally)).toBe(false);
+    expect(getTacticalAdvantageCount(ally)).toBe(0);
     expect(ally.system.tacticalAdvantage).toBe(0);
     expect(getTacticalSceneState().sceneId).toBe("scene-2");
 

@@ -114,6 +114,7 @@ import {
   openDeterminationDialog,
   registerCheckPdRerollQuery,
   rerollCheckWithDetermination,
+  resolveCheckForceLimitCapabilities,
   restoreDeterminationNewSession
 } from "./services/determination.mjs";
 import {
@@ -142,6 +143,7 @@ import {
   consumeBinaryTacticalAdvantage,
   evaluateVtGenerationMode,
   executeTacticalAnalysisAuthoritative,
+  getTacticalAdvantageCount,
   getTacticalSceneState,
   grantBinaryTacticalAdvantage,
   hasBinaryTacticalAdvantage,
@@ -476,6 +478,7 @@ Hooks.once("init", async () => {
     setActorTacticalAdvantageGM,
     clearSceneTacticalAdvantages,
     getTacticalSceneState,
+    getTacticalAdvantageCount,
     advanceTacticalScene,
     hasBinaryTacticalAdvantage,
     grantBinaryTacticalAdvantage,
@@ -688,7 +691,7 @@ Hooks.on("renderChatMessageHTML", (message, html) => {
     }
   }
 
-  // 2. Botão "Rerrolar (1 PD)" em cards de teste 2d10 de PC (cards 2d6 são bloqueados com aviso D2)
+  // 2. Botão "Forçar o Limite" / "Rerrolar (1 PD)" em cards de teste 2d10 de PC (cards 2d6 são bloqueados com aviso D2)
   const rerollBtn = html.querySelector('[data-action="rerollWithPD"]');
   if (rerollBtn) {
     if (message.getFlag("echoes", "pdRerolled")) {
@@ -708,7 +711,7 @@ Hooks.on("renderChatMessageHTML", (message, html) => {
             rerollBtn.disabled = false;
           }
         } catch (err) {
-          console.error("Echoes | Erro ao rerrolar com PD:", err);
+          console.error("Echoes | Erro ao rerrolar no Forçar o Limite:", err);
           ui.notifications.error(err.message);
           rerollBtn.disabled = false;
         }
@@ -756,7 +759,7 @@ Hooks.on("renderChatMessageHTML", (message, html) => {
         if (rerollAttackPdBtn.disabled) return;
         rerollAttackPdBtn.disabled = true;
         try {
-          const res = await rerollMissedAttackWithDetermination(message);
+          const res = await rerollMissedAttackWithDetermination(message, { interactive: true });
           if (!res && !message.getFlag("echoes", "pdUsed") && !message.getFlag("echoes", "consequenceApplied")) {
             rerollAttackPdBtn.disabled = false;
           }

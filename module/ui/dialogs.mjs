@@ -311,10 +311,7 @@ export async function openCharacterCheckDialog(
     })
   );
 
-  const tacticalAdvantageBonus = resolveTacticalAdvantageForRoll({
-    requested: true,
-    available: actor.system?.tacticalAdvantage ?? 0
-  }).bonus;
+  const tacticalAdvantageBonus = 0;
   const content = await foundry.applications.handlebars.renderTemplate(
     "systems/echoes/templates/dialogs/roll-test.hbs",
     {
@@ -830,12 +827,7 @@ export async function openAttackDialog(
     gmAllowStack: Boolean(mod.gmAllowStack)
   }));
 
-  const tacticalAdvantageBonus = actor.type === "character"
-    ? resolveTacticalAdvantageForRoll({
-        requested: true,
-        available: actor.system?.tacticalAdvantage ?? 0
-      }).bonus
-    : 0;
+  const tacticalAdvantageBonus = 0;
   const ammoMods = resolveActorWeaponAmmoManifestations(actor, weapon);
   const ammoStatus = evaluateWeaponAmmoForAttack(weapon, {
     mode: mode.snapshot,
@@ -1331,7 +1323,7 @@ export async function openManualDamageDialog(actor, weapon) {
  */
 export async function openTacticalAnalysisDialog(
   actor,
-  { skillId = "investigation", difficulty = RULES.defaultDifficulty } = {}
+  { skillId = "investigation", difficulty = RULES.defaultDifficulty, mode = "free" } = {}
 ) {
   if (!actor || actor.type !== "character") return null;
 
@@ -1401,8 +1393,9 @@ export async function openTacticalAnalysisDialog(
     combat: globalThis.game?.combat ?? null
   });
 
+  const initialMode = mode === "action" ? "action" : "free";
   let statusWarning = "";
-  if (pdCurrent < RULES.tacticalAnalysisPdCost) {
+  if (initialMode === "free" && pdCurrent < RULES.tacticalAnalysisPdCost) {
     statusWarning = game.i18n.localize("ECHOES.TacticalAnalysis.errors.insufficientPd");
   } else if (turnState.inCombat && turnState.usedThisTurn) {
     statusWarning = game.i18n.localize("ECHOES.TacticalAnalysis.errors.alreadyUsedThisTurn");
@@ -1425,6 +1418,8 @@ export async function openTacticalAnalysisDialog(
       pdCost: RULES.tacticalAnalysisPdCost,
       pdCurrent,
       pdMax,
+      isActionMode: initialMode === "action",
+      isFreeMode: initialMode !== "action",
       statusWarning,
       skillOptions,
       beneficiaryOptions,
@@ -1553,6 +1548,7 @@ export async function openTacticalAnalysisDialog(
           const benKey = String(fd.get("beneficiaryActorUuid") || selfUuid);
           return {
             beneficiaryActor: beneficiaryLookup.get(benKey) ?? actor,
+            mode: String(fd.get("mode") || initialMode),
             skillId: String(fd.get("skillId") || defaultSkill),
             difficulty: parseDifficultyFromForm(fd.get("difficultyPreset"), fd.get("customDifficulty")),
             situationalBonus: Number.isFinite(rawSit) ? Math.max(-20, Math.min(20, Math.trunc(rawSit))) : 0,

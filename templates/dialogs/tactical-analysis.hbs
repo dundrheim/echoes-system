@@ -15,6 +15,14 @@
 
   <div class="echoes-form-grid echoes-cols-2">
     <label class="echoes-field">
+      <span>{{localize "ECHOES.TacticalAnalysis.modeLabel"}}</span>
+      <select name="mode" data-testid="tactical-analysis-mode">
+        <option value="action" {{#if isActionMode}}selected{{/if}}>{{localize "ECHOES.TacticalAnalysis.modeAction"}}</option>
+        <option value="free" {{#if isFreeMode}}selected{{/if}}>{{localize "ECHOES.TacticalAnalysis.modeFree"}}</option>
+      </select>
+    </label>
+
+    <label class="echoes-field">
       <span>{{localize "ECHOES.TacticalAnalysis.skillLabel"}}</span>
       <select name="skillId" data-testid="tactical-analysis-skill">
         {{#each skillOptions as |sk|}}

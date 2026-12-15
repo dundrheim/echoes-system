@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { resolveDamageImpact, evaluateMissGuardRestoration } from "../../module/services/combat.mjs";
-import { applyV1DamagePlan } from "../../module/services/consequences.mjs";
+import { resolveDamageImpact, evaluateMissGuardRestoration, renderAttackCardContent } from "../../module/services/combat.mjs";
+import { applyAttackConsequenceDirect, applyV1DamagePlan } from "../../module/services/consequences.mjs";
 import {
   evaluateRecoverGuardEligibility,
   handleCombatTurnStart,
@@ -159,5 +159,36 @@ describe("Echoes 3.1.2 — M4: Guarda Persistente e Recompor (G01–G10)", () =>
     // Incapacitado -> bloqueia
     const downedActor = makeActor({ id: "pc-down", level: 5, guardHigh: false, downed: true });
     expect(evaluateRecoverGuardEligibility({ actor: downedActor }).reason).toBe("actorIncapacitated");
+  });
+
+  it("CAND-GRD-01: erro contra alvo com Guarda Aberta nunca renderiza Restaurar Guarda Alta nem aplica restauração", async () => {
+    let renderedContext = null;
+    globalThis.foundry.applications.handlebars.renderTemplate = vi.fn(async (_tpl, ctx) => {
+      renderedContext = ctx;
+      return "<div>attack-card</div>";
+    });
+
+    await renderAttackCardContent({
+      hasTarget: true,
+      hitInfo: { hasTarget: true, hit: false },
+      targetStateSnapshot: { guardHigh: false, ignoreGuard: false },
+      targetGuardOpenOnMiss: true,
+      hasDamage: false,
+      damageState: "notRolled",
+      forceLimit: true
+    });
+
+    expect(renderedContext.targetGuardOpenOnMiss).toBe(false);
+    expect(renderedContext.showApplyAction).toBe(false);
+    expect(renderedContext.resolvedSummary?.showApplyButton).toBe(false);
+
+    const target = makeActor({ id: "npc-open", guardHigh: false });
+    const res = await applyAttackConsequenceDirect({
+      targetActor: target,
+      hit: false,
+      attackMessage: { flags: { echoes: { hit: false, attackCard: { hitInfo: { hit: false } } } } }
+    });
+    expect(res).toBeNull();
+    expect(target.system.guard.high).toBe(false);
   });
 });

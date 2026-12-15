@@ -396,13 +396,7 @@ export async function gmRerollChatMessage(
           isNaturalFumble: natEval.isNaturalFumble
         });
 
-        const targetGuardOpenOnMiss = Boolean(
-          targetActor
-          && hitInfo.hasTarget
-          && hitInfo.hit === false
-          && targetActor.system?.guard?.high === false
-          && !targetActor.system?.guard?.ignoreGuard
-        );
+        const targetGuardOpenOnMiss = false;
 
         card.attackFaces = newFaces;
         card.attackTotal = newRoll.total;

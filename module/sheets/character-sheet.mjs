@@ -35,7 +35,12 @@ import {
   isExtraordinaryStat,
   rollActorInitiative
 } from "../services/rolls.mjs";
-import { hasBinaryTacticalAdvantage, setActorTacticalAdvantageGM } from "../services/tactical-analysis.mjs";
+import {
+  consumeBinaryTacticalAdvantage,
+  getTacticalAdvantageCount,
+  grantBinaryTacticalAdvantage,
+  hasBinaryTacticalAdvantage
+} from "../services/tactical-analysis.mjs";
 import {
   configureLucidity,
   applyLucidityLossFromSheet,
@@ -1020,22 +1025,30 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       combat: globalThis.game?.combat ?? null
     });
     const pdCurrent = Math.max(0, Math.trunc(Number(system.determination?.value ?? 0) || 0));
-    let tacticalAnalysisStatusLabel = game.i18n.localize("ECHOES.TacticalAnalysis.statusAvailable");
-    if (pdCurrent < RULES.tacticalAnalysisPdCost) {
-      tacticalAnalysisStatusLabel = game.i18n.localize("ECHOES.TacticalAnalysis.statusNoPd");
-    } else if (tacTurn.inCombat && tacTurn.usedThisTurn) {
+    const resState = combatResources ?? system.combatResources ?? {};
+    const hasMainActionLeft = !inCombat || (Math.trunc(Number(resState.mainUsed) || 0) < Math.trunc(Number(resState.mainTotal) || 1));
+    const notUsedThisTurn = !(tacTurn.inCombat && tacTurn.usedThisTurn) && !(inCombat && resState.vtAttempted);
+    const canBaseOpen = this.isEditable && !this.document.limited && notUsedThisTurn;
+    context.canOpenTacticalAnalysisAction = canBaseOpen && hasMainActionLeft;
+    context.canOpenTacticalAnalysisPd = canBaseOpen && pdCurrent >= RULES.tacticalAnalysisPdCost;
+
+    let tacticalAnalysisStatusLabel = game.i18n.localize("ECHOES.TacticalAnalysis.statusAvailableDual");
+    if (!notUsedThisTurn) {
       tacticalAnalysisStatusLabel = game.i18n.localize("ECHOES.TacticalAnalysis.statusUsedTurn");
+    } else if (!hasMainActionLeft && pdCurrent < RULES.tacticalAnalysisPdCost) {
+      tacticalAnalysisStatusLabel = game.i18n.localize("ECHOES.TacticalAnalysis.statusNoPd");
     } else if (!tacTurn.inCombat) {
       tacticalAnalysisStatusLabel = game.i18n.localize("ECHOES.TacticalAnalysis.statusOutOfCombat");
     }
-    context.tacticalAdvantage = tacticalAdvantage;
-    context.hasTacticalAdvantage = tacticalAdvantage > 0;
-    context.hasBinaryVt = hasBinaryTacticalAdvantage(actor);
+    const vtCount = getTacticalAdvantageCount(actor);
+    const hasBinaryVt = vtCount > 0;
+    context.tacticalAdvantage = vtCount;
+    context.tacticalAdvantageCount = vtCount;
+    context.hasBinaryVt = hasBinaryVt;
+    context.hasTacticalAdvantage = hasBinaryVt;
+    context.tacticalAdvantageLabel = hasBinaryVt ? `${vtCount} VT` : "0";
     context.tacticalAnalysisStatusLabel = tacticalAnalysisStatusLabel;
-    context.canOpenTacticalAnalysis = this.isEditable
-      && !this.document.limited
-      && pdCurrent >= RULES.tacticalAnalysisPdCost
-      && !(tacTurn.inCombat && tacTurn.usedThisTurn);
+    context.canOpenTacticalAnalysis = context.canOpenTacticalAnalysisAction || context.canOpenTacticalAnalysisPd;
     context.tacticalPopoverOpen = this.#tacticalPopoverOpen;
 
     context.lrPills = isLimited ? { physical: [], mental: [], hasAny: false } : buildLrSubthresholdPills(actor);
@@ -1710,10 +1723,11 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     openDuelArena();
   }
 
-  static async #onOpenTacticalAnalysis() {
+  static async #onOpenTacticalAnalysis(event, target) {
     if (this.document.limited || !this.isEditable) return;
+    const mode = target?.dataset?.mode === "action" ? "action" : "free";
     try {
-      await openTacticalAnalysisDialog(this.document);
+      await openTacticalAnalysisDialog(this.document, { mode });
     } catch (err) {
       console.error("Echoes | Erro ao abrir Análise Tática:", err);
       ui.notifications.error(err.message);
@@ -1728,15 +1742,25 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
     }
     const delta = Math.trunc(Number(target.dataset.delta) || 0);
     if (delta === 0) return;
-    const current = Math.max(0, Math.trunc(Number(this.document.system.tacticalAdvantage ?? 0) || 0));
-    const proposed = Math.max(0, current + delta);
-    if (proposed === current) return;
-    await setActorTacticalAdvantageGM(this.document, proposed);
+    if (delta > 0) {
+      await grantBinaryTacticalAdvantage(this.document, { amount: delta, opId: "gm-step" });
+    } else {
+      await consumeBinaryTacticalAdvantage(this.document, { amount: Math.abs(delta), opId: "gm-step" });
+      if ((Number(this.document.system.tacticalAdvantage) || 0) > 0) {
+        await this.document.update({ "system.tacticalAdvantage": 0 });
+      }
+    }
   }
 
   static async #onClearTacticalAdvantage() {
     if (!this.isEditable || !game.user?.isGM) return;
-    await setActorTacticalAdvantageGM(this.document, 0);
+    const curCount = getTacticalAdvantageCount(this.document);
+    if (curCount > 0) {
+      await consumeBinaryTacticalAdvantage(this.document, { amount: curCount, opId: "gm-clear" });
+    }
+    if ((Number(this.document.system.tacticalAdvantage) || 0) > 0) {
+      await this.document.update({ "system.tacticalAdvantage": 0 });
+    }
   }
 
   static async #onRollAttribute(event, target) {

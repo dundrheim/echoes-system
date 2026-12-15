@@ -43,6 +43,7 @@ export {
 };
 
 export const TACTICAL_ANALYSIS_QUERY_KEY = `${SYSTEM_ID}.tacticalAnalysis`;
+const tacticalConsumeLocks = new Set();
 
 /** @type {Set<string>} Travas síncronas anti-corrida por analista para Análise Tática */
 const tacticalAnalysisLocks = new Set();
@@ -137,12 +138,31 @@ export async function executeTacticalAnalysisAuthoritative(payload = {}, queryOp
       return { ok: false, reason: "alreadyUsedThisTurn" };
     }
 
-    const pdSpend = spendDeterminationPoints(
-      analystActor.system?.determination?.value ?? 0,
-      RULES.tacticalAnalysisPdCost
-    );
-    if (!pdSpend.allowed) {
-      return { ok: false, reason: "insufficientPd" };
+    const mode = payload.mode === "action" ? "action" : "free";
+    const activeCombat = payload.combat ?? getActiveEchoesCombat();
+    const combatant = activeCombat?.started ? findCombatantForActor(activeCombat, analystActor) : null;
+
+    let pdSpend = { allowed: true, next: analystActor.system?.determination?.value ?? 0 };
+    let actionAccess = null;
+    if (mode === "action") {
+      if (activeCombat?.started && combatant) {
+        actionAccess = evaluateCombatMainActionAccess(analystActor, {
+          combat: activeCombat,
+          combatant,
+          user: auth.user
+        });
+        if (!actionAccess.allowed) {
+          return { ok: false, reason: actionAccess.reason };
+        }
+      }
+    } else {
+      pdSpend = spendDeterminationPoints(
+        analystActor.system?.determination?.value ?? 0,
+        RULES.tacticalAnalysisPdCost
+      );
+      if (!pdSpend.allowed) {
+        return { ok: false, reason: "insufficientPd" };
+      }
     }
 
     const attrValue = validateAttributeValue(analystActor.system?.attributes?.intellect ?? 0);
@@ -181,21 +201,46 @@ export async function executeTacticalAnalysisAuthoritative(payload = {}, queryOp
       isNaturalCrit: natEval.isNaturalCrit,
       isNaturalFumble: natEval.isNaturalFumble
     });
-    const outcome = evaluateTacticalAnalysisOutcome(evaluation);
 
-    // Efetiva consumo de 1 PD e registra chave de turno de combate no analista
-    const analystUpdate = { "system.determination.value": pdSpend.next };
+    // Efetiva consumo (1 PD no modo Livre ou 1 Ação Principal no modo Ação) e registra chave de turno
+    const analystUpdate = {};
+    if (mode === "free") {
+      analystUpdate["system.determination.value"] = pdSpend.next;
+    }
     if (turnState.inCombat && turnState.turnKey) {
       analystUpdate["system.tacticalAnalysisLastTurnKey"] = turnState.turnKey;
     }
-    await analystActor.update(analystUpdate);
-
-    // Aplica Vantagem Tática ao beneficiário (mantendo maior valor; falha preserva valor anterior)
-    const prevAdvantage = Math.max(0, Math.trunc(Number(beneficiaryActor.system?.tacticalAdvantage ?? 0) || 0));
-    const nextAdvantage = resolveNextTacticalAdvantage(prevAdvantage, outcome.grantedBonus);
-    if (outcome.grantedBonus > 0 && nextAdvantage !== prevAdvantage) {
-      await beneficiaryActor.update({ "system.tacticalAdvantage": nextAdvantage });
+    if (Object.keys(analystUpdate).length > 0) {
+      await analystActor.update(analystUpdate);
     }
+    if (mode === "action" && actionAccess?.inCombat && actionAccess.consumesAction && actionAccess.combatant && actionAccess.nextResources) {
+      await updateCombatantResources(actionAccess.combatant, {
+        ...actionAccess.nextResources,
+        vtAttempted: true
+      });
+    } else if (mode === "free" && activeCombat?.started && combatant) {
+      const curRes = getCombatantResourceState(combatant);
+      await updateCombatantResources(combatant, { ...curRes, vtAttempted: true });
+    }
+
+    // Aplica Vantagem Tática empilhável ao beneficiário (sem limite de quantidade; sem bônus numérico)
+    const alreadyHadVt = hasBinaryTacticalAdvantage(beneficiaryActor);
+    let grantRes = { granted: false, alreadyHasVt: alreadyHadVt, count: getTacticalAdvantageCount(beneficiaryActor) };
+    if (evaluation.success) {
+      grantRes = await grantBinaryTacticalAdvantage(beneficiaryActor, {
+        opId: `${turnState.turnKey || "ooc"}:${analystActor.id}`
+      });
+    }
+    const outcome = {
+      success: Boolean(evaluation.success),
+      grantedVt: Boolean(evaluation.success),
+      newlyGranted: Boolean(grantRes.granted),
+      alreadyHadVt: Boolean(grantRes.alreadyHasVt),
+      count: Number(grantRes.count ?? getTacticalAdvantageCount(beneficiaryActor)),
+      grantedBonus: 0
+    };
+    const prevAdvantage = Math.max(0, Math.trunc(Number(beneficiaryActor.system?.tacticalAdvantage ?? 0) || 0));
+    const nextAdvantage = prevAdvantage;
 
     const attributeLabel = game.i18n.localize("ECHOES.Attributes.intellect.label");
     const skillLabel = game.i18n.localize(`ECHOES.Skills.${skillId}`);
@@ -212,11 +257,10 @@ export async function executeTacticalAnalysisAuthoritative(payload = {}, queryOp
       situationalLabel: game.i18n.localize("ECHOES.Rolls.situationalBonus")
     });
 
-    const outcomeText = outcome.grantedBonus > 0
+    const outcomeText = outcome.grantedVt
       ? game.i18n.format("ECHOES.TacticalAnalysis.chatGranted", {
           beneficiary: beneficiaryActor.name,
-          bonus: formatSigned(outcome.grantedBonus),
-          final: formatSigned(nextAdvantage)
+          count: outcome.count
         })
       : game.i18n.localize("ECHOES.TacticalAnalysis.chatFailed");
 
@@ -270,13 +314,15 @@ export async function executeTacticalAnalysisAuthoritative(payload = {}, queryOp
             resolutionEngine: RULES.resolutionDice,
             rulesVersion: "3.0",
             isTacticalAnalysis: true,
+            isVtGeneration: true,
             tacticalAnalysis: {
               analystActorUuid: analystActor.uuid || null,
               analystActorId: analystActor.id || null,
               beneficiaryActorUuid: beneficiaryActor.uuid || null,
               beneficiaryActorId: beneficiaryActor.id || null,
               beneficiaryName: beneficiaryActor.name,
-              grantedBonus: outcome.grantedBonus,
+              grantedBonus: 0,
+              grantedVt: Boolean(evaluation.success),
               appliedAdvantage: nextAdvantage,
               turnKey: turnState.turnKey
             },
@@ -346,6 +392,7 @@ export async function performTacticalAnalysis(analystActor, opts = {}) {
     analystActorId: analystActor.id ?? null,
     beneficiaryActorUuid: beneficiary?.uuid ?? null,
     beneficiaryActorId: beneficiary?.id ?? null,
+    mode: opts.mode === "action" ? "action" : "free",
     skillId: opts.skillId ?? "investigation",
     difficulty: opts.difficulty ?? RULES.defaultDifficulty,
     situationalBonus: opts.situationalBonus ?? 0,
@@ -385,7 +432,24 @@ export async function setActorTacticalAdvantageGM(actor, value) {
   if (!game.user?.isGM || !actor || actor.type !== "character") return null;
   const parsed = Number(value);
   if (!Number.isSafeInteger(parsed) || parsed < 0) return null;
-  return actor.update({ "system.tacticalAdvantage": parsed });
+  const updated = await actor.update({ "system.tacticalAdvantage": parsed });
+  const activeSceneId = getTacticalSceneState().sceneId;
+  const current = actor.getFlag?.(SYSTEM_ID, "tacticalBenefit") ?? actor.flags?.[SYSTEM_ID]?.tacticalBenefit ?? {};
+  const next = {
+    version: 1,
+    sceneId: activeSceneId,
+    available: parsed > 0,
+    count: parsed,
+    grantedAt: parsed > 0 ? (current.grantedAt ?? new Date().toISOString()) : (current.grantedAt ?? null),
+    consumedAt: parsed > 0 ? null : new Date().toISOString(),
+    lastOpId: "gm-manual"
+  };
+  if (typeof actor.setFlag === "function") {
+    await actor.setFlag(SYSTEM_ID, "tacticalBenefit", next);
+  } else {
+    await actor.update?.({ [`flags.${SYSTEM_ID}.tacticalBenefit`]: next });
+  }
+  return updated;
 }
 
 export function getTacticalSceneState() {
@@ -404,26 +468,33 @@ export function getTacticalSceneState() {
   return { sceneId: "scene-1", revision: 1, phase: "open" };
 }
 
-export function hasBinaryTacticalAdvantage(actor, sceneId = null) {
-  if (!actor) return false;
+export function getTacticalAdvantageCount(actor, sceneId = null) {
+  if (!actor) return 0;
   const flag = actor.getFlag?.(SYSTEM_ID, "tacticalBenefit") ?? actor.flags?.[SYSTEM_ID]?.tacticalBenefit;
-  if (!flag || flag.available !== true) return false;
+  if (!flag) return 0;
   const targetSceneId = sceneId ?? getTacticalSceneState().sceneId;
-  if (flag.sceneId && targetSceneId && flag.sceneId !== targetSceneId) return false;
-  return true;
+  if (flag.sceneId && targetSceneId && flag.sceneId !== targetSceneId) return 0;
+  if (Number.isFinite(Number(flag.count))) {
+    return Math.max(0, Math.trunc(Number(flag.count)));
+  }
+  return flag.available === true ? 1 : 0;
 }
 
-export async function grantBinaryTacticalAdvantage(actor, { sceneId = null, opId = null } = {}) {
-  if (!actor) return { granted: false, reason: "invalidBeneficiary" };
+export function hasBinaryTacticalAdvantage(actor, sceneId = null) {
+  return getTacticalAdvantageCount(actor, sceneId) > 0;
+}
+
+export async function grantBinaryTacticalAdvantage(actor, { sceneId = null, opId = null, amount = 1 } = {}) {
+  if (!actor) return { granted: false, reason: "invalidBeneficiary", count: 0 };
   const activeSceneId = sceneId ?? getTacticalSceneState().sceneId;
-  const current = actor.getFlag?.(SYSTEM_ID, "tacticalBenefit") ?? actor.flags?.[SYSTEM_ID]?.tacticalBenefit ?? null;
-  if (current?.available === true && current.sceneId === activeSceneId) {
-    return { granted: false, alreadyHasVt: true, state: current };
-  }
+  const add = Math.max(1, Math.trunc(Number(amount) || 1));
+  const curCount = getTacticalAdvantageCount(actor, activeSceneId);
+  const nextCount = curCount + add;
   const next = {
     version: 1,
     sceneId: activeSceneId,
     available: true,
+    count: nextCount,
     grantedAt: new Date().toISOString(),
     consumedAt: null,
     lastOpId: opId ?? null
@@ -433,28 +504,42 @@ export async function grantBinaryTacticalAdvantage(actor, { sceneId = null, opId
   } else {
     await actor.update?.({ [`flags.${SYSTEM_ID}.tacticalBenefit`]: next });
   }
-  return { granted: true, alreadyHasVt: false, state: next };
+  return { granted: true, alreadyHasVt: curCount > 0, count: nextCount, state: next };
 }
 
-export async function consumeBinaryTacticalAdvantage(actor, { sceneId = null, opId = null } = {}) {
-  if (!hasBinaryTacticalAdvantage(actor, sceneId)) {
-    return { consumed: false, reason: "noVt" };
+export async function consumeBinaryTacticalAdvantage(actor, { sceneId = null, opId = null, amount = 1 } = {}) {
+  if (!actor) return { consumed: false, reason: "invalidBeneficiary", count: 0 };
+  const lockKey = actor.uuid || actor.id || "unknown";
+  if (tacticalConsumeLocks.has(lockKey)) {
+    return { consumed: false, reason: "inProgress", count: getTacticalAdvantageCount(actor, sceneId) };
   }
-  const current = actor.getFlag?.(SYSTEM_ID, "tacticalBenefit") ?? actor.flags?.[SYSTEM_ID]?.tacticalBenefit ?? {};
-  const next = {
-    version: 1,
-    sceneId: sceneId ?? current.sceneId ?? getTacticalSceneState().sceneId,
-    available: false,
-    grantedAt: current.grantedAt ?? null,
-    consumedAt: new Date().toISOString(),
-    lastOpId: opId ?? current.lastOpId ?? null
-  };
-  if (typeof actor.setFlag === "function") {
-    await actor.setFlag(SYSTEM_ID, "tacticalBenefit", next);
-  } else {
-    await actor.update?.({ [`flags.${SYSTEM_ID}.tacticalBenefit`]: next });
+  tacticalConsumeLocks.add(lockKey);
+  try {
+    const curCount = getTacticalAdvantageCount(actor, sceneId);
+    if (curCount <= 0) {
+      return { consumed: false, reason: "noVt", count: 0 };
+    }
+    const dec = Math.max(1, Math.trunc(Number(amount) || 1));
+    const nextCount = Math.max(0, curCount - dec);
+    const current = actor.getFlag?.(SYSTEM_ID, "tacticalBenefit") ?? actor.flags?.[SYSTEM_ID]?.tacticalBenefit ?? {};
+    const next = {
+      version: 1,
+      sceneId: sceneId ?? current.sceneId ?? getTacticalSceneState().sceneId,
+      available: nextCount > 0,
+      count: nextCount,
+      grantedAt: current.grantedAt ?? null,
+      consumedAt: new Date().toISOString(),
+      lastOpId: opId ?? current.lastOpId ?? null
+    };
+    if (typeof actor.setFlag === "function") {
+      await actor.setFlag(SYSTEM_ID, "tacticalBenefit", next);
+    } else {
+      await actor.update?.({ [`flags.${SYSTEM_ID}.tacticalBenefit`]: next });
+    }
+    return { consumed: true, count: nextCount, state: next };
+  } finally {
+    tacticalConsumeLocks.delete(lockKey);
   }
-  return { consumed: true, state: next };
 }
 
 export function evaluateVtGenerationMode({
@@ -536,8 +621,8 @@ export async function advanceTacticalScene(actors = null) {
       changed = true;
     }
     const bin = actor.getFlag?.(SYSTEM_ID, "tacticalBenefit") ?? actor.flags?.[SYSTEM_ID]?.tacticalBenefit;
-    if (bin?.available) {
-      const cleared = { ...bin, available: false, consumedAt: new Date().toISOString() };
+    if (bin?.available || (Number(bin?.count) || 0) > 0) {
+      const cleared = { ...bin, available: false, count: 0, consumedAt: new Date().toISOString() };
       if (typeof actor.setFlag === "function") {
         await actor.setFlag(SYSTEM_ID, "tacticalBenefit", cleared);
       } else {
