@@ -2,6 +2,15 @@
 
 Todas as alterações notáveis no sistema **Echoes** para Foundry VTT serão documentadas neste arquivo.
 
+## [3.1.2] — Economia de Ações por Nível, Ataque Adicional, Guarda Persistente e Vantagem Tática
+
+### Adicionado e Alterado (M0–M9)
+
+- **Economia de Ações por Nível (`M1–M2`):** renovação idempotente no início do turno próprio com **1 / 2 / 3 Ações Principais** para Agentes níveis **1–4 / 5–9 / 10+**, preservando NPCs sem progressão automática e tokens sintéticos isolados. Consumo de Principal no ponto de confirmação de ataques regulares, com preservação de ataques fora de combate, exceções autorizadas pelo Mestre no diálogo/Painel Tático e contratos próprios de AoO, Reação e Duelo.
+- **Ataque Adicional (`M3`):** limitado a **1 execução por turno próprio**, partilhado entre todas as fontes, exigindo ataque convencional prévio confirmado no turno, penalidade `-2` apenas no adicional e teto global de **4 execuções equivalentes** por turno (sem restringir Movimento ou Reação).
+- **Guarda Persistente e Recompor (`M4`):** erros não restauram mais Guarda Aberta automaticamente; **Recompor** restaura Guarda Alta sem teste/PD/LUC ao custo de 1 Ação Principal para personagem funcional, bloqueando alternância gratuita por cura ou ficha de jogador.
+- **Resolução e Vantagem Tática (`M5–M8`):** comparador exclusivo de janela de escolha (`Manter resultado` / `VT` / `Forçar o Limite`), estoque binário de VT por cena narrativa (`flags.echoes.tacticalBenefit` + `echoes.tacticalScene`), indicadores na ficha/Painel Tático e auditoria somente-leitura (`auditV312Transition`) para transição segura da base 3.1.1.
+
 ## [Em desenvolvimento]
 
 ### Adicionado

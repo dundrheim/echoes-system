@@ -4,7 +4,7 @@
  */
 
 export const SYSTEM_ID = "echoes";
-export const SYSTEM_VERSION = "3.1.1";
+export const SYSTEM_VERSION = "3.1.2";
 export const SCHEMA_VERSION = 6;
 export const RULES_SCHEMA_VERSION = 300;
 
@@ -47,6 +47,7 @@ export const DAMAGE_TYPES = Object.freeze(["physical", "mental"]);
 export const INJURY_ZONES = Object.freeze([
   "head", "torso", "leftArm", "rightArm", "leftLeg", "rightLeg", "mind", "systemic", "unlocated"
 ]);
+
 export const FORCE_LIMIT_COST = 2;
 
 export const DAMAGE_TAG_CODES = Object.freeze([
