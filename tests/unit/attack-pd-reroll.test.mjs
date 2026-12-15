@@ -165,9 +165,8 @@ describe("Hotfix — Botão 'Rerrolar (1 PD)' em Card de Ataque Errado", () => {
     expect(resOpen.hitInfo.hit).toBe(false);
     expect(resOpen.card.isNaturalFumble).toBe(true);
     expect(resOpen.card.hasDamage).toBe(false);
-    expect(resOpen.targetGuardOpenOnMiss).toBe(true);
-    expect(resOpen.resolvedSummary.showApplyButton).toBe(true);
-    expect(resOpen.resolvedSummary.applyButtonLabel).toBe("Restaurar Guarda Alta");
+    expect(resOpen.targetGuardOpenOnMiss).toBe(false);
+    expect(resOpen.resolvedSummary.showApplyButton).toBe(false);
 
     // 2ª rerrolagem por PD é bloqueada
     const secondTry = evaluateAttackPdRerollEligibility({

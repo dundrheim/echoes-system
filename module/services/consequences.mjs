@@ -517,10 +517,6 @@ export function applyV1DamagePlan({
 
   if (!hit) {
     effectiveTier = "miss";
-    if (!ignoreGuard && !guardBefore) {
-      guardAfter = true;
-      guardRestored = true;
-    }
   } else if (isV2Mode) {
     const safeLr = hasLr ? Math.max(0, Math.trunc(Number(lr))) : RULES.resistanceThresholdBase;
     const baseImpact = resolvedImpact ?? resolveDamageImpact({
@@ -1277,50 +1273,10 @@ export const GUARD_RESTORE_QUERY_KEY = "echoes.applyAttackGuardRestore";
  */
 export function registerGuardRestoreQuery() {
   if (!CONFIG?.queries) return;
-  CONFIG.queries[GUARD_RESTORE_QUERY_KEY] = async (payload = {}, queryOptions = {}) => {
-    if (!game.user?.isGM) return { ok: false, reason: "gmOnly" };
-    const { messageId } = payload ?? {};
-    const attackMessage = messageId ? game.messages?.get(messageId) : null;
-    if (!attackMessage) return { ok: false, reason: "missingMessage" };
-
-    const msgFlags = attackMessage.flags?.echoes ?? {};
-    if ((msgFlags.attackCard?.hitInfo?.hit ?? msgFlags.hit) === true) {
-      return { ok: false, reason: "notMiss" };
-    }
-    let targetActor = null;
-    if (msgFlags.targetTokenUuid) {
-      const tokenDoc = await fromUuid(msgFlags.targetTokenUuid).catch(() => null);
-      targetActor = tokenDoc?.actor ?? null;
-    }
-    if (!targetActor && msgFlags.targetActorId) {
-      targetActor = game.actors?.get(msgFlags.targetActorId) ?? null;
-    }
-    if (!targetActor) return { ok: false, reason: "missingTarget" };
-
-    const auth = await authorizeQuerySender({
-      payload,
-      queryOptions,
-      canExecute: (user) => Boolean(
-        user.isGM
-        || targetActor.testUserPermission?.(user, "OWNER")
-      )
-    });
-    if (!auth.ok) return { ok: false, reason: auth.reason };
-
-    const flags = attackMessage.flags?.echoes ?? {};
-    const res = await applyAttackConsequenceDirect({
-      targetActor,
-      attackMessage,
-      predictedTier: "miss",
-      predictedSeverity: "miss",
-      hit: false,
-      damageTotal: 0,
-      damageType: flags.damageType || "physical",
-      source: flags.weaponName || "",
-      attackId: attackMessage.id
-    });
-    return { ok: Boolean(res?.plan?.applied) };
-  };
+  CONFIG.queries[GUARD_RESTORE_QUERY_KEY] = async () => ({
+    ok: false,
+    reason: "guardRestoreOnMissDisabled"
+  });
 }
 
 /**

@@ -159,10 +159,10 @@ describe("Echoes v2.0 — Escalonamento de Dano em Degraus de 3, Guarda Alta e G
     expect(r24.disparaCicatriz).toBe(true);
     expect(classifyDamageTier(24, { lr: LR })).toBe("debilitating");
 
-    // Erro (ataque < Defesa) com Guarda Aberta -> 0 PV, restaura Guarda Alta
+    // Erro (ataque < Defesa) com Guarda Aberta -> 0 PV, CAND-GUARDA-01 conserva Guarda Aberta
     const missOpen = resolveDamageImpact({ dano: 0, lr: LR, guardaAlta: false, hit: false });
     expect(missOpen.pvPerdidos).toBe(0);
-    expect(missOpen.proximaGuarda).toBe(true);
+    expect(missOpen.proximaGuarda).toBe(false);
     expect(missOpen.causaDowned).toBe(false);
   });
 

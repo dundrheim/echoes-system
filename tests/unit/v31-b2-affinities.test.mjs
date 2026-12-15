@@ -179,7 +179,7 @@ describe("B2 — Afinidades e Guarda", () => {
     expect(resolveDamageImpact({ ...input, extreme: true, unbreakableGuard: true })).toMatchObject({ pvLost: 1, guardOpens: false });
     expect(resolveDamageImpact({ ...input, guardHigh: false, extreme: true })).toMatchObject({ pvLost: 1, guardRestores: true });
     expect(resolveDamageImpact({ ...input, damage: 15, extreme: true })).toMatchObject({ pvLost: 2 });
-    expect(resolveDamageImpact({ ...input, guardHigh: false, extreme: true, hit: false })).toMatchObject({ pvLost: 0, guardRestores: true });
+    expect(resolveDamageImpact({ ...input, guardHigh: false, extreme: true, hit: false })).toMatchObject({ pvLost: 0, guardRestores: false });
     expect(resolveDamageImpact({ ...input, damage: 30, guardHigh: false, immune: true, extreme: true }))
       .toMatchObject({ pvLost: 0, tier: "immune", guardRestores: false, triggersSequela: false });
   });

@@ -40,6 +40,7 @@ import {
   getActiveEchoesCombat,
   getCombatantResourceState,
   normalizeCombatResources,
+  performRecoverGuardAction,
   resolveActorMainActionsTotal,
   updateCombatantResources
 } from "../services/tactics.mjs";
@@ -954,8 +955,7 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     if (!this.isEditable) return;
     const max = Math.max(0, Math.trunc(Number(this.document.system.derived?.hp?.max ?? this.document.system.hp?.base ?? RULES.npcHpBaseDefault)));
     await this.document.update({
-      "system.hp.value": max,
-      "system.guard.high": true
+      "system.hp.value": max
     });
   }
 
@@ -1069,7 +1069,15 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   static async #onToggleGuard() {
     if (!this.isEditable) return;
     const current = this.document.system.guard?.high !== false;
-    await this.document.update({ "system.guard.high": !current });
+    if (game.user?.isGM) {
+      await this.document.update({ "system.guard.high": !current });
+      return;
+    }
+    if (!current) {
+      await performRecoverGuardAction(this.document);
+      return;
+    }
+    ui.notifications.warn(game.i18n.localize("ECHOES.PhaseF.errors.gmOnlyGuardToggle"));
   }
 
   static async #onAddSequela(event, target) {

@@ -654,10 +654,6 @@ export function resolveDamageImpact({
 
   if (!hit) {
     tier = "miss";
-    if (!ignoreGuard && !guardBefore) {
-      proximaGuarda = true;
-      guardRestores = true;
-    }
   } else if (immune) {
     tier = "immune";
   } else if (tierOverride === "belowLr" || (!tierOverride && dmg < safeLr)) {
@@ -753,10 +749,11 @@ export function evaluateMissGuardRestoration({
   targetGuardHigh = true,
   ignoreGuard = false
 } = {}) {
-  const podeRestaurarGuarda = Boolean(!hit && !targetGuardHigh && !ignoreGuard);
+  void hit;
+  void ignoreGuard;
   return {
-    podeRestaurarGuarda,
-    proximaGuarda: podeRestaurarGuarda ? true : Boolean(targetGuardHigh)
+    podeRestaurarGuarda: false,
+    proximaGuarda: Boolean(targetGuardHigh)
   };
 }
 

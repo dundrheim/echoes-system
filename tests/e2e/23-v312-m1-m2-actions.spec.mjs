@@ -169,6 +169,24 @@ test.describe("Echoes 3.1.2 M1/M2 (Foundry v14) — Renovação por Nível, Cons
       await panel.locator(`[data-testid="tactical-gm-auth-${l10Cid}"]`).click();
       await expect(panel.locator(`[data-testid="tactical-gm-auth-${l10Cid}"]`)).toHaveClass(/echoes-btn-primary/);
 
+      // 5. M4: Recompor Guarda Aberta em combate consome 1 Ação Principal e restaura Guarda Alta
+      const recomporRes = await page.evaluate(async ({ actorId, combatId, combatantId }) => {
+        const actor = game.actors.get(actorId);
+        const combat = game.combats.get(combatId);
+        const combatant = combat.combatants.get(combatantId);
+        await actor.update({ "system.guard.high": false });
+        const cur = combatant.getFlag("echoes", "resources");
+        await combatant.setFlag("echoes", "resources", { ...cur, mainUsed: 0, mainActionUsed: false });
+        const { performRecoverGuardAction } = await import("/systems/echoes/module/services/tactics.mjs");
+        const res = await performRecoverGuardAction(actor, { combat, combatant });
+        return {
+          recovered: Boolean(res?.recovered),
+          guardHigh: actor.system.guard.high,
+          mainUsed: combatant.getFlag("echoes", "resources").mainUsed
+        };
+      }, { actorId: actorsByLevel[10], combatId: createdCombatId, combatantId: l10Cid });
+      expect(recomporRes).toEqual({ recovered: true, guardHigh: true, mainUsed: 1 });
+
       errors.assertNoErrors("v312-m1-m2-actions");
     } finally {
       if (createdCombatId) {

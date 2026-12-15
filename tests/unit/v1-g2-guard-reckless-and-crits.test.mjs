@@ -53,7 +53,7 @@ describe("Echoes v1.0/v3.0 — Gate G2: Guarda Alta Universal, Ataque Inconseque
     expect(hit3.pvLost).toBe(0);
     expect(hit3.guardAfter).toBe(false);
 
-    // 4. Guarda Aberta + ERRO -> restaura Guarda Alta com 0 PV!
+    // 4. Guarda Aberta + ERRO -> CAND-GUARDA-01: erro conserva a Guarda Aberta com 0 PV!
     const miss4 = applyV1DamagePlan({
       hp: { base: 3, value: hit3.hpAfter, max: 3 },
       guard: hit3.nextGuard,
@@ -63,8 +63,8 @@ describe("Echoes v1.0/v3.0 — Gate G2: Guarda Alta Universal, Ataque Inconseque
     });
     expect(miss4.pvLost).toBe(0);
     expect(miss4.hpAfter).toBe(2);
-    expect(miss4.guardRestored).toBe(true);
-    expect(miss4.guardAfter).toBe(true);
+    expect(miss4.guardRestored).toBe(false);
+    expect(miss4.guardAfter).toBe(false);
 
     // 5. Guarda Aberta + acerto Severa -> aplica Severa (-2 PV + Sequela, mais grave prevalece) e restaura Guarda!
     const severeOnOpen = applyV1DamagePlan({

@@ -246,8 +246,8 @@ describe("Echoes v2.0.1 — 7.1.2 Intensidade com Bônus, 6 Dimensões e Calcula
 describe("Echoes v2.0.1 — 7.1.3 Guarda em Ataque Errado e 7.1.4 Death Save no Card", () => {
   it("evaluateMissGuardRestoration sinaliza restauração apenas em erro contra Guarda Aberta", () => {
     expect(evaluateMissGuardRestoration({ hit: false, targetGuardHigh: false })).toEqual({
-      podeRestaurarGuarda: true,
-      proximaGuarda: true
+      podeRestaurarGuarda: false,
+      proximaGuarda: false
     });
     expect(evaluateMissGuardRestoration({ hit: false, targetGuardHigh: true })).toEqual({
       podeRestaurarGuarda: false,

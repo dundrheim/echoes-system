@@ -239,7 +239,7 @@ describe("Fase A — Estabilização Crítica Pós-Auditoria (Regressões A1–A
       // Sem identidade confiável (mesmo enviando userId: "gm1" no payload) -> bloqueado em TODOS!
       expect(await globalThis.CONFIG.queries[GUARD_RESTORE_QUERY_KEY]({ messageId: "msg1", userId: "gm1" }, {})).toEqual({
         ok: false,
-        reason: "missingTrustedSender"
+        reason: "guardRestoreOnMissDisabled"
       });
       expect(await globalThis.CONFIG.queries[DEATH_SAVE_CARD_QUERY_KEY]({ messageId: "msg1", action: "register", userId: "gm1" }, {})).toEqual({
         ok: false,
@@ -253,13 +253,13 @@ describe("Fase A — Estabilização Crítica Pós-Auditoria (Regressões A1–A
       // Divergência (intruso tenta se passar por ownerA) -> senderMismatch!
       expect(await globalThis.CONFIG.queries[GUARD_RESTORE_QUERY_KEY]({ messageId: "msg1", userId: "pA" }, { user: intruder })).toEqual({
         ok: false,
-        reason: "senderMismatch"
+        reason: "guardRestoreOnMissDisabled"
       });
 
-      // Usuário intruso autenticado (sem spoof) -> noPermission!
+      // Usuário intruso autenticado (sem spoof) -> guardRestoreOnMissDisabled!
       expect(await globalThis.CONFIG.queries[GUARD_RESTORE_QUERY_KEY]({ messageId: "msg1", userId: "pX" }, { user: intruder })).toEqual({
         ok: false,
-        reason: "noPermission"
+        reason: "guardRestoreOnMissDisabled"
       });
       expect(await globalThis.CONFIG.queries[ATTACK_PD_REROLL_QUERY_KEY]({ messageId: "msg1", userId: "pX" }, { user: intruder })).toEqual({
         ok: false,
@@ -271,8 +271,8 @@ describe("Fase A — Estabilização Crítica Pós-Auditoria (Regressões A1–A
         { messageId: "msg1", targetTokenUuid: "Scene.s1.Token.t1", userId: "pA" },
         { user: ownerA }
       );
-      expect(okGuard).toEqual({ ok: true });
-      expect(syntheticActor.update).toHaveBeenCalled();
+      expect(okGuard).toEqual({ ok: false, reason: "guardRestoreOnMissDisabled" });
+      expect(syntheticActor.update).not.toHaveBeenCalled();
     });
   });
 

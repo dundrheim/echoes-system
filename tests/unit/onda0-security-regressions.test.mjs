@@ -152,7 +152,7 @@ describe("Onda 0 — Regressões de Segurança e Autoridade (ECH-01 a ECH-04)", 
       );
 
       expect(res.ok).toBe(false);
-      expect(res.reason).toBe("missingTarget");
+      expect(res.reason).toBe("guardRestoreOnMissDisabled");
       expect(victim.update).not.toHaveBeenCalled();
     });
 
@@ -194,7 +194,7 @@ describe("Onda 0 — Regressões de Segurança e Autoridade (ECH-01 a ECH-04)", 
       const res = await handler({ messageId: "msg2" }, { user: attackerUser });
 
       expect(res.ok).toBe(false);
-      expect(res.reason).toBe("noPermission");
+      expect(res.reason).toBe("guardRestoreOnMissDisabled");
       expect(target.update).not.toHaveBeenCalled();
     });
   });

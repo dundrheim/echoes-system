@@ -839,3 +839,75 @@ export function resolveCombatTacticalContextForAttack(attackerActor, targetActor
     declaredRange
   };
 }
+
+const recoverGuardLocks = new Set();
+
+/**
+ * Avalia se um ator pode executar Recompor Guarda (CAND-GUARDA-01 / G07–G08).
+ */
+export function evaluateRecoverGuardEligibility({
+  actor,
+  combat = null,
+  combatant = null,
+  gmActionOverride = false,
+  user = globalThis.game?.user
+} = {}) {
+  if (!actor) {
+    return { allowed: false, reason: "invalidActor", access: null };
+  }
+  if (actor.system?.guard?.high !== false) {
+    return { allowed: false, reason: "guardAlreadyHigh", access: null };
+  }
+  if (
+    Boolean(actor.system?.downed?.active)
+    || Boolean(actor.system?.deathSaves?.dead)
+    || Boolean(actor.system?.mentalHealth?.collapsed)
+  ) {
+    return { allowed: false, reason: "actorIncapacitated", access: null };
+  }
+  const access = evaluateCombatMainActionAccess(actor, { combat, combatant, gmActionOverride, user });
+  if (!access.allowed) {
+    return { allowed: false, reason: access.reason, access };
+  }
+  return { allowed: true, reason: null, access };
+}
+
+/**
+ * Executa a ação Recompor Guarda (restaura Guarda Alta sem teste/PD/LUC; consome 1 Principal em combate).
+ */
+export async function performRecoverGuardAction(
+  actor,
+  { combat = null, combatant = null, gmActionOverride = false } = {}
+) {
+  if (!actor || warnIfMentallyCollapsed(actor)) return null;
+  const lockKey = actor.uuid || actor.id;
+  if (recoverGuardLocks.has(lockKey)) return null;
+  recoverGuardLocks.add(lockKey);
+
+  try {
+    const evalRes = evaluateRecoverGuardEligibility({ actor, combat, combatant, gmActionOverride });
+    if (!evalRes.allowed) {
+      globalThis.ui?.notifications?.warn?.(globalThis.game.i18n.localize(`ECHOES.PhaseF.errors.${evalRes.reason}`));
+      return null;
+    }
+
+    if (evalRes.access?.inCombat && evalRes.access.consumesAction && evalRes.access.combatant && evalRes.access.nextResources) {
+      await updateCombatantResources(evalRes.access.combatant, evalRes.access.nextResources);
+    }
+
+    await actor.update({ "system.guard.high": true });
+
+    await postTacticalCard(actor, {
+      title: globalThis.game.i18n.localize("ECHOES.PhaseF.recoverGuardTitle"),
+      badge: globalThis.game.i18n.localize("ECHOES.PhaseF.recoverGuardBadge"),
+      summary: globalThis.game.i18n.format("ECHOES.PhaseF.recoverGuardSummary", {
+        name: actor.name
+      }),
+      details: []
+    });
+
+    return { recovered: true, guardHigh: true };
+  } finally {
+    recoverGuardLocks.delete(lockKey);
+  }
+}
