@@ -27,6 +27,7 @@ import {
 } from "./services/ranges.mjs";
 import {
   auditWorldV31Migration,
+  auditV312Transition,
   buildV11ShotgunMigrationUpdate,
   buildV2ActorMigrationUpdate,
   buildV3ActorMigrationUpdate,
@@ -391,9 +392,11 @@ Hooks.once("init", async () => {
     migrateWorldToV3,
     migrateWorldToV31,
     auditWorldV31Migration,
+    auditV312Transition,
     buildV31ManifestationAuditUpdate,
     buildV31NpcBestiaryMigrationUpdate,
-    buildV11ShotgunMigrationUpdate,
+    auditV312Transition,
+  buildV11ShotgunMigrationUpdate,
     buildV2ActorMigrationUpdate,
     buildV3ActorMigrationUpdate,
     buildV2WeaponMigrationUpdate,

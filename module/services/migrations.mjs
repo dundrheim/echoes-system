@@ -1391,3 +1391,80 @@ export async function openLegacyHpMigrationWizard(actor) {
   );
   return update;
 }
+
+/**
+ * Auditoria somente-leitura para transição segura 3.1.1 → 3.1.2 (M8 / I06, I08).
+ * Não muta documentos nem converte VT numérica ou fecha Guarda Aberta automaticamente.
+ */
+export function auditV312Transition({ actors = [], combats = [] } = {}) {
+  const actorList = Array.from(actors ?? []);
+  const combatList = Array.from(combats ?? []);
+
+  const legacyNumericVtActors = [];
+  const openGuardActors = [];
+  const multiExtraAttackActors = [];
+  const syntheticTokensPreserved = [];
+
+  for (const actor of actorList) {
+    if (!actor) continue;
+    const idMeta = { id: actor.id ?? null, uuid: actor.uuid ?? null, name: actor.name ?? "" };
+    if (actor.isToken || actor.token?.actorLink === false) {
+      syntheticTokensPreserved.push(idMeta);
+    }
+
+    if (actor.type === "character" && (Number(actor.system?.tacticalAdvantage) || 0) > 0) {
+      legacyNumericVtActors.push({ ...idMeta, tacticalAdvantage: Number(actor.system.tacticalAdvantage) });
+    }
+
+    if (actor.system?.guard?.high === false) {
+      openGuardActors.push(idMeta);
+    }
+
+    const items = Array.from(actor.items ?? []);
+    const activeGifts = new Set(
+      items.filter((i) => i?.type === "gift" && i.system?.active).map((i) => i.id ?? i._id)
+    );
+    let eaSources = 0;
+    for (const item of items) {
+      if (item?.type !== "manifestation" || !item.system?.active) continue;
+      if (item.system.giftId && !activeGifts.has(item.system.giftId)) continue;
+      const instances = Array.isArray(item.system.effectInstances) ? item.system.effectInstances : [];
+      if (instances.some((inst) => inst && inst.enabled !== false && inst.type === "extraAttack")) {
+        eaSources += 1;
+      }
+    }
+    if (eaSources > 1) {
+      multiExtraAttackActors.push({ ...idMeta, sourcesCount: eaSources });
+    }
+  }
+
+  const activeCombats = [];
+  for (const combat of combatList) {
+    if (!combat?.started) continue;
+    const combatants = Array.from(combat.combatants ?? []);
+    const incompleteCount = combatants.filter((c) => !c.getFlag?.("echoes", "resources")?.turnKey).length;
+    activeCombats.push({
+      id: combat.id ?? null,
+      round: Number(combat.round) || 0,
+      combatantsCount: combatants.length,
+      incompleteCount
+    });
+  }
+
+  return {
+    version: "3.1.2",
+    readOnly: true,
+    legacyNumericVtActors,
+    openGuardActors,
+    multiExtraAttackActors,
+    syntheticTokensPreserved,
+    activeCombats,
+    counts: {
+      legacyNumericVt: legacyNumericVtActors.length,
+      openGuard: openGuardActors.length,
+      multiExtraAttack: multiExtraAttackActors.length,
+      syntheticTokens: syntheticTokensPreserved.length,
+      activeCombats: activeCombats.length
+    }
+  };
+}
