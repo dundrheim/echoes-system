@@ -136,8 +136,17 @@ import {
   performOpportunityAttack
 } from "./services/tactics.mjs";
 import {
+  advanceTacticalScene,
   clearSceneTacticalAdvantages,
+  consumeBinaryTacticalAdvantage,
+  evaluateVtGenerationMode,
   executeTacticalAnalysisAuthoritative,
+  getTacticalSceneState,
+  grantBinaryTacticalAdvantage,
+  hasBinaryTacticalAdvantage,
+  performTacticalAnalysis,
+  registerTacticalAnalysisQuery,
+  setActorTacticalAdvantageGM
 } from "./services/tactical-analysis.mjs";
 import {
   RESOLUTION_PHASES,
@@ -149,10 +158,6 @@ import {
   selectForceLimitOutcome,
   withResolutionLock
 } from "./services/roll-resolution.mjs";
-  performTacticalAnalysis,
-  registerTacticalAnalysisQuery,
-  setActorTacticalAdvantageGM
-} from "./services/tactical-analysis.mjs";
 import { openTacticalPanel, refreshTacticalPanelIfOpen } from "./ui/tactical-panel.mjs";
 import { openTacticalAnalysisDialog } from "./ui/dialogs.mjs";
 import {
@@ -322,6 +327,14 @@ Hooks.once("init", async () => {
     default: "0.0.0"
   });
 
+  game.settings.register(SYSTEM_ID, "tacticalScene", {
+    name: "Ocorrência de Cena Narrativa (VT)",
+    scope: "world",
+    config: false,
+    type: Object,
+    default: { sceneId: "scene-1", revision: 1, phase: "open" }
+  });
+
   // Registro de configurações e queries ponto-a-ponto v14 do Sistema de Duelos (Fase G / H3) e ações de chat (v2.0.1)
   registerDuelSettingsAndQueries();
   registerDuelBroadcastOpenHandler(() => openDuelArena());
@@ -459,6 +472,12 @@ Hooks.once("init", async () => {
     executeTacticalAnalysisAuthoritative,
     setActorTacticalAdvantageGM,
     clearSceneTacticalAdvantages,
+    getTacticalSceneState,
+    advanceTacticalScene,
+    hasBinaryTacticalAdvantage,
+    grantBinaryTacticalAdvantage,
+    consumeBinaryTacticalAdvantage,
+    evaluateVtGenerationMode,
     RESOLUTION_PHASES,
     classifyOutcomeRank,
     selectBestVtOutcome,

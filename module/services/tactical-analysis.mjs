@@ -1,5 +1,12 @@
 import { RULES, SKILL_IDS, SYSTEM_ID } from "../constants.mjs";
 import {
+  evaluateCombatMainActionAccess,
+  findCombatantForActor,
+  getActiveEchoesCombat,
+  getCombatantResourceState,
+  updateCombatantResources
+} from "./tactics.mjs";
+import {
   buildCombatTurnKey,
   consumeTacticalAdvantageAtomic,
   evaluateTacticalAnalysisOutcome,
@@ -381,23 +388,178 @@ export async function setActorTacticalAdvantageGM(actor, value) {
   return actor.update({ "system.tacticalAdvantage": parsed });
 }
 
-/**
- * Encerramento manual de cena narrativa pelo GM: zera Vantagem Tática de todos os PCs ativos
- * (nunca confundido com mudança de mapa).
- */
-export async function clearSceneTacticalAdvantages(actors = null) {
-  if (!game.user?.isGM) return { clearedCount: 0 };
-  const list = Array.isArray(actors)
-    ? actors
-    : Array.from(game.actors ?? []);
+export function getTacticalSceneState() {
+  try {
+    const val = globalThis.game?.settings?.get?.(SYSTEM_ID, "tacticalScene");
+    if (val && typeof val === "object" && val.sceneId) {
+      return {
+        sceneId: String(val.sceneId),
+        revision: Math.max(1, Math.trunc(Number(val.revision) || 1)),
+        phase: val.phase === "closing" ? "closing" : "open"
+      };
+    }
+  } catch {
+    // fallback quando setting não está registrado em testes unitários isolados
+  }
+  return { sceneId: "scene-1", revision: 1, phase: "open" };
+}
+
+export function hasBinaryTacticalAdvantage(actor, sceneId = null) {
+  if (!actor) return false;
+  const flag = actor.getFlag?.(SYSTEM_ID, "tacticalBenefit") ?? actor.flags?.[SYSTEM_ID]?.tacticalBenefit;
+  if (!flag || flag.available !== true) return false;
+  const targetSceneId = sceneId ?? getTacticalSceneState().sceneId;
+  if (flag.sceneId && targetSceneId && flag.sceneId !== targetSceneId) return false;
+  return true;
+}
+
+export async function grantBinaryTacticalAdvantage(actor, { sceneId = null, opId = null } = {}) {
+  if (!actor) return { granted: false, reason: "invalidBeneficiary" };
+  const activeSceneId = sceneId ?? getTacticalSceneState().sceneId;
+  const current = actor.getFlag?.(SYSTEM_ID, "tacticalBenefit") ?? actor.flags?.[SYSTEM_ID]?.tacticalBenefit ?? null;
+  if (current?.available === true && current.sceneId === activeSceneId) {
+    return { granted: false, alreadyHasVt: true, state: current };
+  }
+  const next = {
+    version: 1,
+    sceneId: activeSceneId,
+    available: true,
+    grantedAt: new Date().toISOString(),
+    consumedAt: null,
+    lastOpId: opId ?? null
+  };
+  if (typeof actor.setFlag === "function") {
+    await actor.setFlag(SYSTEM_ID, "tacticalBenefit", next);
+  } else {
+    await actor.update?.({ [`flags.${SYSTEM_ID}.tacticalBenefit`]: next });
+  }
+  return { granted: true, alreadyHasVt: false, state: next };
+}
+
+export async function consumeBinaryTacticalAdvantage(actor, { sceneId = null, opId = null } = {}) {
+  if (!hasBinaryTacticalAdvantage(actor, sceneId)) {
+    return { consumed: false, reason: "noVt" };
+  }
+  const current = actor.getFlag?.(SYSTEM_ID, "tacticalBenefit") ?? actor.flags?.[SYSTEM_ID]?.tacticalBenefit ?? {};
+  const next = {
+    version: 1,
+    sceneId: sceneId ?? current.sceneId ?? getTacticalSceneState().sceneId,
+    available: false,
+    grantedAt: current.grantedAt ?? null,
+    consumedAt: new Date().toISOString(),
+    lastOpId: opId ?? current.lastOpId ?? null
+  };
+  if (typeof actor.setFlag === "function") {
+    await actor.setFlag(SYSTEM_ID, "tacticalBenefit", next);
+  } else {
+    await actor.update?.({ [`flags.${SYSTEM_ID}.tacticalBenefit`]: next });
+  }
+  return { consumed: true, state: next };
+}
+
+export function evaluateVtGenerationMode({
+  mode = "free",
+  actor,
+  combat = null,
+  combatant = null,
+  user = globalThis.game?.user
+} = {}) {
+  if (!actor) return { allowed: false, reason: "invalidAnalyst" };
+  if (mode !== "free" && mode !== "action") {
+    return { allowed: false, reason: "invalidMode" };
+  }
+
+  const activeCombat = combat ?? getActiveEchoesCombat();
+  const liveCombatant = combatant ?? (activeCombat?.started ? findCombatantForActor(activeCombat, actor) : null);
+
+  if (activeCombat?.started && liveCombatant) {
+    const res = getCombatantResourceState(liveCombatant);
+    if (res.vtAttempted) {
+      return { allowed: false, reason: "vtAlreadyAttemptedThisTurn", combatant: liveCombatant, resources: res };
+    }
+    if (mode === "action") {
+      const access = evaluateCombatMainActionAccess(actor, { combat: activeCombat, combatant: liveCombatant, user });
+      if (!access.allowed) {
+        return { allowed: false, reason: access.reason, combatant: liveCombatant, resources: res };
+      }
+      return {
+        allowed: true,
+        mode,
+        pdCost: 0,
+        combatant: liveCombatant,
+        nextResources: { ...access.nextResources, vtAttempted: true }
+      };
+    }
+    const isOwnTurn = !activeCombat.combatant || activeCombat.combatant.id === liveCombatant.id;
+    if (!isOwnTurn && !user?.isGM) {
+      return { allowed: false, reason: "notYourTurn", combatant: liveCombatant, resources: res };
+    }
+    const pd = Math.max(0, Math.trunc(Number(actor.system?.determination?.value ?? 0) || 0));
+    if (pd < RULES.tacticalAnalysisPdCost) {
+      return { allowed: false, reason: "insufficientDetermination", combatant: liveCombatant, resources: res };
+    }
+    return {
+      allowed: true,
+      mode,
+      pdCost: RULES.tacticalAnalysisPdCost,
+      combatant: liveCombatant,
+      nextResources: { ...res, vtAttempted: true }
+    };
+  }
+
+  if (mode === "free") {
+    const pd = Math.max(0, Math.trunc(Number(actor.system?.determination?.value ?? 0) || 0));
+    if (pd < RULES.tacticalAnalysisPdCost) {
+      return { allowed: false, reason: "insufficientDetermination" };
+    }
+    return { allowed: true, mode, pdCost: RULES.tacticalAnalysisPdCost, combatant: null, nextResources: null };
+  }
+  return { allowed: true, mode, pdCost: 0, combatant: null, nextResources: null };
+}
+
+export async function advanceTacticalScene(actors = null) {
+  if (!globalThis.game?.user?.isGM) return { clearedCount: 0, sceneState: getTacticalSceneState() };
+  const cur = getTacticalSceneState();
+  const nextScene = {
+    sceneId: `scene-${cur.revision + 1}`,
+    revision: cur.revision + 1,
+    phase: "open"
+  };
+  const list = Array.isArray(actors) ? actors : Array.from(globalThis.game.actors ?? []);
   let clearedCount = 0;
   for (const actor of list) {
-    if (!actor || actor.type !== "character") continue;
-    const current = Math.max(0, Math.trunc(Number(actor.system?.tacticalAdvantage ?? 0) || 0));
-    if (current > 0) {
+    if (!actor || (actor.type !== "character" && actor.type !== "npc")) continue;
+    let changed = false;
+    const legacy = Math.max(0, Math.trunc(Number(actor.system?.tacticalAdvantage ?? 0) || 0));
+    if (legacy > 0 && actor.type === "character") {
       await actor.update({ "system.tacticalAdvantage": 0 });
-      clearedCount += 1;
+      changed = true;
     }
+    const bin = actor.getFlag?.(SYSTEM_ID, "tacticalBenefit") ?? actor.flags?.[SYSTEM_ID]?.tacticalBenefit;
+    if (bin?.available) {
+      const cleared = { ...bin, available: false, consumedAt: new Date().toISOString() };
+      if (typeof actor.setFlag === "function") {
+        await actor.setFlag(SYSTEM_ID, "tacticalBenefit", cleared);
+      } else {
+        await actor.update?.({ [`flags.${SYSTEM_ID}.tacticalBenefit`]: cleared });
+      }
+      changed = true;
+    }
+    if (changed) clearedCount += 1;
   }
-  return { clearedCount };
+  try {
+    await globalThis.game?.settings?.set?.(SYSTEM_ID, "tacticalScene", nextScene);
+  } catch {
+    // ignora se setting não registrado em testes unitários
+  }
+  return { clearedCount, sceneState: nextScene };
+}
+
+/**
+ * Encerramento manual de cena narrativa pelo GM: zera Vantagem Tática (legada e binária)
+ * e avança a ocorrência da cena narrativa (nunca confundido com mudança de mapa).
+ */
+export async function clearSceneTacticalAdvantages(actors = null) {
+  const res = await advanceTacticalScene(actors);
+  return { clearedCount: res.clearedCount };
 }
