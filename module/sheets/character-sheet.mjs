@@ -890,12 +890,15 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       label: sup.giftName ? `${sup.label} (${sup.giftName})` : sup.label,
       signed: sup.value > 0 ? `+${sup.value}` : `${sup.value}`
     }));
-    // D2 (v2.0.2): Ataque Adicional sem limite de usos na ficha
     const eaCap = resolveActorExtraAttackCapability(allItems);
+    const eaIsOwnTurn = !inCombat || !activeCombat?.combatant || activeCombat.combatant.id === activeCombatant?.id;
+    const eaState = combatResources ?? system.combatResources ?? {};
     const eaEval = evaluateExtraAttackAvailability({
       capability: eaCap,
-      state: system.combatResources ?? {},
-      context: "mainAttack"
+      state: eaState,
+      context: "mainAttack",
+      inCombat,
+      isOwnTurn: eaIsOwnTurn
     });
     context.extraAttackSummary = {
       hasCapability: eaCap.hasCapability,
@@ -906,7 +909,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       sceneCap: null,
       usesSpent: 0,
       usesRemaining: null,
-      usedThisTurn: false,
+      usedThisTurn: Boolean(eaState.extraAttackUsedThisTurn),
       reasonLabel: eaEval.reason ? game.i18n.localize(`ECHOES.V1.extraAttackReasons.${eaEval.reason}`) : ""
     };
 

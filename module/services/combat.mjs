@@ -51,6 +51,9 @@ import {
 } from "./ammunition.mjs";
 import {
   evaluateCombatMainActionAccess,
+  findCombatantForActor,
+  getActiveEchoesCombat,
+  getCombatantResourceState,
   updateCombatantResources
 } from "./tactics.mjs";
 
@@ -1256,17 +1259,28 @@ export async function rollWeaponAttack(
       return null;
     }
   }
-  // Etapa 1 — Validação autoritativa de Ataque Adicional (concorrência, 1/turno, usos/cena, sem AoO/Reação/Duelo)
+  // Etapa 1 / M3 — Validação autoritativa de Ataque Adicional (concorrência, 1/turno, habilitador, teto 4, sem AoO/Reação/Duelo/Área)
   let extraAttackPenalty = 0;
   let extraAttackApplied = false;
+  let eaCombatant = null;
+  let eaInCombat = false;
+  let eaState = actor.system?.combatResources ?? {};
   const allowMonsterOverride = Boolean(gmExtraAttackOverride && game.user?.isGM && actor.type === "npc");
   if (extraAttack) {
+    const activeCombat = getActiveEchoesCombat();
+    eaCombatant = activeCombat?.started ? findCombatantForActor(activeCombat, actor) : null;
+    eaInCombat = Boolean(activeCombat?.started && eaCombatant);
+    eaState = eaCombatant ? getCombatantResourceState(eaCombatant) : (actor.system?.combatResources ?? {});
+    const eaIsOwnTurn = !eaInCombat || !activeCombat.combatant || activeCombat.combatant.id === eaCombatant.id;
+
     const capability = resolveActorExtraAttackCapability(actor.items);
     const eaEval = evaluateExtraAttackAvailability({
       capability,
-      state: actor.system?.combatResources ?? {},
+      state: eaState,
       context: attackContext,
-      isMonsterGmOverride: allowMonsterOverride
+      isMonsterGmOverride: allowMonsterOverride,
+      inCombat: eaInCombat,
+      isOwnTurn: eaIsOwnTurn
     });
     if (!eaEval.available) {
       const reasonKey = `ECHOES.V1.extraAttackReasons.${eaEval.reason || "noCapability"}`;
@@ -1369,7 +1383,16 @@ export async function rollWeaponAttack(
   const attackFaces = extractDieFaces(attackRoll);
 
   if (mainActionAccess?.inCombat && mainActionAccess.consumesAction && mainActionAccess.combatant && mainActionAccess.nextResources) {
-    await updateCombatantResources(mainActionAccess.combatant, mainActionAccess.nextResources);
+    const nextWithEligible = {
+      ...mainActionAccess.nextResources,
+      eligibleAttackId: mainActionAccess.nextResources.eligibleAttackId || weapon.id || "mainAttack"
+    };
+    await updateCombatantResources(mainActionAccess.combatant, nextWithEligible);
+  } else if (extraAttackApplied && !allowMonsterOverride && eaInCombat && eaCombatant) {
+    await updateCombatantResources(eaCombatant, {
+      ...eaState,
+      extraAttackUsedThisTurn: true
+    });
   }
 
   let ammoConsumedInfo = {

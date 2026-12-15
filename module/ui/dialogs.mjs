@@ -799,13 +799,19 @@ export async function openAttackDialog(
 
   const attackerGuardHigh = actor.system?.guard?.high !== false;
   const recklessBonus = getConfiguredRecklessAttackBonus();
+  const activeCombatForEa = getActiveEchoesCombat();
+  const eaCombatant = activeCombatForEa?.started ? findCombatantForActor(activeCombatForEa, actor) : null;
+  const eaInCombat = Boolean(activeCombatForEa?.started && eaCombatant);
+  const eaIsOwnTurn = !eaInCombat || !activeCombatForEa.combatant || activeCombatForEa.combatant.id === eaCombatant.id;
   const extraAttackCap = resolveActorExtraAttackCapability(actor.items);
   const isNpcMonsterGm = Boolean(game.user.isGM && actor.type === "npc");
   const extraAttackEval = evaluateExtraAttackAvailability({
     capability: extraAttackCap,
-    state: actor.system?.combatResources ?? {},
+    state: eaCombatant ? getCombatantResourceState(eaCombatant) : (actor.system?.combatResources ?? {}),
     context: attackContext,
-    isMonsterGmOverride: false
+    isMonsterGmOverride: false,
+    inCombat: eaInCombat,
+    isOwnTurn: eaIsOwnTurn
   });
   const showExtraAttackOption = Boolean(extraAttackCap.hasCapability || isNpcMonsterGm);
   const extraAttackStatusLabel = extraAttackEval.available

@@ -61,22 +61,32 @@ test.describe("Echoes 3.1.2 M1/M2 (Foundry v14) — Renovação por Nível, Cons
       await openActorSheet(page, actorsByLevel[10]);
       const l10Sheet = page.locator(".echoes-character-sheet").last();
       await expect(l10Sheet).toBeVisible();
-      await l10Sheet.locator(`[data-item-id="${oocRes.weaponId}"] [data-action="rollWeaponAttack"]`).click();
+      await l10Sheet.locator('[data-testid="pc-tab-inventory"]').click();
+      await l10Sheet.locator(`[data-item-id="${oocRes.weaponId}"] [data-action="attackWeapon"]`).click();
       const attackDialog = page.locator('[data-testid="attack-dialog"]');
       await expect(attackDialog).toBeVisible();
-      await attackDialog.locator("..").getByRole("button", { name: /Rolar|Atacar|Confirmar/i }).first().click();
+      await page.locator('.echoes-dialog button[data-action="attack"]').last().click();
+      await expect(attackDialog).toBeHidden();
 
       const afterOocUsed = await page.evaluate((actorId) => game.actors.get(actorId).system.combatResources.mainUsed, actorsByLevel[10]);
       expect(afterOocUsed).toBe(oocRes.beforeUsed);
 
       // 2. Combate com os 5 níveis e verificação de renovação no Combat Tracker
       const combatSetup = await page.evaluate(async (idsByLevel) => {
+        for (const old of Array.from(game.combats ?? [])) {
+          if (old.combatants.some((cb) => String(cb.name || "").startsWith("[E2E]"))) {
+            await old.delete();
+          }
+        }
         const combat = await foundry.documents.Combat.create({
           scene: canvas.scene?.id ?? null,
           active: true
         });
         await combat.activate();
-        await ui.combat?.view?.(combat);
+        if (ui.combat) {
+          ui.combat.viewed = combat;
+          ui.combat.render();
+        }
 
         const combatantPayloads = Object.entries(idsByLevel).map(([lvl, actorId], idx) => ({
           actorId,
@@ -97,11 +107,23 @@ test.describe("Echoes 3.1.2 M1/M2 (Foundry v14) — Renovação por Nível, Cons
       // Avança turnos e valida mainTotal para 1, 4, 5, 9, 10
       for (const lvl of levels) {
         const cid = combatSetup.combatantsByLevel[lvl];
-        const state = await page.evaluate(async ({ combatId, combatantId }) => {
+        await page.evaluate(async ({ combatId, combatantId }) => {
           const combat = game.combats.get(combatId);
           const idx = combat.turns.findIndex((c) => c.id === combatantId);
-          await combat.update({ turn: idx });
-          const c = combat.combatants.get(combatantId);
+          if (combat.turn !== idx) {
+            await combat.update({ turn: idx });
+          }
+        }, { combatId: createdCombatId, combatantId: cid });
+
+        await expect.poll(async () => {
+          return page.evaluate(({ combatId, combatantId }) => {
+            const c = game.combats.get(combatId)?.combatants.get(combatantId);
+            return c?.getFlag("echoes", "resources")?.mainTotal ?? null;
+          }, { combatId: createdCombatId, combatantId: cid });
+        }, { timeout: 10_000 }).toBe(expectedTotals[lvl]);
+
+        const state = await page.evaluate(({ combatId, combatantId }) => {
+          const c = game.combats.get(combatId).combatants.get(combatantId);
           return {
             flag: c.getFlag("echoes", "resources"),
             actorProj: c.actor.system.combatResources
@@ -118,34 +140,44 @@ test.describe("Echoes 3.1.2 M1/M2 (Foundry v14) — Renovação por Nível, Cons
       await expect(l10Sheet.locator('[data-resource="mainActionUsed"]')).toContainText("(0/3)");
 
       // Abrir Painel Tático e validar exibição (0/3)
+      await l10Sheet.locator('[data-testid="pc-tactical-popover-trigger"]').click();
       await l10Sheet.locator('[data-testid="pc-open-tactical"]').click();
       const panel = page.locator("#echoes-tactical-panel");
       await expect(panel.locator(`[data-testid="tactical-res-action-${l10Cid}"]`)).toContainText("(0/3)");
 
       // Gasta 3 ações via ataques confirmados
       for (let i = 1; i <= 3; i++) {
-        await l10Sheet.locator(`[data-item-id="${oocRes.weaponId}"] [data-action="rollWeaponAttack"]`).click();
+        await page.evaluate((id) => game.actors.get(id).sheet.bringToFront(), actorsByLevel[10]);
+        await l10Sheet.locator(`[data-item-id="${oocRes.weaponId}"] [data-action="attackWeapon"]`).click();
         await expect(attackDialog).toBeVisible();
-        await attackDialog.locator("..").getByRole("button", { name: /Rolar|Atacar|Confirmar/i }).first().click();
+        await page.locator('.echoes-dialog button[data-action="attack"]').last().click();
+        await expect(attackDialog).toBeHidden();
         await expect(panel.locator(`[data-testid="tactical-res-action-${l10Cid}"]`)).toContainText(`(${i}/3)`);
       }
 
       // 4. Ataque fora do turno (ou sem ações): aviso + override GM e autorização no Painel Tático
-      await l10Sheet.locator(`[data-item-id="${oocRes.weaponId}"] [data-action="rollWeaponAttack"]`).click();
+      await page.evaluate((id) => game.actors.get(id).sheet.bringToFront(), actorsByLevel[10]);
+      await l10Sheet.locator(`[data-item-id="${oocRes.weaponId}"] [data-action="attackWeapon"]`).click();
       await expect(page.locator('[data-testid="attack-action-blocked-warning"]')).toBeVisible();
       await expect(page.locator('[data-testid="attack-gm-action-override"]')).toBeVisible();
       await page.locator('[data-testid="attack-gm-action-override"]').check();
-      await attackDialog.locator("..").getByRole("button", { name: /Rolar|Atacar|Confirmar/i }).first().click();
+      await page.locator('.echoes-dialog button[data-action="attack"]').last().click();
+      await expect(attackDialog).toBeHidden();
 
       // Autorização extraordinária no Painel Tático
+      await page.evaluate(() => foundry.applications.instances.get("echoes-tactical-panel")?.bringToFront());
       await panel.locator(`[data-testid="tactical-gm-auth-${l10Cid}"]`).click();
       await expect(panel.locator(`[data-testid="tactical-gm-auth-${l10Cid}"]`)).toHaveClass(/echoes-btn-primary/);
 
       errors.assertNoErrors("v312-m1-m2-actions");
     } finally {
+      if (createdCombatId) {
+        await page.evaluate(async (cid) => {
+          await game.combats.get(cid)?.delete();
+        }, createdCombatId).catch(() => {});
+      }
       await cleanupE2EDocuments(page, {
-        actorIds: createdActorIds,
-        combatIds: createdCombatId ? [createdCombatId] : []
+        actorIds: createdActorIds
       });
     }
   });

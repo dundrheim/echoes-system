@@ -1325,6 +1325,7 @@
       "aooSummary": "{reactor} consome sua Reação para realizar um Ataque de Oportunidade contra {target}!",
       "errors": {
         "actionUnavailable": "Ação Principal indisponível neste turno.",
+        "turnExecutionCapReached": "Teto de 4 ações/execuções equivalentes no turno atingido.",
         "notYourTurn": "Não é o seu turno para gastar uma Ação Principal convencional.",
         "movementUnavailable": "Movimento indisponível neste turno.",
         "reactionUnavailable": "Reação já foi gasta nesta rodada.",
@@ -1652,6 +1653,9 @@
       "extraAttackReasons": {
         "noCapability": "Sem Manifestação ativa de Ataque Adicional",
         "usedThisTurn": "Já usado neste turno (máx. 1/turno)",
+        "requiresEligibleAttack": "Requer um ataque convencional confirmado neste turno",
+        "turnExecutionCapReached": "Teto de 4 execuções no turno atingido",
+        "notOwnTurn": "Disponível apenas no próprio turno",
         "sceneUsesExhausted": "Usos da cena esgotados",
         "blockedContext": "Indisponível em Reação, AoO, Duelo ou Área"
       },

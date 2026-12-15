@@ -492,7 +492,7 @@ export function resolveActorExtraAttackCapability(items = []) {
     hasCapability: true,
     tier: bestTier,
     sceneCap: null,
-    perTurnCap: null,
+    perTurnCap: 1,
     hitPenalty: RULES.extraAttackHitPenalty,
     sourceLabel,
     sourceCount
@@ -500,18 +500,21 @@ export function resolveActorExtraAttackCapability(items = []) {
 }
 
 /**
- * Avalia elegibilidade de realizar um Ataque Adicional neste momento (v2.0.2 / D2).
- * - Bloqueia em Reações, AoO, Duelos e Ataques em Área.
- * - Não impõe limite de quantidade por turno ou por cena na ficha (controle livre na mesa, mantendo -2 no acerto).
+ * Avalia elegibilidade de realizar um Ataque Adicional de Manifestação neste momento (3.1.2 M3 / CAND-ATAQUE-ADICIONAL-01).
+ * - Bloqueia em Reações, AoO, Duelos, Golpe Decisivo e Ataques em Área.
+ * - Permite no máximo 1 Ataque Adicional por turno próprio, partilhado entre todas as fontes,
+ *   exigindo ataque convencional elegível já confirmado no turno e respeitando o teto de 4 execuções.
  * - Permite exceção explícita do GM apenas para monstros/NPCs (`isMonsterGmOverride`).
  */
 export function evaluateExtraAttackAvailability({
   capability = null,
   state = {},
   context = "mainAttack",
-  isMonsterGmOverride = false
+  isMonsterGmOverride = false,
+  inCombat = true,
+  isOwnTurn = true
 } = {}) {
-  const blockedContexts = new Set(["reaction", "aoo", "duel", "areaAttack"]);
+  const blockedContexts = new Set(["reaction", "aoo", "duel", "decisiveBlow", "areaAttack"]);
   if (blockedContexts.has(context)) {
     return {
       available: false,
@@ -538,6 +541,47 @@ export function evaluateExtraAttackAvailability({
       usesRemainingInScene: 0,
       reason: "noCapability"
     };
+  }
+
+  if (inCombat) {
+    if (!isOwnTurn) {
+      return {
+        available: false,
+        hitPenalty: RULES.extraAttackHitPenalty,
+        usesRemainingInScene: null,
+        reason: "notOwnTurn"
+      };
+    }
+
+    if (Boolean(state?.extraAttackUsedThisTurn)) {
+      return {
+        available: false,
+        hitPenalty: RULES.extraAttackHitPenalty,
+        usesRemainingInScene: null,
+        reason: "usedThisTurn"
+      };
+    }
+
+    if (!state?.eligibleAttackId) {
+      return {
+        available: false,
+        hitPenalty: RULES.extraAttackHitPenalty,
+        usesRemainingInScene: null,
+        reason: "requiresEligibleAttack"
+      };
+    }
+
+    const totalExecutions = (Math.trunc(Number(state?.mainUsed) || 0))
+      + (Math.trunc(Number(state?.extraActionsUsed) || 0))
+      + (state?.extraAttackUsedThisTurn ? 1 : 0);
+    if (totalExecutions >= 4) {
+      return {
+        available: false,
+        hitPenalty: RULES.extraAttackHitPenalty,
+        usesRemainingInScene: null,
+        reason: "turnExecutionCapReached"
+      };
+    }
   }
 
   return {

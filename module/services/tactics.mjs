@@ -241,6 +241,13 @@ export function resetTurnResources(raw = {}) {
   };
 }
 
+export const MAX_TURN_EQUIVALENT_EXECUTIONS = 4;
+
+export function getTotalTurnExecutions(rawResources = {}) {
+  const cur = normalizeCombatResources(rawResources);
+  return cur.mainUsed + cur.extraActionsUsed + (cur.extraAttackUsedThisTurn ? 1 : 0);
+}
+
 /**
  * Consome um recurso da economia de ações (`action` | `movement` | `reaction` | `freeReload` | `sprint` | `carefulDisengage`).
  * Suporta ações extras concedidas por Dons quando `action` principal já foi gasta.
@@ -251,6 +258,9 @@ export function consumeCombatResource(rawResources = {}, kind) {
   const next = { ...cur };
 
   if (kind === "action") {
+    if (getTotalTurnExecutions(cur) >= MAX_TURN_EQUIVALENT_EXECUTIONS) {
+      return { allowed: false, reason: "turnExecutionCapReached", next: cur };
+    }
     if (cur.mainUsed < cur.mainTotal) {
       next.mainUsed = cur.mainUsed + 1;
       next.mainActionUsed = next.mainUsed >= cur.mainTotal;
