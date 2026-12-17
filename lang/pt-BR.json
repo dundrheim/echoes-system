@@ -56,7 +56,7 @@
       "phaseDApplyConsequence": "Pendente (Fase D): aplicação transacional de consequência, agravamento em cadeia, mitigação 2 PD e Incapacitado automático."
     },
     "Header": {
-      "dossierTag": "MI13 // C.O.P.S. — ARQUIVO SIGILOSO",
+      "dossierTag": "Echoes",
       "determination": "Pontos de Determinação",
       "determinationShort": "PD",
       "determinationTooltip": "Clique para ajustar Pontos de Determinação (0–3)",
