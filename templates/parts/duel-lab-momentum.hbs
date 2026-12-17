@@ -1,0 +1,6 @@
+<div class="dl-track {{#if extreme}}dl-extreme{{/if}}" style="--points:{{threshold}}">
+  <div class="dl-scale"><b>A +{{threshold}}</b><strong>Momentum {{value}} · {{#if side}}{{side}} / {{leader}}{{else}}Equilíbrio{{/if}}</strong><b>−{{threshold}} B</b></div>
+  <div class="dl-meter" aria-hidden="true">
+    {{#each halves}}<span class="dl-half dl-{{id}}"><i style="width:{{percent}}%"></i></span>{{/each}}
+  </div>
+</div>

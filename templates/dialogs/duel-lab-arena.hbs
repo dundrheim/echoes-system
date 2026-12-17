@@ -1,0 +1,104 @@
+<section class="echoes-duel-scroll echoes-duel-lab-body" data-duel-id="{{duelId}}" data-revision="{{revision}}" data-winner="{{winner}}">
+  <header><strong>{{#if setup}}Preparação{{else}}{{#if active}}{{#if final}}Troca final{{else}}Troca {{round}} / {{maxRounds}}{{/if}}{{else}}Duelos{{/if}}{{/if}}</strong>
+    <span>{{context}}</span><button type="button" data-action="classic">{{localize "ECHOES.DuelLab.classic"}}</button>
+  </header>
+  {{#if setup}}
+    <section class="echoes-card echoes-duel-setup">
+      <h3 class="echoes-section-title">{{localize "ECHOES.DuelLab.setup"}}</h3>
+      <div class="echoes-duel-lab-pair">
+        <label>{{localize "ECHOES.PhaseG.duelistA"}}<img src="icons/svg/mystery-man.svg" alt=""><select data-portrait name="actorA">{{selectOptions actors blank="—"}}</select></label>
+        <label>{{localize "ECHOES.PhaseG.duelistB"}}<img src="icons/svg/mystery-man.svg" alt=""><select data-portrait name="actorB">{{selectOptions actors blank="—"}}</select></label>
+        <label>{{localize "ECHOES.DuelLab.context"}}<input name="context" maxlength="160"></label>
+        <label>{{localize "ECHOES.DuelLab.preset"}}<select name="preset"><option value="">—</option>
+          {{#each presets}}<option value="{{id}}">{{name}} · ±{{threshold}} / {{maxRounds}}</option>{{/each}}</select></label>
+        <label>{{localize "ECHOES.DuelLab.threshold"}}<input type="number" min="1" name="threshold"></label>
+        <label>{{localize "ECHOES.DuelLab.rounds"}}<input type="number" min="1" name="maxRounds"></label>
+      </div>
+      <details><summary>{{localize "ECHOES.DuelLab.policies"}}</summary>
+        <div class="echoes-duel-lab-pair">
+          {{#each policyOptions}}<label>{{label}}<select name="{{key}}">{{selectOptions choices selected=selected}}</select></label>{{/each}}
+        </div>
+      </details>
+      <div class="echoes-duel-lab-pair">
+        <label><input type="checkbox" name="showToAll">{{localize "ECHOES.DuelLab.show"}}</label>
+        <label><input type="checkbox" name="publish" checked>{{localize "ECHOES.DuelLab.publish"}}</label>
+      </div>
+      <button type="button" data-action="start">{{localize "ECHOES.PhaseG.startDuelBtn"}}</button>
+    </section>
+
+    {{#if hasDuel}}<button type="button" data-action="setup">Voltar ao resultado</button>{{/if}}
+  {{else if hasDuel}}
+    <div class="dl-faceoff">
+      {{#each panels}}
+        <div class="dl-fighter dl-{{side}} {{#if champion}}dl-champion{{/if}}">
+          <img src="{{img}}" alt="">
+          <div><b>{{side}}{{#if champion}} · Vitória{{else}}{{#if ../active}} · {{#if ready}}Escolha confirmada{{else}}Aguardando escolha{{/if}}{{/if}}{{/if}}</b>
+          <h2>{{name}}</h2>
+          {{#if showLuc}}LUC {{luc}} / {{maxLuc}} · Iniciativa {{initiative}}
+          <div>{{#if afflicted}}Aflito −2 {{/if}}{{#if duelVirtue}}Virtude +1 {{/if}}{{#if collapsed}}Colapso{{/if}}</div>{{/if}}</div>
+        </div>
+      {{/each}}
+    </div>
+    {{> "systems/echoes/templates/parts/duel-lab-momentum.hbs" track}}
+    {{#if active}}
+      {{#with exchanges.[0]}}<div class="dl-recap">{{#if winner}}{{winner}} venceu a troca{{else}}Empate{{/if}} · Momentum {{before}} → {{after}}</div>{{/with}}
+      {{#if resolving}}<strong role="status">Resolvendo a troca…</strong>{{else}}
+      <div class="echoes-duel-lab-pair">
+        {{#each panels}}
+        <section class="dl-{{side}}" data-side="{{side}}">
+          {{#if control}}
+            {{#unless ready}}
+            <div class="echoes-duel-lab-pair">
+                {{#if npc}}
+                  <label>{{localize "ECHOES.DuelLab.check"}}<select name="skillId">{{selectOptions checks selected=draft.skillId}}</select></label>
+                  {{#if ../isGM}}<label>{{localize "ECHOES.DuelLab.direct"}}<input name="npcBonus" type="number" value="{{draft.npcBonus}}"></label>{{/if}}
+                {{else}}
+                  <label>{{localize "ECHOES.DuelLab.attribute"}}<select name="attributeId">{{selectOptions ../attributes selected=draft.attributeId}}</select></label>
+                  <label>{{localize "ECHOES.DuelLab.skill"}}<select name="skillId">{{selectOptions ../skills selected=draft.skillId}}</select></label>
+                {{/if}}
+            </div>
+            <fieldset><legend>Postura · +2 contra a indicada</legend>
+              {{#each stances}}<label><input type="radio" name="posture-{{../side}}" value="{{label}}" {{checked selected}}>
+                <i class="fa-solid fa-{{icon}}" aria-hidden="true"></i><strong>{{label}}</strong>{{effect}}<small>vs. {{beats}}</small>
+              </label>{{/each}}
+            </fieldset>
+            <fieldset><legend>Aposta · custo / bônus</legend>
+              {{#each bets}}<label><input type="radio" name="bet-{{../side}}" value="{{cost}}" {{checked selected}}>{{cost}} LUC · +{{bonus}}</label>{{/each}}
+            </fieldset>
+            <button type="button" data-action="submitChoice">Confirmar em segredo</button>
+            {{else}}<p>Escolha protegida até a revelação.</p>{{/unless}}
+            <button type="button" data-action="concede">Desistir · {{name}}</button>
+          {{else}}
+            {{#with ../exchanges.[0]}}
+              {{> "systems/echoes/templates/parts/duel-lab-exchange.hbs" this}}
+            {{else}}
+              <p><i class="fa-solid fa-lock"></i> {{#if ready}}Escolha confirmada{{else}}Aguardando {{name}}{{/if}}</p>
+              <div class="dl-guide"><b>Escolhas simultâneas</b><p>As posturas e apostas só aparecem quando os dois confirmarem.</p>
+              <b>Limite de Lucidez</b><p>Se a aposta zerar sua LUC, você testa Colapso após a troca.</p></div>
+            {{/with}}
+          {{/if}}
+        </section>
+        {{/each}}
+      </div>
+      <small>Avanço conforme {{#if winnerOnly}}a postura do vencedor{{else}}as duas posturas{{/if}} · mínimo de 1 por vitória regular.</small>
+      {{/if}}
+    {{else}}
+      <section class="dl-finish">
+        <b>{{localize reasonLabel}}</b>
+        <h2>{{#if winnerName}}{{winnerName}} venceu{{else}}{{#if interrupted}}Duelo interrompido{{else}}Duelo inconclusivo{{/if}}{{/if}}</h2>
+        {{#if quitter}}<p>{{quitter}} desistiu do confronto.</p>{{/if}}
+        {{#if winnerName}}<p>Autoridade narrativa de {{winnerName}}.</p>{{/if}}
+        {{#if canRecordOutcome}}<textarea name="outcome" aria-label="Desfecho narrativo" placeholder="Descreva o desfecho…" maxlength="2000"></textarea>
+        <button type="button" data-action="recordOutcome">Registrar desfecho</button>{{/if}}
+        {{#if outcome}}<blockquote>{{outcome}}</blockquote>{{/if}}
+        {{#if isGM}}<button type="button" data-action="setup">Novo Duelo</button>{{/if}}
+      </section>
+    {{/if}}
+    {{#each exchanges}}
+      <details class="dl-history"><summary>{{#if final}}Desempate{{else}}Troca {{number}}/{{limit}}{{/if}} · {{#if winner}}Vitória de {{winner}}{{else}}Empate{{/if}} · Momentum {{before}} → {{after}}</summary>
+        {{> "systems/echoes/templates/parts/duel-lab-exchange.hbs" this}}
+      </details>
+    {{/each}}
+    {{#if active}}{{#if isGM}}<button type="button" data-action="interrupt">Interromper duelo</button>{{/if}}{{/if}}
+  {{else}}<p>{{localize "ECHOES.DuelLab.wait"}}</p>{{/if}}
+</section>

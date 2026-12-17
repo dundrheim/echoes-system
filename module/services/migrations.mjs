@@ -1118,6 +1118,7 @@ export async function migrateWorldToV1({ force = false } = {}) {
 
   // 4. Reconciliação idempotente de Duelo ativo legado (v3.0 -> v3.1)
   try {
+    // DUEL-LAB tem schema próprio. Migração e auditoria v3.1 só leem activeDuelState.
     const rawDuel = game.settings?.get?.(SYSTEM_ID, "activeDuelState");
     if (rawDuel && typeof rawDuel === "object" && rawDuel.rulesVersion !== "3.1") {
       const migratedDuel = migrateLegacyDuelState(rawDuel);

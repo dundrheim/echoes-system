@@ -180,7 +180,9 @@ import {
   isLegacy2d6DuelState,
   normalizeDuelTensionLimit
 } from "./services/duel-engine.mjs";
-import { openDuelArena, refreshDuelArenaIfOpen } from "./ui/duel-app.mjs";
+import { openDuelArena as openClassicDuelArena, refreshDuelArenaIfOpen } from "./ui/duel-app.mjs";
+import { openDuelArena, refreshDuelLab } from "./ui/duel-lab-app.mjs";
+import { registerDuelLab, recoverLostDuelLabSecretsIfNeeded } from "./services/duel-lab/foundry-controller.mjs";
 import { resolveLiveDisplayName, sortLocalizedEntries } from "./services/rename-sync.mjs";
 import { DAMAGE_TYPE_BY_CODE, renderDamageIcon, renderElementIcon, renderLucideIcon } from "./ui/lucide-icons.mjs";
 import { registerMentalHealthQueries } from "./services/mental-health.mjs";
@@ -201,6 +203,10 @@ const PARTIAL_TEMPLATES = [
   "systems/echoes/templates/dialogs/death-save-panel.hbs",
   "systems/echoes/templates/dialogs/tactical-panel.hbs",
   "systems/echoes/templates/dialogs/duel-arena.hbs",
+  "systems/echoes/templates/dialogs/duel-lab-arena.hbs",
+  "systems/echoes/templates/parts/duel-lab-momentum.hbs",
+  "systems/echoes/templates/parts/duel-lab-exchange.hbs",
+  "systems/echoes/templates/chat/duel-lab-card.hbs",
   "systems/echoes/templates/chat/roll-card.hbs",
   "systems/echoes/templates/chat/attack-card.hbs",
   "systems/echoes/templates/chat/damage-card.hbs",
@@ -340,7 +346,8 @@ Hooks.once("init", async () => {
 
   // Registro de configurações e queries ponto-a-ponto v14 do Sistema de Duelos (Fase G / H3) e ações de chat (v2.0.1)
   registerDuelSettingsAndQueries();
-  registerDuelBroadcastOpenHandler(() => openDuelArena());
+  registerDuelBroadcastOpenHandler(() => openClassicDuelArena());
+  registerDuelLab(refreshDuelLab);
   registerGuardRestoreQuery();
   registerDeathSaveCardQuery();
   registerAttackPdRerollQuery();
@@ -494,6 +501,7 @@ Hooks.once("init", async () => {
     withResolutionLock,
     openTacticalAnalysisDialog,
     openDuelArena,
+    openClassicDuelArena,
     getActiveDuelState,
     startDuelSession,
     submitDuelSecretChoice,
@@ -534,6 +542,7 @@ Hooks.once("ready", async () => {
       await migrateWorldToV3();
     }
     checkBroadcastDuelOnReady();
+    await recoverLostDuelLabSecretsIfNeeded();
     console.info(`Echoes | Sistema pronto v${SYSTEM_VERSION} (Foundry VTT v14)`);
   } finally {
     game.echoes?._resolveReadyPromise?.();
@@ -957,6 +966,9 @@ Hooks.on("deleteItem", (item, options, userId) => {
 
 // Fase H1.4 — Propagação ao vivo de renomeação de Actor/Token para painéis abertos
 Hooks.on("updateActor", (actor, changed) => {
+  if (changed?.system?.lucidity || changed?.system?.mentalHealth || changed?.ownership || changed?.name) {
+    refreshDuelLab(actor.id);
+  }
   if ("name" in (changed ?? {})) {
     refreshTacticalPanelIfOpen();
     refreshDuelArenaIfOpen();
@@ -992,4 +1004,8 @@ Hooks.on("renderCombatTracker", (app, html) => {
   });
   bar.appendChild(btn);
   header.appendChild(bar);
+});
+
+Hooks.on("userConnected", () => {
+  if (game.ready) void recoverLostDuelLabSecretsIfNeeded();
 });

@@ -115,7 +115,7 @@ import {
   triggerManifestationUse
 } from "../services/gifts.mjs";
 import { openTacticalPanel } from "../ui/tactical-panel.mjs";
-import { openDuelArena } from "../ui/duel-app.mjs";
+import { openDuelArena } from "../ui/duel-lab-app.mjs";
 import { sortLocalizedEntries } from "../services/rename-sync.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;

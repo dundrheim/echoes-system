@@ -1348,6 +1348,116 @@
         "selectTwoDifferent": "Selecione dois combatentes diferentes."
       }
     },
+    "DuelLab": {
+      "end": {
+        "extremo": "Extremo de Momentum",
+        "limite": "Liderança no limite de trocas",
+        "desempate": "Troca de desempate",
+        "desistência": "Desistência",
+        "colapso": "Incapacitação por Colapso",
+        "colapso-simultâneo": "Colapso simultâneo",
+        "interferência": "Interferência externa"
+      },
+      "phrases": {
+        "close": [
+          "{name} vence por pouco.",
+          "Uma pequena vantagem dá a troca a {name}."
+        ],
+        "wide": [
+          "{name} vence com folga.",
+          "{name} abre uma margem expressiva nesta troca."
+        ],
+        "critical": [
+          "{name} consegue um sucesso crítico.",
+          "Um sucesso crítico decide a troca a favor de {name}."
+        ],
+        "failure": [
+          "A falha crítica de {loser} favorece {name}.",
+          "{name} vence após uma falha crítica de {loser}."
+        ],
+        "tie": [
+          "A disputa segue sem avanço.",
+          "Nenhum dos lados ganha terreno."
+        ],
+        "initiative": [
+          "A Iniciativa desempata a favor de {name}.",
+          "{name} vence pelo critério de Iniciativa."
+        ],
+        "reverse": [
+          "{name} vira a disputa e assume a liderança.",
+          "A liderança muda de lado e passa a {name}."
+        ],
+        "aflição": [
+          "A pressão cobra seu preço de {name}.",
+          "{name} recebe uma Aflição."
+        ],
+        "colapso": [
+          "{name} sofre um Colapso Mental.",
+          "A pressão leva {name} ao Colapso Mental."
+        ],
+        "virtude": [
+          "{name} alcança a Virtude.",
+          "A Virtude surge para {name}."
+        ],
+        "perseverança": [
+          "{name} persevera.",
+          "{name} se mantém na disputa com zero LUC."
+        ],
+        "quit": [
+          "{name} desiste do duelo.",
+          "{name} deixa o confronto."
+        ],
+        "victory": [
+          "{name} prevalece e pode narrar o desfecho.",
+          "A decisão sobre o desfecho cabe a {name}."
+        ]
+      },
+      "direct": "Bônus direto do mestre (opcional)",
+      "title": "Duelos",
+      "hint": "Abre a Arena de Momentum compartilhado pela ficha. O Duelo clássico continua disponível.",
+      "classic": "Duelo clássico",
+      "rounds": "Trocas",
+      "final": "Troca final",
+      "ties": "Desempates",
+      "initiative": "Iniciativa",
+      "ready": "Escolha confirmada",
+      "posture": "Postura",
+      "bet": "Aposta de LUC",
+      "check": "Competência",
+      "attribute": "Atributo",
+      "skill": "Perícia",
+      "submit": "Confirmar em segredo",
+      "concede": "Desistir",
+      "interrupt": "Interromper duelo",
+      "outcome": "Desfecho narrativo",
+      "record": "Registrar desfecho",
+      "exchange": "Troca",
+      "wait": "Aguardando o mestre iniciar o duelo.",
+      "setup": "Novo duelo",
+      "context": "Contexto",
+      "preset": "Formato do Duelo",
+      "threshold": "Extremo de Momentum (±)",
+      "policies": "Personalizar regras do duelo",
+      "show": "Exibir a Arena a todos",
+      "publish": "Publicar trocas no chat",
+      "confirm": "Encerrar o duelo agora?",
+      "progression": "Progressão",
+      "wide": "Ampla · 1–3 / 4–6 / 7+",
+      "old": "Anterior · 1–2 / 3–4 / 5+",
+      "fixed": "Fixa · 1",
+      "criticalBonus": "Bônus crítico",
+      "allAutomatic": "Toda vitória automática",
+      "successOnly": "Só sucesso crítico",
+      "postureMomentum": "Posturas no deslocamento",
+      "symmetric": "Ambas",
+      "winnerOnly": "Só a vencedora",
+      "virtuePolicy": "Virtude obtida",
+      "generalPlusOne": "Geral e +1 no duelo",
+      "duelOnlyPlusOne": "+1 só no duelo",
+      "collapsePrecedence": "Prioridade",
+      "victoryFirst": "Vitória primeiro",
+      "collapseFirst": "Colapso primeiro"
+    },
     "PhaseG": {
       "arenaTitle": "Arena de Duelo",
       "duelShort": "Duelo",
@@ -1709,7 +1819,7 @@
       "hotbarActorMissing": "O personagem associado a esta macro de arma não foi encontrado.",
       "hotbarNoPermission": "Você não tem permissão para atacar com esta arma.",
       "duelStageBonusBadge": "Vantagem +{bonus}",
-      "duelExperimentalTensionBadge": "Tensão 9 (Experimental)",
+      "duelExperimentalTensionBadge": "Tensão 9",
       "hpStepGmTooltip": "Clique esquerdo: VIT atual | Clique direito (GM): ajustar VIT máxima",
       "hpStepPlayerTooltip": "Ajustar VIT atual",
       "hpModelCBreakdownTooltip": "VIT: {value}/{max} (Base Modelo C: {base} · Dons: +{gift} · Ajuste GM: {gm})",

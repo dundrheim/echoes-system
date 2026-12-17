@@ -13,6 +13,8 @@ Todas as alterações notáveis no sistema **Echoes** para Foundry VTT serão do
 
 ## [Em desenvolvimento]
 
+- **Duelos** — A Arena separa preparação, confronto e resultado. Retratos espelhados, Momentum segmentado e cards narrativos com detalhes expansíveis ajudam a acompanhar cada troca. O mestre pode ativar a opção Duelos nas configurações do mundo. A ficha abre a nova Arena com Momentum compartilhado, apostas secretas de LUC, limite de trocas e desfecho narrativo. O botão Duelo clássico continua disponível. O laboratório começa desligado. [Operação e validação](docs/DUEL_LAB_HANDOFF.md).
+
 ### Adicionado
 
 - **B1.1:** adiciona os 15 tipos de dano e cinco propriedades, a classificação de armas e a seleção validada de modos. Preserva os dados legados e registra as escolhas nos cards de ataque. Cada ataque continua usando uma natureza, uma Defesa e um LR.

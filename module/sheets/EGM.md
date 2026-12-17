@@ -55,7 +55,7 @@
 - **Dependências (Outbound):**
   - [`../data/EGM.md`](../data/EGM.md) e [`../documents/EGM.md`](../documents/EGM.md): schemas `TypeDataModel` (`system.*`, `system.derived`) e subclasses `EchoesActor`/`EchoesItem`.
   - [`../services/EGM.md`](../services/EGM.md): `calculations.mjs`, `rolls.mjs`, `combat.mjs`, `effects-catalog.mjs`, `consequences.mjs`, `migrations.mjs`, `death-saves.mjs`, `determination.mjs`, `gifts.mjs`, `rename-sync.mjs`.
-  - [`../ui/EGM.md`](../ui/EGM.md): `dialogs.mjs` (`openCharacterCheckDialog`, `openNpcCheckDialog`, `openAttackDialog`, `openManualDamageDialog`), `effect-picker.mjs` (`openEffectPickerDialog`), `tactical-panel.mjs` (`openTacticalPanel`), `duel-app.mjs` (`openDuelArena`).
+  - [`../ui/EGM.md`](../ui/EGM.md): `dialogs.mjs` (`openCharacterCheckDialog`, `openNpcCheckDialog`, `openAttackDialog`, `openManualDamageDialog`), `effect-picker.mjs` (`openEffectPickerDialog`), `tactical-panel.mjs` (`openTacticalPanel`), `duel-lab-app.mjs` (`openDuelArena` escolhe a Arena pela flag de mundo).
   - Templates: [`../../templates/actor/parts/EGM.md`](../../templates/actor/parts/EGM.md), [`../../templates/actor/EGM.md`](../../templates/actor/EGM.md), [`../../templates/item/EGM.md`](../../templates/item/EGM.md).
   - Estilos & i18n: [`../../styles/EGM.md`](../../styles/EGM.md) e [`../../lang/EGM.md`](../../lang/EGM.md).
 - **Fronteiras de Segurança/Permissão:**

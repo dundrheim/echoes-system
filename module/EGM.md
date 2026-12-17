@@ -55,7 +55,7 @@
 | `echoes.rerollCheckPd` | `registerCheckPdRerollQuery` | `determination.mjs` (GM ou `OWNER` do PC) |
 | `echoes.tacticalAnalysis` | `registerTacticalAnalysisQuery` | `tactical-analysis.mjs` (GM ou `OWNER` do analista; em combate `1/turno`, fora de combate GM-only) |
 
-- **Broadcast e hooks de serviços no `init`:** `registerDuelBroadcastOpenHandler(() => openDuelArena())`, `registerChatRerollHook()` (`getChatMessageContextOptions`) e `registerWeaponHotbarHook()` (`hotbarDrop`).
+- **Broadcast e hooks de serviços no `init`:** `registerDuelBroadcastOpenHandler(() => openClassicDuelArena())`, `registerDuelLab(refreshDuelLab)` (flag experimental desligada por padrão, recuperação de travas no ready e na troca de GM), `registerChatRerollHook()` (`getChatMessageContextOptions`) e `registerWeaponHotbarHook()` (`hotbarDrop`).
 - **Fallback i18n e `Hooks.once("ready")`:**
   - `ensureEchoesTranslations` (disparado em `i18nInit` e aguardado em `ready`): se `!game.i18n?.translations?.ECHOES`, busca `systems/echoes/lang/pt-BR.json` e mescla com `foundry.utils.mergeObject(..., { inplace: true, overwrite: false })`.
   - No `ready`, GM executa `ensureOfficialCompendiumsPopulated()` e `migrateWorldToV2()`; todos executam `checkBroadcastDuelOnReady()`; o bloco `finally` sempre resolve `game.echoes.readyPromise`.

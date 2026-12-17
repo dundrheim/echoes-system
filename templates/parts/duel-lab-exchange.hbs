@@ -1,0 +1,16 @@
+<div class="dl-round">
+  <div class="dl-scores">
+    {{#each results}}<div class="dl-{{side}}"><b>{{name}}</b>
+      {{#if roll}}<strong>{{roll.total}}</strong>{{choice.posture}} · {{choice.bet}} LUC
+      {{#if critical}}<b>{{critical}}</b>{{/if}}{{else}}Detalhes reservados{{/if}}</div>{{/each}}
+  </div>
+  {{#each lines}}<p>{{this}}</p>{{/each}}
+  <details><summary>Dados e modificadores</summary>
+    {{#each results}}{{#if roll}}
+      <p><b>{{name}} · {{choice.approach}}</b><br>
+      2d10 [{{roll.dice}}] = {{roll.natural}} · Competência {{roll.breakdown.competence}} · Mod. {{roll.breakdown.modifier}} · Aposta +{{roll.breakdown.bet}} · Postura +{{roll.breakdown.posture}} · Contra-postura +{{roll.breakdown.counter}} · Aflito {{roll.breakdown.affliction}} · Virtude +{{roll.breakdown.virtue}}<br>
+      {{#if collapse}}1d20 [{{collapse.roll}}] · {{collapse.result}} · {{/if}}LUC restante {{luc}}</p>
+    {{/if}}{{/each}}
+    Margem {{margin}}{{#if initiative}} · Desempate por Iniciativa{{/if}}
+  </details>
+</div>

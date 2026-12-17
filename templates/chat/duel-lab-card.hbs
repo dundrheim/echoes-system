@@ -1,0 +1,14 @@
+<article class="echoes-chat-card echoes-duel-lab-card">
+  {{#if exchange}}
+    <b>Duelo · {{#if exchange.final}}Desempate{{else}}Troca {{exchange.number}}/{{exchange.limit}}{{/if}}</b>
+    <h3>{{#if exchange.winner}}{{exchange.winner}} vence a troca{{else}}Empate{{/if}}</h3>
+    <b>Momentum {{exchange.before}} → {{exchange.after}} · {{exchange.delta}} pt</b>
+  {{else}}<b>{{fighters.A.name}} × {{fighters.B.name}}</b>{{/if}}
+  {{> "systems/echoes/templates/parts/duel-lab-momentum.hbs" track}}
+  {{#if exchange}}{{> "systems/echoes/templates/parts/duel-lab-exchange.hbs" exchange}}{{/if}}
+  {{#if reasonLabel}}
+    <h3>{{#if winnerName}}Vitória de {{winnerName}}{{else}}{{#if interrupted}}Duelo interrompido{{else}}Duelo inconclusivo{{/if}}{{/if}}</h3>
+    <b>{{localize reasonLabel}}</b>
+    {{#each ending}}<p>{{this}}</p>{{/each}}
+  {{/if}}
+</article>

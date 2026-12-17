@@ -425,3 +425,65 @@ export async function applyMentalDebilitating(actor, { eventId, source = "" } = 
     healthLocks.delete(key);
   }
 }
+
+// Os mesmos locks das perdas convencionais protegem o lote inteiro, inclusive a rolagem de Aflição.
+export async function applyDuelLabMentalTransition(actor, plan) {
+  return applyDuelLabMentalBatch([{ actor, plan }]);
+}
+
+export async function applyDuelLabMentalBatch(entries, settingUpdate = null) {
+  const keys = new Set(entries.map(({ actor }) => actor.uuid));
+  if (!isMentalHealthAuthority() || keys.size !== entries.length || !keys.size ||
+      entries.some(({ actor, plan }) => !actor.uuid || actor.uuid !== plan.actorUuid || actor.isToken ||
+        isExtra(actor) || healthLocks.has(actor.uuid))) throw new Error("Duelista indisponível");
+  for (const key of keys) healthLocks.add(key);
+  try {
+    const updates = [];
+    const unchanged = [];
+    for (const { actor, plan, expected } of entries) {
+      const current = resolveActorLucidity(actor);
+      const state = readMentalHealth(actor);
+      if (state.processedEvents.includes(plan.eventId)) continue;
+      const snapshot = JSON.stringify([current, state]);
+      if (!current || state.collapsed || (expected && snapshot !== expected) ||
+          !plan.eventId?.startsWith("duel-lab:") || ![1, 2].includes(plan.betCost) ||
+          current.value < plan.betCost) throw new Error("Ficha alterada ou aposta inválida");
+      unchanged.push(() => snapshot === JSON.stringify([resolveActorLucidity(actor), readMentalHealth(actor)]));
+      let value = current.value - plan.betCost;
+      let result = null;
+      if (!value) {
+        const outcome = resolveCollapseOutcome(plan.collapseRoll);
+        if (outcome === "virtue") {
+          result = "virtude";
+          if (plan.virtuePolicy === "generalPlusOne") activateVirtue(state);
+        } else if (outcome === "perseverance") result = "perseverança";
+        else if (state.affliction != null) {
+          result = "colapso";
+          state.collapsed = true;
+          value = current.max;
+        } else {
+          result = "aflição";
+          state.affliction = (await rollAffliction()).index;
+          state.virtue = false;
+          value = Math.min(2, current.max);
+        }
+      } else if (plan.collapseRoll != null) throw new Error("Colapso indevido");
+      if (result !== plan.collapseResult || value !== plan.newLuc) throw new Error("Transição mental divergente");
+      state.processedEvents.push(plan.eventId);
+      updates.push({ _id: actor.id, "system.lucidity": { value, max: current.max }, "system.mentalHealth": state });
+    }
+    if (!updates.length) return { applied: false, reason: "duplicate" };
+    if (updates.length !== entries.length || !isMentalHealthAuthority() || !unchanged.every(check => check())) {
+      throw new Error("Ficha alterada durante a troca");
+    }
+    const operations = [{ action: "update", documentName: "Actor", updates }];
+    if (settingUpdate) operations.push({ action: "update", documentName: "Setting", updates: [settingUpdate] });
+    const results = await foundry.documents.modifyBatch(operations);
+    if (results[0]?.length !== entries.length || (settingUpdate && results[1]?.length !== 1)) {
+      throw new Error("Gravação da troca recusada");
+    }
+    return { applied: true };
+  } finally {
+    for (const key of keys) healthLocks.delete(key);
+  }
+}

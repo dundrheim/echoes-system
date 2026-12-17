@@ -40,6 +40,9 @@
 
 ### 5. Duelos Multiplayer
 
+**Laboratório experimental** — `duel-lab/foundry-controller.mjs` registra `experimentalDuels` e `experimentalDuelState` sem migrar o duelo clássico. O GM ativo valida remetente e OWNER em cada consulta. `coordinator.mjs` serializa as escolhas em memória e passa os planos e o próximo envelope a `persistMentalTransitions`. O adaptador Foundry grava fichas e Setting no mesmo `modifyBatch` sob os locks de `mental-health.mjs`. O chat recebe o estado público após persistir a troca, desistência ou interrupção. `duel-lab/presentation.mjs` projeta resultados e frases locais sem alterar o motor. [Cobertura e limites](../../docs/DUEL_LAB_HANDOFF.md).
+
+
 | Arquivo | Símbolos Públicos | Pureza | Responsabilidade |
 | :--- | :--- | :--- | :--- |
 | `duel-engine.mjs` | `BID_CONFIG`, `evaluateJokenpo`, `getBidBonuses`, `calculateMomentumGain`, `getDuelMomentumStageBonus`, `resolveExchangePriority`, `createDuelSessionState`, `validateChoiceSubmission`, `resolveDuelExchange`, `resolveDuelTiebreaker`, `buildExchangeNarrativeSummary`, `validateCompetencyChange`, `buildDuelQuickGuideData` | Puro | Máquina de estados determinística de Duelos (10 Momentum): Jokenpô (`+2`), Apostas (`0/1/2`), Momentum (`0..10`, estágios contínuos `3..4 => +1`, `5..9 => +2`), Tensão (`6` padrão ou `9` experimental), desempate, resumo narrativo e dados do Guia Rápido. |

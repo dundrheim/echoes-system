@@ -653,3 +653,8 @@ export const LEGACY_ARMOR_COVERAGE_TO_TAGS = Object.freeze({
   environmental: Object.freeze(["IG", "CR", "AC", "TO", "EL"]),
   mental: Object.freeze(["PS"])
 });
+
+// DUEL-LAB/draft-01 — isolado do Duelo v3.1.
+export const DUEL_LAB_SETTING_FLAG = "experimentalDuels";
+export const DUEL_LAB_STATE_KEY = "experimentalDuelState";
+export const DUEL_LAB_POSTURES = Object.freeze(["Agressiva", "Defensiva", "Técnica"]);

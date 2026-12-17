@@ -1,6 +1,6 @@
 # `templates/chat` — EGM Contract
 
-> **Peanuts (Resumo):** 10 templates Handlebars v14 para cards de `ChatMessage` estilizados em `.echoes-chat-card`: 9 ativamente renderizados pelos serviços de domínio e 1 template legado não utilizado em runtime (`gm-reroll-card.hbs`). Interações clicáveis nos cards são vinculadas no hook `renderChatMessageHTML` em `module/main.mjs`.
+> **Peanuts (Resumo):** 12 templates Handlebars v14 para cards de `ChatMessage` estilizados em `.echoes-chat-card`: 11 ativamente renderizados pelos serviços de domínio e 1 template legado não utilizado em runtime (`gm-reroll-card.hbs`). Interações clicáveis nos cards são vinculadas no hook `renderChatMessageHTML` em `module/main.mjs`.
 
 ## Public Interface & Exports
 
@@ -14,6 +14,7 @@
 | `determination-card.hbs` | `postDeterminationLog` *(interno)* em `module/services/determination.mjs` (chamado por `rerollCheckWithDetermination`, `openDeterminationDialog`, `restoreDeterminationNewSession`) | Card informativo de gasto (`-cost PD`) ou ganho (`+added PD`) de Pontos de Determinação com motivo, detalhe narrativo e saldo `balance / max`. |
 | `manifestation-card.hbs` | `triggerManifestationUse` (`module/services/gifts.mjs`) | Card de ativação narrativa/reativa de Manifestação: Dom pai, custo PM, ativação, recurso consumido, usos restantes, tags de efeitos, limitações e preço. |
 | `tactical-card.hbs` | `performSprintAction`, `performCarefulDisengage`, `performCarelessDisengage`, `performOpportunityAttack` via `postTacticalCard` *(interno)* (`module/services/tactics.mjs`) | Card de ação tática da Fase F (Corrida, Recuo Cuidadoso, Saída de Engajamento com AoO, Ataque de Oportunidade): título, badge de alerta, resumo e lista `details`. |
+| `duel-lab-card.hbs` | `duel-lab/foundry-controller.mjs` | Troca ou encerramento. Compartilha `parts/duel-lab-momentum.hbs` e `parts/duel-lab-exchange.hbs` com a Arena. Omite dados privados de NPC. |
 | `duel-card.hbs` | `module/services/duel-controller.mjs` (2 pontos: troca resolvida `isExchange: true` e eventos de ciclo de vida `isExchange: false`) | Card de Duelo: resumo de Troca (postura/aposta/totais A vs B, vencedor, Momentum/Tensão, resumo narrativo, Golpe Decisivo) ou anúncio de início/desempate/encerramento/exportação. |
 | `gm-reroll-card.hbs` | **NÃO RENDERIZADO EM RUNTIME** (apenas pré-carregado em `PARTIAL_TEMPLATES` de `module/main.mjs:150`) | **Legado / Obsoleto:** card separado de rerrolagem do GM, substituído na Etapa 2.5 pela atualização **in-place** do mesmo `ChatMessage` em `module/services/chat-reroll.mjs` (com badge `chat-gm-rerolled-badge` e botão injetado `chat-gm-reroll-history-btn`). |
 

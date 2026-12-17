@@ -528,3 +528,99 @@
     justify-content: center;
   }
 }
+
+/* DUEL-LAB */
+.echoes-duel-lab-body, .echoes-duel-lab-card {
+  --left: #70c7e7;
+  --right: #ff9578;
+  --line: #343d48;
+  background: var(--e-bg, #090b0e);
+  color: var(--e-text, #e8edf3);
+  font: 14px/1.35 var(--e-font-sans, sans-serif);
+  overflow-wrap: anywhere;
+  .dl-A { --team: var(--left); }
+  .dl-B { --team: var(--right); }
+  summary { cursor: pointer; padding: 6px 0; }
+  .dl-track { container-type: inline-size; padding: 8px 0; }
+  .dl-scale { display: flex; justify-content: space-between; align-items: center; gap: 5px; font-family: var(--e-font-mono, monospace); text-align: center; }
+  .dl-scale b { white-space: nowrap; color: var(--left); }
+  .dl-scale b:last-child { color: var(--right); }
+  .dl-extreme strong { color: #ffd889; }
+  .dl-meter {
+    --unit: min(30px, calc(100cqw / (2 * var(--points) + 1)));
+    display: flex; justify-content: center; margin: 7px auto 0;
+  }
+  .dl-meter::before { content: ""; order: 1; width: var(--unit); background: #d4dae0; clip-path: inset(7%); }
+  .dl-half {
+    width: calc(var(--points) * var(--unit)); height: var(--unit);
+    background: color-mix(in srgb, var(--team) 22%, transparent);
+    mask: repeating-linear-gradient(90deg, transparent 0 calc(.07 * var(--unit)), black calc(.07 * var(--unit)) calc(.93 * var(--unit)), transparent calc(.93 * var(--unit)) var(--unit));
+    clip-path: inset(7% 0);
+  }
+  .dl-half.dl-A { transform: scaleX(-1); }
+  .dl-half.dl-B { order: 2; }
+  .dl-half i { display: block; height: 100%; background: var(--team); }
+  .dl-scores { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .dl-scores > div { border-top: 2px solid var(--team); padding: 5px; }
+  .dl-scores :is(b,strong) { display: block; color: var(--team); }
+  .dl-scores strong { font-size: 20px; }
+}
+.echoes-duel-lab-card {
+  padding: 10px; font-size: 13px; gap: 4px;
+  h3 { font: bold 16px var(--e-font-sans); margin: 0; color: var(--e-text); }
+  .dl-scale { font-size: 11px; }
+  .dl-scores { font-size: 12px; }
+}
+.echoes-duel-lab-body {
+  gap: 8px;
+  > * { flex: none; }
+  header { display: flex; gap: 12px; align-items: center; }
+  header strong, legend, .dl-fighter b { text-transform: uppercase; letter-spacing: .08em; font: 600 12px var(--e-font-mono); }
+  header span { flex: 1; color: var(--e-secondary); }
+  button { width: auto; font-size: 13px; }
+  .echoes-duel-setup { padding: 16px; gap: 16px; }
+  .echoes-duel-setup img { display: block; width: 100%; height: 98px; object-fit: contain; margin: 6px 0; border: 0; background: var(--e-bg); }
+  .echoes-duel-lab-pair, .dl-faceoff { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+  .dl-fighter, [data-side] { padding: 10px; background: linear-gradient(115deg,color-mix(in srgb,var(--team) 12%,transparent),var(--e-surface) 75%); border-top: 2px solid var(--team); }
+  .dl-fighter { display: flex; gap: 12px; align-items: center; }
+  .dl-fighter img { width: 80px; height: 88px; object-fit: cover; object-position: center 25%; border: 0; }
+  .dl-fighter.dl-B { flex-direction: row-reverse; text-align: right; background: linear-gradient(245deg,color-mix(in srgb,var(--team) 12%,transparent),var(--e-surface) 75%); }
+  .dl-fighter b, .dl-fighter h2 { color: var(--team); }
+  h2 { font-size: clamp(18px, 3cqw, 27px); margin: 4px 0; border: 0; }
+  .dl-champion { outline: 2px solid #ffd889; outline-offset: -2px; }
+  :is(label,select,input:not([type=checkbox],[type=radio])) { min-width: 0; width: 100%; }
+  [data-side] { font-size: 13px; }
+  [data-side] > p, .dl-finish { text-align: center; margin: auto; padding: 14px; }
+  fieldset { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; border: 0; margin: 8px 0; padding: 0; }
+  legend { margin-bottom: 4px; }
+  fieldset label {
+    position: relative; display: grid; justify-items: center; text-align: center; padding: 6px 1px;
+    background: var(--e-bg); border: 1px solid var(--line); cursor: pointer;
+  }
+  fieldset label:has(:checked) { color: var(--team); border-color: var(--team); background: color-mix(in srgb,var(--team) 12%,var(--e-bg)); }
+  fieldset label:is(:hover,:focus-within) { outline: 1px solid currentColor; }
+  fieldset input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; margin: 0; }
+  fieldset i { padding: 3px; }
+  [data-side] button { width: 100%; }
+  button[data-action=submitChoice] { color: var(--e-bg); background: var(--team); font-weight: bold; }
+  button:is([data-action=interrupt],[data-action=concede]) { color: var(--e-secondary); border: 0; background: transparent; }
+  .dl-history { border-top: 1px solid var(--line); }
+  .dl-guide { max-width: 32ch; margin: auto; color: var(--e-secondary); }
+  .dl-guide b { color: var(--team); }
+  .dl-recap { text-align: center; color: var(--e-text); }
+  .dl-finish button { display: inline-flex; margin: 4px; }
+  .dl-finish { margin: 0; background: var(--e-surface); }
+  .dl-finish textarea { display: block; width: 100%; margin: 8px auto; }
+}
+@container echoes-duel (max-width: 650px) {
+  .echoes-duel-lab-body > .echoes-duel-lab-pair { grid-template-columns: 1fr; }
+  .echoes-duel-lab-body [data-side]:has(fieldset) { order: -1; }
+  .echoes-duel-lab-body .dl-guide { display: none; }
+  .echoes-duel-lab-body .dl-fighter img { width: 44px; height: 55px; }
+  .echoes-duel-lab-body .dl-fighter { flex-wrap: wrap; font-size: 12px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dl-half i { animation: echoes-duel-fill .24s ease-out; transform-origin: left; }
+  .echoes-duel-lab-body fieldset label { transition: background .15s, color .15s; }
+}
+@keyframes echoes-duel-fill { from { transform: scaleX(0); } }
