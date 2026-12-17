@@ -36,17 +36,14 @@ export class EchoesItem extends foundry.documents.Item {
       && !data.system?.schemaVersion && !data.system?.presetId && !data.system?.damageFormula) {
       this.updateSource({ "system.attackModes": [] });
     }
-    if (user?.isGM && this.type === "weapon" && data.system?.category === "supernatural"
-      && data.system?.supernatural === undefined) {
-      this.updateSource({
-        "system.supernatural": {
-          sourceType: "gm",
-          manifestationId: "",
-          attackInstanceId: "",
-          gmAuthorized: true,
-          presetKey: ""
-        }
-      });
+    if (user?.isGM && this.type === "weapon" && data.system?.category === "supernatural") {
+      const source = data.system.supernatural;
+      // O compêndio traz gmAuthorized=false. A concessão vale para a cópia entregue pelo GM.
+      if ((!source || this.actor?.type === "character") && !source?.manifestationId && !source?.attackInstanceId) {
+        this.updateSource({
+          "system.supernatural": { ...source, sourceType: source?.sourceType || "gm", gmAuthorized: true }
+        });
+      }
     }
 
     if (this.type === "gift" && !user?.isGM) {

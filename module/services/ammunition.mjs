@@ -129,6 +129,8 @@ export function getWeaponAmmoConfig(weapon, { capBonus = 0 } = {}) {
 export function doesAttackModeUseAmmo(weapon, mode = null) {
   if (!weapon?.system?.ammo?.usesAmmo || weapon?.system?.isSupernaturalAttack) return false;
   if (typeof mode?.usesAmmo === "boolean") return mode.usesAmmo;
+  // CAP de um ataque modular independente representa cargas, inclusive na perícia corpo a corpo.
+  if (weapon.system.category === "supernatural" && !weapon.system.supernatural?.manifestationId) return true;
   const effectiveSkill = mode?.skillId ?? mode?.overrides?.skillId ?? weapon?.system?.skillId;
   if (MELEE_SKILL_IDS.has(effectiveSkill)) return false;
   return true;

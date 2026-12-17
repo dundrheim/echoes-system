@@ -2144,7 +2144,7 @@
       "gmAuthorized": "Autorizado pelo GM (sem vínculo de Dom)",
       "unauthorizedBadge": "Não autorizado (requer Dom/GM)",
       "projectionLockedNote": "Projeção vinculada a Manifestação: alterações mecânicas devem ser feitas na Manifestação de origem.",
-      "noFreeGiftNotice": "Este item não concede um Dom nem substitui o orçamento de PM. Em PCs, requer Manifestação ativa vinculada ou autorização explícita do GM.",
+      "noFreeGiftNotice": "Este item não concede um Dom nem substitui o orçamento de PM. O GM autoriza automaticamente o ataque sem vínculo ao adicioná-lo à ficha. Para limitar os usos, habilite CAP e defina a carga máxima e a atual.",
       "sourceTypes": {
         "manifestation": "Manifestação",
         "gift": "Dom",

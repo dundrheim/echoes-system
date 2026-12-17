@@ -298,6 +298,39 @@ describe("B5 — Ataque Sobrenatural Modular, projeções e segurança (§9.1)",
     });
   });
 
+  it("autoriza a entrega pelo GM, preserva vínculos e consome CAP opcional no ataque modular", async () => {
+    stubFoundry();
+    foundry.documents.Item = class { async _preCreate() {} async _preUpdate() {} };
+    const { EchoesItem } = await import("../../module/documents/echoes-item.mjs");
+    const actor = { id: "pc", type: "character", isOwner: true, items: new Map(),
+      system: { attributes: { spirit: 3 }, skills: { channeling: 2, melee: 2 }, guard: { high: true } } };
+    const data = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "packs-src", "arsenal.json"), "utf8"))
+      .find(entry => entry._id === "echWpnSupernat01");
+    const weapon = Object.assign(new EchoesItem(), data, { id: "w", actor });
+    actor.items.set(weapon.id, weapon);
+    weapon.updateSource = vi.fn(changes => { weapon.system.supernatural = changes["system.supernatural"]; });
+    const gm = { isGM: true };
+    const linked = structuredClone(data);
+    linked.system.supernatural.manifestationId = "m1";
+    await weapon._preCreate(linked, {}, gm);
+    await weapon._preCreate(data, {}, { isGM: false });
+    expect(weapon.updateSource).not.toHaveBeenCalled();
+    await weapon._preCreate(data, {}, gm);
+    expect(weapon.system.supernatural).toMatchObject({ gmAuthorized: true, presetKey: "supernaturalStandard" });
+    game.user = { isGM: false, id: "player" };
+    expect(resolveSupernaturalAttackSource(actor, weapon).authorized).toBe(true);
+    weapon.system.attackModes = [{ id: "std", label: "Pulso", damageTags: ["CO"] }];
+    weapon.update = vi.fn(async change => { weapon.system.ammo.current = change["system.ammo.current"]; });
+    const attack = () => rollWeaponAttack(actor, weapon, { attackSelection: { modeId: "std" } });
+    expect((await attack()).ammoConsumed.spent).toBe(false);
+    weapon.system.skillId = "melee";
+    weapon.system.ammo = { usesAmmo: true, current: 1, max: 2 };
+    expect((await attack()).ammoConsumed.spent).toBe(true);
+    expect(weapon.system.ammo.current).toBe(0);
+    expect(await attack()).toBeNull();
+    expect(weapon.update).toHaveBeenCalledTimes(1);
+  });
+
   it("protege grants de arma sobrenatural em _preCreate/_preUpdate contra adulteração de não-GM", async () => {
     stubFoundry();
     foundry.documents.Item = class {
