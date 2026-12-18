@@ -37,7 +37,7 @@ Ordem técnica reorganizada sem alterar o escopo mecânico aprovado, eliminando 
 
 Cada ataque tem natureza Física ou Mental e usa a DEF e o LR correspondentes. Dano convencional afeta VIT. Perdas e gastos explícitos de LUC usam um fluxo separado da Guarda. Virtude impede perda involuntária de LUC e oferece rerrolagem gratuita. Ataques Mentais e Psíquicos continuam causando consequências à VIT, inclusive sob Virtude.
 
-O teto natural de Vitalidade é 7 VIT, enquanto Lucidez Máxima Natural segue `2 + Nível + Espírito` sem teto natural. Determinação segue a regra vigente. Debilitante Mental válido causa Colapso Mental imediato e Sequela Mental obrigatória. Colapso Mental dura até o fim da cena. A segunda Aflição restaura LUC inteira. Consulte os módulos para Duelos, Off-Time e condições, e [PINS.md](PINS.md) para decisões abertas.
+O teto natural de Vitalidade é 7 VIT, enquanto Lucidez Máxima Natural segue `3 + Espírito + ⌊(Nível − 1) / 2⌋` até 12 LUC na progressão convencional, antes de bônus. Determinação segue a regra vigente. Debilitante Mental válido causa Colapso Mental imediato e Sequela Mental obrigatória. Colapso Mental dura até o fim da cena. A segunda Aflição restaura LUC inteira. Consulte os módulos para Duelos, Off-Time e condições, e [PINS.md](PINS.md) para decisões abertas.
 
 ## Entrega por módulo
 

@@ -38,6 +38,7 @@ import {
   buildV31ArsenalMigrationUpdate,
   buildV31ManifestationAuditUpdate,
   buildV31NpcBestiaryMigrationUpdate,
+  lucidityMigrationPatch,
   migrateWorldToV03,
   migrateWorldToV1,
   migrateWorldToV2,
@@ -546,6 +547,18 @@ Hooks.once("ready", async () => {
     if (game.user?.isGM) {
       await ensureOfficialCompendiumsPopulated();
       await migrateWorldToV3();
+      if (game.users.activeGM === game.user) {
+        // Migre os sintéticos antes que herdem a marca do ator de origem.
+        for (const scene of game.scenes) {
+          for (const token of scene.tokens) {
+            if (token.actorLink || token.actor?.type !== "character") continue;
+            const patch = lucidityMigrationPatch(token.actor);
+            if (patch) await token.actor.update(patch, { echoesLucidityMigration: true });
+          }
+        }
+        const patches = game.actors.map(lucidityMigrationPatch).filter(Boolean);
+        if (patches.length) await EchoesActor.updateDocuments(patches, { echoesLucidityMigration: true });
+      }
     }
     checkBroadcastDuelOnReady();
     await recoverLostDuelLabSecretsIfNeeded();
@@ -990,6 +1003,19 @@ Hooks.on("updateItem", (item, changed, options, userId) => {
 Hooks.on("deleteItem", (item, options, userId) => {
   void clampActorHpAfterItemChange(item, options, userId);
 });
+
+// Persista apenas o excesso para que remover uma penalidade não restaure saldo.
+for (const hook of ["createActiveEffect", "updateActiveEffect", "deleteActiveEffect"]) {
+  Hooks.on(hook, (effect) => {
+    if (game.users.activeGM !== game.user) return;
+    const actor = effect.parent?.actor ?? effect.parent;
+    if (actor?.type !== "character") return;
+    const max = actor.system.lucidity?.max;
+    if (Number.isSafeInteger(max) && max >= 0 && actor._source.system.lucidity?.value > max) {
+      void actor.update({ "system.lucidity.value": max });
+    }
+  });
+}
 
 // Fase H1.4 — Propagação ao vivo de renomeação de Actor/Token para painéis abertos
 Hooks.on("updateActor", (actor, changed) => {

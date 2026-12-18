@@ -33,7 +33,7 @@ export function normalizeLucidity(lucidity) {
 }
 
 /**
- * Calcula a Lucidez natural máxima de Personagens Completos: `2 + Nível + Espírito` (sem teto natural).
+ * Calcula a Lucidez natural máxima de Personagens Completos: `3 + Espírito + ⌊(Nível − 1) / 2⌋` (até 12 LUC na progressão convencional, antes de bônus).
  */
 export function calculateMaxLucidity({
   level = RULES.agentLevelMin,
@@ -44,7 +44,7 @@ export function calculateMaxLucidity({
   const safeLevel = Math.max(RULES.agentLevelMin, Math.trunc(Number(level) || RULES.agentLevelMin));
   const safeEspirito = Math.max(0, Math.trunc(Number(espirito) || 0));
   const safeDons = Math.trunc(Number(bonusDons) || 0);
-  const baseAuto = RULES.lucidityBase + safeLevel + safeEspirito;
+  const baseAuto = RULES.lucidityBase + safeEspirito + Math.floor((safeLevel - 1) / 2);
   const hasOverride = Number.isSafeInteger(gmOverrideMax) && gmOverrideMax >= 0;
   return {
     baseAuto,
@@ -54,9 +54,15 @@ export function calculateMaxLucidity({
   };
 }
 
+/** Mantém a diferença aplicada pelos efeitos ao trocar a base persistida. */
+export function effectiveLucidityMax(actor, max) {
+  const base = actor._source.system.lucidity?.max ?? 0;
+  return Math.max(0, max + (actor.system?.lucidity?.max ?? base) - base);
+}
+
 /**
  * Resolve a reserva efetiva de Lucidez de um ator.
- * - Para `character`: retorna a reserva configurada ou o padrão natural cheio (`2 + Nível + Espírito`).
+ * - Para `character`: retorna a reserva configurada ou o padrão natural cheio (`3 + Espírito + ⌊(Nível − 1) / 2⌋`).
  * - Para `npc` ou outros: retorna `normalizeLucidity(system.lucidity)` (ou `null` se não configurada).
  */
 export function resolveActorLucidity(actorOrSystem, { type } = {}) {

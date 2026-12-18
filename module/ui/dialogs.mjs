@@ -110,7 +110,7 @@ export async function configureLucidity() {
 
   if (configuration && game.user?.isGM && this.isEditable && !actor.limited) {
     await actor.update({ system: { lucidity: configuration } });
-    if ((current?.value ?? 0) > 0 && configuration.value === 0) {
+    if ((current?.value ?? 0) > 0 && configuration.value === 0 && (actor.type !== "character" || configuration.max > 0)) {
       await promptZeroLucidityCollapse(actor);
     }
     return true;

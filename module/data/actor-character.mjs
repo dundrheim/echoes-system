@@ -1,5 +1,5 @@
 import { ATTRIBUTE_IDS, SKILL_IDS, RULES, SCHEMA_VERSION } from "../constants.mjs";
-import { calculateCharacterDerived } from "../services/calculations.mjs";
+import { calculateCharacterDerived, calculateMaxLucidity } from "../services/calculations.mjs";
 import {
   createHealthSchemaField,
   createLuciditySchemaField,
@@ -190,6 +190,16 @@ export class CharacterData extends foundry.abstract.TypeDataModel {
    */
   prepareDerivedData() {
     const items = this.parent?.items ? Array.from(this.parent.items) : [];
+    const source = this.parent?._source;
+    const base = source?.system;
+    if (this.lucidity && base && !source.flags?.echoes?.lucidityManual
+      && (this.level !== base.level || this.attributes.spirit !== base.attributes.spirit)) {
+      const natural = calculateMaxLucidity({ level: base.level, espirito: base.attributes.spirit }).max;
+      if (base.lucidity?.max === natural) {
+        const effective = calculateMaxLucidity({ level: this.level, espirito: this.attributes.spirit }).max;
+        this.lucidity.max = Math.max(0, this.lucidity.max + effective - natural);
+      }
+    }
     const derived = calculateCharacterDerived(this, items);
     this.derived = derived;
     this.initiativeBonus = derived.initiativeBonus;

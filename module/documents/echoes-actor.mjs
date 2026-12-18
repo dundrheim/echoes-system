@@ -1,6 +1,6 @@
 import { ECHOES_CONFIG } from "../config.mjs";
 import { ATTRIBUTE_IDS, RULES, SKILL_IDS } from "../constants.mjs";
-import { calculateMaxLucidity, calculateMaxPV, clampNumber, normalizeLucidity } from "../services/calculations.mjs";
+import { calculateMaxLucidity, calculateMaxPV, clampNumber, effectiveLucidityMax, normalizeLucidity } from "../services/calculations.mjs";
 import { collectManifestationDefensiveAffinities, isPlayerToggleProtection, isProtectionToggleId, isValidDefensiveProfile } from "../services/affinities.mjs";
 import { enforceStatChangePolicy } from "../services/rolls.mjs";
 import { syncPrototypeTokenNameOnRename } from "../services/rename-sync.mjs";
@@ -59,12 +59,13 @@ export class EchoesActor extends foundry.documents.Actor {
       if (data.system?.giftDegreeBudget === undefined) {
         updates["system.giftDegreeBudget"] = RULES.giftDegreeBudgetDefault;
       }
-      if (lucidity == null && data.system?.schemaVersion === undefined) {
+      if (data.system?.schemaVersion === undefined) {
         const lucModel = calculateMaxLucidity({
           level: data.system?.level ?? RULES.agentLevelMin,
           espirito: espirito
         });
-        updates["system.lucidity"] = { value: lucModel.baseAuto, max: lucModel.baseAuto };
+        updates["flags.echoes.lucidityManual"] = lucidity != null && lucidity.max !== lucModel.baseAuto;
+        if (lucidity == null) updates["system.lucidity"] = { value: lucModel.baseAuto, max: lucModel.baseAuto };
       }
     }
 
@@ -111,43 +112,6 @@ export class EchoesActor extends foundry.documents.Actor {
               && (!entry.sourceItemId || this.items?.get(entry.sourceItemId)?.type === "manifestation"))
             : entries.some((entry) => entry.id === id && isPlayerToggleProtection(entry));
         })) return false;
-    }
-
-    if (Object.hasOwn(changed?.system ?? {}, "-=lucidity")) return false;
-    if (Object.hasOwn(changed?.system ?? {}, "lucidity")) {
-      const lucidity = changed.system.lucidity;
-      if (user?.isGM !== true || !lucidity || typeof lucidity !== "object" || Array.isArray(lucidity)) return false;
-      const baseSource = this._source.system?.lucidity;
-      const fallbackMax = this.type === "character" && baseSource == null && lucidity.max === undefined
-        ? calculateMaxLucidity({
-            level: changed.system?.level ?? this._source.system?.level ?? RULES.agentLevelMin,
-            espirito: changed.system?.attributes?.spirit ?? this._source.system?.attributes?.spirit ?? 0
-          }).baseAuto
-        : undefined;
-      const configured = normalizeLucidity({
-        ...(fallbackMax !== undefined ? { max: fallbackMax } : {}),
-        ...baseSource,
-        ...lucidity
-      });
-      if (!configured) return false;
-      changed.system.lucidity = configured;
-    } else if (
-      this.type === "character"
-      && (changed?.system?.attributes?.spirit !== undefined || changed?.system?.level !== undefined)
-    ) {
-      const oldLevel = this._source.system?.level ?? RULES.agentLevelMin;
-      const newLevel = changed.system?.level ?? oldLevel;
-      const oldSpirit = this._source.system?.attributes?.spirit ?? 0;
-      const newSpirit = changed.system?.attributes?.spirit ?? oldSpirit;
-      const oldAuto = calculateMaxLucidity({ level: oldLevel, espirito: oldSpirit }).baseAuto;
-      const newAuto = calculateMaxLucidity({ level: newLevel, espirito: newSpirit }).baseAuto;
-      const sourceLuc = normalizeLucidity(this._source.system?.lucidity);
-      if (oldAuto !== newAuto && sourceLuc && sourceLuc.max === oldAuto) {
-        changed.system.lucidity = {
-          value: clampNumber(sourceLuc.value, 0, newAuto),
-          max: newAuto
-        };
-      }
     }
 
     // Ao renomear o Actor do mundo, atualiza prototypeToken.name para futuros tokens (sem mexer em tokens já na cena)
@@ -296,6 +260,54 @@ export class EchoesActor extends foundry.documents.Actor {
             workingSkills[id] = res.sanitizedValue ?? changed.system.skills[id];
           }
         }
+      }
+    }
+
+    if (Object.hasOwn(changed?.system ?? {}, "-=lucidity")) return false;
+    let requestedMax = systemChanges.lucidity?.max;
+    if (Object.hasOwn(systemChanges, "lucidity")) {
+      const lucidity = changed.system.lucidity;
+      if (user?.isGM !== true || !lucidity || typeof lucidity !== "object" || Array.isArray(lucidity)) return false;
+      const baseSource = this._source.system?.lucidity;
+      const fallbackMax = this.type === "character" && baseSource == null && lucidity.max === undefined
+        ? calculateMaxLucidity({
+            level: changed.system?.level ?? this._source.system?.level ?? RULES.agentLevelMin,
+            espirito: changed.system?.attributes?.spirit ?? this._source.system?.attributes?.spirit ?? 0
+          }).baseAuto
+        : undefined;
+      const configured = normalizeLucidity({
+        ...(fallbackMax !== undefined ? { max: fallbackMax } : {}),
+        ...baseSource,
+        ...lucidity
+      });
+      if (!configured) return false;
+      // A ficha envia o máximo efetivo junto com o saldo. Não grave o bônus temporário na base.
+      if (this.type === "character" && baseSource && requestedMax === this.system.lucidity?.max
+        && requestedMax !== undefined && requestedMax !== baseSource.max && !options.echoesLucidityMigration) {
+        configured.max = baseSource.max;
+        requestedMax = undefined;
+      }
+      if (this.type === "character" && (options.echoesLucidityMigration || lucidity.max === undefined)) {
+        configured.value = clampNumber(lucidity.value ?? baseSource?.value, 0, effectiveLucidityMax(this, configured.max));
+      }
+      changed.system.lucidity = configured;
+    }
+
+    if (this.type === "character" && (systemChanges.level !== undefined
+      || systemChanges.attributes?.spirit !== undefined || requestedMax !== undefined)) {
+      const source = this._source.system;
+      const previous = normalizeLucidity(source.lucidity);
+      const oldAuto = calculateMaxLucidity({ level: source.level, espirito: source.attributes?.spirit }).max;
+      const { max } = calculateMaxLucidity({
+        level: systemChanges.level ?? source.level,
+        espirito: systemChanges.attributes?.spirit ?? source.attributes?.spirit
+      });
+      if (requestedMax !== undefined && requestedMax !== previous?.max) {
+        (changed.flags ??= {}).echoes ??= {};
+        changed.flags.echoes.lucidityManual = requestedMax !== max;
+      } else if (!this._source.flags?.echoes?.lucidityManual && (!previous || previous.max === oldAuto) && max !== oldAuto) {
+        const value = systemChanges.lucidity?.value ?? source.lucidity?.value ?? oldAuto;
+        systemChanges.lucidity = { max, value: Math.min(value, effectiveLucidityMax(this, max)) };
       }
     }
 

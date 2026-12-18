@@ -88,7 +88,7 @@ Exibir Aflito (com descrição sorteada), Virtude, Colapso Mental, VIT/LUC e Seq
 
 ## Aceite local
 
-- **LUC:** Zera, nova perda em 0, perda excedente = um teste, saldo 0 sem evento não dispara, perda involuntária anulada não dispara, dano convencional não dispara, `2 + Nível + Espírito` sem teto natural (teto 7 VIT preservado) e overrides preservados
+- **LUC:** Zera, nova perda em 0, perda excedente = um teste, saldo 0 sem evento não dispara, perda involuntária anulada não dispara, dano convencional não dispara, `3 + Espírito + ⌊(Nível − 1) / 2⌋` até 12 LUC na progressão convencional, antes de bônus (teto 7 VIT preservado) e overrides preservados
 - **Colapso:** 1/11 = Aflição; 12/19 = Perseverança; 20 = Virtude; sem modificadores/rerrolagem; primeira Aflição −2/+2 LUC/sorteio único; segunda incapacita e restaura LUC integralmente; Debilitante mental causa Colapso imediato + Sequela obrigatória sem teste
 - **Virtude:** Remove Aflito sem LUC/Sequelas, imunidade a perdas involuntárias de LUC (não protege contra dano à VIT), rerrolagem gratuita em 0, mantém limite, não concede imunidade geral; expiração sem recuperação
 - **Rerrolagem:** 2 LUC exatamente uma vez, saldo insuficiente bloqueia, último gasto dispara Colapso, rerrolar de novo bloqueia, não consome CAP extra

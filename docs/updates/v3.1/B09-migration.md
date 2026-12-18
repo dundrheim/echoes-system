@@ -16,6 +16,8 @@ NPCs (figurantes ou relevantes, ver §2) têm valores diretos definidos pelo GM,
 
 ### 14.1. Migração
 
+Ao abrir o mundo, o GM ativo atualiza agentes com reserva configurada, inclusive em tokens desvinculados. Na ausência de histórico, um máximo igual a `2 + Nível + Espírito` identifica a antiga reserva natural. Outros máximos permanecem manuais. A marca `flags.echoes.lucidityManual` registra a classificação e evita repetir a migração. O saldo fica limitado ao novo máximo, sem recuperação, evento de perda ou teste de Colapso. Reservas ausentes continuam usando o cálculo em memória. NPCs conservam a configuração própria.
+
 > **Escopo de B9:** As migrações de schema persistente são introduzidas incrementalmente junto aos respectivos blocos (`B1–B8`). B9 realiza a reconciliação global, auditoria de idempotência em cópia de mundo com backup e regressão final.
 
 - Converter armaduras em fontes de Proteção sem manter bônus genérico de LR duplicado; não reduzir LR base genuíno do NPC.
@@ -37,7 +39,7 @@ Testes automatizados direcionados e integração/E2E em cópia do mundo, incluin
 | Tags | Todas as 15, duplicatas, intrínsecas bloqueadas, opcionais autorizadas, propriedades não geram bônus automáticos, legado vazio neutro |
 | Proteções | Máximo e não soma, escopo, condição, origem, Penetração, empate, imunidade total/parcial, Extrema, piso LR, multitag, Guarda Inquebrável |
 | Naturezas e separação VIT/LUC | Física usa DEF/LR Físicos; Mental usa DEF/LR Mentais; ambas afetam exclusivamente VIT; uma resolução de Guarda; Virtude não protege VIT; nenhuma perda direta de LUC passa pelo resolvedor de dano |
-| LUC | Zera, nova perda em 0, perda excedente = um teste, saldo 0 sem evento não dispara, perda involuntária anulada não dispara, dano convencional não dispara, `2 + Nível + Espírito` sem teto natural (teto 7 VIT preservado) e overrides preservados |
+| LUC | Zera, nova perda em 0, perda excedente = um teste, saldo 0 sem evento não dispara, perda involuntária anulada não dispara, dano convencional não dispara, `3 + Espírito + ⌊(Nível − 1) / 2⌋` até 12 LUC na progressão convencional, antes de bônus (teto 7 VIT preservado) e overrides preservados |
 | Colapso | 1/11 = Aflição; 12/19 = Perseverança; 20 = Virtude; sem modificadores/rerrolagem; primeira Aflição −2/+2 LUC/sorteio único; segunda incapacita e restaura LUC integralmente; Debilitante mental causa Colapso imediato + Sequela obrigatória sem teste |
 | Virtude | Remove Aflito sem LUC/Sequelas, imunidade a perdas involuntárias de LUC (não protege contra dano à VIT), rerrolagem gratuita em 0, mantém limite, não concede imunidade geral; expiração sem recuperação |
 | Rerrolagem | 2 LUC exatamente uma vez, saldo insuficiente bloqueia, último gasto dispara Colapso, rerrolar de novo bloqueia, não consome CAP extra |

@@ -321,7 +321,7 @@ export const RULES = Object.freeze({
   hpModelCDivisor: 3,
   hpMinMax: 1,
   hpBaseDefault: 4,
-  lucidityBase: 2,
+  lucidityBase: 3,
   npcHpBaseDefault: 3,
   npcExtraHpReference: Object.freeze({
     fragile: 2,

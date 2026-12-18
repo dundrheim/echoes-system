@@ -8,7 +8,7 @@ import {
   SYSTEM_ID,
   SYSTEM_VERSION
 } from "../constants.mjs";
-import { calculateMaxPV } from "./calculations.mjs";
+import { calculateMaxLucidity, calculateMaxPV, effectiveLucidityMax, normalizeLucidity } from "./calculations.mjs";
 import {
   collectActiveManifestationModifiers,
   resolveStackedModifiers
@@ -1468,4 +1468,23 @@ export function auditV312Transition({ actors = [], combats = [] } = {}) {
       activeCombats: activeCombats.length
     }
   };
+}
+
+// A marca distingue um máximo manual que coincida com a nova curva natural.
+export function lucidityMigrationPatch(actor) {
+  if (actor.type !== "character" || actor._source.flags?.echoes?.lucidityManual != null) return null;
+  const { level = 1, attributes, lucidity } = actor._source.system;
+  const espirito = attributes?.spirit ?? 0;
+  const previous = normalizeLucidity(lucidity);
+  if (!previous) return null;
+  const manual = previous.max !== 2 + level + espirito;
+  const patch = { _id: actor.id, "flags.echoes.lucidityManual": manual };
+  if (!manual) {
+    const { max } = calculateMaxLucidity({ level, espirito });
+    const value = Math.max(0, Math.min(lucidity.value, effectiveLucidityMax(actor, max)));
+    if (previous.max !== max || value !== lucidity.value) {
+      patch["system.lucidity"] = { max, value };
+    }
+  }
+  return patch;
 }

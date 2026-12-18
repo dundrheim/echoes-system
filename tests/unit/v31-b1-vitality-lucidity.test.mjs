@@ -29,6 +29,7 @@ vi.hoisted(() => {
   };
 });
 
+import { lucidityMigrationPatch } from "../../module/services/migrations.mjs";
 import { CharacterData } from "../../module/data/actor-character.mjs";
 import { NpcData } from "../../module/data/actor-npc.mjs";
 import { EchoesActor } from "../../module/documents/echoes-actor.mjs";
@@ -106,6 +107,7 @@ describe("B1.2 — Vitalidade e Lucidez", () => {
     expect(actor.updateSource).not.toHaveBeenCalled();
     await actor._preCreate(data, {}, gm);
     expect(actor.updateSource).toHaveBeenCalledWith({
+      "flags.echoes.lucidityManual": true,
       "system.hp.value": 6,
       "system.hp.base": 6,
       "system.giftDegreeBudget": expect.any(Number),
@@ -197,17 +199,60 @@ describe("B1.2 — Vitalidade e Lucidez", () => {
     expect(actor.update).toHaveBeenCalledTimes(1);
   });
 
-  it("calcula Lucidez Máxima Natural pela fórmula 2 + Nível + Espírito sem teto de 10 LUC, preservando saldo atual e regras vigentes", async () => {
-    expect(calculateMaxLucidity({ level: 1, espirito: 0 }).baseAuto).toBe(3);
-    expect(calculateMaxLucidity({ level: 1, espirito: 3 }).baseAuto).toBe(6);
-    expect(calculateMaxLucidity({ level: 4, espirito: 2 }).baseAuto).toBe(8);
-    // Valores superiores a 10 LUC sem teto arbitrário
-    expect(calculateMaxLucidity({ level: 7, espirito: 5 })).toMatchObject({ baseAuto: 14, max: 14, hasOverride: false });
-    expect(calculateMaxLucidity({ level: 10, espirito: 5 })).toMatchObject({ baseAuto: 17, max: 17, hasOverride: false });
-    expect(calculateMaxLucidity({ level: 7, espirito: 5, bonusDons: 3 })).toMatchObject({ baseAuto: 14, bonusDons: 3, max: 17 });
-    expect(calculateMaxLucidity({ level: 7, espirito: 5, gmOverrideMax: 20 })).toMatchObject({ baseAuto: 14, max: 20, hasOverride: true });
+  it("não oferece Colapso quando o GM reduz o máximo a zero", async () => {
+    const prompt = vi.fn().mockResolvedValue({ max: 0, value: 0 });
+    vi.stubGlobal("foundry", { applications: { api: { DialogV2: { prompt } } } });
+    vi.stubGlobal("game", { user: gm, i18n: { localize: key => key } });
+    const actor = createActor("character", { lucidity: { max: 7, value: 5 } });
+    await configureLucidity.call({ isEditable: true, document: actor });
+    expect(prompt).toHaveBeenCalledTimes(1);
+    expect(actor.update).toHaveBeenCalledWith({ system: { lucidity: { max: 0, value: 0 } } });
+  });
 
-    // PC novo sem system.lucidity inicializa cheio com 2 + Nível + Espírito
+  const cases = [3, 3, 4, 4, 5, 5, 6, 6, 7, 7].flatMap((base, index) =>
+    Array.from({ length: index < 5 ? 5 : 6 }, (_, spirit) => [index + 1, spirit, base + spirit]));
+  it.each(cases)("nível %i, ESP %i → %i LUC", (level, espirito, max) => {
+    expect(calculateMaxLucidity({ level, espirito })).toMatchObject({ baseAuto: max, max });
+  });
+
+  it.each([[15, 12], [8, 8], [0, 0]])("migra saldo %i uma vez, sem evento de perda", async (value, expected) => {
+    const actor = createActor("character", { level: 10, attributes: { spirit: 5 }, lucidity: { value, max: 17 } });
+    actor.id = "pc";
+    const patch = lucidityMigrationPatch(actor);
+    expect(patch).toEqual({ _id: "pc", "flags.echoes.lucidityManual": false,
+      "system.lucidity": { max: 12, value: expected } });
+    const changes = { system: { lucidity: patch["system.lucidity"] }, flags: { echoes: { lucidityManual: false } } };
+    await actor._preUpdate(changes, {}, gm);
+    expect(changes.system).toEqual({ lucidity: { max: 12, value: expected } });
+    Object.assign(actor._source, changes);
+    expect(lucidityMigrationPatch(actor)).toBeNull();
+    expect(resolveActorLucidity(actor._source.system, { type: "character" })).toEqual({ max: 12, value: expected });
+  });
+
+  it("mantém o saldo coberto por um bônus ativo durante a migração", async () => {
+    const actor = createActor("character", { level: 10, attributes: { spirit: 5 }, lucidity: { value: 15, max: 17 } });
+    actor.system.lucidity.max = 19;
+    const changes = { system: { lucidity: lucidityMigrationPatch(actor)["system.lucidity"] } };
+    await actor._preUpdate(changes, { echoesLucidityMigration: true }, gm);
+    expect(changes.system.lucidity).toEqual({ value: 14, max: 12 });
+  });
+
+  it("preserva NPC e máximo manual coincidente com a nova curva", async () => {
+    const system = { level: 9, attributes: { spirit: 5 }, lucidity: { value: 7, max: 12 } };
+    expect(lucidityMigrationPatch(createActor("npc", system))).toBeNull();
+    const actor = createActor("character", system);
+    expect(lucidityMigrationPatch(actor)).toEqual({ _id: actor.id, "flags.echoes.lucidityManual": true });
+    actor._source.flags = { echoes: { lucidityManual: true } };
+    const changes = { system: { level: 7 } };
+    await actor._preUpdate(changes, {}, gm);
+    expect(changes.system.lucidity).toBeUndefined();
+  });
+
+  it("preserva bônus, máximo manual e saldo ao recalcular", async () => {
+    expect(calculateMaxLucidity({ level: 10, espirito: 5, bonusDons: 2 })).toMatchObject({ baseAuto: 12, max: 14 });
+    expect(calculateMaxLucidity({ level: 7, espirito: 5, gmOverrideMax: 20 })).toMatchObject({ baseAuto: 11, max: 20, hasOverride: true });
+
+    // PC novo sem system.lucidity inicializa cheio com o máximo natural
     const freshPc = createActor("character", {});
     await freshPc._preCreate({
       type: "character",
@@ -216,31 +261,31 @@ describe("B1.2 — Vitalidade e Lucidez", () => {
       system: { level: 7, attributes: { physical: 2, spirit: 5 } }
     }, {}, player);
     expect(freshPc.updateSource).toHaveBeenCalledWith(expect.objectContaining({
-      "system.lucidity": { value: 14, max: 14 }
+      "system.lucidity": { value: 11, max: 11 }
     }));
 
-    // PC sem system.lucidity configurado resolve para 2 + Nível + Espírito; NPC preserva null até configuração GM
+    // PC sem system.lucidity configurado resolve para o máximo natural; NPC preserva null até configuração GM
     const legacyPcSystem = { schemaVersion: 6, level: 4, attributes: { physical: 2, spirit: 2 }, lucidity: null };
-    expect(resolveActorLucidity(legacyPcSystem, { type: "character" })).toEqual({ value: 8, max: 8 });
-    expect(calculateCharacterDerived(legacyPcSystem).lucidity).toEqual({ baseAuto: 8, value: 8, max: 8 });
+    expect(resolveActorLucidity(legacyPcSystem, { type: "character" })).toEqual({ value: 6, max: 6 });
+    expect(calculateCharacterDerived(legacyPcSystem).lucidity).toEqual({ baseAuto: 6, value: 6, max: 6 });
     expect(resolveActorLucidity({ lucidity: null }, { type: "npc" })).toBeNull();
 
-    // Alterar Nível (subindo acima de 10 LUC) preserva reserva atual sem restaurar automaticamente
-    const pcLevelUp = createActor("character", { level: 6, attributes: { spirit: 4 }, lucidity: { value: 5, max: 12 } });
-    const levelUpPatch = { system: { level: 8 } };
+    // Alterar Nível preserva reserva atual sem restaurar automaticamente
+    const pcLevelUp = createActor("character", { level: 4, attributes: { spirit: 4 }, lucidity: { value: 5, max: 8 } });
+    const levelUpPatch = { system: { level: 5 } };
     await pcLevelUp._preUpdate(levelUpPatch, {}, gm);
-    expect(levelUpPatch.system.lucidity).toEqual({ value: 5, max: 14 });
+    expect(levelUpPatch.system.lucidity).toEqual({ value: 5, max: 9 });
 
     // Alterar Espírito (subindo) preserva reserva atual; reduzir Espírito ajusta apenas o excesso
-    const pcSpiritUp = createActor("character", { level: 5, attributes: { spirit: 3 }, lucidity: { value: 4, max: 10 } });
+    const pcSpiritUp = createActor("character", { level: 5, attributes: { spirit: 3 }, lucidity: { value: 4, max: 8 } });
     const spiritUpPatch = { system: { attributes: { spirit: 5 } } };
     await pcSpiritUp._preUpdate(spiritUpPatch, {}, gm);
-    expect(spiritUpPatch.system.lucidity).toEqual({ value: 4, max: 12 });
+    expect(spiritUpPatch.system.lucidity).toEqual({ value: 4, max: 10 });
 
-    const pcDrop = createActor("character", { level: 6, attributes: { spirit: 4 }, lucidity: { value: 11, max: 12 } });
+    const pcDrop = createActor("character", { level: 6, attributes: { spirit: 4 }, lucidity: { value: 9, max: 9 } });
     const dropPatch = { system: { attributes: { spirit: 1 } } };
     await pcDrop._preUpdate(dropPatch, {}, gm);
-    expect(dropPatch.system.lucidity).toEqual({ value: 9, max: 9 });
+    expect(dropPatch.system.lucidity).toEqual({ value: 6, max: 6 });
 
     // Override explícito do GM (max diferente da fórmula natural) é preservado ao alterar Nível/ESP
     const pcOverride = createActor("character", { level: 2, attributes: { spirit: 2 }, lucidity: { value: 11, max: 14 } });

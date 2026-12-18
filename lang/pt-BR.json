@@ -107,6 +107,7 @@
     },
     "Lucidity": {
       "label": "Lucidez",
+      "formula": "Lucidez máxima natural = 3 + Espírito + ⌊(Nível − 1) / 2⌋. Arredonde a divisão para baixo. Bônus podem elevar o máximo acima de 12.",
       "short": "LUC",
       "current": "Saldo atual",
       "maximum": "Máximo",
