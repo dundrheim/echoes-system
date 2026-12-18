@@ -53,7 +53,7 @@
 | `15-v1-g3-gm-reroll-deferred-damage-hotbar.spec.mjs` | 1 | 2 (GM + Jogador) | Card único de ataque/dano, escolha tardia de alvo, Rerrolar (GM) in-place (`a`–`i`) com sync multiplayer e Hotbar de armas (`Macro` criada/removida). |
 | `16-v1-g4-duel-10-momentum-multiplayer.spec.mjs` | 1 | 2 (GM + Jogador) | Duelo multiplayer 0/10 Momentum, bônus `+1` (3–4) e `+2` (5–9), sigilo, snapshot Tensão 6 vs 9 e Golpe Decisivo em 10 Momentum. |
 | `17-v1-g5-ui-heart-and-visual-evidence.spec.mjs` | 1 | 1 (GM) | Auditoria geométrica do ícone coração do Death Save (100%, 125%, ficha estreita) + 5 screenshots em `docs/evidence/v1.0.0-rc.1/`. |
-| `18-v1-ajustes-etapas-1-a-7.spec.mjs` | 1 | 1 (GM) | Ataque Adicional (#32), Sequelas por Atributo + Cicatrizes, Surpresa `+4`, Dom/Dimensões/Downed + 8 screenshots `ux1-*.png` em `tests/e2e/screenshots/`. |
+| `18-v1-ajustes-etapas-1-a-7.spec.mjs` | 1 | 1 (GM) | Ataque Adicional (#32), Sequelas por Atributo + Cicatrizes, Surpresa, Dom/Dimensões/Downed + 8 screenshots `ux1-*.png` em `tests/e2e/screenshots/`. |
 | `19-v11-balance-update.spec.mjs` | 1 | 1 (GM) | Atributos 0–5, Radar 0–5, Dificuldades `+1`, Limiares com Resistência, #33 `Ampliar Letalidade` (`amplifyLethality`, 33 efeitos), Cicatrizes sem hint e migração de Escopeta (`3d6+2`). |
 | `20-v20-lr-lethality-arsenal-multiplayer.spec.mjs` | 1 | 2 (GM + Jogador) | Novo PC com LR/`2×LR`, Arsenal v2.0 (15 armas), Letalidade vs Shifts, sync GM↔Jogador, Golpe Debilitante, Resiliência Sobrenatural e card histórico v1.1. |
 | `21-v201-pv-model-c-pm-calc-chat-ux.spec.mjs` | 2 | 2 (GM + Jogador) | PV Modelo C, clique esquerdo/direito GM (e bloqueio para Jogador), Rolagem Rápida, 6 Dimensões + Intensidade + Calculadora PM, Death Save no chat, Duelo sem tipo e restauração de Guarda em erro no mesmo card. |
@@ -85,3 +85,5 @@
 - Execução completa com preflight: `npm run test:e2e` (`node scripts/run-e2e.mjs`; retorna `exit 2` se bloqueado pelo preflight).
 - Execução de spec isolado (via runner): `npm run test:e2e -- tests/e2e/21-v201-pv-model-c-pm-calc-chat-ux.spec.mjs`.
 - Modo visível (com janela): `PW_HEADLESS=false npm run test:e2e -- <spec>`.
+
+`26-stealth-critical.spec.mjs` usa GM e jogador, observador sintético, VT, acertos e erros de Surpresa e crítico manual no mesmo card.

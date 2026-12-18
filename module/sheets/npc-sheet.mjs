@@ -601,9 +601,9 @@ export class EchoesNpcSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         (actionCost === "action" && Boolean(combatResources?.mainActionUsed))
         || (actionCost === "movement" && Boolean(combatResources?.movementUsed))
       );
-      const canReload = Boolean(this.isEditable && ammoCfg.effectiveMax > 0 && (compatible.length > 0 || hasManifested) && !actionUnavailable);
+      const canReload = Boolean(this.isEditable && ammoCfg.effectiveMax > 0 && (game.user.isGM || compatible.length > 0 || hasManifested) && !actionUnavailable);
       let reloadTooltip = game.i18n.format("ECHOES.Ammo.reloadTooltip", { cost: actionCostLabel });
-      if (compatible.length === 0 && !hasManifested) {
+      if (!game.user.isGM && compatible.length === 0 && !hasManifested) {
         reloadTooltip = game.i18n.localize("ECHOES.Ammo.reloadDisabledNoAmmo");
       } else if (actionUnavailable) {
         reloadTooltip = game.i18n.format("ECHOES.Ammo.reloadDisabledActionUsed", { cost: actionCostLabel });

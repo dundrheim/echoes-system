@@ -1,3 +1,4 @@
+import { originalDifficulty } from "./stealth.mjs";
 import { RULES, SYSTEM_ID } from "../constants.mjs";
 import {
   evaluateTacticalAnalysisOutcome,
@@ -9,6 +10,7 @@ import { applyLucidityLoss, getForceLimitPayment, isMentalHealthAuthority, warnI
 import { authorizeQuerySender } from "./query-auth.mjs";
 import { selectBestVtOutcome } from "./roll-resolution.mjs";
 import {
+  concealObserverDifficulty,
   evaluateCheckResult,
   evaluateNatural2d10Faces,
   formatSigned,
@@ -383,6 +385,8 @@ async function executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm = fa
     const freshFlags = chatMessage.flags?.echoes;
     if (!freshFlags || freshFlags.pdRerolled || isLegacy2d6ChatMessage(chatMessage)) return null;
     flags = freshFlags;
+    const difficulty = originalDifficulty(chatMessage);
+    if (flags.checkCard?.observer && (difficulty === null || flags.gmRerolled)) return null;
     const freshCaps = resolveCheckForceLimitCapabilities(actor, flags);
     if (chosenMode === "vt" && !freshCaps.canSpendVt) return null;
     if (chosenMode === "lucidity" && (!freshCaps.canSpendLucidity || (freshCaps.forceLimit && !isMentalHealthAuthority()))) return null;
@@ -430,7 +434,7 @@ async function executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm = fa
       const best = selectBestVtOutcome({
         original: { total: origTotal, naturalFaces: origFaces },
         rerolled: { total: roll.total, naturalFaces: rerollNatEval.naturalFaces },
-        difficulty: flags.difficulty ?? null
+        difficulty
       });
       if (best.adopted === "original") {
         vtKeptOriginal = true;
@@ -441,10 +445,11 @@ async function executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm = fa
       }
     }
 
-    const evaluation = evaluateCheckResult(adoptedTotal, flags.difficulty ?? null, {
+    let evaluation = evaluateCheckResult(adoptedTotal, difficulty, {
       isNaturalCrit: adoptedNatEval.isNaturalCrit,
       isNaturalFumble: adoptedNatEval.isNaturalFumble
     });
+    if (flags.checkCard?.observer) evaluation = concealObserverDifficulty(evaluation);
     const diffMeta = getDifficultyMeta(evaluation.difficulty);
 
     const isTacticalAnalysis = Boolean(flags.isTacticalAnalysis && flags.tacticalAnalysis);
@@ -493,6 +498,9 @@ async function executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm = fa
       evaluation,
       difficultyLabel: game.i18n.localize(diffMeta.labelKey)
     });
+    rerolledCheckCard.stealth = flags.checkCard?.stealth;
+    rerolledCheckCard.observer = flags.checkCard?.observer;
+    if (rerolledCheckCard.observer) rerolledCheckCard.shifts = null;
     rerolledCheckCard.vtUsed = vtUsed;
     if (tacticalAnalysisNote) {
       rerolledCheckCard.tacticalAnalysisNote = tacticalAnalysisNote;
@@ -541,7 +549,7 @@ async function executeAuthoritativeCheckPdReroll(chatMessage, { skipConfirm = fa
       checkCard: rerolledCheckCard
     };
     let message;
-    if (forceLimit) {
+    if (forceLimit || flags.checkCard?.observer) {
       await chatMessage.update({
         content,
         rolls: serializeRollsForChatUpdate([adoptedRoll]),

@@ -276,14 +276,12 @@
               <div class="echoes-item-main">
                 <div class="echoes-man-title-row">
                   <strong>{{armor.name}}</strong>
-                  {{#if armor.hasDefensiveAffinities}}
-                    <span class="echoes-badge {{#if armor.system.equipped}}is-good{{/if}}">{{armor.affinitySummary}}</span>
-                  {{else}}
-                    <span class="echoes-badge {{#if armor.system.equipped}}is-good{{/if}}">
-                      {{localize "ECHOES.Items.physicalThresholdShort"}} +{{armor.system.physicalThresholdBonus}}
-                      {{#if armor.system.mentalThresholdBonus}} · {{localize "ECHOES.Items.mentalThresholdShort"}} +{{armor.system.mentalThresholdBonus}}{{/if}}
-                    </span>
-                  {{/if}}
+                  {{#each armor.affinityChips as |affinity|}}
+                    <div class="echoes-man-title-row">
+                      <span class="echoes-badge {{#if armor.system.equipped}}is-good{{/if}}">{{affinity.label}}</span>
+                      {{> "systems/echoes/templates/parts/damage-affinity-icons.hbs" tags=affinity.tags}}
+                    </div>
+                  {{/each}}
                   {{#if armor.system.unbreakableGuard}}
                     <span class="echoes-badge is-accent">{{localize "ECHOES.Health.unbreakableGuard"}}</span>
                   {{/if}}

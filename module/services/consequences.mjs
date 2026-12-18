@@ -1,5 +1,5 @@
 import { CONSEQUENCE_SLOTS, CONSEQUENCE_DEGREES, DAMAGE_TIERS, RULES, SEQUELA_AFFECTED_ATTRIBUTES } from "../constants.mjs";
-import { createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
+import { canReadChatRoll, chatRollRerollLocks as applyDamageLocks, createEchoesChatMessage, getCurrentMessageMode } from "./chat.mjs";
 import { authorizeQuerySender } from "./query-auth.mjs";
 import { isAttackNatureSupported } from "./attack-modes.mjs";
 import { applyMentalDebilitating, isMentalHealthAuthority } from "./mental-health.mjs";
@@ -18,7 +18,7 @@ import {
   resolveTargetThresholds
 } from "./combat.mjs";
 
-const applyDamageLocks = new Set();
+const APPLY_QUERY = "echoes.applyCardDamage";
 
 /**
  * Serviços puros e adapters Foundry VTT v14 da Fase D:
@@ -915,6 +915,15 @@ async function executeApplyConsequenceCore({
   createSequela = true,
   tierOverride = null
 } = {}) {
+  const card = attackMessage?.flags?.echoes?.attackCard;
+  if (card?.useAffinityRules && card.damageType === "physical" && game.users?.activeGM && !isMentalHealthAuthority()) {
+    if (!attackMessage._stats?.modifiedTime || !game.users.activeGM.query) return null;
+    const response = await game.users.activeGM.query(APPLY_QUERY, {
+      messageId: attackMessage.id, createSequela, description, affectedAttribute, lethal,
+      tierOverride, pvLossOverride, revision: attackMessage._stats.modifiedTime
+    });
+    return response ? { ...response, message: attackMessage } : null;
+  }
   if (!isAttackNatureSupported(damageType)
     || !isAttackNatureSupported(attackMessage?.flags?.echoes?.attackCard?.damageType)) {
     ui.notifications.warn(game.i18n.localize("ECHOES.AttackModes.invalid"));
@@ -1131,7 +1140,7 @@ async function executeApplyConsequenceCore({
         }
       }
     },
-    getCurrentMessageMode()
+    getCurrentMessageMode(), attackMessage
   );
 
   return { plan, message, eventId };
@@ -1266,11 +1275,39 @@ export async function openPostDamageSequelaPrompt({
 
 export const GUARD_RESTORE_QUERY_KEY = "echoes.applyAttackGuardRestore";
 
-/**
- * Registra query ponto-a-ponto Foundry v14 (CONFIG.queries) para que jogadores autorizados
- * possam acionar "Restaurar Guarda Alta" em cards de ataque errado mesmo quando o card/alvo
- * exige gravação autoritativa pelo GM (multiplayer sincronizado no mesmo card).
- */
+/** O GM relê o alvo e o dano do card antes de aplicar o pedido de seu proprietário. */
+export function registerApplyDamageQuery() {
+  CONFIG.queries[APPLY_QUERY] = async (payload = {}, queryOptions = {}) => {
+    if (!isMentalHealthAuthority()) return null;
+    const message = game.messages.get(payload.messageId);
+    const card = message?.flags.echoes?.attackCard;
+    if (!card?.useAffinityRules || card.damageType !== "physical" || !card.hitInfo?.hit || card.damageState !== "damageRolled" || !card.damageCalc) return null;
+    if (!card.targetActorUuid) return null;
+    const doc = await fromUuid(card.targetTokenUuid || card.targetActorUuid);
+    const targetActor = card.targetTokenUuid ? doc?.actor : doc;
+    if (!targetActor || targetActor.uuid !== card.targetActorUuid || targetActor.system.migration?.needsHpMigration) return null;
+    const auth = await authorizeQuerySender({
+      payload, queryOptions,
+      canExecute: user => canReadChatRoll(message, user) && targetActor.testUserPermission(user, "OWNER") === true
+    });
+    if (!auth.ok || applyDamageLocks.has(message.id) || message._stats.modifiedTime !== payload.revision) return null;
+    applyDamageLocks.add(message.id);
+    try {
+      const result = await executeApplyConsequenceCore({
+        targetActor, attackMessage: message, damageType: card.damageType, damageTotal: card.damageCalc.total,
+        attackId: message.id, source: card.weaponName, createSequela: payload.createSequela === true,
+        lethal: payload.lethal === true, description: String(payload.description ?? "").trim(),
+        affectedAttribute: normalizeSequelaAffectedAttribute(payload.affectedAttribute),
+        tierOverride: auth.user.isGM ? payload.tierOverride : null,
+        pvLossOverride: auth.user.isGM ? payload.pvLossOverride : null
+      });
+      return result ? { plan: result.plan, eventId: result.eventId } : null;
+    } finally {
+      applyDamageLocks.delete(message.id);
+    }
+  };
+}
+
 export function registerGuardRestoreQuery() {
   if (!CONFIG?.queries) return;
   CONFIG.queries[GUARD_RESTORE_QUERY_KEY] = async () => ({
@@ -1303,29 +1340,6 @@ export async function applyAttackConsequenceDirect({
   hit = flags?.attackCard?.hitInfo?.hit ?? flags?.hit ?? hit;
   if (hit === false) {
     return null;
-  }
-
-  // Em ataques errados (Restaurar Guarda Alta), se o usuário atual não pode atualizar
-  // o alvo OU o próprio ChatMessage (ex.: jogador em multiplayer), delega ao GM ativo via CONFIG.queries!
-  const canUpdateMessage = !attackMessage || game.user.isGM || attackMessage.isAuthor;
-  if (!hit && (!game.user.isGM && (!targetActor.isOwner || !canUpdateMessage))) {
-    const canRequest = targetActor.isOwner || attackMessage?.isAuthor;
-    if (!canRequest) {
-      ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.noPermissionTarget"));
-      return null;
-    }
-    const activeGM = game.users?.activeGM;
-    if (!activeGM) {
-      ui.notifications.warn(game.i18n.localize("ECHOES.PhaseD.noPermissionTarget"));
-      return null;
-    }
-    const qRes = await activeGM.query(GUARD_RESTORE_QUERY_KEY, {
-      messageId: attackMessage?.id ?? null,
-      targetActorUuid: targetActor.uuid,
-      targetTokenUuid: attackMessage?.flags?.echoes?.targetTokenUuid ?? null,
-      userId: game.user.id
-    });
-    return qRes?.ok ? { plan: { applied: true, guardRestored: true }, message: attackMessage } : null;
   }
 
   if (!game.user.isGM && !targetActor.isOwner) {

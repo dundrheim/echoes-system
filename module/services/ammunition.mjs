@@ -588,12 +588,12 @@ export async function setWeaponAmmoCurrent(weapon, value) {
   return result?.locked ? null : result;
 }
 
-export async function requestWeaponReload(actor, weapon, { ammoItem, manifestedOptionId, expected } = {}) {
+export async function requestWeaponReload(actor, weapon, { ammoItem, manifestedOptionId, gmReload = false, expected } = {}) {
   if (!actor?.isOwner || actor.limited || weapon?.type !== "weapon") return null;
   const activeGM = game.users?.activeGM;
   const result = activeGM && activeGM.id !== game.user?.id
-    ? await activeGM.query(reloadWeaponQuery, { actorUuid: actor.uuid, weaponId: weapon.id, ammoId: ammoItem?.id, manifestedOptionId, expected })
-    : await reloadWeapon(actor, weapon, { ammoItem, skipInventory: Boolean(manifestedOptionId), manifestedOptionId, expected });
+    ? await activeGM.query(reloadWeaponQuery, { actorUuid: actor.uuid, weaponId: weapon.id, ammoId: ammoItem?.id, manifestedOptionId, gmReload, expected })
+    : await reloadWeapon(actor, weapon, { ammoItem, skipInventory: Boolean(manifestedOptionId || (gmReload && game.user.isGM)), manifestedOptionId, expected });
   if (result && !result.reloaded) {
     const key = `ECHOES.Ammo.errors.${result.reason}`;
     ui.notifications?.warn?.(game.i18n.localize(game.i18n.has(key) ? key : "ECHOES.Ammo.errors.reloadUnavailable"));
@@ -620,7 +620,7 @@ export function registerWeaponReloadQuery() {
     }
     return reloadWeapon(actor, weapon, {
       ammoItem: ammoId ? actor.items.get(ammoId) : null,
-      skipInventory: Boolean(manifestedOptionId),
+      skipInventory: Boolean(manifestedOptionId || (payload.gmReload && auth.user?.isGM)),
       manifestedOptionId,
       expected,
       allowGmBypass: Boolean(auth.user?.isGM)

@@ -1,3 +1,5 @@
+import { rollTargetedStealth } from "../services/stealth.mjs";
+import { describeDamageTags, restoreAffinityPills } from "./lucide-icons.mjs";
 import { ATTRIBUTE_IDS, SKILL_IDS, RANGE_BANDS, RULES } from "../constants.mjs";
 import {
   applyLucidityLoss,
@@ -32,6 +34,7 @@ import { evaluateRange } from "../services/ranges.mjs";
 import {
   getLiveAttackWeapon,
   getWeaponAttackModes,
+  weaponDamageChoices,
   resolveSupernaturalAttackSource,
   resolveWeaponAttackMode
 } from "../services/attack-modes.mjs";
@@ -45,6 +48,7 @@ import {
   resolveEffectiveReloadActionCost
 } from "../services/ammunition.mjs";
 import {
+  buildCriticalDamageFormula,
   collectWeaponAttackManifestations,
   computeWeaponPreview,
   getEngagedFirearmPenalty,
@@ -340,6 +344,10 @@ export async function openCharacterCheckDialog(
     }
   );
 
+  const selectedObserver = () => {
+    const targets = [...game.user.targets];
+    return targets.length === 1 && targets[0].document?.actorId ? targets[0].document : null;
+  };
   const formResult = await foundry.applications.api.DialogV2.wait({
     classes: ["echoes-sheet", "echoes-dialog"],
     window: {
@@ -365,12 +373,27 @@ export async function openCharacterCheckDialog(
       const totalModEl = root.querySelector("[data-roll-total-mod]");
       const modsListEl = root.querySelector("[data-manifestations-list]");
 
+      const mode = root.querySelector('[name="stealthMode"]');
+      const observer = root.querySelector("[data-observer]");
       let userToggledWound = false;
       woundEl?.addEventListener("change", () => {
         userToggledWound = true;
       });
 
       const updatePreview = () => {
+        const stealth = skillEl.value === "stealth";
+        mode.parentElement.hidden = !stealth;
+        const targeted = stealth && mode.value === "target";
+        const target = targeted ? selectedObserver() : null;
+        observer.hidden = !targeted;
+        observer.textContent = target?.name ?? game.i18n.localize("ECHOES.Stealth.single");
+        root.querySelector("[data-difficulty]").hidden = targeted;
+        root.querySelector('[name="customDifficulty"]').disabled = targeted;
+        diffEl.disabled = targeted;
+        attrEl.disabled = targeted;
+        if (targeted) attrEl.value = "reflexes";
+        const submit = root.querySelector('button[data-action="roll"]');
+        if (submit) submit.disabled = targeted && !target;
         const curAttr = attrEl?.value || null;
         const curSkill = skillEl?.value || null;
         const attrVal = curAttr ? Number(actor.system.attributes[curAttr]) || 0 : 0;
@@ -398,7 +421,7 @@ export async function openCharacterCheckDialog(
           : { total: 0, applied: [], suppressed: [] };
 
         if (customWrap && diffEl) {
-          customWrap.hidden = diffEl.value !== "custom";
+          customWrap.hidden = targeted || diffEl.value !== "custom";
         }
 
         if (modsListEl) {
@@ -427,7 +450,9 @@ export async function openCharacterCheckDialog(
         }
       };
 
-      for (const el of [attrEl, skillEl, diffEl, sitEl, woundEl, includeManEl, tacAdvEl]) {
+      const targetHook = Hooks.on("targetToken", updatePreview);
+      dialog.addEventListener("close", () => Hooks.off("targetToken", targetHook), { once: true });
+      for (const el of [mode, attrEl, skillEl, diffEl, sitEl, woundEl, includeManEl, tacAdvEl]) {
         el?.addEventListener("change", updatePreview);
         el?.addEventListener("input", updatePreview);
       }
@@ -452,8 +477,15 @@ export async function openCharacterCheckDialog(
           const form = button.form ?? dialog.element.querySelector("form");
           if (!form) return null;
           const fd = new FormData(form);
+          const targeted = fd.get("skillId") === "stealth" && fd.get("stealthMode") === "target";
+          const token = targeted ? selectedObserver() : null;
+          if (targeted && !token) {
+            ui.notifications.warn(game.i18n.localize("ECHOES.Stealth.single"));
+            return null;
+          }
           const rawSit = Number(fd.get("situationalBonus") ?? 0);
           return {
+            tokenUuid: token?.uuid,
             attributeId: fd.get("attributeId") || null,
             skillId: fd.get("skillId") || null,
             difficulty: parseDifficultyFromForm(fd.get("difficultyPreset"), fd.get("customDifficulty")),
@@ -474,6 +506,7 @@ export async function openCharacterCheckDialog(
   });
 
   if (!formResult) return null;
+  if (formResult.tokenUuid) return rollTargetedStealth(actor, formResult);
   return rollCharacterCheck(actor, formResult);
 }
 
@@ -742,9 +775,18 @@ export async function openAttackDialog(
     return null;
   }
 
-  const mode = await chooseWeaponAttackMode(supAuth.weapon);
-  if (!mode) return null;
-  const attackWeapon = mode.weapon;
+  const attackWeapon = supAuth.weapon;
+  const modes = getWeaponAttackModes(attackWeapon);
+  if (!modes) {
+    ui.notifications.warn(game.i18n.localize("ECHOES.AttackModes.invalid"));
+    return null;
+  }
+  const choices = weaponDamageChoices(modes);
+  const defaults = modes[0]?.damageTags.length ? modes[0].damageTags : choices.slice(0, 1);
+  const damageGroups = choices.length ? [{
+    labelKey: "ECHOES.AttackModes.damageTags",
+    tags: describeDamageTags(choices).map(tag => ({ ...tag, selected: defaults.includes(tag.code) }))
+  }] : [];
   const sys = attackWeapon.system;
   const preview = computeWeaponPreview(actor, attackWeapon);
   const contextualPenalty = getActorHealthPenalty(actor, {
@@ -830,7 +872,7 @@ export async function openAttackDialog(
   const tacticalAdvantageBonus = 0;
   const ammoMods = resolveActorWeaponAmmoManifestations(actor, weapon);
   const ammoStatus = evaluateWeaponAmmoForAttack(weapon, {
-    mode: mode.snapshot,
+    mode: null,
     attackContext,
     capBonus: ammoMods.capBonus
   });
@@ -845,8 +887,7 @@ export async function openAttackDialog(
     "systems/echoes/templates/dialogs/attack.hbs",
     {
       weapon,
-      modeLabel: mode.modeLabel,
-      modeTags: mode.modeTags,
+      damageGroups,
       ammoStatus,
       ammoOutOfCharge: Boolean(ammoStatus.usesAmmo && !ammoStatus.canAttack),
       ammoLoadedName: ammoStatus.loadedSnapshot?.name || "",
@@ -925,7 +966,15 @@ export async function openAttackDialog(
       const targetThrWrap = root.querySelector("[data-target-thresholds-preview]");
       const targetThrValue = root.querySelector("[data-target-thresholds-text]");
 
+      restoreAffinityPills(root);
+      const pills = Array.from(root.querySelectorAll('[name="attackDamageTag"]'));
+      const attackButton = root.querySelector('button[data-action="attack"]');
       const updatePreview = () => {
+        if (surpriseEl) surpriseEl.disabled = !targetLookup.get(targetEl?.value)?.actor;
+        const damageTags = pills.filter(input => input.checked).map(input => input.value);
+        const attackMode = choices.length ? resolveWeaponAttackMode(attackWeapon, { damageTags })?.snapshot : null;
+        if (attackButton) attackButton.disabled = (choices.length > 0 && !attackMode)
+          || (ammoStatus.usesAmmo && !ammoStatus.canAttack);
         const chosenRange = rangeEl?.value || effectiveRange;
         const gmOverride = Boolean(gmOverrideEl?.checked);
         const engaged = Boolean(engagedEl?.checked);
@@ -941,7 +990,6 @@ export async function openAttackDialog(
         const flank = isMeleeWeapon ? Math.trunc(Number(flankEl?.value) || 0) : 0;
         const sitAtk = Math.trunc(Number(sitAtkEl?.value) || 0);
         const sitDmg = Math.trunc(Number(sitDmgEl?.value) || 0);
-        const surpriseAtkBonus = surpriseEl?.checked ? 4 : 0;
         const tacAdvApplied = tacAdvEl?.checked ? tacticalAdvantageBonus : 0;
         const selectedManIds = manCheckEls.filter((el) => el.checked).map((el) => el.value);
         const resolvedManMods = resolveWeaponAttackManifestationModifiers(actor, attackWeapon, {
@@ -971,7 +1019,6 @@ export async function openAttackDialog(
               engPen,
               extraAtkPenalty,
               flank,
-              surpriseAtkBonus,
               recklessAtkBonus,
               tacAdvApplied,
               resolvedManMods.total,
@@ -982,9 +1029,11 @@ export async function openAttackDialog(
 
         if (dmgPreviewEl) {
           const totalFlat = preview.damageFlat + sitDmg;
+          const dice = surpriseEl?.checked && !surpriseEl.disabled
+            ? buildCriticalDamageFormula(preview.damageDice).effectiveFormula : preview.damageDice;
           dmgPreviewEl.textContent = totalFlat === 0
-            ? preview.damageDice
-            : `${preview.damageDice} ${totalFlat > 0 ? `+ ${totalFlat}` : `- ${Math.abs(totalFlat)}`}`;
+            ? dice
+            : `${dice} ${totalFlat > 0 ? `+ ${totalFlat}` : `- ${Math.abs(totalFlat)}`}`;
         }
 
         // Prévia contextual de limiares válidos do alvo (somente se o usuário tem permissão)
@@ -998,7 +1047,7 @@ export async function openAttackDialog(
               weaponCategory: sys.category,
               armorApplicable,
               useAffinityRules: true,
-              attackMode: mode.snapshot
+              attackMode
             });
             const armorNote = thr.armorBonus > 0
               ? ` (${game.i18n.localize("ECHOES.Header.armorShort")} +${thr.armorBonus})`
@@ -1026,6 +1075,7 @@ export async function openAttackDialog(
       }
 
       targetEl?.addEventListener("change", () => {
+        if (surpriseEl) surpriseEl.checked = false;
         const tgtEntry = targetLookup.get(targetEl.value || "");
         const tact = resolveCombatTacticalContextForAttack(actor, tgtEntry?.actor ?? null, {
           isMelee: isMeleeWeapon
@@ -1035,14 +1085,14 @@ export async function openAttackDialog(
         if (rangeEl && tact.declaredRange) rangeEl.value = tact.declaredRange;
       });
 
-      // Etapa 1 / Etapa 4: marcar Ataque Adicional desmarca Surpresa automaticamente para nunca multiplicar +4
+      // Uma nova declaração exige elegibilidade própria.
       extraAttackEl?.addEventListener("change", () => {
         if (extraAttackEl.checked && surpriseEl?.checked) {
           surpriseEl.checked = false;
         }
       });
 
-      for (const el of [targetEl, rangeEl, gmOverrideEl, engagedEl, recklessEl, extraAttackEl, gmExtraOverrideEl, armorAppEl, flankEl, surpriseEl, sitAtkEl, sitDmgEl, woundEl, tacAdvEl, ...manCheckEls]) {
+      for (const el of [targetEl, rangeEl, gmOverrideEl, engagedEl, recklessEl, extraAttackEl, gmExtraOverrideEl, armorAppEl, flankEl, surpriseEl, sitAtkEl, sitDmgEl, woundEl, tacAdvEl, ...manCheckEls, ...pills]) {
         el?.addEventListener("change", updatePreview);
         el?.addEventListener("input", updatePreview);
       }
@@ -1067,10 +1117,6 @@ export async function openAttackDialog(
         }
         updatePreview();
       });
-      if (ammoStatus.usesAmmo && !ammoStatus.canAttack) {
-        const atkBtn = root.querySelector('button[data-action="attack"]');
-        if (atkBtn) atkBtn.disabled = true;
-      }
     },
     buttons: [
       {
@@ -1086,6 +1132,7 @@ export async function openAttackDialog(
           const resolved = targetLookup.get(targetKey) ?? null;
           const rawDefOverride = fd.get("defenseOverride");
           return {
+            attackSelection: choices.length ? { damageTags: fd.getAll("attackDamageTag") } : null,
             targetActor: resolved?.actor ?? null,
             targetToken: resolved?.token ?? null,
             targetRange: fd.get("targetRange") || effectiveRange,
@@ -1123,7 +1170,7 @@ export async function openAttackDialog(
     ui.notifications.warn(game.i18n.localize("ECHOES.AttackModes.unavailable"));
     return null;
   }
-  return rollWeaponAttack(actor, liveWeapon, { ...formResult, attackSelection: mode.selection });
+  return rollWeaponAttack(actor, liveWeapon, formResult);
 }
 
 /**
@@ -1144,7 +1191,8 @@ export async function openReloadWeaponDialog(actor, weapon, { quickWhenEmpty = f
     current: weapon.system.ammo.current,
     loadedAt: cfg.loadedSnapshot?.loadedAt ?? null
   };
-  if (compatible.length === 0 && manifestedOptions.length === 0) {
+  const noAmmo = compatible.length === 0 && manifestedOptions.length === 0;
+  if (noAmmo && !game.user.isGM) {
     ui.notifications.warn(game.i18n.localize("ECHOES.Ammo.errors.noCompatibleAmmo"));
     return null;
   }
@@ -1179,7 +1227,9 @@ export async function openReloadWeaponDialog(actor, weapon, { quickWhenEmpty = f
       return `<option value="manifest:${escapeHtml(opt.optionId)}">${escapeHtml(opt.name)} (${stLabel} · ${escapeHtml(manifestedBadge)})</option>`;
     })
     .join("");
-  const optionsHtml = `${manifestedOptionsHtml}${gearOptionsHtml}`;
+  const optionsHtml = noAmmo
+    ? `<option value="gm">${escapeHtml(game.i18n.localize("ECHOES.Ammo.gmReload"))}</option>`
+    : `${manifestedOptionsHtml}${gearOptionsHtml}`;
   const discardNote = cfg.current > 0
     ? `<p class="echoes-creation-alerts">${game.i18n.format("ECHOES.Ammo.reloadDiscardNotice", { remaining: cfg.current })}</p>`
     : "";
@@ -1221,6 +1271,9 @@ export async function openReloadWeaponDialog(actor, weapon, { quickWhenEmpty = f
 
   if (!chosenChoice) return null;
   const choiceStr = String(chosenChoice);
+  if (choiceStr === "gm" && game.user.isGM) {
+    return requestWeaponReload(actor, weapon, { gmReload: true, expected });
+  }
   if (choiceStr.startsWith("manifest:")) {
     const manifestedOptionId = choiceStr.slice("manifest:".length);
     return requestWeaponReload(actor, weapon, { manifestedOptionId, expected });
@@ -1298,7 +1351,6 @@ export async function openManualDamageDialog(actor, weapon) {
           const fd = new FormData(form);
           return {
             shifts: Math.max(0, Math.trunc(Number(fd.get("shifts") ?? 0))),
-            surprise: fd.get("surprise") === "on",
             situationalDamageBonus: Math.trunc(Number(fd.get("situationalDamageBonus") ?? 0)),
             messageMode: getCurrentMessageMode()
           };

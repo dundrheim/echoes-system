@@ -93,6 +93,29 @@ function createActor() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("B1.1 — classificação e modos de ataque", () => {
+  it("combina tags da arma sem importar atributos ou privilégios de outros perfis", async () => {
+    const formulas = stubFoundry();
+    const weapon = createWeapon();
+    const { message } = await rollWeaponAttack(createActor(), weapon, {
+      attackSelection: { damageTags: ["CO", "EC", "IG"] }
+    });
+    expect(formulas).toEqual(["2d10 + 3 + 5"]);
+    expect(message.flags.echoes.attackCard).toMatchObject({
+      damageType: "physical", weaponDamageFormula: "2d6", effectiveLethality: 4,
+      attackMode: { damageTags: ["CO", "EC", "IG"], properties: [] }
+    });
+  });
+
+  it("revalida tags livres e rejeita seleção vazia ou retirada da fonte", () => {
+    const weapon = createWeapon();
+    const selection = { damageTags: ["EC"] };
+    expect(resolveWeaponAttackMode(weapon, selection).snapshot.damageTags).toEqual(["EC"]);
+    weapon.system.attackModes.pop();
+    expect(resolveWeaponAttackMode(weapon, selection)).toBeNull();
+    expect(resolveWeaponAttackMode(weapon, { damageTags: [] })).toBeNull();
+    expect(resolveWeaponAttackMode(weapon, { damageTags: ["IG"] }).snapshot.properties).toEqual(["silver"]);
+  });
+
   it("deduplica tags e mantém propriedades intrínsecas ao selecionar as opcionais", () => {
     const weapon = createWeapon();
     const resolved = resolveWeaponAttackMode(weapon, {

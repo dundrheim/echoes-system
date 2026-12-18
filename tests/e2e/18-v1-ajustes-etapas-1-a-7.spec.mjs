@@ -13,7 +13,7 @@ import {
 const SHOT_DIR = path.resolve(process.cwd(), "tests/e2e/screenshots");
 
 test.describe("Echoes v1.0 Ajustes (Etapas 1, 3, 4, 6, 7 + Capturas UX-1) no Foundry VTT v14", () => {
-  test("valida Ataque Adicional (#32), Sequelas por Atributo + Cicatrizes, Surpresa +4 no acerto, Dom/Dimensões/Downed e captura screenshots reais UX-1", async ({ page }) => {
+  test("valida Ataque Adicional (#32), Sequelas por Atributo + Cicatrizes, Surpresa com dano crítico, Dom/Dimensões/Downed e captura screenshots reais UX-1", async ({ page }) => {
     const errors = attachErrorCollectors(page);
     const createdActorIds = [];
 
@@ -202,7 +202,7 @@ test.describe("Echoes v1.0 Ajustes (Etapas 1, 3, 4, 6, 7 + Capturas UX-1) no Fou
       await expect(pcSheet.locator('[data-testid="pc-panel-inventory"]')).toBeVisible();
       await pcSheet.screenshot({ path: path.join(SHOT_DIR, "ux1-pc-inventory.png") });
 
-      // === ETAPA 4 + ETAPA 1: Surpresa +4 no acerto (0 no dano) + Ataque Adicional (-2 acerto, 2º alvo, limite 1/cena e Nova Cena) ===
+      // === ETAPA 4 + ETAPA 1: Surpresa com dano crítico + Ataque Adicional (-2 acerto, 2º alvo, limite 1/cena e Nova Cena) ===
       const combatChecks = await page.evaluate(async ({ pcId, weaponId, npc1Id, npc2Id }) => {
         const attacker = game.actors.get(pcId);
         const weapon = attacker.items.get(weaponId);
@@ -210,7 +210,7 @@ test.describe("Echoes v1.0 Ajustes (Etapas 1, 3, 4, 6, 7 + Capturas UX-1) no Fou
         const t2 = game.actors.get(npc2Id);
         const { rollWeaponAttack } = await import("/systems/echoes/module/services/combat.mjs");
 
-        // 1º ataque com Surpresa (+4 no ACERTO, 0 no DANO) contra Alvo Alfa
+        // 1º ataque com Surpresa (dados dobrados no acerto) contra Alvo Alfa
         const atk1 = await rollWeaponAttack(attacker, weapon, {
           targetActor: t1,
           targetRange: "medium",
@@ -251,7 +251,7 @@ test.describe("Echoes v1.0 Ajustes (Etapas 1, 3, 4, 6, 7 + Capturas UX-1) no Fou
         };
       }, { pcId: pc.id, weaponId: setupData.weaponId, npc1Id: npc1.id, npc2Id: npc2.id });
 
-      expect(combatChecks.atk1Formula).toContain("+ 4"); // Surpresa +4 no acerto!
+      expect(combatChecks.atk1Formula).not.toContain("+ 4");
       expect(combatChecks.atk1SurpriseBonusOnDamage).toBe(0); // ZERO no dano!
       expect(combatChecks.atk2Formula).toContain("- 2"); // Ataque Adicional -2 no acerto!
       expect(combatChecks.atk2ExtraApplied).toBe(true);

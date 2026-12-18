@@ -8,52 +8,28 @@
   </header>
 
   <div class="echoes-card echoes-form-grid echoes-cols-2">
-    <label class="echoes-field">
-      <span>{{localize "ECHOES.Items.physicalThresholdBonus"}}</span>
-      <input
-        type="number"
-        name="system.physicalThresholdBonus"
-        value="{{system.physicalThresholdBonus}}"
-        min="0"
-        step="1"
-        data-testid="armor-physical-threshold-bonus"
-      />
-    </label>
-
-    <label class="echoes-field">
-      <span>{{localize "ECHOES.Items.mentalThresholdBonus"}}</span>
-      <input
-        type="number"
-        name="system.mentalThresholdBonus"
-        value="{{system.mentalThresholdBonus}}"
-        min="0"
-        step="1"
-        data-testid="armor-mental-threshold-bonus"
-      />
-    </label>
-
-    <p class="echoes-muted-note echoes-span-2">{{localize "ECHOES.Items.armorThresholdsRuleNote"}}</p>
-
-    <label class="echoes-field">
-      <span>{{localize "ECHOES.Common.quantity"}}</span>
-      <input type="number" name="system.quantity" value="{{system.quantity}}" min="0" step="1" />
-    </label>
-
-    <div class="echoes-field echoes-checkbox-stack">
-      <label class="echoes-checkbox-inline">
-        <input type="checkbox" name="system.equipped" {{checked system.equipped}} />
-        <span>{{localize "ECHOES.Items.equipped"}}</span>
+    <div class="echoes-armor-options echoes-span-2">
+      <label class="echoes-field">
+        <span>{{localize "ECHOES.Common.quantity"}}</span>
+        <input type="number" name="system.quantity" value="{{system.quantity}}" min="0" step="1" />
       </label>
-      <label class="echoes-checkbox-inline">
-        <input type="checkbox" name="system.isPhysicalArmor" {{checked system.isPhysicalArmor}} />
-        <span>{{localize "ECHOES.Equipment.isPhysicalArmor"}}</span>
-      </label>
-      {{#if isGM}}
+
+      <div class="echoes-field echoes-checkbox-stack">
         <label class="echoes-checkbox-inline">
-          <input type="checkbox" name="system.unbreakableGuard" {{checked system.unbreakableGuard}} />
-          <span>{{localize "ECHOES.Health.unbreakableGuard"}}</span>
+          <input type="checkbox" name="system.equipped" {{checked system.equipped}} />
+          <span>{{localize "ECHOES.Items.equipped"}}</span>
         </label>
-      {{/if}}
+        <label class="echoes-checkbox-inline">
+          <input type="checkbox" name="system.isPhysicalArmor" {{checked system.isPhysicalArmor}} />
+          <span>{{localize "ECHOES.Equipment.isPhysicalArmor"}}</span>
+        </label>
+        {{#if isGM}}
+          <label class="echoes-checkbox-inline">
+            <input type="checkbox" name="system.unbreakableGuard" {{checked system.unbreakableGuard}} />
+            <span>{{localize "ECHOES.Health.unbreakableGuard"}}</span>
+          </label>
+        {{/if}}
+      </div>
     </div>
 
     <div class="echoes-card echoes-span-2" data-testid="armor-defensive-affinities">

@@ -8,7 +8,6 @@
           {{damagePreview}} · {{localize "ECHOES.V2.lethalityLabel"}} {{effectiveLethality}} · {{damageTypeLabel}} · {{localize "ECHOES.Items.range"}}: {{weaponRangeLabel}}
           {{#if firearmSizeLabel}} · {{firearmSizeLabel}}{{/if}}
         </div>
-        {{#if modeLabel}}<div class="echoes-item-meta">{{modeLabel}} · {{modeTags}}</div>{{/if}}
         {{#if ammoStatus.usesAmmo}}
           <div class="echoes-item-meta" data-testid="attack-ammo-status">
             {{localize "ECHOES.Ammo.capLabel"}}: <strong>{{ammoStatus.current}}/{{ammoStatus.max}}</strong>
@@ -17,6 +16,9 @@
         {{/if}}
       </div>
     </div>
+    {{#if damageGroups.length}}
+      {{> "systems/echoes/templates/parts/damage-affinity-picker.hbs" groups=damageGroups fieldName="attackDamageTag"}}
+    {{/if}}
     {{#if ammoOutOfCharge}}
       <p class="echoes-creation-alerts is-error" data-testid="attack-ammo-empty-warning">{{localize "ECHOES.Ammo.errors.outOfAmmo"}}</p>
     {{/if}}

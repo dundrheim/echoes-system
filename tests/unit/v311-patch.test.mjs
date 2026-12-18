@@ -211,6 +211,11 @@ describe("Echoes Patch v3.1.1", () => {
     const armorHbs = read("templates/item/armor.hbs");
     expect(armorHbs).not.toContain("armor-preset-section");
     expect(armorHbs).not.toContain("coverageChoice");
+    expect(armorHbs).not.toContain("ThresholdBonus");
+    expect(armorHbs).toContain("armor-defensive-affinities");
+    for (const field of ["equipped", "isPhysicalArmor", "unbreakableGuard"]) {
+      expect(armorHbs).toContain(`name="system.${field}"`);
+    }
 
     stubFoundry({ isGM: true });
     vi.stubGlobal("foundry", {

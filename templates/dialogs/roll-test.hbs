@@ -29,10 +29,18 @@
         </select>
       </label>
     </div>
+    <label class="echoes-field" data-stealth-mode hidden>
+      <span>{{localize "ECHOES.Stealth.mode"}}</span>
+      <select name="stealthMode">
+        <option value="conventional">{{localize "ECHOES.Stealth.conventional"}}</option>
+        <option value="target">{{localize "ECHOES.Stealth.target"}}</option>
+      </select>
+    </label>
   {{/if}}
 
   <div class="echoes-form-grid echoes-cols-2">
-    <label class="echoes-field">
+    <span data-observer hidden aria-live="polite"></span>
+    <label class="echoes-field" data-difficulty>
       <span>{{localize "ECHOES.Rolls.difficulty"}}</span>
       <select name="difficultyPreset">
         {{#each difficultyOptions as |opt|}}

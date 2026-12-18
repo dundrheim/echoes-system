@@ -469,6 +469,12 @@ export function evaluateCheckResult(
   };
 }
 
+/** A margem e os Shifts também permitem reconstruir a CD do observador. */
+export function concealObserverDifficulty(evaluation) {
+  return { ...evaluation, difficulty: null, shifts: null, margin: null,
+    autoSuccessBelowDifficulty: false, autoFailAboveDifficulty: false };
+}
+
 export function formatSigned(value) {
   const num = Number(value) || 0;
   return num >= 0 ? `+${num}` : `${num}`;
@@ -554,6 +560,8 @@ function extractDieFaces(roll) {
 export async function rollCharacterCheck(
   actor,
   {
+    observer = null,
+    visibility = null,
     attributeId = null,
     skillId = null,
     difficulty = RULES.defaultDifficulty,
@@ -568,6 +576,7 @@ export async function rollCharacterCheck(
   if (!actor || actor.type !== "character") {
     throw new Error("rollCharacterCheck requer um Actor do tipo 'character'.");
   }
+  if (observer && !game.user.isGM) return null;
   if (warnIfMentallyCollapsed(actor)) return null;
   const forceLimit = resolveActorLucidity(actor) != null;
 
@@ -605,7 +614,7 @@ export async function rollCharacterCheck(
   const faces = extractDieFaces(roll);
   const natEval = evaluateNatural2d10Faces(faces);
   const finalTotal = roll.total;
-  const evaluation = evaluateCheckResult(finalTotal, difficulty, {
+  let evaluation = evaluateCheckResult(finalTotal, difficulty, {
     isNaturalCrit: natEval.isNaturalCrit,
     isNaturalFumble: natEval.isNaturalFumble
   });
@@ -631,7 +640,10 @@ export async function rollCharacterCheck(
   });
 
   const activeMessageMode = messageMode || rollMode || getCurrentMessageMode();
+  if (observer) evaluation = concealObserverDifficulty(evaluation);
   const checkCardState = {
+    stealth: skillId === "stealth",
+    observer,
     actorName: actor.name,
     actorImg: actor.img,
     checkTitle,
@@ -652,7 +664,7 @@ export async function rollCharacterCheck(
     suppressedModifiers: stacked.suppressed,
     hasDifficulty: evaluation.hasDifficulty,
     difficulty: evaluation.difficulty,
-    difficultyLabel: game.i18n.localize(diffMeta.labelKey),
+    difficultyLabel: observer ? "" : game.i18n.localize(diffMeta.labelKey),
     success: evaluation.success,
     shifts: evaluation.shifts,
     canRerollWithPd: true,
@@ -696,7 +708,7 @@ export async function rollCharacterCheck(
         }
       }
     },
-    activeMessageMode
+    activeMessageMode, visibility
   );
 
   return { roll, critBonusRoll: null, naturalCrit: natEval, evaluation, message };

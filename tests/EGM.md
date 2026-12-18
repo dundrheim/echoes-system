@@ -58,7 +58,7 @@ Guia de QA manual em 5 partes + apêndice `v1.0.0-rc.1`, hoje usado apenas para 
 - **Fail-closed e zero skips:** nenhuma suíte unitária ou E2E usa `skip`/`only`/`fixme`; com Foundry indisponível ou mundo divergente, `scripts/run-e2e.mjs` encerra com `exit 2` (`BLOQUEADO`) sem falso positivo.
 - **Derivas/pontos legados observados (somente documentação):**
   - `validate-phase-a.py` conserva nomes/mensagens históricas (`validate-phase-a.py`, `check_esm_imports_and_v13_rules`, docstring `Fase A / v13`, banner `Fases A–C`), limita o balanceamento Handlebars a `#if`/`#each`/`#unless` (sem `#with`) e não inclui checagens dedicadas para `packs` ou módulos das Fases D–H (validados em `tests/unit/` e `tests/e2e/`).
-  - `MANUAL-SMOKE-TESTS.md` mantém referências a Foundry v13 e regras pré-v2.0 nas Partes 1–3 e `v1.0.0-rc.1` (dificuldades `7–22`, armadura na Defesa, Surpresa `+4 Dano`, criação `7/18`, Limiares M/S/R `13/16/19`, PV `3/3`, `ChatMessage.applyRollMode`, `B9` marcado `PENDENTE` apesar de `V14-7` `PASS`), sem seção para `v1.1`–`v2.0.1`.
+  - `MANUAL-SMOKE-TESTS.md` mantém referências a Foundry v13 e regras pré-v2.0 nas Partes 1–3 e `v1.0.0-rc.1` (dificuldades `7–22`, armadura na Defesa, criação `7/18`, Limiares M/S/R `13/16/19`, PV `3/3`, `ChatMessage.applyRollMode`, `B9` marcado `PENDENTE` apesar de `V14-7` `PASS`), sem seção para `v1.1`–`v2.0.1`.
 
 ## Verification Pipeline
 

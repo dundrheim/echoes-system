@@ -519,20 +519,19 @@ export function calculateHit({
   };
 }
 
-/**
- * Resolve o bônus de Surpresa na rolagem de ACERTO (Etapa 4 — Echoes v1.0):
- * - Concede +4 exclusivamente na rolagem de acerto do primeiro ataque elegível (NUNCA no dano).
- * - Nunca é reaplicado automaticamente em Ataque Adicional salvo elegibilidade individual explícita.
- */
-export function resolveSurpriseAttackBonus({ surprise = false } = {}) {
-  return surprise ? RULES.surpriseAttackBonus : 0;
+/** Cards antigos só têm "surprise", sem a declaração de dano crítico. */
+export function damageCriticalOrigins({ isNaturalCrit, surpriseCritical, manualCritical, hitInfo } = {}) {
+  return [
+    isNaturalCrit && "natural",
+    surpriseCritical && hitInfo?.hit === true && "surprise",
+    manualCritical && "manual"
+  ].filter(Boolean);
 }
 
 /**
  * Calcula dano total conforme Echoes v1.0 (sem Atributo no dano; sem Armadura no dano; sem Surpresa no dano):
  * - NENHUM Atributo é somado diretamente ao dano.
  * - Armadura JAMAIS é subtraída do dano.
- * - Surpresa atua APENAS no acerto (+4), JAMAIS no dano (`surpriseBonus` sempre 0).
  * - Shifts limitados a `maxShiftDamageBonus` (padrão +3).
  * - Crítico natural (19–20) em ataque acertado dobra apenas os dados elegíveis de dano.
  */
@@ -542,7 +541,6 @@ export function calculateDamage({
   shifts = 0,
   lethality = null,
   maxShiftDamageBonus = RULES.defaultLethality,
-  surprise = false,
   manifestationDamageBonus = 0,
   situationalDamageBonus = 0,
   critBonusTotal = 0
@@ -554,15 +552,13 @@ export function calculateDamage({
   const flatBonus = Number(flatDamageBonus) || 0;
   const realShifts = Math.max(0, Math.trunc(Number(shifts) || 0));
   const shiftBonus = Math.min(realShifts, effectiveLethality);
-  // Etapa 4: Surpresa NÃO soma ao dano (atua exclusivamente no acerto).
-  const surpriseBonus = 0;
   const manBonus = Number(manifestationDamageBonus) || 0;
   const sitBonus = Number(situationalDamageBonus) || 0;
   const critBonus = Math.max(0, Number(critBonusTotal) || 0);
 
   const total = Math.max(
     0,
-    diceTotal + flatBonus + shiftBonus + surpriseBonus + manBonus + sitBonus + critBonus
+    diceTotal + flatBonus + shiftBonus + manBonus + sitBonus + critBonus
   );
 
   return {
@@ -571,7 +567,7 @@ export function calculateDamage({
     attributeBonus: 0,
     flatDamageBonus: flatBonus,
     shiftBonus,
-    surpriseBonus,
+    surpriseBonus: 0, // Compatibilidade com cards antigos.
     manifestationDamageBonus: manBonus,
     situationalDamageBonus: sitBonus,
     critBonusTotal: critBonus,
@@ -1348,13 +1344,12 @@ export async function rollWeaponAttack(
     ui.notifications.warn(game.i18n.localize("ECHOES.V1.recklessRequiresHighGuard"));
   }
 
-  const surpriseAttackBonus = resolveSurpriseAttackBonus({ surprise: Boolean(surprise) });
+  const surpriseCritical = Boolean(surprise && targetActor);
 
   const tacticalAdvantageBonus = 0;
 
-  // Monta fórmula de ataque (Etapa 4: Surpresa +4 no acerto; Etapa 1: Ataque Adicional -2 no acerto)
   const attackTerms = isNpc
-    ? [preview.attackBonus, rangeEval.penalty, engagedPenalty, extraAttackPenalty, clampedFlank, surpriseAttackBonus, recklessRes.attackBonus, sitAtk]
+    ? [preview.attackBonus, rangeEval.penalty, engagedPenalty, extraAttackPenalty, clampedFlank, recklessRes.attackBonus, sitAtk]
     : [
         Number(actor.system.attributes[sys.attributeId] ?? 0),
         Number(actor.system.skills[sys.skillId] ?? 0),
@@ -1363,7 +1358,6 @@ export async function rollWeaponAttack(
         engagedPenalty,
         extraAttackPenalty,
         clampedFlank,
-        surpriseAttackBonus,
         recklessRes.attackBonus,
         attackMods.total,
         tacticalAdvantageBonus,
@@ -1502,13 +1496,6 @@ export async function rollWeaponAttack(
       signed: formatSigned(clampedFlank)
     });
   }
-  if (surpriseAttackBonus > 0) {
-    attackBreakdown.push({
-      label: game.i18n.localize("ECHOES.Combat.surprise"),
-      signed: formatSigned(surpriseAttackBonus),
-      isGift: true
-    });
-  }
   if (recklessRes.applied) {
     attackBreakdown.push({
       label: game.i18n.localize("ECHOES.V1.recklessAttackLabel"),
@@ -1560,7 +1547,7 @@ export async function rollWeaponAttack(
   const shouldRollDamage = !natEval.isNaturalFumble && (hitInfo.hit === true || (!hitInfo.hasTarget && rollDamageOnNoTarget));
   if (shouldRollDamage) {
     const dmgFormulaInfo = resolveAttackDamageFormula(baseDamageFormula, {
-      isCritical: natEval.isNaturalCrit
+      isCritical: damageCriticalOrigins({ ...natEval, surpriseCritical, hitInfo }).length > 0
     });
     rolledDamageFormula = dmgFormulaInfo.effectiveFormula;
     isCriticalDamage = Boolean(dmgFormulaInfo.doubledDice);
@@ -1574,7 +1561,6 @@ export async function rollWeaponAttack(
       flatDamageBonus: preview.damageFlat,
       shifts: hitInfo.shifts,
       maxShiftDamageBonus: maxShiftBonus,
-      surprise,
       manifestationDamageBonus: damageMods.total,
       situationalDamageBonus: sitDmg,
       critBonusTotal: 0
@@ -1603,13 +1589,6 @@ export async function rollWeaponAttack(
         label: shiftLabel,
         signed: formatSigned(damageCalc.shiftBonus),
         isGift: lethalityBonus > 0 && damageCalc.shiftBonus > baseLethality
-      });
-    }
-    if (damageCalc.surpriseBonus > 0) {
-      damageBreakdown.push({
-        label: game.i18n.localize("ECHOES.Combat.surprise"),
-        signed: formatSigned(damageCalc.surpriseBonus),
-        isGift: true
       });
     }
     for (const mod of damageMods.applied) {
@@ -1742,8 +1721,8 @@ export async function rollWeaponAttack(
     attackTotal: attackRoll.total,
     attackBreakdown,
     hitInfo,
-    surprise: Boolean(surprise),
-    surpriseAttackBonus,
+    surprise: surpriseCritical,
+    surpriseCritical,
     isExtraAttack: Boolean(extraAttackApplied),
     extraAttackPenalty,
     recklessApplied: recklessRes.applied,
@@ -1807,8 +1786,7 @@ export async function rollWeaponAttack(
           targetTokenUuid: targetToken?.uuid ?? null,
           hit: hitInfo.hit,
           shifts: hitInfo.shifts,
-          surprise: Boolean(surprise),
-          surpriseAttackBonus,
+          surprise: surpriseCritical,
           isExtraAttack: Boolean(extraAttackApplied),
           extraAttackPenalty,
           engaged: Boolean(engaged),
@@ -1907,7 +1885,6 @@ export function computeManualWeaponDamage({
     flatDamageBonus: preview.damageFlat,
     shifts,
     lethality: effectiveLethality,
-    surprise: false,
     situationalDamageBonus
   });
   return {
@@ -2002,7 +1979,6 @@ export async function rollWeaponDamageManual(
   weapon,
   {
     shifts = 0,
-    surprise = false,
     situationalDamageBonus = 0,
     attackSelection = null,
     messageMode = null,
@@ -2052,13 +2028,6 @@ export async function rollWeaponDamageManual(
       label: shiftLabel,
       signed: formatSigned(damageCalc.shiftBonus),
       isGift: lethalityBonus > 0 && damageCalc.shiftBonus > baseLethality
-    });
-  }
-  if (damageCalc.surpriseBonus > 0) {
-    damageBreakdown.push({
-      label: game.i18n.localize("ECHOES.Combat.surprise"),
-      signed: formatSigned(damageCalc.surpriseBonus),
-      isGift: true
     });
   }
   if (damageCalc.situationalDamageBonus !== 0) {
@@ -2117,7 +2086,24 @@ export async function rollWeaponDamageManual(
  * Echoes v1.0 — Etapa 2: Card Único de Ataque + Dano Resolvido no Mesmo ChatMessage
  * ============================================================================ */
 
-const deferredDamageLocks = new Set();
+const DAMAGE_QUERY = "echoes.rollCardDamage";
+
+export function registerDamageQuery() {
+  CONFIG.queries[DAMAGE_QUERY] = async (payload = {}, queryOptions = {}) => {
+    if (!isMentalHealthAuthority() || !payload?.messageId) return false;
+    const message = game.messages.get(payload.messageId);
+    const flags = message?.flags?.echoes;
+    if (flags?.cardType !== "attack") return false;
+    const actor = flags.actorUuid ? await fromUuid(flags.actorUuid) : game.actors.get(flags.actorId);
+    const auth = await authorizeQuerySender({
+      payload, queryOptions,
+      canExecute: user => canReadChatRoll(message, user) && (user.isGM === true ||
+        (!payload.manualCritical && (message.author?.id === user.id || actor?.testUserPermission?.(user, "OWNER") === true)))
+    });
+    if (!auth.ok || message._stats.modifiedTime !== payload.revision) return false;
+    return Boolean(await rollAttackCardDamageInPlace(message, { manualCritical: payload.manualCritical === true }));
+  };
+}
 
 export { serializeRollsForChatUpdate };
 
@@ -2503,6 +2489,9 @@ export async function renderAttackCardContent(cardState) {
     "systems/echoes/templates/chat/attack-card.hbs",
     {
       ...cardState,
+      criticalOrigins: cardState.hasDamage
+        ? damageCriticalOrigins(cardState).map(id => game.i18n.localize(`ECHOES.Combat.criticalOrigin.${id}`)).join(" + ")
+        : "",
       damageAffinities: describeDamageTags(
         cardState.attackMode?.damageTags?.length
           ? cardState.attackMode.damageTags
@@ -2691,8 +2680,13 @@ export function transitionDeferredDamageState(currentState, action = "start") {
  * Funciona tanto para ataques sem alvo quanto para ataques com alvo após rerrolagem de ataque pelo GM.
  * Preserva integralmente `message.id`, `rolls` (ataque + dano + crit), `whisper` e `blind`.
  */
-export async function rollAttackCardDamageInPlace(attackMessage) {
-  if (!attackMessage) return null;
+export async function rollAttackCardDamageInPlace(attackMessage, { manualCritical = false } = {}) {
+  if (!attackMessage || (manualCritical && !game.user?.isGM)) return null;
+  const gm = game.users?.activeGM;
+  if (gm && gm.id !== game.user.id) {
+    const ok = await gm.query(DAMAGE_QUERY, { messageId: attackMessage.id, manualCritical, revision: attackMessage._stats.modifiedTime });
+    return ok ? { message: attackMessage } : null;
+  }
   const flags = attackMessage.flags?.[SYSTEM_ID] ?? {};
   const card = flags.attackCard ? foundry.utils.deepClone(flags.attackCard) : null;
   const snap = flags.untargetedAttackSnapshot ?? null;
@@ -2748,8 +2742,9 @@ export async function rollAttackCardDamageInPlace(attackMessage) {
     return null;
   }
 
-  if (deferredDamageLocks.has(attackMessage.id)) return null;
-  deferredDamageLocks.add(attackMessage.id);
+  if (game.messages?.get && game.messages.get(attackMessage.id) !== attackMessage) return null;
+  if (chatRollRerollLocks.has(attackMessage.id)) return null;
+  chatRollRerollLocks.add(attackMessage.id);
 
   try {
     // Revalida estado vivo após adquirir trava (concorrência/duplo clique)
@@ -2757,7 +2752,9 @@ export async function rollAttackCardDamageInPlace(attackMessage) {
     const liveSnap = attackMessage.getFlag(SYSTEM_ID, "untargetedAttackSnapshot");
     if (!isAttackNatureSupported(liveCard?.damageType ?? liveSnap?.damageType ?? flags.damageType)) return null;
     const liveState = liveCard?.damageState ?? (liveSnap?.state === "ATTACK_ROLLED_UNTARGETED" ? "notRolled" : "damageRolled");
-    if (liveState !== "notRolled") return null;
+    if (liveState !== "notRolled" || liveCard?.hasDamage || liveCard?.isNaturalFumble ||
+        liveSnap?.isNaturalFumble || (liveCard?.hasTarget && liveCard.hitInfo?.hit !== true) ||
+        attackMessage.flags?.echoes?.consequenceApplied || (manualCritical && !game.user?.isGM)) return null;
 
     const workingCard = liveCard
       ? foundry.utils.deepClone(liveCard)
@@ -2792,9 +2789,10 @@ export async function rollAttackCardDamageInPlace(attackMessage) {
           attackBreakdown: []
         };
 
+    workingCard.manualCritical = manualCritical === true;
     const baseDamageFormula = (workingCard.weaponDamageFormula || workingCard.damageFormula || "1d6").trim();
     const dmgFormulaInfo = resolveAttackDamageFormula(baseDamageFormula, {
-      isCritical: Boolean(workingCard.isNaturalCrit)
+      isCritical: damageCriticalOrigins(workingCard).length > 0
     });
     const damageFormula = dmgFormulaInfo.effectiveFormula;
     const isCriticalDamage = Boolean(dmgFormulaInfo.doubledDice);
@@ -2818,7 +2816,6 @@ export async function rollAttackCardDamageInPlace(attackMessage) {
       flatDamageBonus: workingCard.weaponFlatDamageBonus ?? 0,
       shifts,
       lethality: lethalityMeta.effectiveLethality,
-      surprise: false, // Etapa 4: Surpresa nunca soma no dano
       manifestationDamageBonus: workingCard.damageModsTotal ?? 0,
       situationalDamageBonus: workingCard.situationalDamageBonus ?? 0,
       critBonusTotal: 0
@@ -2899,6 +2896,8 @@ export async function rollAttackCardDamageInPlace(attackMessage) {
 
     const sharedCard = prepareAttackCardForChat(workingCard, targetActor);
     const updatedContent = await renderAttackCardContent(sharedCard);
+    if (attackMessage.getFlag(SYSTEM_ID, "attackCard") !== liveCard ||
+        attackMessage.flags?.echoes?.consequenceApplied || (manualCritical && !game.user?.isGM)) return null;
 
     // Preserva o Roll de ataque original (índice 0) e anexa dano no MESMO ChatMessage!
     const existingAttackRoll = attackMessage.rolls?.[0] ?? null;
@@ -2939,7 +2938,7 @@ export async function rollAttackCardDamageInPlace(attackMessage) {
       message: attackMessage
     };
   } finally {
-    deferredDamageLocks.delete(attackMessage.id);
+    chatRollRerollLocks.delete(attackMessage.id);
   }
 }
 
@@ -3041,7 +3040,6 @@ export async function assignTargetToAttackCard(
       flatDamageBonus: card.weaponFlatDamageBonus ?? damageCalc.flatDamageBonus ?? 0,
       shifts: hitInfo.shifts,
       lethality: effectiveLethality,
-      surprise: false,
       manifestationDamageBonus: card.damageModsTotal ?? damageCalc.manifestationDamageBonus ?? 0,
       situationalDamageBonus: card.situationalDamageBonus ?? damageCalc.situationalDamageBonus ?? 0,
       critBonusTotal: card.critDamageTotal ?? damageCalc.critBonusTotal ?? 0
@@ -3385,7 +3383,7 @@ export function computeAttackPdRerollCardState({
 
   const baseDamageFormula = (nextCard.weaponDamageFormula || nextCard.damageFormula || "1d6").trim();
   const dmgFormulaInfo = resolveAttackDamageFormula(baseDamageFormula, {
-    isCritical: natEval.isNaturalCrit
+    isCritical: damageCriticalOrigins({ ...nextCard, ...natEval, hitInfo }).length > 0
   });
 
   nextCard.attackFaces = Array.isArray(newAttackFaces) ? [...newAttackFaces] : [];
@@ -3419,7 +3417,6 @@ export function computeAttackPdRerollCardState({
       flatDamageBonus: nextCard.weaponFlatDamageBonus ?? 0,
       shifts: hitInfo.shifts,
       lethality: effectiveLethality,
-      surprise: false,
       manifestationDamageBonus: nextCard.damageModsTotal ?? 0,
       situationalDamageBonus: nextCard.situationalDamageBonus ?? 0,
       critBonusTotal: 0
@@ -3715,9 +3712,9 @@ export async function rerollMissedAttackWithDetermination(chatMessage, opts = {}
     if (!chosenMode) return null;
 
     // Se o jogador é dono do atacante mas não pode editar o ChatMessage (ou precisa autoridade de Lucidez no GM), delega via CONFIG.queries
-    const needsGmAuthority = forceLimit
-      ? (chosenMode === "lucidity" ? !isMentalHealthAuthority() : (!game.user.isGM && !chatMessage.isAuthor))
-      : (!game.user.isGM && !chatMessage.isAuthor);
+    const needsGmAuthority = (game.users?.activeGM && !isMentalHealthAuthority())
+      || (forceLimit && chosenMode === "lucidity" && !isMentalHealthAuthority())
+      || (!game.user.isGM && !chatMessage.isAuthor);
 
     if (needsGmAuthority) {
       const activeGM = game.users?.activeGM;
@@ -3862,7 +3859,7 @@ export async function rerollMissedAttackWithDetermination(chatMessage, opts = {}
     const nextRolls = [newAttackRoll];
     const baseDamageFormula = (freshCard.weaponDamageFormula || freshCard.damageFormula || "1d6").trim();
     const dmgFormulaInfo = resolveAttackDamageFormula(baseDamageFormula, {
-      isCritical: natEval.isNaturalCrit
+      isCritical: damageCriticalOrigins({ ...freshCard, ...natEval, hitInfo: previewHit }).length > 0
     });
     let damageRoll = null;
     let damageRollTotal = null;
@@ -3874,7 +3871,7 @@ export async function rerollMissedAttackWithDetermination(chatMessage, opts = {}
         chosenMode === "vt"
         && freshCard.hasDamage
         && freshCard.damageCalc
-        && !(natEval.isNaturalCrit && !freshCard.isCriticalDamage)
+        && dmgFormulaInfo.doubledDice === Boolean(freshCard.isCriticalDamage)
       );
       if (canReuseExistingDamage) {
         damageRollTotal = freshCard.damageCalc.weaponRollTotal;
@@ -3893,7 +3890,6 @@ export async function rerollMissedAttackWithDetermination(chatMessage, opts = {}
         flatDamageBonus: freshCard.weaponFlatDamageBonus ?? 0,
         shifts: previewHit.shifts,
         lethality: effectiveLethality,
-        surprise: false,
         manifestationDamageBonus: freshCard.damageModsTotal ?? 0,
         situationalDamageBonus: freshCard.situationalDamageBonus ?? 0,
         critBonusTotal: 0

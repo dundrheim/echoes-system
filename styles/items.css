@@ -385,11 +385,11 @@
   gap: 6px;
   min-height: 32px;
   padding: 4px 10px;
-  border: 1px solid var(--e-line);
+  border: 1px solid color-mix(in srgb, var(--dmg-color) 50%, transparent);
   border-radius: 999px;
   font-size: 12px;
-  color: var(--e-secondary);
-  background: var(--e-surface);
+  color: var(--dmg-color);
+  background: color-mix(in srgb, var(--dmg-color) 8%, transparent);
   cursor: pointer;
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
@@ -404,21 +404,21 @@
 }
 
 .echoes-sheet .echoes-affinity-choice:hover .echoes-affinity-pill {
-  background: var(--e-surface-hover);
-  border-color: var(--e-line-strong);
+  background: color-mix(in srgb, var(--dmg-color) 16%, transparent);
+  border-color: var(--dmg-color);
   color: var(--e-text);
 }
 
 .echoes-sheet .echoes-affinity-choice input:checked + .echoes-affinity-pill {
-  background: var(--e-red-soft);
-  border-color: var(--e-red-bright);
+  background: color-mix(in srgb, var(--dmg-color) 24%, transparent);
+  border-color: var(--dmg-color);
   color: var(--e-text);
   font-weight: 500;
 }
 
 .echoes-sheet .echoes-affinity-choice input:checked + .echoes-affinity-pill i {
   visibility: visible;
-  color: var(--e-red-bright);
+  color: var(--dmg-color);
 }
 
 .echoes-sheet .echoes-affinity-choice input:focus-visible + .echoes-affinity-pill {
@@ -453,4 +453,24 @@
   .echoes-checkbox-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+.echoes-sheet .echoes-armor-options {
+  display: grid;
+  grid-template-columns: minmax(5rem, 1fr) 3fr;
+  align-items: center;
+  gap: 1rem;
+}
+
+.echoes-sheet .echoes-armor-options .echoes-checkbox-stack {
+  display: flex;
+  flex-flow: row wrap;
+  gap: .5rem 1rem;
+  align-items: center;
+}
+
+.echoes-sheet .echoes-armor-options .echoes-checkbox-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
 }

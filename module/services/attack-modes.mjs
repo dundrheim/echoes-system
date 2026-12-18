@@ -306,10 +306,26 @@ export function getWeaponAttackModes(weapon) {
   return [...modes.values()];
 }
 
+export function weaponDamageChoices(modes) {
+  return [...new Set(modes.flatMap(mode => [...mode.damageTags, ...mode.optionalDamageTags]))];
+}
+
 /** Resolves a choice against the source, accepting IDs only from its optional lists. */
 export function resolveWeaponAttackMode(weapon, selection = {}) {
   const modes = getWeaponAttackModes(weapon);
   if (!modes) return null;
+  if (selection?.damageTags !== undefined) {
+    const damageTags = readChoices(selection.damageTags, weaponDamageChoices(modes));
+    if (!damageTags?.length) return null;
+    // A escolha livre não herda atributos ou privilégios exclusivos de um perfil.
+    const common = key => modes[0][key].filter(value => modes.every(mode => mode[key].includes(value)));
+    const snapshot = { id: "base", label: weapon.name, damageTags, properties: common("properties") };
+    for (const key of ["penetrationOrigins", "bypassImmunityIds"]) {
+      const values = common(key);
+      if (values.length) snapshot[key] = values;
+    }
+    return { weapon, snapshot };
+  }
   const { modeId = null, optionalDamageTags = [], optionalProperties = [] } = selection ?? {};
   if (modes.length === 0) {
     if (modeId != null || readChoices(optionalDamageTags, []) === null

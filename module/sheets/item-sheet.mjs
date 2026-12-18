@@ -44,7 +44,7 @@ import {
 import { openAttackDialog, openManualDamageDialog, openReloadWeaponDialog } from "../ui/dialogs.mjs";
 import { openEffectPickerDialog } from "../ui/effect-picker.mjs";
 import { confirmArmorSwap } from "../ui/health.mjs";
-import { DAMAGE_TYPE_BY_CODE, describeDamageTags, renderDamageIcon } from "../ui/lucide-icons.mjs";
+import { describeDamageTags, restoreAffinityPills } from "../ui/lucide-icons.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ItemSheetV2 } = foundry.applications.sheets;
@@ -169,11 +169,6 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
     context.firearmSizeOptions = Object.entries(ECHOES_CONFIG.firearmSizes).map(([value, key]) => ({
       value,
       label: game.i18n.localize(key)
-    }));
-    context.armorCoverageOptions = Object.entries(ECHOES_CONFIG.armorCoverages).map(([value, key]) => ({
-      value,
-      label: game.i18n.localize(key),
-      checked: Array.isArray(system.coverage) && system.coverage.includes(value)
     }));
     context.giftOriginOptions = Object.entries(ECHOES_CONFIG.giftOrigins).map(([value, key]) => ({
       value,
@@ -732,16 +727,6 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       delete sys.tagsText;
     }
 
-    if (this.document.type === "armor") {
-      if (form.querySelector('input[name="coverageChoice"]')) {
-        const checked = Array.from(form.querySelectorAll('input[name="coverageChoice"]:checked')).map(
-          (el) => el.value
-        );
-        sys.coverage = checked;
-      }
-      delete submitData.coverageChoice;
-    }
-
     if (this.document.type === "weapon" && "attackBonus" in sys) {
       const parsedAtk = sys.attackBonus === "" || sys.attackBonus === null ? 0 : Number(sys.attackBonus);
       sys.attackBonus = Number.isFinite(parsedAtk) ? Math.trunc(parsedAtk) : 0;
@@ -1069,18 +1054,7 @@ export class EchoesItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
       render: (_event, dialog) => {
         const root = dialog?.element ?? dialog;
         if (!root?.querySelectorAll) return;
-        for (const pill of root.querySelectorAll(".echoes-affinity-pill[data-damage-tag]")) {
-          const code = pill.dataset.damageTag;
-          const dt = DAMAGE_TYPE_BY_CODE[code];
-          if (!dt) continue;
-          pill.style.setProperty("--dmg-color", dt.color);
-          const svg = pill.querySelector("svg");
-          if (!svg) {
-            pill.insertAdjacentHTML("afterbegin", renderDamageIcon(code, { size: 14, color: dt.color }));
-          } else {
-            svg.style.color = dt.color;
-          }
-        }
+        restoreAffinityPills(root);
       },
       ok: {
         label: label("ECHOES.Common.save"),

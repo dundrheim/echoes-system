@@ -50,7 +50,7 @@
 | `stage2-unified-attack-damage-card.test.mjs` | 3 | `combat.mjs` | Resumo unificado no card (`formatResolvedDamageSummary`), `detectTargetStateDrift` e `serializeRollsForChatUpdate` v14. |
 | `stage25-gm-reroll-inplace.test.mjs` | 4 | `chat-reroll.mjs` | Filtro estrito de cards Echoes/GM, reconciliação manual pós-aplicação, histórico auditável e preservação de `whisper`/`blind` (Set ou Array). |
 | `stage3-sequelas-scars.test.mjs` | 4 | `constants.mjs`, `consequences.mjs`, `modifiers.mjs`, `migrations.mjs` | Sequelas por atributo afetado (5 atributos + genérico), separação origem físico/mental, recomendação contextual `-2` e migração `affectedAttribute`. |
-| `stage4-surprise-attack-bonus.test.mjs` | 2 | `constants.mjs`, `combat.mjs`, `rolls.mjs` | Surpresa concede exatamente `+4` no acerto e `0` no dano, respeitando teto de Shifts. |
+| `stage4-surprise-attack-bonus.test.mjs` | 12 | `stealth.mjs`, `combat.mjs`, `rolls.mjs` | CD, naturais, autorização do GM e origens de dano crítico sem acumulação. |
 | `stage5-compendiums-integrity.test.mjs` | 3 | `compendium-seed.mjs`, `scripts/build-packs.mjs` (+ `fs`/`os`) | `findMissingCatalogEntries` idempotente, compilação LevelDB (`compileAllPacks` + `verifyCompiledPack`) sem `lost/`/`LOCK` e manifesto dos 3 compêndios. |
 | `stage67-ui-gifts-downed.test.mjs` | 3 | Leitura estática de `templates/`, `module/data/`, `lang/pt-BR.json` | Contratos de markup/i18n: remoção de inputs legados do Dom preservando schema, 6 dimensões da Manifestação e remoção de `(letal)` na UI preservando `downed.lethal`. |
 

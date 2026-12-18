@@ -4,7 +4,7 @@
  */
 
 export const SYSTEM_ID = "echoes";
-export const SYSTEM_VERSION = "3.1.2";
+export const SYSTEM_VERSION = "3.2.0";
 export const SCHEMA_VERSION = 6;
 export const RULES_SCHEMA_VERSION = 300;
 
@@ -364,9 +364,7 @@ export const RULES = Object.freeze({
   naturalFumbleMaxSum: 3,
   defaultDifficulty: 14,
 
-  // Combate (Guarda Alta + Surpresa +4 no acerto; naturalCritBonusDice depreciado na v3.0 — D6)
-  surpriseAttackBonus: 4,
-  surpriseDamageBonus: 0,
+  // Combate
   outOfRangeOneBandPenalty: -2,
   engagedFirearmPenalties: Object.freeze({
     short: -1,

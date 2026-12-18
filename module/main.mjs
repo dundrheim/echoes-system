@@ -1,3 +1,4 @@
+import { registerStealthQuery } from "./services/stealth.mjs";
 import { SYSTEM_ID, SYSTEM_VERSION, RULES } from "./constants.mjs";
 import { ECHOES_CONFIG } from "./config.mjs";
 import { CharacterData } from "./data/actor-character.mjs";
@@ -63,6 +64,7 @@ import {
   openApplyConsequenceDialog,
   openPostDamageSequelaPrompt,
   openResolveCriticalInjuryDialog,
+  registerApplyDamageQuery,
   registerGuardRestoreQuery
 } from "./services/consequences.mjs";
 import {
@@ -75,6 +77,7 @@ import {
   evaluateMissGuardRestoration,
   formatResolvedDamageSummary,
   openLateTargetPickerDialog,
+  registerDamageQuery,
   registerAttackPdRerollQuery,
   rerollMissedAttackWithDetermination,
   resolveAttackDamageFormula,
@@ -348,8 +351,11 @@ Hooks.once("init", async () => {
   registerDuelSettingsAndQueries();
   registerDuelBroadcastOpenHandler(() => openClassicDuelArena());
   registerDuelLab(refreshDuelLab);
+  registerApplyDamageQuery();
   registerGuardRestoreQuery();
   registerDeathSaveCardQuery();
+  registerStealthQuery();
+  registerDamageQuery();
   registerAttackPdRerollQuery();
   registerCheckPdRerollQuery();
   registerTacticalAnalysisQuery();
@@ -798,12 +804,26 @@ Hooks.on("renderChatMessageHTML", (message, html) => {
       const span = deferredDmgBtn.querySelector("span");
       if (span) span.textContent = game.i18n.localize("ECHOES.V1.deferredDamageRolledShort");
     } else {
-      deferredDmgBtn.addEventListener("click", async (event) => {
+      const requestDamage = async (event, manualCritical = false) => {
         event.preventDefault();
         if (deferredDmgBtn.disabled) return;
         deferredDmgBtn.disabled = true;
         try {
-          const res = await rollAttackCardDamageInPlace(message);
+          if (manualCritical) {
+            const confirmed = await foundry.applications.api.DialogV2.confirm({
+              window: { title: game.i18n.localize("ECHOES.Combat.manualCriticalTitle") },
+              content: `<p>${game.i18n.localize("ECHOES.Combat.manualCriticalMessage")}</p>`,
+              yes: { label: game.i18n.localize("ECHOES.Combat.manualCriticalConfirm") },
+              no: { label: game.i18n.localize("ECHOES.Common.cancel") },
+              defaultYes: false,
+              rejectClose: false
+            });
+            if (!confirmed || !game.user.isGM || message.getFlag("echoes", "attackCard") !== attackCard) {
+              deferredDmgBtn.disabled = false;
+              return;
+            }
+          }
+          const res = await rollAttackCardDamageInPlace(message, { manualCritical });
           if (!res) {
             const latestCard = message.getFlag("echoes", "attackCard");
             const latestSnap = message.getFlag("echoes", "untargetedAttackSnapshot");
@@ -818,6 +838,13 @@ Hooks.on("renderChatMessageHTML", (message, html) => {
           console.error("Echoes | Erro ao rolar dano no card:", err);
           ui.notifications.error(err.message);
           deferredDmgBtn.disabled = false;
+        }
+      };
+      deferredDmgBtn.addEventListener("click", event => requestDamage(event));
+      deferredDmgBtn.addEventListener("contextmenu", event => {
+        if (game.user.isGM && !deferredDmgBtn.disabled) {
+          event.stopPropagation();
+          return requestDamage(event, true);
         }
       });
     }

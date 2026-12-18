@@ -23,7 +23,7 @@ export class ArmorData extends foundry.abstract.TypeDataModel {
         required: true,
         nullable: false,
         integer: true,
-        initial: 1,
+        initial: 0,
         min: 0
       }),
       mentalThresholdBonus: new fields.NumberField({

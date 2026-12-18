@@ -85,7 +85,7 @@ import {
   saveManualAffinity,
   toggleUnbreakableGuard
 } from "../ui/health.mjs";
-import { DAMAGE_TYPE_BY_CODE } from "../ui/lucide-icons.mjs";
+import { DAMAGE_TYPE_BY_CODE, describeDamageTags } from "../ui/lucide-icons.mjs";
 import { computeWeaponPreview } from "../services/combat.mjs";
 import {
   getEffectDefinition,
@@ -584,9 +584,9 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
             (actionCost === "action" && Boolean(combatResources?.mainActionUsed))
             || (actionCost === "movement" && Boolean(combatResources?.movementUsed))
           );
-          const canReload = Boolean(this.isEditable && ammoCfg.effectiveMax > 0 && (compatible.length > 0 || hasManifested) && !actionUnavailable);
+          const canReload = Boolean(this.isEditable && ammoCfg.effectiveMax > 0 && (game.user.isGM || compatible.length > 0 || hasManifested) && !actionUnavailable);
           let reloadTooltip = game.i18n.format("ECHOES.Ammo.reloadTooltip", { cost: actionCostLabel });
-          if (compatible.length === 0 && !hasManifested) {
+          if (!game.user.isGM && compatible.length === 0 && !hasManifested) {
             reloadTooltip = game.i18n.localize("ECHOES.Ammo.reloadDisabledNoAmmo");
           } else if (actionUnavailable) {
             reloadTooltip = game.i18n.format("ECHOES.Ammo.reloadDisabledActionUsed", { cost: actionCostLabel });
@@ -682,20 +682,18 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       .filter((i) => i.type === "armor")
       .map((armor) => {
         const affs = Array.isArray(armor.system?.defensiveAffinities) ? armor.system.defensiveAffinities : [];
-        const affinityChips = affs.map((entry) => {
-          const tags = Array.isArray(entry.damageTags) ? entry.damageTags.join(", ") : "";
-          const kindPart = entry.kind === "protection"
+        const affinityChips = affs.map((entry) => ({
+          label: entry.kind === "protection"
             ? `+${entry.value}`
-            : game.i18n.localize(`ECHOES.Health.affinityKinds.${entry.kind}`);
-          return `${kindPart}${tags ? ` (${tags})` : ""}`;
-        });
+            : game.i18n.localize(`ECHOES.Health.affinityKinds.${entry.kind}`),
+          tags: describeDamageTags(entry.damageTags ?? [])
+        }));
         return {
           id: armor.id,
           name: armor.name,
           img: armor.img,
           system: armor.system,
-          hasDefensiveAffinities: affinityChips.length > 0,
-          affinitySummary: affinityChips.join(" · ")
+          affinityChips
         };
       });
     context.gears = allItems
@@ -2307,7 +2305,7 @@ export class EchoesCharacterSheet extends HandlebarsApplicationMixin(ActorSheetV
       if (ammoCfg.usesAmmo && ammoCfg.current <= 0) {
         const compatible = findCompatibleAmmoItems(this.document, weapon);
         const hasManifested = (ammoMods.manifestedOptions ?? []).length > 0;
-        if (compatible.length > 0 || hasManifested) {
+        if (game.user.isGM || compatible.length > 0 || hasManifested) {
           const reloadNow = await foundry.applications.api.DialogV2.confirm({
             classes: ["echoes-sheet", "echoes-dialog"],
             window: { title: game.i18n.localize("ECHOES.Ammo.reloadTitle") },

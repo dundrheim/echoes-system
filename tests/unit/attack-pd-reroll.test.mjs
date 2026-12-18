@@ -191,3 +191,20 @@ describe("Hotfix — Botão 'Rerrolar (1 PD)' em Card de Ataque Errado", () => {
     expect(resHigh.resolvedSummary.showApplyButton).toBe(false);
   });
 });
+
+it("Surpresa acompanha o ataque rerrolado, preserva Guarda, LET e bônus sem criar crítico natural", () => {
+  const card = makeMissedAttackCard({ surpriseCritical: true });
+  for (const guardHigh of [true, false]) {
+    const targetActor = makeTargetActor({ guardHigh, defense: 15 });
+    const hit = computeAttackPdRerollCardState({
+      card, targetActor, newAttackTotal: 21, newAttackFaces: [8, 8], damageRollTotal: 12
+    });
+    expect(hit.card).toMatchObject({ damageFormula: "4d6", isCriticalDamage: true, isNaturalCrit: false });
+    expect(hit.damageCalc).toMatchObject({ shiftBonus: 3, total: 17 });
+    const miss = computeAttackPdRerollCardState({
+      card, targetActor, newAttackTotal: 9, newAttackFaces: [2, 2]
+    });
+    expect(miss.card).toMatchObject({ hasDamage: false, isCriticalDamage: false });
+    expect(targetActor.system.guard.high).toBe(guardHigh);
+  }
+});

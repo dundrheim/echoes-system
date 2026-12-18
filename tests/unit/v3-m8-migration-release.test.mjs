@@ -317,7 +317,7 @@ describe("Echoes v3.0.0 — M8: Migração v2 → v3, Idempotência e Paridade d
     expect(isLegacy2d6DuelState({ id: "d1", status: "waiting", history: [{ round: 1, roll2d6A: 7 }] })).toBe(true);
     expect(isLegacy2d6DuelState({ id: "d2", status: "waiting", resolutionEngine: "2d10", history: [] })).toBe(false);
 
-    expect(SYSTEM_VERSION).toBe("3.1.2");
+    expect(SYSTEM_VERSION).toBe("3.2.0");
     expect(SCHEMA_VERSION).toBe(6);
     expect(RULES_SCHEMA_VERSION).toBe(300);
     expect(RULES.resolutionDice).toBe("2d10");

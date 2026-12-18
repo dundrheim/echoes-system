@@ -20,6 +20,7 @@ import {
   planWeaponAmmoConsumption,
   planWeaponReload,
   reloadWeapon,
+  requestWeaponReload,
   resolveSpecialAmmoPreset,
   withWeaponAmmoLock
 } from "../../module/services/ammunition.mjs";
@@ -595,6 +596,18 @@ describe("B6 — Infraestrutura de Munição, Recarga, Snapshots e Segurança", 
     expect(concurrentBlocked.reloaded).toBe(false);
     expect(concurrentBlocked.reason).toBe("concurrentOperation");
     expect(ammo.system.quantity).toBe(2);
+  });
+
+  it("permite apenas ao GM repor a CAP sem reserva e descarta efeitos da carga anterior", async () => {
+    const weapon = makeFirearmWeapon({ current: 0, loadedSnapshot: { specialType: "silver" } });
+    const actor = makeActor({ items: [weapon] });
+    const options = { gmReload: true, expected: { current: 0, loadedAt: null } };
+    stubFoundryForRolls({ isGM: false });
+    expect(await requestWeaponReload(actor, weapon, options)).toMatchObject({ reloaded: false });
+    expect(weapon.system.ammo.current).toBe(0);
+    stubFoundryForRolls();
+    expect(await requestWeaponReload(actor, weapon, options)).toMatchObject({ reloaded: true });
+    expect(weapon.system.ammo).toMatchObject({ current: 5, loadedSnapshot: null });
   });
 
   it("rejeita uma segunda confirmação com o estado de carga anterior", async () => {

@@ -2,6 +2,12 @@
 
 Todas as alterações notáveis no sistema **Echoes** para Foundry VTT serão documentadas neste arquivo.
 
+## [3.2.0] — Furtividade e dano crítico
+
+- Furtividade convencional ou contra um observador marcado. O GM resolve a CD de Atenção e preserva a comparação nas rerrolagens.
+- Surpresa dobra apenas os dados de dano no acerto elegível. O card indica as origens do crítico.
+- O GM pode clicar com o botão direito em Rolar Dano para confirmar um crítico em dano pendente.
+
 ## [3.1.2] — Economia de Ações por Nível, Ataque Adicional, Guarda Persistente e Vantagem Tática
 
 ### Adicionado e Alterado (M0–M9)

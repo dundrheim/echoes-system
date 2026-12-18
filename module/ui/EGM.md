@@ -19,7 +19,7 @@
 - **`EchoesDuelApp`** (`PARTS.body`: `templates/dialogs/duel-arena.hbs`, scrollable `.echoes-duel-scroll`):
   - `actions` (17): `startDuel`, `selectStance`, `selectBid`, `confirmChoice`, `changeAttackStyle`, `openDuelGuide`, `runTiebreaker`, `decisiveNonLethal`, `decisiveLethal`, `gmResetLocks`, `gmAdjustPoints`, `gmToggleShowToAll`, `gmTogglePublishChat`, `gmCancelDuel`, `gmNewDuel`, `exportHistory`, `dismissExchangePopup`.
 - **Modais `DialogV2.wait` (`dialogs.mjs` / `effect-picker.mjs`):**
-  - `openCharacterCheckDialog` (`roll-test.hbs`, `width: 460`) e `openNpcCheckDialog` (`roll-test.hbs`, `width: 420`): botões `roll`, `cancel`.
+  - `openCharacterCheckDialog` (`roll-test.hbs`, `width: 460`) e `openNpcCheckDialog` (`roll-test.hbs`, `width: 420`): botões `roll`, `cancel`. Furtividade contra alvo usa a seleção nativa, trava Reflexos e oculta a CD.
   - `openAttackDialog` (`attack.hbs`, `width: 490`): botões `attack`, `cancel`.
   - `openManualDamageDialog` (HTML inline, `width: 400`): botões `roll`, `cancel`.
   - `openEffectPickerDialog` (`effect-picker.hbs`, `360..760 × 380..640` responsivo): botões `confirm`, `cancel`.
@@ -34,13 +34,13 @@
 
 - `configureLucidity` abre um `DialogV2` apenas para GM em ficha editável e fora de `LIMITED`. O formulário envia saldo e máximo em uma atualização do mesmo documento.
 
-- **Modo de ataque:** armas e projeções configuradas usam `attack-mode.hbs` quando há uma escolha de modo ou de tipos/propriedades opcionais. O formulário só envia IDs. A prévia de ataque usa o perfil selecionado, e a confirmação valida a seleção contra a fonte atual.
+- **Ataque:** a rolagem combina tags da arma com atributos base e propriedades comuns. A confirmação revalida as tags na fonte atual. O dano manual mantém `attack-mode.hbs`.
 
 - **Foundry VTT v14 nativo:** Todos os modais usam `foundry.applications.api.DialogV2.wait` e `foundry.applications.handlebars.renderTemplate`; os painéis estendem `HandlebarsApplicationMixin(ApplicationV2)` como singletons (`activeTacticalPanelInstance`, `activeDuelAppInstance`). Todas as rolagens propagam `messageMode: getCurrentMessageMode()` (`core.messageMode`).
 - **Sincronização ao vivo de renomeação (H1.4):** `dialogs.mjs` registra `bindDialogRenameHooks` para atualizar título da janela e opções de alvo preservando campos preenchidos. `duel-app.mjs` e `tactical-panel.mjs` usam `resolveLiveDisplayName`.
 - **Prévias ao vivo e invariantes em `openAttackDialog`:**
   - Pré-preenche `engaged`, `flankBonus` e `targetRange` a partir de `resolveCombatTacticalContextForAttack` ao abrir e ao trocar `targetKey`.
-  - Marcar `extraAttack` desmarca `surprise` automaticamente (impede acumular `+4` de surpresa em Ataque Adicional).
+  - Marcar `extraAttack` desmarca `surprise` automaticamente e trocar de alvo também limpa a declaração.
   - Prévia de limiares do alvo (`LR` / `Debilitante`) só é exibida se `game.user.isGM || tgt.testUserPermission(game.user, "OBSERVER")`.
 - **Sigilo de escolhas e popups em `EchoesDuelApp`:**
   - `#draft = { A: { stance, bid }, B: { stance, bid } }` permanece somente em memória local até `confirmChoice` invocar `submitDuelSecretChoice`; nunca exibe a escolha secreta do adversário antes da revelação.
@@ -49,7 +49,6 @@
   - Popups de troca usam `seenExchangePopupsMem` + `sessionStorage` (`echoes.duel.seenPopups.v1`, cap de 60 IDs) com timer de auto-fechamento em `6500ms`.
 - **Performance em `effect-picker.mjs`:** Pré-indexa grupos/cards DOM uma única vez no `render`, filtra via `requestAnimationFrame` + `normalizeSearchText`, delega checkboxes em um único listener e chama `ev.stopPropagation()` em `wheel` (`{ passive: true }`) no `.echoes-effect-picker-scroll` para evitar zoom do canvas.
 - **Inconsistências observadas (`v2.0.1`):**
-  - `openManualDamageDialog` lê `fd.get("surprise") === "on"`, mas seu HTML inline não contém campo `name="surprise"` (sempre `false`).
   - Em `tactical-panel.mjs`, `engagementRows` e `rangeEntries` usam `a.name`/`b.name` em vez de `resolveLiveDisplayName`; em `duel-app.mjs`, `#onGmAdjustPoints` exibe `state.actorAName`/`actorBName` sem resolução live.
   - `duel-guide.hbs` é renderizado sob demanda em `duel-app.mjs` sem estar pré-carregado em `PARTIAL_TEMPLATES` (`module/main.mjs`).
 

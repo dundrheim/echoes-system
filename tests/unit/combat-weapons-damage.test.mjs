@@ -108,7 +108,7 @@ describe("Armas v3.1, Alcance Abstrato, Engajamento, Armaduras nos Limiares, Dan
     expect(thr).toMatchObject({ lr: 13, debilitating: 26, major: 13, rupture: 26, armorBonus: 3 });
   });
 
-  it("calcula dano v1.1 SEM Atributo e SEM Surpresa (+4 de Surpresa atua só no acerto), shifts máx. +5", () => {
+  it("calcula dano v1.1 SEM Atributo e sem bônus fixo de Surpresa, shifts máx. +5", () => {
     const hit = calculateHit({ attackTotal: 16, targetDefense: 11 });
     expect(hit).toMatchObject({ hit: true, shifts: 5, shiftDamageBonus: 5 });
 

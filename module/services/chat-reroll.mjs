@@ -1,8 +1,10 @@
+import { originalDifficulty } from "./stealth.mjs";
 import { RULES, SYSTEM_ID } from "../constants.mjs";
 import { archiveChatRolls, chatRollRerollLocks, extractMessageVisibility } from "./chat.mjs";
 import { isAttackNatureSupported } from "./attack-modes.mjs";
 import { applyDeathSaveOutcome, evaluateDeathSaveDie, renderDeathSaveCardHtml } from "./death-saves.mjs";
 import {
+  concealObserverDifficulty,
   evaluateCheckResult,
   evaluateNatural2d10Faces,
   formatSigned,
@@ -10,6 +12,7 @@ import {
   isLegacy2d6ChatMessage
 } from "./rolls.mjs";
 import {
+  damageCriticalOrigins,
   buildDamageBreakdownEntries,
   buildTargetStateSnapshot,
   calculateDamage,
@@ -233,6 +236,8 @@ export async function gmRerollChatMessage(
   try {
     const flags = foundry.utils.deepClone(message.flags?.[SYSTEM_ID] ?? {});
     const cardType = flags.cardType ?? "generic";
+    const difficulty = flags.checkCard ? originalDifficulty(message) : null;
+    if (flags.checkCard?.observer && (difficulty === null || flags.pdRerolled || flags.gmRerolled)) return null;
     if ((cardType === "attack" || cardType === "damageManual")
       && !isAttackNatureSupported(flags.attackCard?.damageType ?? flags.damageType)) {
       ui.notifications.warn(game.i18n.localize("ECHOES.AttackModes.invalid"));
@@ -348,7 +353,7 @@ export async function gmRerollChatMessage(
     if (cardType === "attack" && flags.attackCard && safeIndex === 1) {
       const baseDmgFormula = (flags.attackCard.weaponDamageFormula || flags.attackCard.damageFormula || formula).trim();
       attackDamageFormulaInfo = resolveAttackDamageFormula(baseDmgFormula, {
-        isCritical: Boolean(flags.attackCard.isNaturalCrit)
+        isCritical: damageCriticalOrigins(flags.attackCard).length > 0
       });
       formula = attackDamageFormulaInfo.effectiveFormula;
     }
@@ -420,6 +425,7 @@ export async function gmRerollChatMessage(
           card.critDamageFaces = [];
           card.critDamageTotal = 0;
           card.isCriticalDamage = false;
+          card.manualCritical = false;
           card.damageCalc = null;
           card.damageBreakdown = [];
           card.consequencePreview = null;
@@ -493,7 +499,6 @@ export async function gmRerollChatMessage(
           flatDamageBonus: card.weaponFlatDamageBonus ?? 0,
           shifts,
           lethality: effectiveLethality,
-          surprise: false,
           manifestationDamageBonus: card.damageModsTotal ?? 0,
           situationalDamageBonus: card.situationalDamageBonus ?? 0,
           critBonusTotal: 0
@@ -574,10 +579,14 @@ export async function gmRerollChatMessage(
       const checkCard = foundry.utils.deepClone(flags.checkCard);
       const natEval = evaluateNatural2d10Faces(newFaces);
       const finalTotal = newRoll.total;
-      const evaluation = evaluateCheckResult(finalTotal, checkCard.difficulty ?? null, {
+      let evaluation = evaluateCheckResult(finalTotal, difficulty, {
         isNaturalCrit: natEval.isNaturalCrit,
         isNaturalFumble: natEval.isNaturalFumble
       });
+      if (checkCard.observer) {
+        evaluation = concealObserverDifficulty(evaluation);
+        checkCard.canRerollWithPd = false;
+      }
       const diffMeta = getDifficultyMeta(evaluation.difficulty);
 
       const nextBreakdown = Array.isArray(checkCard.baseBreakdown)

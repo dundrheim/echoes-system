@@ -121,3 +121,16 @@ export function renderElementIcon(elementKey, opts = {}) {
   if (!iconName) return "";
   return renderLucideIcon(iconName, opts);
 }
+
+// DialogV2 pode remover SVG e estilos inline ao montar o conteúdo.
+export function restoreAffinityPills(root) {
+  for (const pill of root.querySelectorAll(".echoes-affinity-pill[data-damage-tag]")) {
+    const code = pill.dataset.damageTag;
+    if (!Object.hasOwn(DAMAGE_TYPE_BY_CODE, code)) continue;
+    const { color } = DAMAGE_TYPE_BY_CODE[code];
+    pill.style.setProperty("--dmg-color", color);
+    const svg = pill.querySelector("svg");
+    if (svg) svg.style.color = color;
+    else pill.insertAdjacentHTML("afterbegin", renderDamageIcon(code, { size: 14 }));
+  }
+}
